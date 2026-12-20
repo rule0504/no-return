@@ -402,3 +402,46 @@ body.compact .acctBadge{font-size:12px;padding:4px 9px;margin:4px auto 3px;borde
 body.compact .acctSyncState{font-size:10px}
 body.compact .acctMeta{font-size:9px}
 body.compact .acctStats{font-size:10px;gap:8px}
+
+/* ============================================================
+   v1.3 — 음소거 토글 · 시너지 인장 · 인런 유물 확인 · 시너지 도감
+   ============================================================ */
+.headMute{color:#ffe6b8;border-image:none;border:2px solid #c9a25c;background:linear-gradient(180deg,#3a2c20,#1a1310);box-shadow:0 0 12px #ffb64833,0 4px 10px #000a}
+.headMute.off{color:#8f8a86;border-color:#5a5450;background:linear-gradient(180deg,#241f1c,#12100f);box-shadow:none}
+#hudTR .hudFsBtn.hudMuteBtn{right:calc(100% + 44px)}
+body.compact #hudTR .hudFsBtn.hudMuteBtn{right:calc(100% + 34px)}
+.hudMuteBtn.off{color:#8f8a86;filter:grayscale(1);opacity:.85}
+#synRow{display:flex;gap:4px;flex-wrap:wrap;padding-left:2px;margin-top:2px}
+.synChip{font-family:var(--serif);font-size:10px;font-weight:700;padding:1px 7px;border-radius:2px;border:1.5px solid #c59bff;color:#f0e0ff;background:linear-gradient(180deg,#2a1740cc,#140b20d8);box-shadow:0 0 9px #c59bff66;text-shadow:0 1px 2px #000;letter-spacing:.3px;white-space:nowrap}
+body.compact .synChip{font-size:8px;padding:0 4px;border-width:1px}
+#hudBRBtns{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+#btnRelicQuick{border-color:#9b7fd8;color:#efe2ff}
+#relicTip{position:absolute;right:0;bottom:calc(100% + 8px);width:min(300px,72vw);max-height:46vh;overflow:auto;padding:8px 10px;background:linear-gradient(180deg,#1a1024f2,#0d0814f6);border:1.5px solid #9b7fd8;border-radius:3px;box-shadow:0 8px 22px #000c,0 0 14px #7a4ac044;font-size:11.5px;line-height:1.45;color:#d9c8f0;pointer-events:none;z-index:20}
+#relicTip.hidden{display:none}
+#relicTip .rtHead{font-family:var(--serif);font-weight:700;color:#ffd76b;margin-bottom:4px;font-size:12px}
+#relicTip .rtRow{margin-top:3px}
+#relicTip .rtRow b{color:#f0e2ff}
+body.compact #relicTip{font-size:9.5px;width:min(250px,64vw);padding:5px 7px}
+body.touchMode #relicTip{top:calc(100% + 6px);bottom:auto}
+#relicQuickGrid{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.rqItem{display:flex;align-items:center;gap:10px;padding:6px 8px;background:#140e11;border:1.5px solid #4a3a55;border-radius:3px}
+.rqItem canvas{width:46px;height:46px;flex:none}
+.rqTxt{display:flex;flex-direction:column;gap:1px}
+.rqTxt b{color:#ffe1a0;font-family:var(--serif);font-size:13px}
+.rqTxt span{color:#cdbadf;font-size:12px;line-height:1.35}
+.rqSyn{margin-top:8px;padding:7px 9px;background:linear-gradient(180deg,#241438,#120a1e);border:1.5px solid #c59bff;border-radius:3px}
+.rqSynHead{font-family:var(--serif);font-weight:700;color:#f0e0ff;font-size:12.5px;margin-bottom:4px}
+.rqSynItem{font-size:12px;color:#e4d2ff;line-height:1.4;margin-top:3px}
+.rqSynItem b{color:#ffd76b}
+.rqSynItem small{color:#b69ed6}
+.codexTabs{display:flex;gap:6px;justify-content:center;margin:6px 0}
+.codexTab{font-family:var(--serif);font-size:12px;font-weight:700;padding:4px 10px;border:1.5px solid #4a3a44;border-radius:3px;background:#140e11;color:#a8957e;cursor:pointer;touch-action:manipulation}
+.codexTab.on{border-color:#c9a25c;color:#ffe6b8;background:linear-gradient(180deg,#3a2c20,#1a1310)}
+.codexCell .cxDesc{display:block;font-size:9px;color:#b8a58a;line-height:1.22;text-align:center;padding:0 1px}
+body.compact .codexCell .cxDesc{font-size:7px}
+.codexCell.synCell{cursor:pointer}
+.codexCell .synIco{width:46px;height:46px;display:flex;align-items:center;justify-content:center;font-size:24px;border-radius:50%;border:1.5px solid #7c5ab8;background:radial-gradient(circle at 40% 30%,#33204e,#140c1f)}
+.codexCell.locked .synIco{color:#5f5470;border-style:dashed;border-color:#3d322c;background:none;font-family:var(--title);font-size:20px}
+body.compact .codexCell .synIco{width:30px;height:30px;font-size:15px}
+#synGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:8px}
+body.compact #synGrid{gap:4px;margin-top:4px}

@@ -223,6 +223,7 @@ function sbNormSave(raw) {
     s.classes[c.id] = rec;
   });
   s.codex = Array.isArray(s.codex) ? Array.from(new Set(s.codex.filter(x => typeof x === 'string'))) : [];
+  s.synergies = Array.isArray(s.synergies) ? Array.from(new Set(s.synergies.filter(x => typeof x === 'string' && x && (typeof SYNERGY_MAP === 'undefined' || !!SYNERGY_MAP[x])))) : [];
   const remains = [];
   const seenFloor = {};
   (Array.isArray(s.remains) ? s.remains : []).forEach(r => {
@@ -256,6 +257,9 @@ function sbMergeSaves(localRaw, cloudRaw, localTime, cloudTime) {
   const codex = [];
   a.codex.concat(b.codex).forEach(id => { if (codex.indexOf(id) < 0) codex.push(id); });
   out.codex = codex;
+  const syn = [];
+  (a.synergies || []).concat(b.synergies || []).forEach(id => { if (syn.indexOf(id) < 0) syn.push(id); });
+  out.synergies = syn;
   const remByFloor = {}, rem = [];
   a.remains.concat(b.remains).forEach(r => {
     if (!r || typeof r !== 'object') return;

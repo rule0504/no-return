@@ -116,7 +116,7 @@ function onClassTileClick(id) {
    MODAL SYSTEM
    ============================================================ */
 /* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
-const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1 };
+const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1 };
 let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
 function openModal(html, cls) {
   const root = EL.modalRoot;
@@ -207,18 +207,27 @@ function openUnlockModal(id) {
   modalOpen('unlock', () => { renderLobby(); });
 }
 
-/* ---- relic codex ---- */
+/* ---- relic codex + synergy codex ---- */
 function openCodex() {
+  if (!Array.isArray(save.synergies)) save.synergies = [];
+  const synKnown = save.synergies.length;
   const m = openModal(`
     <button class="closeX" data-testid="codexClose">✕</button>
-    <h3>유물 도감</h3><div class="mSub">RELIC CODEX · ${save.codex.length}/${RELICS.length}</div>
-    <p style="text-align:center;font-size:12.5px;color:#a48c6f">한 번도 먹어보지 않은 유물은 <b>???</b> 실루엣으로 남는다. 먹어야만 기록된다.</p>
-    <div id="codexGrid"></div><div class="codexInfo" id="codexInfo">유물을 눌러 설명을 확인하라.</div>`);
+    <h3>도감</h3><div class="mSub">CODEX · 유물 ${save.codex.length}/${RELICS.length} · 시너지 ${synKnown}/${SYNERGIES.length}</div>
+    <div class="codexTabs"><button class="codexTab on" data-testid="codexTabRelic">유물 도감</button><button class="codexTab" data-testid="codexTabSyn">시너지 도감 ${synKnown}/${SYNERGIES.length}</button></div>
+    <div id="codexPaneRelic">
+      <p style="text-align:center;font-size:12.5px;color:#a48c6f">한 번도 먹어보지 않은 유물은 <b>???</b> 실루엣으로 남는다. 먹어야만 이름과 효과가 기록된다.</p>
+      <div id="codexGrid"></div><div class="codexInfo" id="codexInfo">유물을 눌러 설명을 확인하라.</div>
+    </div>
+    <div id="codexPaneSyn" class="hidden">
+      <p style="text-align:center;font-size:12.5px;color:#a48c6f">특정 유물 <b>2종</b>을 함께 갖으면 자동으로 발동하는 시너지. 한 번이라도 발동하면 영구히 기록된다.</p>
+      <div id="synGrid"></div><div class="codexInfo" id="synInfo">시너지를 눌러 조합과 효과를 확인하라.</div>
+    </div>`);
   const grid = m.querySelector('#codexGrid');
   RELICS.forEach(r => {
     const un = save.codex.indexOf(r.id) >= 0;
     const cell = document.createElement('div'); cell.className = 'codexCell' + (un ? '' : ' locked'); cell.dataset.relic = r.id;
-    cell.innerHTML = `<canvas width="92" height="92"></canvas><div class="cxName">${un ? r.ko : '???'}</div>`;
+    cell.innerHTML = `<canvas width="92" height="92"></canvas><div class="cxName">${un ? r.ko : '???'}</div>${un ? `<div class="cxDesc">${r.desc}</div>` : ''}`;
     paintRelicIcon(cell.querySelector('canvas'), un ? r.id : pick(RELICS).id, !un);
     if (un) paintRelicIcon(cell.querySelector('canvas'), r.id, false);
     cell.addEventListener('click', () => {
@@ -226,8 +235,53 @@ function openCodex() {
     });
     grid.appendChild(cell);
   });
+  const sgrid = m.querySelector('#synGrid');
+  SYNERGIES.forEach(s => {
+    const kn = save.synergies.indexOf(s.id) >= 0;
+    const names = s.relics.map(id => RELIC_MAP[id].ko).join(' + ');
+    const cell = document.createElement('div'); cell.className = 'codexCell synCell' + (kn ? '' : ' locked'); cell.dataset.synergy = s.id;
+    cell.innerHTML = kn
+      ? `<div class="synIco">${s.icon || '✦'}</div><div class="cxName">${s.ko}</div><div class="cxDesc">${names}</div><div class="cxDesc">${s.desc}</div>`
+      : `<div class="synIco">?</div><div class="cxName">???</div><div class="cxDesc">??? + ???</div>`;
+    cell.addEventListener('click', () => {
+      m.querySelector('#synInfo').innerHTML = kn
+        ? `<b>${s.icon || '✦'} ${s.ko}</b> <small style="color:#b69ed6">(${names})</small><br>${s.desc}`
+        : `<b>???</b> — 아직 발동해보지 못한 시너지다. ??? + ??? 조합을 갖추면 발동한다.`;
+    });
+    sgrid.appendChild(cell);
+  });
+  const tabR = m.querySelector('[data-testid="codexTabRelic"]'), tabS = m.querySelector('[data-testid="codexTabSyn"]');
+  const paneR = m.querySelector('#codexPaneRelic'), paneS = m.querySelector('#codexPaneSyn');
+  tabR.addEventListener('click', () => { tabR.classList.add('on'); tabS.classList.remove('on'); paneR.classList.remove('hidden'); paneS.classList.add('hidden'); });
+  tabS.addEventListener('click', () => { tabS.classList.add('on'); tabR.classList.remove('on'); paneS.classList.remove('hidden'); paneR.classList.add('hidden'); });
   m.querySelector('[data-testid="codexClose"]').addEventListener('click', () => { requestCloseModal(); });
   modalOpen('codex');
+}
+
+/* ---- v1.3 인런 보유 유물 · 활성 시너지 즉시 확인 ---- */
+function relicTipHtml() {
+  if (!player) return '';
+  const syns = (typeof activeSynergies === 'function') ? activeSynergies() : [];
+  const head = `<div class="rtHead">보유 유물 ${player.relics.length}종 · 활성 시너지 ${syns.length}종</div>`;
+  const synHtml = syns.map(s => `<div class="rtRow" style="color:#e0c8ff"><b>${s.icon || '✦'} ${s.ko}</b> — ${s.desc}</div>`).join('');
+  const relHtml = player.relics.length
+    ? player.relics.map(id => { const r = RELIC_MAP[id]; return `<div class="rtRow"><b>${r.ko}</b> — ${r.desc}</div>`; }).join('')
+    : `<div class="rtRow" style="color:#a48c6f">아직 가진 유물이 없다.</div>`;
+  return head + synHtml + relHtml;
+}
+function renderRelicTip() { const tip = $('relicTip'); if (tip) tip.innerHTML = relicTipHtml(); }
+function openRelicQuickModal() {
+  if (!player) return;
+  const owned = player.relics, syns = activeSynergies();
+  const synHtml = syns.length ? `<div class="rqSyn" data-testid="rqSynergies"><div class="rqSynHead">✦ 활성 시너지 ${syns.length}종</div>${syns.map(s => `<div class="rqSynItem" data-testid="rqSyn-${s.id}"><b>${s.icon || '✦'} ${s.ko}</b> <small>(${s.relics.map(id => RELIC_MAP[id].ko).join(' + ')})</small><br>${s.desc}</div>`).join('')}</div>` : '';
+  const body = owned.length
+    ? `<div id="relicQuickGrid">${owned.map(id => { const r = RELIC_MAP[id]; return `<div class="rqItem" data-relic="${id}" data-testid="rq-${id}"><canvas width="64" height="64"></canvas><div class="rqTxt"><b>${r.ko}</b><span>${r.desc}</span></div></div>`; }).join('')}</div>`
+    : `<p style="text-align:center;color:#a48c6f">아직 가진 유물이 없다. 상자·유물 제단·저주받은 엘리트를 노려라.</p>`;
+  const m = openModal(`
+    <h3>보유 유물</h3><div class="mSub">OWNED RELICS · ${owned.length}/${RELICS.length} · 시너지 ${syns.length}/${SYNERGIES.length}</div>
+    ${synHtml}${body}`, 'relics');
+  m.querySelectorAll('.rqItem canvas').forEach(cv => paintRelicIcon(cv, cv.parentElement.dataset.relic, false));
+  modalOpen('relics');
 }
 
 /* ---- doors ---- */
@@ -313,6 +367,7 @@ function openWeaponModal(p) {
       player.weapons[idx] = fw;
       if (player.slot === idx) { player.reloadT = 0; player.ammo = wMag(fw); player.swingT = 0; }
       removePickup(p);
+      sfx('relic');
       toast(`${wFullName(fw)} 장착 (${idx + 1}번 슬롯)${fw.rarity >= 2 ? ' — 외형이 진화했다!' : ''}`, 'gold');
       updateSlotIcons(true);
     }
@@ -389,15 +444,16 @@ function openCampModal() {
       <div class="mStat hp">HP<b>${Math.max(0, Math.round(player.hp))}/${player.maxHp}</b></div>
       <div class="mStat mad">광기<b>${Math.round(player.madness)}%</b></div>
     </div>
-    <p style="text-align:center">불가에서 몸을 녹이면 <b style="color:#c7aeff">공포 0 정화</b>, <b style="color:#ffd06e">횃불 100%</b>, <b style="color:#ff9a90">HP 25% 회복</b>.<br>여기서는 <b>코인 강화</b>도 열 수 있다.</p>
+    <p style="text-align:center">불가에서 몸을 녹이면 <b style="color:#c7aeff">공포 0 정화</b>, <b style="color:#ffd06e">횃불 100%</b>, <b style="color:#ff9a90">HP 12% 회복</b>.<br>여기서는 <b>코인 강화</b>도 열 수 있다.</p>
     <div class="mBtns"><button class="ironBtn purple" data-testid="campUpgrade"><span class="btnMain">코인 강화</span><span class="btnSub">COIN UPGRADE</span></button>
     <button class="ironBtn blood" data-testid="campRest"><span class="btnMain">불가에서 쉰다</span><span class="btnSub">정화하고 문을 연다</span></button></div>`, 'camp');
   paintDoorIcon($('campCv'), 'camp');
   m.querySelector('[data-testid="campUpgrade"]').addEventListener('click', () => openCoinUpModal(true));
   m.querySelector('[data-testid="campRest"]').addEventListener('click', () => {
-    const mul = hasRelic('candle') ? 1.35 : 1;
+    const mul = candleMul();
     player.fear = 0; player.fearLock = false; player.torch = 100; player.buffs.panic = 0;
-    healPlayer(Math.round(player.maxHp * 0.25 * mul));
+    healPlayer(Math.round(player.maxHp * HEAL_CFG.campPct * mul));
+    sfx('potion');
     const cf = objects.find(o => o.kind === 'campfire'); if (cf) cf.used = true;
     closeModals(); toast('캠프에서 공포를 정화하고 횃불을 지폈다', 'gold');
     updateHud(); afterClear();
@@ -422,12 +478,14 @@ function openConfessionModal() {
   paintDoorIcon($('confCv'), 'confession');
   const done = (msg, kind) => { const cf = objects.find(o => o.kind === 'confession'); if (cf) cf.used = true; closeModals(); toast(msg, kind); updateHud(); afterClear(); };
   m.querySelector('[data-testid="confPurify"]').addEventListener('click', () => {
-    const gain = hasRelic('candle') ? 1.35 : 1; player.madness = 0; player.madLock = false;
-    if (gain > 1) healPlayer(Math.round(player.maxHp * 0.08)); done('피의 고해소에서 광기를 씻어냈다', 'violet');
+    const gain = candleMul(); player.madness = 0; player.madLock = false;
+    if (gain > 1) healPlayer(Math.round(player.maxHp * HEAL_CFG.confessionCandlePct * (hasSynergy('silent_sanctuary') ? 1.15 : 1)));
+    sfx('relic'); done('피의 고해소에서 광기를 씻어냈다', 'violet');
   });
   m.querySelector('[data-testid="confConvert"]').addEventListener('click', () => {
-    const gain = Math.round(player.madness * 3 * (hasRelic('candle') ? 1.35 : 1));
+    const gain = Math.round(player.madness * 3 * candleMul());
     run.coins += gain; player.madness = 0; player.madLock = false; player.buffs.dmgUp = 12; player.buffs.dmgUpMul = 1.15;
+    sfx('coin');
     done(`광기를 코인 ${gain}개와 힘으로 바꿨다 (12초 피해 +15%)`, 'gold');
   });
   modalOpen('confession');
@@ -614,13 +672,25 @@ function updateHud() {
   if (p.rune) chips.push(`<span class="buffChip rune">룬 방어막 ${Math.ceil(p.rune.hp)}</span>`);
   if (p.buffs.lightT > 0) chips.push(`<span class="buffChip buff">광휘 ${Math.ceil(p.buffs.lightT)}s</span>`);
   if (p.buffs.veil > 0) chips.push(`<span class="buffChip panic">암흑 장막 ${Math.ceil(p.buffs.veil)}s</span>`);
+  if ((p.madGrace || 0) > 0) chips.push(`<span class="buffChip buff">광기 안정 ${Math.ceil(p.madGrace)}s</span>`);
   EL.buffRow.innerHTML = chips.join('');
+  // v1.3 활성 시너지 인장 배지
+  if (EL.synRow) {
+    const syns = activeSynergies();
+    const ssig = syns.map(s => s.id).join(',');
+    if (EL.synRow.dataset.sig !== ssig) {
+      EL.synRow.dataset.sig = ssig;
+      EL.synRow.innerHTML = syns.map(s => `<span class="synChip" title="${s.desc}" data-testid="syn-${s.id}">${s.icon || '✦'} ${s.ko}</span>`).join('');
+    }
+  }
+  const rqc = $('relicQuickCount'); if (rqc) rqc.textContent = `${player.relics.length}/${RELICS.length}`;
   // relics
   const sig = player.relics.join(',');
   if (EL.relicRow.dataset.sig !== sig) {
     EL.relicRow.dataset.sig = sig;
-    EL.relicRow.innerHTML = player.relics.map(id => `<div class="relicIco" title="${RELIC_MAP[id].ko}: ${RELIC_MAP[id].desc}"><canvas width="52" height="52" data-relic="${id}"></canvas></div>`).join('');
+    EL.relicRow.innerHTML = player.relics.map(id => `<div class="relicIco" data-relic="${id}" title="${RELIC_MAP[id].ko}: ${RELIC_MAP[id].desc}"><canvas width="52" height="52" data-relic="${id}"></canvas></div>`).join('');
     EL.relicRow.querySelectorAll('canvas').forEach(c => paintRelicIcon(c, c.dataset.relic, false));
+    const tip = $('relicTip'); if (tip && !tip.classList.contains('hidden')) renderRelicTip();
   }
   // skill / roll cd — PC 하단 슬롯 + 모바일 터치 버튼 모두 쿨타임 숫자·마스크 표시
   const cls = CLASS_MAP[p.cls];
@@ -984,6 +1054,20 @@ function bindInput() {
   EL.btnSkill.addEventListener('click', () => useSkill());
   EL.btnRoll.addEventListener('click', () => tryRoll());
   EL.btnCoinUp.addEventListener('click', () => { if (coinUpgradeLocked()) toast('COMBAT LOCKED — 전투 중에는 강화할 수 없다', 'red'); else openCoinUpModal(); });
+  // v1.3 인런 유물 확인 — 탭/클릭 → 모달, 호버 → 미니 패널
+  const bq = $('btnRelicQuick'); if (bq) bq.addEventListener('click', () => openRelicQuickModal());
+  EL.relicRow.addEventListener('click', () => openRelicQuickModal());
+  [EL.relicRow, bq].forEach(el => {
+    if (!el) return;
+    el.addEventListener('mouseenter', () => { if (!player) return; renderRelicTip(); const tp = $('relicTip'); if (tp) tp.classList.remove('hidden'); });
+    el.addEventListener('mouseleave', () => { const tp = $('relicTip'); if (tp) tp.classList.add('hidden'); });
+  });
+  // v1.3 효과음 음소거 토글 (로비 헤더 · 전투 HUD)
+  const bml = $('btnMuteLobby'), bmh = $('btnMuteHud');
+  const onMuteClick = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } SFX.resume(); const on = SFX.toggle(); toast(on ? '효과음 켬' : '효과음 음소거', on ? 'gold' : 'violet'); };
+  if (bml) bml.addEventListener('click', onMuteClick);
+  if (bmh) bmh.addEventListener('click', onMuteClick);
+  updateMuteBtns();
   EL.slot1.addEventListener('click', () => swapWeapon(0));
   EL.slot2.addEventListener('click', () => swapWeapon(1));
   EL.btnDoors.addEventListener('click', () => openDoorsModal());
@@ -999,9 +1083,22 @@ function bindInput() {
   EL.btnCodex.addEventListener('click', () => openCodex());
   EL.btnLevelUp.addEventListener('click', () => {
     const c = levelCost(save.classes[App.curClass].level);
-    if (c != null && doLevelUp(App.curClass)) { toast(`LV.${save.classes[App.curClass].level} 달성 — 자유 포인트 +1`, 'violet'); renderLobby(); }
+    if (c != null && doLevelUp(App.curClass)) { sfx('gem'); toast(`LV.${save.classes[App.curClass].level} 달성 — 자유 포인트 +1`, 'violet'); renderLobby(); }
     else if (c == null) toast('이미 최대 레벨이다', 'red'); else toast('GEM이 부족하다', 'red');
   });
+}
+
+/* v1.3 음소거 버튼 표시 동기화 */
+function updateMuteBtns() {
+  const on = SFX.enabled, ic = on ? '🔊' : '🔇';
+  const bml = $('btnMuteLobby'), bmh = $('btnMuteHud');
+  if (bml) {
+    bml.classList.toggle('off', !on);
+    const ico = bml.querySelector('.acctIco'), lbl = bml.querySelector('.acctLbl');
+    if (ico) ico.textContent = ic; if (lbl) lbl.textContent = on ? '효과음' : '음소거';
+    bml.setAttribute('aria-label', on ? '효과음 음소거' : '효과음 켜기');
+  }
+  if (bmh) { bmh.textContent = ic; bmh.classList.toggle('off', !on); bmh.setAttribute('aria-label', on ? '효과음 음소거' : '효과음 켜기'); }
 }
 
 /* ============================================================
@@ -1056,11 +1153,13 @@ function loop(ts) {
 }
 
 function boot() {
+  // v1.3 첫 사용자 제스처에서 Web Audio 자동 resume (모바일/크롬 오토플레이 정책)
+  ['pointerdown', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => SFX.resume(), { passive: true }));
   // cache elements
   ['lobby', 'hud', 'cv', 'game', 'classGrid', 'statRows', 'heroCv', 'heroKo', 'heroEn', 'heroSkillName', 'heroSkillDesc', 'heroLvNum',
     'btnLevelUp', 'lvCost', 'btnEnter', 'btnReset', 'btnCodex', 'codexCount', 'lobbyGems', 'bestRec', 'freePtsNum', 'statHint',
     'hpFill', 'hpText', 'torchFill', 'torchText', 'fearFill', 'fearText', 'madFill', 'madText', 'coinText', 'gemText', 'hudFloor', 'buffRow',
-    'relicRow', 'btnCoinUp', 'coinUpLbl', 'slot1', 'slot2', 'btnSkill', 'btnRoll', 'skillCdMask', 'rollCdMask', 'skullCv', 'miniCv',
+    'relicRow', 'synRow', 'btnCoinUp', 'coinUpLbl', 'slot1', 'slot2', 'btnSkill', 'btnRoll', 'skillCdMask', 'rollCdMask', 'skullCv', 'miniCv',
     'modalRoot', 'toast', 'joy', 'joyKnob', 'tAttack', 'tRoll', 'tSkill', 'tSwap', 'btnInstall', 'btnFullscreen', 'btnFullscreenHud',
     'tAttackLbl', 'tSkillMask', 'tSkillCdTxt', 'tRollMask', 'tRollCdTxt', 'skillCdTxt', 'rollCdTxt'].forEach(id => { EL[id] = $(id); });
   EL.cv = $('game'); EL.cv = EL.cv; EL.cv = $('game');
@@ -1154,6 +1253,7 @@ window.__NR = {
   get fx() { return fx; }, get projectiles() { return projectiles; }, get zones() { return zones; }, get parts() { return parts; }, get beams() { return beams; }, get bossRings() { return bossRings; }, get telegraphs() { return telegraphs; }, get mines() { return mines; }, get hounds() { return hounds; },
   get texts() { return texts; },
   get gfxReady() { return GFX_READY; }, get gfxCount() { return Object.keys(GFX).length; },
+  get MAD_CFG() { return MAD_CFG; }, get HEAL_CFG() { return HEAL_CFG; }, get CURSED_CFG() { return CURSED_CFG; }, get CURSED_PREFIX() { return CURSED_PREFIX; }, get SYNERGIES() { return SYNERGIES; }, get SYNERGY_MAP() { return SYNERGY_MAP; }, get SFX() { return SFX; },
   App,
   state() {
     const snap = { mode: App.mode, modal: App.modal ? App.modal.type : null, gems: save ? save.gems : 0, curClass: App.curClass, time: App.time };
@@ -1164,11 +1264,11 @@ window.__NR = {
       snap.player = { cls: player.cls, x: Math.round(player.x), y: Math.round(player.y), hp: player.hp, maxHp: player.maxHp, fear: +player.fear.toFixed(2), madness: +player.madness.toFixed(2), torch: +player.torch.toFixed(2),
         coins: run.coins, slot: player.slot, skillCd: +player.skillCd.toFixed(2), rollCd: +player.rollCd.toFixed(2), rollT: +player.rollT.toFixed(2), invuln: +player.invuln.toFixed(2),
         weapons: player.weapons.map(w => w ? { type: w.type, rarity: w.rarity, curse: w.curse } : null), relics: player.relics.slice(), ammo: player.ammo, reloadT: +player.reloadT.toFixed(2),
-        buffs: Object.assign({}, player.buffs), rune: player.rune ? player.rune.hp : 0, stats: Object.assign({}, player.stats), alloc: save.classes[player.cls] ? Object.assign({}, save.classes[player.cls].alloc) : null, guillotineMark: player.guillotineMark || 0, ghosts: (player.ghosts || []).length, recoilT: +player.recoilT.toFixed(2), rollCdMax: +rollCdMax().toFixed(2) };
+        buffs: Object.assign({}, player.buffs), madGrace: +(player.madGrace || 0).toFixed(2), madLock: !!player.madLock, fearLock: !!player.fearLock, swingDir: player.swingDir || 1, rune: player.rune ? player.rune.hp : 0, stats: Object.assign({}, player.stats), alloc: save.classes[player.cls] ? Object.assign({}, save.classes[player.cls].alloc) : null, guillotineMark: player.guillotineMark || 0, ghosts: (player.ghosts || []).length, recoilT: +player.recoilT.toFixed(2), rollCdMax: +rollCdMax().toFixed(2) };
       snap.light = +lightRadius().toFixed(1);
       snap.beams = beams ? beams.length : 0;
       snap.bossRings = bossRings ? bossRings.length : 0;
-      snap.enemies = enemies.filter(e => !e.dead).map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, boss: e.boss, elite: e.elite, pattern: e.pattern }));
+      snap.enemies = enemies.filter(e => !e.dead).map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, boss: e.boss, elite: e.elite, cursed: !!e.cursed, name: e.name || '', prefix: e.prefix || '', r: e.r, dmg: e.dmg, kind: e.cursedKind || '', pattern: e.pattern }));
       snap.pickups = pickups.map(p => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y), weapon: p.weapon ? { type: p.weapon.type, rarity: p.weapon.rarity, curse: p.weapon.curse } : undefined, id: p.id }));
       snap.objects = objects.map(o => ({ kind: o.kind, x: o.x, y: o.y, opened: !!o.opened }));
       const nd = (typeof nearestDoor === 'function') ? nearestDoor() : null;
@@ -1191,12 +1291,12 @@ window.__NR = {
     merge: sbMergeSaves, norm: sbNormSave, sync: cloudSync, flush: cloudFlush, touch: cloudTouch, event: cloudEvent, logout: cloudLogout,
     signIn: sbSignIn, signUp: sbSignUp, open: openAccountModal, refresh: sbRefresh, idOf: sbIdOf, pageLeave: cloudPageLeave
   },
-  nearestDoor, doorHitTest, doorPanelRect, nearestInteractable, nearestInteractTarget,
+  nearestDoor, doorHitTest, doorPanelRect, nearestInteractable, nearestInteractTarget, openRelicQuickModal, renderRelicTip, updateMuteBtns, candleMul, cursedChanceForFloor, activeSynergies, hasSynergy, syncSynergies, sfx,
   geom: {
     sectorHitsCircle, projHitsCircle, enemyHit,
     slashSpriteFor, slashInkExtent,
     measureFx: measureFxPixels, measureProjectile: measureProjectilePixels,
-    get PROJ_SHAPE() { return PROJ_SHAPE; }, get WEAPON_FX() { return WEAPON_FX; }, get BOSS_HIT_CAP() { return BOSS_HIT_CAP; }
+    get PROJ_SHAPE() { return PROJ_SHAPE; }, get WEAPON_FX() { return WEAPON_FX; }, get BOSS_HIT_CAP() { return BOSS_HIT_CAP; }, get SLASH_STYLE() { return SLASH_STYLE; }
   },
   install: { get hasPrompt() { return !!App.installEvt; }, update: updateInstallBtn, click: onInstallClick, get guide() { return openInstallGuide; } },
   fs: { toggle: toggleFullscreen, get active() { return !!(document.fullscreenElement || document.webkitFullscreenElement); } },
@@ -1211,13 +1311,13 @@ window.__NR = {
     setRollCd(v) { player.rollCd = v; updateHud(); },
     killEnemies() { enemies.slice().forEach(e => { if (!e.dead) { e.hp = 0; killEnemy(e); } }); },
     damageEnemies(n) { enemies.slice().forEach(e => { if (!e.dead) damageEnemy(e, n || 10, {}); }); },
-    spawnEnemy(type, dx, dy) { return spawnEnemy(type, { x: clamp(player.x + (dx || 100), 90, 870), y: clamp(player.y + (dy || 0) - 100, 170, 520) }); },
+    spawnEnemy(type, dx, dy, opts) { return spawnEnemy(type, { x: clamp(player.x + (dx || 100), 90, 870), y: clamp(player.y + (dy || 0) - 100, 170, 520) }, opts); },
     hurt(n, cause) { const g = player.god; player.god = false; player.invuln = 0; player.rollT = 0; hurtPlayer(n, cause || '시험의 칼날'); player.god = g; },
     killPlayer(cause) { player.god = false; player.hp = 1; player.invuln = 0; player.rollT = 0; player.rune = null; player.shroudUsed = true; player.hp = 0; die(cause || '어둠의 손아귀'); },
     setDoors(types) { run.doors = types.map((t, i) => ({ type: t, idx: i, x: DOOR_X[i] || DOOR_X[0], sealed: false })); renderMini(); updateHud(); },
     spawnWeapon(type, rarity, curse) { const w = mkWeapon(type || 'revolver', rarity == null ? 2 : rarity, curse === undefined ? 'madness' : curse); const p = { kind: 'weapon', x: player.x + 36, y: player.y - 6, r: 20, weapon: w, seed: 1 }; pickups.push(p); return p; },
     spawnRelic(id) { const rid = id || rollRelicForDrop() || 'chalice'; const p = { kind: 'relic', x: player.x + 36, y: player.y - 6, r: 20, id: rid, seed: 1 }; pickups.push(p); return p; },
-    addRelic(id) { if (player && player.relics.indexOf(id) < 0) player.relics.push(id); updateHud(); },
+    addRelic(id) { if (player && player.relics.indexOf(id) < 0) { player.relics.push(id); updateHud(); if (typeof syncSynergies === 'function') syncSynergies(); } },
     removeRelic(id) { if (player) player.relics = player.relics.filter(x => x !== id); updateHud(); },
     spawnRune() { pickups.push({ kind: 'rune', x: player.x, y: player.y, r: 16, seed: 1 }); },
     spawnChest() { const o = { kind: 'chest', x: player.x + 60, y: player.y - 40, r: 30, opened: false, seed: 1 }; objects.push(o); return o; },

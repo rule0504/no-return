@@ -18,9 +18,10 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{PORT}/index.html'
 
 results = []
-def ok(cond, name, extra=''):
-    results.append((bool(cond), name, extra))
-    print(('  OK   ' if cond else '  FAIL ') + name + ((' :: ' + str(extra)) if (extra != '' and not cond) else ''))
+def ok(cond, name, *extra):
+    ex = extra[0] if len(extra) == 1 else (extra if extra else '')
+    results.append((bool(cond), name, ex))
+    print(('  OK   ' if cond else '  FAIL ') + name + ((' :: ' + str(ex)) if (ex != '' and not cond) else ''))
     return bool(cond)
 
 def st(pg): return pg.evaluate('window.__NR.state()')
@@ -101,8 +102,8 @@ def main():
         pg.click('[data-testid="plus-STR"]'); pg.wait_for_timeout(60)
         # codex modal locked state
         pg.click('#btnCodex'); pg.wait_for_timeout(200)
-        ok(pg.locator('.codexCell').count() == 31, 'A13 유물 도감 31종 (24~32종 확장)', pg.locator('.codexCell').count())
-        ok(pg.locator('.codexCell.locked').count() == 31, 'A14 도감 미해금 유물 31종 ??? 잠금')
+        ok(pg.locator('#codexGrid .codexCell').count() == 31, 'A13 유물 도감 31종 (24~32종 확장)', pg.locator('#codexGrid .codexCell').count())
+        ok(pg.locator('#codexGrid .codexCell.locked').count() == 31, 'A14 도감 미해금 유물 31종 ??? 잠금')
         ok('???' in pg.locator('.codexCell.locked .cxName').first.inner_text(), 'A15 잠긴 유물 이름 ???')
         shot(pg, '_qa_codex.png')
         pg.click('[data-testid="codexClose"]'); pg.wait_for_timeout(150)
@@ -498,18 +499,18 @@ def main():
         br = s['run']['fearBranches']
         ok(len(br) == 1 and br[0] in ('panic', 'overcome'), 'F3 공포 분기 [공황/극복] 발생', br)
         if br[0] == 'panic':
-            ok(s['player']['buffs']['panic'] > 0 and 40 <= s['player']['fear'] <= 70, 'F4a 공황 디버프 적용', s['player']['buffs'])
+            ok(s['player']['buffs']['panic'] > 0 and s['player']['fear'] == 0, 'F4a 공황 디버프 적용 · 발동 즉시 공포 0% 초기화', (s['player']['buffs'], s['player']['fear']))
         else:
-            ok(s['player']['buffs']['overcome'] > 0 and s['player']['fear'] == 0, 'F4b 극복 버프 적용', s['player']['buffs'])
+            ok(s['player']['buffs']['overcome'] > 0 and s['player']['fear'] == 0, 'F4b 극복 버프 적용 · 발동 즉시 공포 0% 초기화', (s['player']['buffs'], s['player']['fear']))
         # madness 100 → branch
         pg.evaluate("window.__NR.test.setMadness(100)"); pg.wait_for_timeout(300)
         s = st(pg)
         mb = s['run']['madBranches']
         ok(len(mb) == 1 and mb[0] in ('frenzy', 'collapse'), 'F5 광기 분기 [광폭/무너짐] 발생', mb)
         if mb[0] == 'frenzy':
-            ok(s['player']['buffs']['frenzy'] > 0 and 45 <= s['player']['madness'] <= 70, 'F6a 광폭 버프 적용', s['player']['buffs'])
+            ok(s['player']['buffs']['frenzy'] > 0 and s['player']['madness'] == 0, 'F6a 광폭 버프 적용 · 발동 즉시 광기 0% 초기화', (s['player']['buffs'], s['player']['madness']))
         else:
-            ok(s['player']['buffs']['collapse'] > 0, 'F6b 무너짐 디버프 적용', s['player']['buffs'])
+            ok(s['player']['buffs']['collapse'] > 0 and s['player']['madness'] == 0, 'F6b 무너짐 디버프 적용 · 발동 즉시 광기 0% 초기화', (s['player']['buffs'], s['player']['madness']))
         # real damage
         pg.evaluate("window.__NR.test.hurt(12, '뼈 병사')"); pg.wait_for_timeout(150)
         s = st(pg)
@@ -1168,8 +1169,8 @@ def main():
         ok(uniq, 'M6b 유물 id 31종 중복 없음 · 설명 완비')
         pgq.evaluate("window.__NR.returnToLobby()"); pgq.wait_for_timeout(200)
         pgq.click('#btnCodex'); pgq.wait_for_timeout(250)
-        ok(pgq.locator('.codexCell').count() == 31, 'M7 도감에 31종 유물 표시 (??? 블라인드 포함)', pgq.locator('.codexCell').count())
-        ok(pgq.locator('.codexCell.locked').count() == 31 and '???' in pgq.locator('.codexCell.locked .cxName').first.inner_text(), 'M7b 미발견 유물 ??? 블라인드 도감')
+        ok(pgq.locator('#codexGrid .codexCell').count() == 31, 'M7 도감에 31종 유물 표시 (??? 블라인드 포함)', pgq.locator('#codexGrid .codexCell').count())
+        ok(pgq.locator('#codexGrid .codexCell.locked').count() == 31 and '???' in pgq.locator('#codexGrid .codexCell.locked .cxName').first.inner_text(), 'M7b 미발견 유물 ??? 블라인드 도감')
         pgq.keyboard.press('Escape'); pgq.wait_for_timeout(200)
         # 신규 유물 실제 효과 검증 (수치형)
         rel_eff = pgq.evaluate("""() => {
@@ -1260,7 +1261,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v1.2.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v1.2.0 캐시 갱신)', '')
+        ok('no-return-v1.3.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v1.3.0 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -1981,6 +1982,275 @@ def main():
         pgg.evaluate("(()=>{ document.documentElement.requestFullscreen = window.__realReq; })()")
         ok(len(errsg) == 0, 'P7p v1.2 검증 전체 콘솔/페이지 에러 0', errsg[:5])
         ctxg.close()
+
+
+        # ================= Q. v1.3 — 회복 하향 · Web Audio 효과음 · 저주받은 엘리트 · 유물 시너지 10종 =================
+        print('== Q. v1.3 밸런스 · 스윙 검기 · Web Audio · 저주받은 엘리트 · 시너지 ==')
+        jsr = lambda x: int(x + 0.5)  # JS Math.round와 동일(양수)
+        ctxv, pgv, errsv = new_page(browser)
+        pgv.wait_for_timeout(600)
+        pgv.evaluate("window.__NR.test.clearSave(); window.__NR.test.unlockAll()")
+        pgv.wait_for_timeout(150)
+
+        # ---- Q1. Web Audio 다크 효과음 · 음소거 토글 ----
+        snd = pgv.evaluate("()=>{ const S=window.__NR.SFX; return {names:S.names, enabled:S.enabled, ctx:S.ctxState}; }")
+        need_sfx = ['swing', 'slam', 'gun', 'crossbow', 'flame', 'hit', 'hurt', 'roll', 'coin', 'potion', 'relic', 'fear', 'madness', 'frenzy', 'collapse', 'bell', 'door', 'gem', 'elite', 'chest']
+        ok(all(n in snd['names'] for n in need_sfx), 'Q1a Web Audio 다크 효과음 모듈 — 필요 효과음 20종 내장(외부 오디오 파일 0)', sorted(set(need_sfx) - set(snd['names'])))
+        ok(snd['enabled'] and snd['ctx'] in ('running', 'suspended'), 'Q1b 효과음 기본 켜짐 · AudioContext 생성', snd['ctx'])
+        pgv.evaluate("window.dispatchEvent(new Event('pointerdown'))"); pgv.wait_for_timeout(180)
+        ok(pgv.evaluate("window.__NR.SFX.ctxState") == 'running', 'Q1c 첫 사용자 제스처(pointerdown) → AudioContext resume', pgv.evaluate("window.__NR.SFX.ctxState"))
+        ok(pgv.locator('[data-testid="btnMuteLobby"]').is_visible() and '🔊' in pgv.locator('[data-testid="btnMuteLobby"]').inner_text(), 'Q1d 로비 헤더 🔊 음소거 토글 버튼 표시')
+        pgv.click('[data-testid="btnMuteLobby"]'); pgv.wait_for_timeout(150)
+        m1 = pgv.evaluate("({en: window.__NR.SFX.enabled, ls: localStorage.getItem('no-return-mute-v1'), txt: document.getElementById('btnMuteLobby').innerText})")
+        ok((not m1['en']) and m1['ls'] == '1' and '🔇' in m1['txt'], 'Q1e 로비 🔊 클릭 → 음소거(🔇 · localStorage 저장)', m1)
+        pgv.click('[data-testid="btnMuteLobby"]'); pgv.wait_for_timeout(150)
+        m2 = pgv.evaluate("({en: window.__NR.SFX.enabled, ls: localStorage.getItem('no-return-mute-v1'), txt: document.getElementById('btnMuteLobby').innerText})")
+        ok(m2['en'] and m2['ls'] == '0' and '🔊' in m2['txt'], 'Q1f 다시 클릭 → 효과음 켜짐 복원(🔊 · localStorage 0)', m2)
+        pgv.evaluate("()=>{ App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; enemies.splice(0); fx.length=0; document.getElementById('toast').innerHTML=''; }")
+        pgv.wait_for_timeout(250)
+        sndlog = pgv.evaluate("""()=>{ const S=__NR.SFX, out={};
+          const after=(fn)=>{ const n=S.state.log.length; fn(); return S.state.log.slice(n); };
+          __NR.test.equip('greatsword',0,null); player.aim=0; player.atkCd=0; out.gs=after(()=>doAttack());
+          __NR.test.equip('mace',0,null); player.atkCd=0; out.mace=after(()=>doAttack());
+          __NR.test.equip('shotgun',0,null); player.atkCd=0; player.ammo=2; out.shot=after(()=>doAttack());
+          __NR.test.equip('revolver',0,null); player.atkCd=0; player.ammo=6; out.rev=after(()=>doAttack());
+          __NR.test.equip('flamer',0,null); player.atkCd=0; player.ammo=12; out.flame=after(()=>doAttack());
+          player.invuln=0; player.rollT=0; out.hurt=after(()=>{ const g=player.god; player.god=false; hurtPlayer(5,'시험'); player.god=g; });
+          player.rollCd=0; out.roll=after(()=>tryRoll());
+          return out; }""")
+        ok('swing' in sndlog['gs'] and 'slam' in sndlog['mace'] and 'gun' in sndlog['shot'] and 'gun' in sndlog['rev'] and 'flame' in sndlog['flame'] and 'hurt' in sndlog['hurt'] and 'roll' in sndlog['roll'], 'Q1g 실제 전투 이벤트 → 효과음 호출(검기·둔기·총성·화염·피격·구르기)', sndlog)
+        pgv.evaluate("()=>{ fx.length=0; player.x=480; player.y=430; player.invuln=0; player.rollT=0; player.rollDir={x:0,y:0}; __NR.test.setHP(Math.max(1, player.maxHp - 40)); pickups.length=0; pickups.push({kind:'coin', x:player.x, y:player.y-6, r:9, vx:0, vy:0, val:3, seed:1, t:0}); pickups.push({kind:'heart', x:player.x+2, y:player.y-6, r:14, seed:1, t:0}); window.__hp0 = player.hp; window.__logn = __NR.SFX.state.log.length; window.__maxHp0 = player.maxHp; }")
+        pgv.wait_for_timeout(300)
+        pick = pgv.evaluate("({log: __NR.SFX.state.log.slice(window.__logn), hp0: window.__hp0, hp: player.hp, maxHp: window.__maxHp0})")
+        ok('coin' in pick['log'] and 'potion' in pick['log'] and pick['hp'] - pick['hp0'] == jsr(pick['maxHp'] * 0.15), 'Q1h 코인·심장 플라스크 획득 → 효과음 + 물약 회복은 최대 HP 15%만큼만', pick)
+        pgv.click('[data-testid="btnMuteHud"]'); pgv.wait_for_timeout(150)
+        hudm = pgv.evaluate("({en: window.__NR.SFX.enabled, ls: localStorage.getItem('no-return-mute-v1'), txt: document.getElementById('btnMuteHud').innerText, n: window.__NR.SFX.state.count, logn: window.__NR.SFX.state.log.length})")
+        pgv.evaluate("()=>{ __NR.test.equip('greatsword',0,null); player.atkCd=0; player.aim=0; doAttack(); }")
+        muted = pgv.evaluate("({n: window.__NR.SFX.state.count, logn: window.__NR.SFX.state.log.length})")
+        ok((not hudm['en']) and hudm['ls'] == '1' and '🔇' in hudm['txt'] and muted['n'] == hudm['n'] and muted['logn'] == hudm['logn'], 'Q1i 전투 HUD 🔇 토글 → 음소거 저장 + 효과음 호출 차단', (hudm, muted))
+        pgv.click('[data-testid="btnMuteHud"]'); pgv.wait_for_timeout(150)
+        ok(pgv.evaluate("window.__NR.SFX.enabled && localStorage.getItem('no-return-mute-v1') === '0' && document.getElementById('btnMuteHud').innerText.indexOf('🔊') >= 0"), 'Q1j HUD 토글 재클릭 → 효과음 복원(🔊 · localStorage 0)')
+
+        # ---- Q2. 광기·공포 — 발동 즉시 0% 초기화 · 지속 중 축적 차단 · 안정 유예 · 상승량 하향 ----
+        print('-- Q2. 광기·공포 초기화 / 축적 차단 / 상승량 하향')
+        mcfg = pgv.evaluate("window.__NR.MAD_CFG")
+        ok(mcfg['curseAttack'] <= 0.5 and mcfg['killStreak'] <= 0.5 and mcfg['killStreakCap'] <= 2 and mcfg['guillotineKill'] <= 2 and mcfg['coinHurt'] <= 1 and mcfg['tarotFear'] <= 2 and mcfg['grace'] >= 4, 'Q2a 광기 상승량 전면 하향 + 안정 유예 설정', mcfg)
+        dtext = pgv.evaluate("({curse: CURSES.madness.desc, exec: CLASS_MAP.exec.skill.desc})")
+        ok('+0.5' in dtext['curse'] and 'HP 2' in dtext['exec'] and '광기 +2' in dtext['exec'], 'Q2b 저주 무기·단두대 처형 설명 — 하향 수치 반영', dtext)
+        mad1 = pgv.evaluate("""()=>{ __NR.test.equip('greatsword',0,null); enemies.splice(0); fx.length=0; run.madBranches.length=0; player.relics=[]; player.buffs.frenzy=0; player.buffs.collapse=0; player.madGrace=0; player.madLock=false; player.madness=0; player.hp=player.maxHp;
+          addMadness(50); const mid=player.madness; addMadness(50);
+          const hit={mad:player.madness, frenzy:player.buffs.frenzy, collapse:player.buffs.collapse, lock:player.madLock, branches:run.madBranches.slice()};
+          addMadness(40); const blocked=player.madness;
+          return {mid, hit, blocked}; }""")
+        ok(mad1['mid'] == 50 and len(mad1['hit']['branches']) == 1 and (mad1['hit']['frenzy'] > 0 or mad1['hit']['collapse'] > 0) and mad1['hit']['mad'] == 0, 'Q2c 광기 100% 도달 순간 즉시 0% 초기화 + 광폭/무너짐 발동', mad1['hit'])
+        ok(mad1['blocked'] == 0, 'Q2d 광폭·무너짐 지속 중 추가 광기 축적 차단(0% 유지)', mad1['blocked'])
+        pgv.evaluate("()=>{ if (player.buffs.frenzy > 0) player.buffs.frenzy = 0.02; else player.buffs.collapse = 0.02; }")
+        pgv.wait_for_timeout(220)
+        mad2 = pgv.evaluate("({mad:player.madness, grace:player.madGrace, lock:player.madLock, frenzy:player.buffs.frenzy, collapse:player.buffs.collapse})")
+        ok(mad2['mad'] == 0 and mad2['grace'] > 0 and (not mad2['lock']) and mad2['frenzy'] == 0 and mad2['collapse'] == 0, 'Q2e 광폭/무너짐 종료 → 광기 0% 확실히 초기화 + 안정 유예 부여', mad2)
+        mad3 = pgv.evaluate("""()=>{ addMadness(30); const g=player.madness; player.madGrace=0; addMadness(30); return {graceBlocked:g, after:player.madness}; }""")
+        ok(mad3['graceBlocked'] == 0 and mad3['after'] == 30, 'Q2f 안정 유예 중 축적 차단 · 유예 종료 후 정상 축적', mad3)
+        streak = pgv.evaluate("""()=>{ player.relics=[]; enemies.splice(0); player.madness=0; player.madLock=false; player.madGrace=0; player.buffs.frenzy=0; player.buffs.collapse=0; player.killStreak=1; player.killStreakT=1;
+          const a=spawnEnemy('ghoul',{x:player.x+50,y:player.y}); spawnEnemy('ghoul',{x:player.x-200,y:player.y}); damageEnemy(a, 1e6, {crit:false}); const s2=player.madness;
+          player.killStreak=4; player.killStreakT=1; player.madness=0; const c=spawnEnemy('ghoul',{x:player.x+50,y:player.y}); damageEnemy(c, 1e6, {crit:false});
+          return {s2, s5: player.madness}; }""")
+        ok(abs(streak['s2'] - 0.5) < 1e-6 and abs(streak['s5'] - 2.0) < 1e-6, 'Q2g 연속 처치 광기 상승 하향(0.5/킬 · 최대 +2.0)', streak)
+        fear1 = pgv.evaluate("""()=>{ run.coins=0; run.fearBranches.length=0; player.buffs.panic=0; player.buffs.overcome=0; player.fear=0; player.fearLock=false; player.fear=100; triggerFearThreshold();
+          const imm={fear:player.fear, panic:player.buffs.panic, overcome:player.buffs.overcome, branches:run.fearBranches.slice()}; addFear(30); const blocked=player.fear; return {imm, blocked}; }""")
+        ok(len(fear1['imm']['branches']) == 1 and (fear1['imm']['panic'] > 0 or fear1['imm']['overcome'] > 0) and fear1['imm']['fear'] == 0, 'Q2h 공포 임계 발동 순간 즉시 0% 초기화 + 공황/극복', fear1['imm'])
+        ok(fear1['blocked'] == 0, 'Q2i 공황·극복 지속 중 공포 축적 차단', fear1['blocked'])
+        pgv.evaluate("()=>{ if (player.buffs.panic > 0) player.buffs.panic = 0.02; else player.buffs.overcome = 0.02; }")
+        pgv.wait_for_timeout(220)
+        fear2 = pgv.evaluate("()=>{ const a={fear:player.fear, lock:player.fearLock, panic:player.buffs.panic, overcome:player.buffs.overcome}; addFear(10); return Object.assign(a, {after:player.fear}); }")
+        ok(fear2['fear'] == 0 and (not fear2['lock']) and fear2['panic'] == 0 and fear2['overcome'] == 0 and abs(fear2['after'] - 10) < 1e-6, 'Q2j 공포 지속 종료 → 0% 유지 · 잠금 해제 후 정상 축적', fear2)
+
+        # ---- Q3. 근접 스윙 검기 — 초승달 호 궤적 · 교대 스윙 방향 ----
+        print('-- Q3. 근접 스윙 검기 호 궤적')
+        sst = pgv.evaluate("({styles: Object.keys(__NR.geom.WEAPON_FX).filter(k=>__NR.geom.WEAPON_FX[k].style).map(k=>({k, style:__NR.geom.WEAPON_FX[k].style, crescent: !!__NR.geom.SLASH_STYLE[__NR.geom.WEAPON_FX[k].style].crescent, slam: !!__NR.geom.SLASH_STYLE[__NR.geom.WEAPON_FX[k].style].slam})), fxsrc: drawFx.toString()})")
+        swings = [x for x in sst['styles'] if x['style'] != 'blunt']
+        blunt = [x for x in sst['styles'] if x['style'] == 'blunt']
+        ok(len(swings) == 7 and all(x['crescent'] for x in swings) and len(blunt) == 1 and blunt[0]['slam'] and not blunt[0]['crescent'], 'Q3a 휘두르는 근접 7종 = 초승달 호 스타일 · 둔기(blunt)만 내려찍기(충격파) 스타일 유지', sst['styles'])
+        ok('f.swingDur' in sst['fxsrc'] and 'SLASH_STYLE' in sst['fxsrc'] and 'scale(1, -1)' in sst['fxsrc'], 'Q3b drawFx — 휘두름 진행(swingDur) 마스킹 · 방향 미러(dir) 렌더 코드 포함')
+        alt = pgv.evaluate("""()=>{ enemies.splice(0); fx.length=0; __NR.test.equip('greatsword',1,null); player.aim=0; player.atkCd=0; doAttack(); const a=fx.find(f=>f.type==='slash'); const dirA=player.swingDir; fx.length=0; player.atkCd=0; doAttack(); const b=fx.find(f=>f.type==='slash'); return {a:a&&a.dir, b:b&&b.dir, dirA, dirB:player.swingDir, sw:a&&a.swingDur, arc:a&&a.arc, range:a&&a.range}; }""")
+        ok(alt['a'] != alt['b'] and abs(alt['a']) == 1 and abs(alt['b']) == 1 and alt['a'] == alt['dirA'] and alt['b'] == alt['dirB'] and alt['sw'] > 0, 'Q3c 근접 공격마다 좌→우 / 우→좌 교대 스윙(dir 반전) · fx에 swingDur 기록', alt)
+        dirv = pgv.evaluate("""()=>{
+          const cv=document.createElement('canvas'); cv.width=cv.height=520; const c=cv.getContext('2d');
+          const meas=(f)=>{ c.clearRect(0,0,520,520); c.save(); c.translate(260,260); drawFx(c, f); c.restore(); const d=c.getImageData(0,0,520,520).data; let n=0, s=0, neg=0, pos=0; for (let y=0;y<520;y++) for (let x=0;x<520;x++){ if (d[(y*520+x)*4+3] < 46) continue; const dx=x+0.5-260, dy=y+0.5-260; if (Math.hypot(dx,dy) < 10) continue; const a=Math.atan2(dy,dx); n++; s+=a; if (a<-0.05) neg++; if (a>0.05) pos++; } return {n, mean: n? +(s/n).toFixed(3) : 0, neg, pos}; };
+          const mk=(o)=>Object.assign({type:'slash', style:'greatsword', wtype:'greatsword', x:0, y:0, aim:0, range:108, arc:1.75, t:0.04, dur:0.25, swingDur:0.2, dir:1, col:'#c2282f', r:1}, o);
+          const earlyP=meas(mk({t:0.045, dir:1})), lateP=meas(mk({t:0.19, dir:1}));
+          const earlyN=meas(mk({t:0.045, dir:-1})), lateN=meas(mk({t:0.19, dir:-1}));
+          const bluntE=meas({type:'slash', style:'blunt', wtype:'mace', x:0, y:0, aim:0, range:96, arc:1.25, t:0.045, dur:0.25, swingDur:0.2, dir:1, col:COL_BLUNT, r:0});
+          return {earlyP, lateP, earlyN, lateN, bluntE};
+        }""".replace('COL_BLUNT', "'#c9a45c'"))
+        ok(dirv['earlyP']['mean'] < -0.25 and dirv['earlyP']['pos'] < dirv['earlyP']['n'] * 0.05 and dirv['lateP']['pos'] > dirv['lateP']['n'] * 0.25 and abs(dirv['lateP']['mean']) < 0.25, 'Q3d dir=+1: 검기 호가 -A에서 +A로 쓸려 나가며 진행(초기엔 한쪽만, 후기엔 호 전체)', dirv['earlyP'], dirv['lateP'])
+        ok(dirv['earlyN']['mean'] > 0.25 and dirv['earlyN']['neg'] < dirv['earlyN']['n'] * 0.05 and dirv['lateN']['neg'] > dirv['lateN']['n'] * 0.25 and abs(dirv['lateN']['mean']) < 0.25, 'Q3e dir=-1: 반대 방향(+A→-A)으로 미러 스윕', dirv['earlyN'], dirv['lateN'])
+        ok(dirv['bluntE']['neg'] > dirv['bluntE']['n'] * 0.25 and dirv['bluntE']['pos'] > dirv['bluntE']['n'] * 0.25, 'Q3f 둔기는 방향 스윕 없이 중심 충격파(양쪽 균등) 유지', dirv['bluntE'])
+        pgv.evaluate("""()=>{ App.paused=false; closeModals(); enemies.splice(0); pickups.length=0; objects.length=0; projectiles.length=0; zones.length=0; fx.length=0; parts.length=0; texts.length=0; __NR.test.equip('greatsword',1,null); player.god=true; player.x=400; player.y=430; player.aim=0; run.room.type='battle'; run.room.cleared=true; const e=spawnEnemy('skeleton',{x:495,y:414}); e.spd=0; e.atkCd=999; e.hp=e.maxHp=9999; document.getElementById('banner').classList.remove('show'); document.getElementById('toast').innerHTML=''; render(); }""")
+        pgv.wait_for_timeout(300)
+        pgv.evaluate("()=>{ player.aim=0; player.atkCd=0; doAttack(); }")
+        pgv.wait_for_timeout(90)
+        shot(pgv, '_qa_sword_swing_fx.png')
+
+        # ---- Q4. 회복량 전반 하향 (물약 대폭 하향) ----
+        print('-- Q4. 회복량 전반 하향')
+        hcfg = pgv.evaluate("window.__NR.HEAL_CFG")
+        ok(hcfg['heartPct'] <= 0.15 and hcfg['campPct'] <= 0.12 and hcfg['chaliceKills'] >= 10 and hcfg['chaliceHeal'] <= 2 and hcfg['guillotineKill'] <= 2 and hcfg['confessionCandlePct'] <= 0.04 and hcfg['shroudRevivePct'] <= 0.30 and hcfg['sealMaxHp'] <= 12, 'Q4a 회복 설정 전반 하향(물약 28→15% · 캠프 25→12% · 성배 8킬→10킬/3→2 · 단두대 4→2 · 수의 40→30% · 인장 18→12)', hcfg)
+        hdesc = pgv.evaluate("({chalice: RELIC_MAP.chalice.desc, seal: RELIC_MAP.seal.desc, coin: RELIC_MAP.coin.desc})")
+        ok('10명' in hdesc['chalice'] and '2 회복' in hdesc['chalice'] and '+12' in hdesc['seal'] and '+1' in hdesc['coin'], 'Q4b 유물 설명도 하향 수치로 갱신(성배·인장·동전)', hdesc)
+        heal1 = pgv.evaluate("""()=>{ player.relics=[]; enemies.splice(0); pickups.length=0; __NR.test.setHP(40); const hp0=player.hp, mx=player.maxHp; pickups.push({kind:'heart', x:player.x, y:player.y-6, r:14, seed:1, t:0}); return {hp0, mx}; }""")
+        pgv.wait_for_timeout(280)
+        heal2 = pgv.evaluate("({hp: player.hp, maxHp: player.maxHp})")
+        ok(heal2['hp'] - heal1['hp0'] == jsr(heal1['mx'] * 0.15) and heal2['hp'] - heal1['hp0'] < jsr(heal1['mx'] * 0.28), 'Q4c 심장 플라스크(물약) 회복 = 최대 HP의 15%(구 28%)만큼만', (heal1, heal2))
+        pgv.evaluate("""()=>{ __NR.test.setHP(50); run.room.type='camp'; run.room.cleared=false; run.doors=null; objects.length=0; objects.push({kind:'campfire', x:player.x, y:player.y, r:42}); openCampModal(); }""")
+        pgv.wait_for_timeout(200)
+        campTxt = pgv.locator('[data-testid="modal"]').inner_text() if pgv.locator('[data-testid="modal"]').count() else ''
+        ok('HP 12% 회복' in campTxt and 'HP 25%' not in campTxt, 'Q4d 캠프 모달 안내 — HP 12% 회복으로 하향 표기', campTxt[:120])
+        pgv.click('[data-testid="campRest"]'); pgv.wait_for_timeout(300)
+        heal3 = pgv.evaluate("({hp: player.hp, maxHp: player.maxHp})")
+        ok(heal3['hp'] - 50 == jsr(heal3['maxHp'] * 0.12), 'Q4e 캠프 휴식 회복 = 최대 HP의 12%(구 25%)만큼만', heal3)
+        chal = pgv.evaluate("""()=>{ closeModals(); run.room.type='battle'; run.room.cleared=true; enemies.splice(0); player.relics=[]; player.killsSinceHeal=HEAL_CFG.chaliceKills-1; const a=__NR.test.addRelic('chalice'); __NR.test.setHP(50); const v=spawnEnemy('ghoul',{x:player.x+40,y:player.y}); const d=spawnEnemy('ghoul',{x:player.x-200,y:player.y}); const hp0=player.hp; damageEnemy(v, 1e6, {crit:false}); const heal=player.hp-hp0; player.killsSinceHeal=8; __NR.test.setHP(50); const v2=spawnEnemy('ghoul',{x:player.x+40,y:player.y}); const hp1=player.hp; damageEnemy(v2, 1e6, {crit:false}); return {heal, healAt8: player.hp-hp1}; }""")
+        ok(chal['heal'] == 2 and chal['healAt8'] == 0, 'Q4f 핏빛 성배 — 10처치째에만 HP +2 회복(8처치엔 미회복)', chal)
+
+        # ---- Q5. 저주받은 엘리트 몹 난입 ----
+        print('-- Q5. 저주받은 엘리트')
+        pgv.evaluate("()=>{ __NR.test.clearSave(); __NR.test.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; enemies.splice(0); document.getElementById('toast').innerHTML=''; }")
+        pgv.wait_for_timeout(200)
+        ccfg = pgv.evaluate("({cfg: __NR.CURSED_CFG, prefix: __NR.CURSED_PREFIX, ch: [1,2,3,4].map(f=>cursedChanceForFloor(f))})")
+        ok(ccfg['cfg']['rMul'] == 1.35 and ccfg['cfg']['hpMul'] == 2.6 and ccfg['cfg']['dmgMul'] == 1.35 and ccfg['cfg']['coinMul'] >= 3 and ccfg['cfg']['weaponDrop'] >= 0.7 and ccfg['cfg']['relicDrop'] >= 0.5, 'Q5a 저주받은 엘리트 계수 — 크기 1.35배 · HP 2.6배 · 공격 1.35배 · 코인 3.2배 · 드랍률', ccfg['cfg'])
+        ok(abs(ccfg['ch'][0] - 0.18) < 1e-9 and ccfg['ch'][0] < ccfg['ch'][1] < ccfg['ch'][2] < ccfg['ch'][3] and ccfg['ch'][3] <= 0.6 and '저주받은' in ccfg['prefix'], 'Q5b 방 난입 확률 1층 18% → 층마다 상승(2층 30%·3층 42%·4층 54%) · 접두어 목록', ccfg)
+        csp = pgv.evaluate("""()=>{ const saved=Math.random; const out={};
+          enemies.splice(0); run.floor=1; run.depth=1; Math.random=()=>0.01; spawnRoomContent('battle'); Math.random=saved; out.f1=enemies.filter(e=>e.cursed).length; out.f1total=enemies.length;
+          enemies.splice(0); run.floor=4; run.depth=1; Math.random=()=>0.01; spawnRoomContent('battle'); Math.random=saved; out.f4=enemies.filter(e=>e.cursed).length;
+          enemies.splice(0); run.floor=1; run.depth=1; Math.random=()=>0.99; spawnRoomContent('battle'); Math.random=saved; out.none=enemies.filter(e=>e.cursed).length;
+          return out; }""")
+        ok(csp['f1'] == 1 and csp['f4'] == 2 and csp['none'] == 0, 'Q5c 일반 전투 방 — 1층 최대 1마리 · 4층 최대 2마리 · 확률 안 걸리면 0마리', csp)
+        cinfo = pgv.evaluate("""()=>{ enemies.splice(0); run.floor=1; run.depth=1; const e=spawnEnemy('ghoul',{x:player.x+80,y:player.y-20},{cursed:true}); const d=e.def; const hpMul=1+(run.floor-1)*0.55+(run.depth-1)*0.05, dmgMul=1+(run.floor-1)*0.3+(run.depth-1)*0.02; return {cursed:!!e.cursed, elite:!!e.elite, name:e.name, prefix:e.prefix, ko:d.ko, r:e.r, rExp:Math.round(d.r*1.35), rhp:e.maxHp, hpExp:Math.round(Math.round(d.hp*hpMul)*2.6), dmg:e.dmg, dmgExp:+(d.dmg*dmgMul*1.35).toFixed(2), kind:e.cursedKind, spr: enemySprH(e)/SPR_H.ghoul}; }""")
+        ok(cinfo['cursed'] and cinfo['elite'] and cinfo['name'] == '[' + cinfo['prefix'] + '] ' + cinfo['ko'] and cinfo['prefix'] in ccfg['prefix'] and cinfo['r'] == cinfo['rExp'] and abs(cinfo['rhp'] - cinfo['hpExp']) <= 1 and abs(cinfo['dmg'] - cinfo['dmgExp']) <= 0.11 and cinfo['kind'] in ('dash', 'fan') and cinfo['spr'] >= 1.34, 'Q5d 저주받은 엘리트 스탯·크기 1.35배·접두어 이름 [저주받은] · 특수 패턴 배정', cinfo)
+        aura = pgv.evaluate("({de: drawEnemy.toString().includes('e.cursed') && drawEnemy.toString().includes('#ff2a6a') && drawEnemy.toString().includes('#7a1ac8'), rd: render.toString().includes('e.cursed') && render.toString().includes('e.name'), dk: drawDarkness.toString().includes('e.cursed'), spr: enemySprH({type:'ghoul',cursed:true}) > enemySprH({type:'ghoul'}) * 1.3})")
+        ok(all(aura.values()), 'Q5e 저주받은 엘리트 — 붉은/보라 먹선 오라 · 머리 위 [접두어] 표식 · 어둠 속 오라 노출 · 1.35배 스프라이트', aura)
+        pat = pgv.evaluate("""()=>{ enemies.splice(0); projectiles.length=0; fx.length=0; texts.length=0; player.x=480; player.y=430; player.invuln=5; player.god=true;
+          const f=spawnEnemy('cultist',{x:player.x+200,y:player.y-20},{cursed:true}); f.cursedKind='fan'; f.spawnT=0; f.specialT=0; f.atkCd=999; f.atkAnim=0;
+          for (let i=0;i<16;i++) updateEnemies(0.05); const fanProj=projectiles.filter(p=>p.team==='e').length; const fanTxt=texts.map(t=>t.txt).join(',');
+          enemies.splice(0); projectiles.length=0; texts.length=0; fx.length=0;
+          const g=spawnEnemy('ghoul',{x:player.x+180,y:player.y-20},{cursed:true}); g.cursedKind='dash'; g.spawnT=0; g.specialT=0; g.atkCd=999; g.atkAnim=0; const d0=Math.hypot(g.x-player.x,g.y-player.y); let chargeSeen=0;
+          for (let i=0;i<14;i++){ updateEnemies(0.05); if (g.chargeT>0) chargeSeen=1; } const d1=Math.hypot(g.x-player.x,g.y-player.y);
+          return {fanProj, fanTxt, chargeSeen, d0:Math.round(d0), d1:Math.round(d1)}; }""")
+        ok(pat['fanProj'] == 5 and '저주 탄막' in pat['fanTxt'] and pat['chargeSeen'] == 1 and pat['d1'] < pat['d0'] - 60, 'Q5f 특수 패턴 — 5갈래 저주 탄막 · 강화 저주 돌진(돌진으로 거리 급감)', pat)
+        ckill = pgv.evaluate("""()=>{ enemies.splice(0); pickups.length=0; player.x=480; player.y=430; const c=spawnEnemy('brute',{x:player.x+60,y:player.y},{cursed:true}); spawnEnemy('ghoul',{x:player.x-220,y:player.y}); const saved=Math.random; Math.random=()=>0.01; const k0=run.kills; damageEnemy(c, 1e9, {crit:false}); Math.random=saved; const coins=pickups.filter(p=>p.kind==='coin').reduce((a,p)=>a+p.val,0); return {kinds:pickups.map(p=>p.kind), coins, kills: run.kills-k0, dead:c.dead, txt: texts.map(t=>t.txt).join(',')}; }""")
+        ok(ckill['dead'] and 'weapon' in ckill['kinds'] and 'relic' in ckill['kinds'] and 'heart' in ckill['kinds'] and ckill['coins'] >= 40 and '저주받은 자 처치' in ckill['txt'], 'Q5g 처치 보상 — 코인 대량(3.2배) + 무기·유물·심장 드랍', ckill)
+        pgv.evaluate("""()=>{ enemies.splice(0); pickups.length=0; fx.length=0; texts.length=0; run.room.type='battle'; run.room.cleared=true; player.x=480; player.y=430; player.aim=0; player.torch=100; const a=spawnEnemy('ghoul',{x:540,y:410},{cursed:true}); a.spawnT=0; a.atkCd=999; a.specialT=99; const b=spawnEnemy('cultist',{x:610,y:470},{cursed:true}); b.spawnT=0; b.atkCd=999; b.specialT=99; document.getElementById('toast').innerHTML=''; document.getElementById('banner').classList.remove('show'); }""")
+        pgv.wait_for_timeout(350)
+        shot(pgv, '_qa_cursed_elite.png')
+        pgv.evaluate("()=>{ enemies.splice(0); player.god=true; }")
+
+        # ---- Q6. 유물 시너지 10종 · 시너지 도감 · 인런 유물 확인 · 클라우드 병합 ----
+        print('-- Q6. 유물 시너지 10종 / 도감 / 인런 유물 확인')
+        syn_all = pgv.evaluate("""()=>{ __NR.test.clearSave(); __NR.test.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; run.room.type='battle'; enemies.splice(0);
+          const out={n:SYNERGIES.length};
+          for (const s of SYNERGIES) { player.relics=[]; save.synergies=[]; player.relics.push(s.relics[0]); syncSynergies(); const pre=activeSynergies().length; player.relics.push(s.relics[1]); const fired=syncSynergies(); if (typeof updateHud==='function') updateHud();
+            out[s.id]={pre, fired:fired.slice(), active:activeSynergies().map(x=>x.id), saved:save.synergies.slice(), hud: document.getElementById('synRow').innerText, ko:s.ko, pairs:s.relics.map(r=>RELIC_MAP[r].ko)}; }
+          return out; }""")
+        ok(syn_all['n'] == 10, 'Q6a 유물 시너지 10종 정의', syn_all['n'])
+        syn_ok = [sid for sid, v in syn_all.items() if sid != 'n' and v['pre'] == 0 and sid in v['fired'] and v['active'] == [sid] and sid in v['saved'] and v['ko'] in v['hud']]
+        for sid, v in syn_all.items():
+            if sid == 'n': continue
+            ok(sid in syn_ok, 'Q6b-' + sid + ' 시너지 발동 — ' + v['ko'] + ' (' + ' + '.join(v['pairs']) + ') · HUD 인장 배지', {k: v[k] for k in ('pre', 'fired', 'active', 'saved', 'hud')})
+        # 블라인드 → 발동 후 영구 기록(로컬 세이브)
+        persist_syn = pgv.evaluate("(()=>{ const raw=JSON.parse(localStorage.getItem('no-return-save-v1')||'{}'); return {saved: save.synergies.slice(), ls: raw.synergies||[]}; })()")
+        ok(persist_syn['saved'] and set(persist_syn['saved']) == set(persist_syn['ls']), 'Q6c 발동 시너지 save.synergies 영구 기록 + localStorage 저장', persist_syn)
+        pgv.evaluate("()=>{ save.synergies=[]; save.codex=['chalice','ring']; persist(); renderLobby(); document.getElementById('toast').innerHTML=''; }")
+        pgv.wait_for_timeout(120)
+        pgv.evaluate("openCodex()"); pgv.wait_for_timeout(250)
+        cd1 = pgv.evaluate("""()=>{ const cells=[...document.querySelectorAll('#codexGrid .codexCell')]; const un=cells.filter(c=>!c.classList.contains('locked')); return {cells:cells.length, unlocked:un.length, locked:cells.length-un.length, descVisible: un.map(c=>({t:c.innerText, d:(c.querySelector('.cxDesc')? getComputedStyle(c.querySelector('.cxDesc')).display:'')})), blind: cells.filter(c=>c.classList.contains('locked')).map(c=>c.innerText).slice(0,2)}; }""")
+        ok(cd1['cells'] == 31 and cd1['unlocked'] == 2 and cd1['locked'] == 29 and all(x['d'] != 'none' for x in cd1['descVisible']) and any('적 10명 처치마다 HP 2 회복' in x['t'] for x in cd1['descVisible']) and any('HP 30% 이하일 때 피해 +25%' in x['t'] for x in cd1['descVisible']) and all('???' in b for b in cd1['blind']), 'Q6d 유물 도감 — 해금된 유물은 카드에 이름+효과 바로 표시 · 미발견만 ??? 블라인드 유지', cd1)
+        pgv.click('[data-testid="codexTabSyn"]'); pgv.wait_for_timeout(200)
+        cd2 = pgv.evaluate("""()=>{ const cells=[...document.querySelectorAll('#synGrid .synCell')]; const locked=cells.filter(c=>c.classList.contains('locked')); return {cells:cells.length, locked:locked.length, blind0: locked[0]? locked[0].innerText:''}; }""")
+        ok(cd2['cells'] == 10 and cd2['locked'] == 10 and '???' in cd2['blind0'] and '??? + ???' in cd2['blind0'], 'Q6e 시너지 도감 — 미발동 시너지 10종 ??? + ??? 블라인드', cd2)
+        shot(pgv, '_qa_codex_synergy.png')
+        pgv.evaluate("closeModals()"); pgv.wait_for_timeout(120)
+        # 발동 후 도감 영구 표시
+        pgv.evaluate("()=>{ save.synergies=['blood_rite']; save.codex=['chalice','ring']; persist(); renderLobby(); document.getElementById('toast').innerHTML=''; openCodex(); }"); pgv.wait_for_timeout(200)
+        pgv.click('[data-testid="codexTabSyn"]'); pgv.wait_for_timeout(200)
+        cd3 = pgv.evaluate("""()=>{ const cells=[...document.querySelectorAll('#synGrid .synCell')]; const locked=cells.filter(c=>c.classList.contains('locked')); const un=cells.filter(c=>!c.classList.contains('locked')); return {cells:cells.length, locked:locked.length, unlocked: un.map(c=>c.innerText), blind: locked[0].innerText}; }""")
+        ok(cd3['cells'] == 10 and cd3['locked'] == 9 and len(cd3['unlocked']) == 1 and '피의 성배 의식' in cd3['unlocked'][0] and '핏빛 성배 + 핏방울 반지' in cd3['unlocked'][0] and '출혈 피해 +35%' in cd3['unlocked'][0] and '??? + ???' in cd3['blind'], 'Q6f 발동한 시너지 1종은 이름·조합 유물 2종·효과 영구 표시 · 나머지 9종 블라인드', cd3)
+        pgv.evaluate("closeModals()"); pgv.wait_for_timeout(120)
+        # 인런 유물 확인 모달 + 호버 패널 + HUD 시너지 배지
+        pgv.evaluate("()=>{ __NR.test.clearSave(); __NR.test.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; enemies.splice(0); save.codex=['chalice','ring']; __NR.test.addRelic('chalice'); __NR.test.addRelic('ring'); document.getElementById('toast').innerHTML=''; }")
+        pgv.wait_for_timeout(200)
+        rq1 = pgv.evaluate("({chips: [...document.querySelectorAll('#synRow .synChip')].map(e=>e.innerText), count: document.getElementById('relicQuickCount').innerText})")
+        ok(len(rq1['chips']) == 1 and '피의 성배 의식' in rq1['chips'][0] and rq1['count'] == '2/31', 'Q6g 전투 HUD — 활성 시너지 인장 배지 + 보유 유물 수 표시', rq1)
+        pgv.click('[data-testid="btnRelicQuick"]'); pgv.wait_for_timeout(220)
+        rq2 = pgv.evaluate("({modal: __NR.state().modal, txt: document.querySelector('[data-testid=\"modal\"]').innerText})")
+        ok(rq2['modal'] == 'relics' and '활성 시너지 1종' in rq2['txt'] and '피의 성배 의식' in rq2['txt'] and '핏빛 성배' in rq2['txt'] and '적 10명 처치마다 HP 2 회복' in rq2['txt'] and '핏방울 반지' in rq2['txt'] and 'HP 30% 이하일 때 피해 +25%' in rq2['txt'], 'Q6h 인런 유물 확인 모달 — 활성 시너지 + 보유 유물 이름·아이콘·정확한 효과 한눈에', rq2['txt'][:260])
+        shot(pgv, '_qa_relic_quick.png')
+        pgv.evaluate("closeModals()"); pgv.wait_for_timeout(150)
+        rq3 = pgv.evaluate("""()=>{ const row=document.getElementById('relicRow'); row.dispatchEvent(new MouseEvent('mouseenter', {bubbles:false})); const tip=document.getElementById('relicTip'); const shown=!tip.classList.contains('hidden'); const txt=tip.innerText; row.dispatchEvent(new MouseEvent('mouseleave', {bubbles:false})); const hidden=tip.classList.contains('hidden'); return {shown, txt, hidden}; }""")
+        ok(rq3['shown'] and rq3['hidden'] and '핏빛 성배' in rq3['txt'] and '적 10명 처치마다 HP 2 회복' in rq3['txt'] and '피의 성배 의식' in rq3['txt'], 'Q6i HUD 유물 목록 호버 → 미니 패널(이름·효과·활성 시너지) 즉시 표시/숨김', rq3['txt'][:200])
+        pgv.locator('#relicRow .relicIco').first.click(); pgv.wait_for_timeout(220)
+        ok(pgv.evaluate("__NR.state().modal") == 'relics', 'Q6j HUD 유물 아이콘 탭/클릭 → 인런 유물 확인 모달')
+        pgv.evaluate("closeModals()"); pgv.wait_for_timeout(120)
+        # 아는 유물 vs 처음 보는 유물 픽업 모달
+        relm = pgv.evaluate("""()=>{ openRelicModal({id:'chalice', x:player.x, y:player.y, r:20, seed:1}); const known=document.querySelector('[data-testid="modal"]').innerText; closeModals(); openRelicModal({id:'moth', x:player.x, y:player.y, r:20, seed:1}); const blind=document.querySelector('[data-testid="modal"]').innerText; closeModals(); return {known, blind}; }""")
+        ok('핏빛 성배' in relm['known'] and '적 10명 처치마다 HP 2 회복' in relm['known'] and '정체불명' in relm['blind'] and '???' in relm['blind'], 'Q6k 유물 픽업 모달 — 이미 아는 유물은 이름+효과 즉시 표시 · 처음 보는 유물만 ??? 블라인드', (relm['known'][:90], relm['blind'][:90]))
+        # 클라우드 병합 — synergies 합집합
+        cl = pgv.evaluate("""()=>{ const a={v:1,gems:10,totalGems:10,classes:{},codex:['chalice'],synergies:['blood_rite','mad_vow'],bestFloor:1,bestDepth:1,runs:1,kills:1,remains:[]}; const b={v:1,gems:5,totalGems:5,classes:{},codex:['ring'],synergies:['mad_vow','dark_lantern','blood_rite'],bestFloor:2,bestDepth:3,runs:2,kills:2,remains:[]};
+          const m=__NR.cloud.merge(a,b,'2026-12-20T01:00:00Z','2026-12-20T02:00:00Z'); const n=__NR.cloud.norm({v:1,synergies:['blood_rite','blood_rite',5,'']}); const dirty=__NR.cloud.norm({v:1,synergies:'bad'}); const unk=__NR.cloud.norm({v:1,synergies:['blood_rite','unknown_xyz']}); return {merged:m.synergies, norm:n.synergies, dirty:dirty.synergies, unk:unk.synergies}; }""")
+        ok(set(cl['merged']) == {'blood_rite', 'mad_vow', 'dark_lantern'} and len(cl['merged']) == 3 and cl['norm'] == ['blood_rite'] and cl['dirty'] == [] and cl['unk'] == ['blood_rite'], 'Q6l 클라우드 병합(sbMergeSaves) — synergies 합집합 · 중복/비문자열 정규화', cl)
+        # ---- Q7. 시너지 10종 효과 수치 검증 ----
+        print('-- Q7. 시너지 효과 수치')
+        fx1 = pgv.evaluate("""()=>{ __NR.test.clearSave(); __NR.test.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; run.room.type='battle'; enemies.splice(0); player.relics=[];
+          const t=(relics, fn)=>{ player.relics=relics.slice(); return fn(); };
+          const out={};
+          // 1. 피의 성배 의식: 출혈(독) 피해 +35%, 8킬마다 HP +1
+          const dot=(rel)=>{ player.relics=rel; enemies.splice(0); const e=spawnEnemy('brute',{x:player.x+200,y:player.y}); e.hp=e.maxHp=100000; e.poison=10; e.poisonT=0.6; e.poisonAcc=0.49; updateEnemies(0.02); return 100000-e.hp; };
+          out.bleed0=dot([]); out.bleed1=dot(['chalice','ring']);
+          player.relics=['chalice','ring']; enemies.splice(0); __NR.test.setHP(50); spawnEnemy('ghoul',{x:player.x-220,y:player.y}); player.synKills=7; const d1=spawnEnemy('ghoul',{x:player.x+40,y:player.y}); const h0=player.hp; damageEnemy(d1, 1e6, {crit:false}); out.riteHeal=player.hp-h0;
+          // 2. 꺼지지 않는 등불: 어둠 속 적 피해 +20%, 횃불 소모 +10%
+          const darkDmg=(rel)=>{ player.relics=rel; enemies.splice(0); player.x=200; player.y=430; player.torch=5; const e=spawnEnemy('brute',{x:820,y:200}); e.hp=e.maxHp=100000; damageEnemy(e, 20, {crit:false}); return 100000-e.hp; };
+          out.dark0=darkDmg([]); out.dark1=darkDmg(['lantern','wick']);
+          player.relics=[]; player.torch=50; out.drain0=+torchDrainRate().toFixed(4); player.relics=['lantern']; out.drainL=+torchDrainRate().toFixed(4); player.relics=['lantern','wick']; out.drain1=+torchDrainRate().toFixed(4);
+          // 3. 광인의 서약: 광폭 +1.5초, 공속 +15%, 받는 피해 +15%
+          const W={cd:0.5};
+          player.relics=[]; player.buffs.frenzy=0; out.atk0=+atkInterval(W).toFixed(4); player.relics=['mask','coin']; out.atk1=+atkInterval(W).toFixed(4);
+          player.relics=[]; player.hp=100; const g0=player.god; player.god=false; player.invuln=0; player.rollT=0; hurtPlayer(20,'시험'); player.god=g0; out.hurt0=100-player.hp;
+          player.relics=['mask','coin']; player.hp=100; player.god=false; player.invuln=0; player.rollT=0; hurtPlayer(20,'시험'); player.god=g0; out.hurt1=100-player.hp;
+          player.relics=['mask','coin']; player.buffs.frenzy=0; player.buffs.collapse=0; player.madGrace=0; player.madness=0; player.madLock=false; const r0=Math.random; Math.random=()=>0.99; resolveMadness(); Math.random=r0; out.frenzyDur=+player.buffs.frenzy.toFixed(2); player.buffs.frenzy=0; player.madness=0;
+          // 4. 강철의 수의: 층당 1회 피해 50% 감쇠
+          player.relics=['plate','shroud']; player.god=false; player.invuln=0; player.rollT=0; player.synShroudFloor=0; run.floor=1; player.hp=100; hurtPlayer(20,'시험'); out.shroud1=100-player.hp; player.hp=100; player.invuln=0; hurtPlayer(20,'시험'); out.shroud2=100-player.hp; player.hp=100; player.invuln=0; run.floor=2; hurtPlayer(20,'시험'); out.shroudF2=100-player.hp; player.god=true; run.floor=1; player.hp=player.maxHp;
+          // 5. 사냥꾼의 눈과 총열: 탄속 +15%, 치명타 시 주변 25% 파열
+          const spdOf=(rel)=>{ player.relics=rel; projectiles.length=0; shoot({x:0,y:0,ang:0,spd:400,dmg:5,type:'revolver',range:300}); const p=projectiles[0]; return Math.round(Math.hypot(p.vx,p.vy)); };
+          out.spd0=spdOf([]); out.spdH=spdOf(['hunter']); out.spd1=spdOf(['hunter','scope']);
+          player.relics=['hunter','scope']; enemies.splice(0); const s1=spawnEnemy('brute',{x:player.x+60,y:player.y}); const s2=spawnEnemy('brute',{x:player.x+80,y:player.y}); s1.hp=s1.maxHp=100000; s2.hp=s2.maxHp=100000; damageEnemy(s1, 40, {crit:true}); out.splash=100000-s2.hp;
+          // 6. 망자의 황금률: 코인 +15%, 보스 처치 젬 +1, 유해 회수 공포 -5
+          const killCoins=(rel)=>{ player.relics=rel; enemies.splice(0); pickups.length=0; const e=spawnEnemy('brute',{x:player.x+40,y:player.y}); spawnEnemy('ghoul',{x:player.x-220,y:player.y}); const r=Math.random; Math.random=()=>0.01; damageEnemy(e, 1e9, {crit:false}); Math.random=r; return pickups.filter(p=>p.kind==='coin').reduce((a,p)=>a+p.val,0); };
+          out.coin0=killCoins(['dice']); out.coin1=killCoins(['dice','fang']);
+          player.relics=['dice','fang']; enemies.splice(0); const g1=save.gems; try { onBossKilled({def:BOSSES[1], x:480, y:230}); } catch(e) {} out.bossGem=save.gems-g1; closeModals(); run.room.cleared=true;
+          player.relics=['dice','fang']; save.remains=[{floor:1,coins:20}]; pickups.length=0; player.x=480; player.y=430; pickups.push({kind:'remains', x:player.x, y:player.y, r:34, seed:3, coins:20, remainIdx:0}); player.fear=30; interact(); out.remFear=player.fear;
+          // 7. 처형인의 대못: 근접 치명타 출혈 1.5초 + 처치 시 구르기 쿨 -0.4초
+          player.relics=['claw','nail']; enemies.splice(0); const n1=spawnEnemy('brute',{x:player.x+50,y:player.y}); n1.hp=n1.maxHp=100000; damageEnemy(n1, 10, {crit:true, wtype:'greatsword'}); out.bleedSet={p:n1.poison, t:+n1.poisonT.toFixed(2)};
+          enemies.splice(0); spawnEnemy('ghoul',{x:player.x-220,y:player.y}); const n2=spawnEnemy('ghoul',{x:player.x+40,y:player.y}); player.rollCd=1; damageEnemy(n2, 1e6, {crit:false}); out.rollCut=+player.rollCd.toFixed(2);
+          // 8. 가벼운 톱니날개: 구르기 직후 공속 +25%, 구르기 쿨 +10%
+          player.relics=['feather']; player.buffs.gearBoost=0; out.atkNoGear=+atkInterval(W).toFixed(4); player.buffs.gearBoost=1.5; out.atkBoost=+atkInterval(W).toFixed(4); player.buffs.gearBoost=0; player.relics=['gear','feather']; player.rollCd=0; player.rollT=0; player.atkCd=0; __NR.closeModals(); tryRoll(); out.gearBoost=+player.buffs.gearBoost.toFixed(2); out.rollCdMax=+rollCdMax().toFixed(3); player.rollCd=0; player.rollT=0; player.buffs.gearBoost=0; player.relics=['feather']; out.rollCdBase=+rollCdMax().toFixed(3);
+          // 9. 망령의 부서진 거울: 반사 피해 +6, 시체 폭발 반경 +25%
+          const refl=(rel)=>{ player.relics=rel; enemies.splice(0); const e=spawnEnemy('brute',{x:player.x+50,y:player.y}); e.hp=e.maxHp=100000; player.god=false; player.invuln=0; player.rollT=0; player.hp=100; hurtPlayer(10,'시험'); player.god=true; return 100000-e.hp; };
+          out.refl0=refl(['mirror']); out.refl1=refl(['hand','mirror']);
+          const handR=(rel)=>{ player.relics=rel; enemies.splice(0); pickups.length=0; fx.length=0; const e=spawnEnemy('ghoul',{x:player.x+40,y:player.y}); spawnEnemy('ghoul',{x:player.x-220,y:player.y}); const r=Math.random; Math.random=()=>0.1; damageEnemy(e, 1e6, {crit:false}); Math.random=r; const ex=fx.find(f=>f.type==='explosion'); return ex ? ex.r : 0; };
+          out.hand0=handR(['hand']); out.hand1=handR(['hand','mirror']);
+          // 10. 침묵의 성소: 공포 50% 이상 이동속도 +10%, 캠프·고해소 정화량 +15%
+          player.relics=['bone','candle']; player.fear=60; player.buffs.panic=0; player.buffs.collapse=0; out.msyn=+moveSpeed().toFixed(2); out.cmSyn=+candleMul().toFixed(4); player.relics=['candle']; out.cm0=+candleMul().toFixed(4); player.relics=['bone','candle']; player.fear=20; out.msynLow=+moveSpeed().toFixed(2); player.relics=[]; player.fear=60; out.ms0=+moveSpeed().toFixed(2); player.fear=0;
+          return out; }""")
+        ok(abs(fx1['bleed1'] - jsr(fx1['bleed0'] * 1.35)) <= 1 and fx1['riteHeal'] == 1, 'Q7a 피의 성배 의식 — 출혈 피해 +35% · 8킬마다 HP +1 추가 회복', fx1)
+        ok(fx1['dark1'] == jsr(fx1['dark0'] * 1.2) and abs(fx1['drain1'] / fx1['drainL'] - 1.1) < 0.01, 'Q7b 꺼지지 않는 등불 — 어둠 속 적 피해 +20% · 횃불 소모 +10%', (fx1['dark0'], fx1['dark1'], fx1['drainL'], fx1['drain1']))
+        ok(abs(fx1['atk0'] / fx1['atk1'] - 1.15) < 0.01 and fx1['hurt1'] == jsr(20 * 1.15) and abs(fx1['frenzyDur'] - 15.5) < 0.01, 'Q7c 광인의 서약 — 공속 +15% · 받는 피해 +15% · 광폭 지속 15.5초(+1.5)', (fx1['atk0'], fx1['atk1'], fx1['hurt0'], fx1['hurt1'], fx1['frenzyDur']))
+        ok(fx1['shroud1'] == 9 and fx1['shroud2'] == 18 and fx1['shroudF2'] == 9, 'Q7d 강철의 수의 — 층당 1회 피격 피해 50% 감쇠(2회째 원래 피해 · 다음 층 재발동)', (fx1['shroud1'], fx1['shroud2'], fx1['shroudF2']))
+        ok(abs(fx1['spd1'] - jsr(fx1['spdH'] * 1.15)) <= 1 and fx1['splash'] == 10, 'Q7e 사냥꾼의 눈과 총열 — 탄속 +15% · 치명타 시 주변 25% 핏빛 파열', (fx1['spd0'], fx1['spdH'], fx1['spd1'], fx1['splash']))
+        ok(abs(fx1['coin1'] - jsr(fx1['coin0'] * 1.15)) <= 1 and fx1['bossGem'] == 11 and fx1['remFear'] == 25, 'Q7f 망자의 황금률 — 코인 +15% · 보스 처치 시 젬 +1 · 유해 회수 시 공포 -5', (fx1['coin0'], fx1['coin1'], fx1['bossGem'], fx1['remFear']))
+        ok(fx1['bleedSet']['p'] >= 4 and abs(fx1['bleedSet']['t'] - 1.5) < 0.05 and fx1['rollCut'] == 0.6, 'Q7g 처형인의 대못 — 근접 치명타 1.5초 출혈 · 처치 시 구르기 쿨 -0.4초', fx1['bleedSet'], fx1['rollCut'])
+        ok(abs(fx1['gearBoost'] - 1.5) < 0.01 and abs(fx1['rollCdMax'] / fx1['rollCdBase'] - 1.1) < 0.01 and abs(fx1['atkNoGear'] / fx1['atkBoost'] - 1.25) < 0.01, 'Q7h 가벼운 톱니날개 — 구르기 직후 1.5초 공속 +25% · 구르기 쿨 +10%', (fx1['gearBoost'], fx1['rollCdMax'], fx1['rollCdBase'], fx1['atkNoGear'], fx1['atkBoost']))
+        ok(abs(fx1['refl1'] / fx1['refl0'] - 1.6) < 0.06 and fx1['hand0'] == 80 and fx1['hand1'] == 100, 'Q7i 망령의 부서진 거울 — 피격 반사 피해 10→16(+6) · 시체 폭발 반경 80→100(+25%)', (fx1['refl0'], fx1['refl1'], fx1['hand0'], fx1['hand1']))
+        ok(abs(fx1['msyn'] / fx1['ms0'] - 1.1) < 0.01 and abs(fx1['msynLow'] / fx1['ms0'] - 1.0) < 0.001 and abs(fx1['cmSyn'] - fx1['cm0'] * 1.15) < 0.001, 'Q7j 침묵의 성소 — 공포 50% 이상 이동속도 +10%(미만은 미적용) · 캠프·고해소 정화량 +15%', (fx1['msyn'], fx1['msynLow'], fx1['ms0'], fx1['cmSyn'], fx1['cm0']))
+        ok(len(errsv) == 0, 'Q7z v1.3 검증 전체 콘솔/페이지 에러 0', errsv[:5])
+        ctxv.close()
 
         browser.close()
     srv.shutdown()

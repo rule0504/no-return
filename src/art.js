@@ -743,7 +743,7 @@ function drawBossFlesh(ctx, t, o) {
 
 const SPR_H = { skeleton: 68, ghoul: 62, cultist: 74, stalker: 88, brute: 96, boss_chain: 188, boss_flesh: 168, boss_eye: 236, boss_void: 248 };
 function enemySprKey(e) { return e.type === 'brute' ? 'skeleton' : e.type; }
-function enemySprH(e) { const h = SPR_H[e.type] || 68; return e.elite && e.type !== 'brute' ? h * 1.13 : h; }
+function enemySprH(e) { const h = SPR_H[e.type] || 68; return e.cursed ? h * 1.35 : (e.elite && e.type !== 'brute' ? h * 1.13 : h); }
 
 function drawEnemy(ctx, e, t) {
   const dir = (e.face || 1) < 0 ? -1 : 1;
@@ -756,10 +756,24 @@ function drawEnemy(ctx, e, t) {
     const lunge = o.atk * (e.def.kind === 'melee' ? 6 : 2.5);
     const spawnK = e.spawnT > 0 ? clamp(e.spawnT / 0.4, 0, 1) : 0;
     const flash = e.hitFlash > 0 ? Math.min(1, e.hitFlash / 0.12) : 0;
+    // v1.3 저주받은 엘리트 — 붉은/보라 먹선 오라 (일반 엘리트·보스 오라보다 먼저, 더 진하게)
+    if (e.cursed) {
+      ctx.save(); ctx.translate(e.x, e.y);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4.2 + e.uid);
+      ctx.globalAlpha = 0.4 + pulse * 0.16;
+      const g2 = ctx.createRadialGradient(0, -h * 0.46, h * 0.12, 0, -h * 0.46, h * 0.85);
+      g2.addColorStop(0, '#ff2a6a'); g2.addColorStop(0.55, '#7a1ac8'); g2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.ellipse(0, -h * 0.46, w * 0.8, h * 0.7, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.6 + pulse * 0.3; ctx.strokeStyle = '#ff4a7a'; ctx.lineWidth = 3; _glow(ctx, '#c030ff', 10);
+      ctx.beginPath(); ctx.ellipse(0, -8, w * 0.5 + pulse * 4, 11 + pulse * 2, 0, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.5 + pulse * 0.25; ctx.strokeStyle = '#b050ff'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, -8, w * 0.62 + pulse * 5, 15 + pulse * 3, 0, 0, TAU); ctx.stroke();
+      _noGlow(ctx); ctx.restore();
+    }
     // elite / boss aura ring
     if (e.elite || e.boss) {
       ctx.save(); ctx.translate(e.x, e.y);
-      const col = e.type === 'boss_flesh' ? '#b6e04a' : e.type === 'boss_eye' ? '#9a5cff' : e.type === 'boss_void' ? '#ffcf4a' : e.boss ? '#ff3a2a' : '#ff7a3a';
+      const col = e.cursed ? '#ff3a8a' : (e.type === 'boss_flesh' ? '#b6e04a' : e.type === 'boss_eye' ? '#9a5cff' : e.type === 'boss_void' ? '#ffcf4a' : e.boss ? '#ff3a2a' : '#ff7a3a');
       ctx.globalAlpha = 0.26 + Math.sin(t * 4 + e.uid) * 0.07;
       const g = ctx.createRadialGradient(0, -h * 0.46, h * 0.1, 0, -h * 0.46, h * 0.7);
       g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');

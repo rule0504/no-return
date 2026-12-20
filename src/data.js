@@ -37,7 +37,7 @@ const UPG_KO = { STR: '근력 단련', SPD: '속도 수련', VIT: '생명 연마
 /* ---------------- 12 classes (all unlockable at 200 GEM) ---------------- */
 const CLASSES = [
   { id: 'exec', ko: '집행관', en: 'EXECUTIONER', base: { STR: 2, SPD: 1, VIT: 1, GREED: 0, SANITY: 1 }, weapon: 'greatsword',
-    skill: { name: '단두대 처형', desc: '전방에 거대한 도끼를 내려찍는다. 처치 시 HP 4 회복, 광기 +5.', cd: 9 },
+    skill: { name: '단두대 처형', desc: '전방에 거대한 도끼를 내려찍는다. 처치 시 HP 2 회복, 광기 +2.', cd: 9 },
     pal: { cloak: '#3a2c33', cloak2: '#1d1418', hood: '#2a1e24', trim: '#8a2a2e', glow: '#ffd9a0', eye: '#ffe7b0' }, head: 'hood' },
   { id: 'powder', ko: '화약공', en: 'POWDER-SMITH', base: { STR: 1, SPD: 0, VIT: 1, GREED: 2, SANITY: 1 }, weapon: 'shotgun',
     skill: { name: '유황 지뢰', desc: '폭발 지뢰 3개를 심는다. 폭발이 어둠을 잠시 밝힌다.', cd: 10 },
@@ -84,7 +84,7 @@ const RARITY = [
   { ko: '심연', en: 'ABYSSAL', dmg: 2.4, cd: 0.84, col: '#c59bff', col2: '#5a2ca8', glow: '#9a6bffcc', tag: 'r3' }
 ];
 const CURSES = {
-  madness: { ko: '광기 각인', desc: '공격마다 광기 +1.5. 세 번째 공격마다 추가 참격.', col: '#c58bff', dmgMul: 1.25 },
+  madness: { ko: '광기 각인', desc: '공격마다 광기 +0.5. 세 번째 공격마다 추가 참격.', col: '#c58bff', dmgMul: 1.25 },
   torch: { ko: '횃불 포식', desc: '횃불 소모 2배. 어둠 속 적에게 피해 2배.', col: '#ffb14a', dmgMul: 1.0 },
   greed: { ko: '탐욕의 피', desc: '처치 코인 +30%. 받는 피해 +15%.', col: '#ffd76b', dmgMul: 1.1 }
 };
@@ -118,17 +118,17 @@ const CAT_KO = { melee: '근거리', mid: '중거리', long: '원거리' };
 
 /* ---------------- 18 relics ---------------- */
 const RELICS = [
-  { id: 'chalice', ko: '핏빛 성배', desc: '적 8명 처치마다 HP 3 회복' },
+  { id: 'chalice', ko: '핏빛 성배', desc: '적 10명 처치마다 HP 2 회복' },
   { id: 'plate', ko: '강철 성물함', desc: '받는 피해 -12%' },
   { id: 'lantern', ko: '망자의 등불', desc: '횃불 소모 -20%, 광휘 반경 +12%' },
   { id: 'dice', ko: '탐욕의 주사위', desc: '획득 코인 +25%' },
-  { id: 'seal', ko: '살점 인장', desc: '최대 HP +18 (즉시 회복)' },
+  { id: 'seal', ko: '살점 인장', desc: '최대 HP +12 (즉시 회복)' },
   { id: 'mask', ko: '광인의 가면', desc: '광기 25% 이상일 때 피해 +18%' },
   { id: 'eye', ko: '공포의 눈', desc: '공포 40% 이하일 때 이동속도 +10%' },
   { id: 'claw', ko: '처형인의 손톱', desc: '치명타 피해 +45%' },
   { id: 'bone', ko: '뼈 부적', desc: '피격 시 공포 상승 -25%' },
   { id: 'candle', ko: '성스러운 양초', desc: '캠프·고해소 정화 효과 +35%' },
-  { id: 'coin', ko: '저주받은 동전', desc: '코인 +15%, 피격 시 광기 +2' },
+  { id: 'coin', ko: '저주받은 동전', desc: '코인 +15%, 피격 시 광기 +1' },
   { id: 'gear', ko: '이중 톱니', desc: '공격 속도 +12%' },
   { id: 'hand', ko: '굶은 손아귀', desc: '처치 시 15% 확률로 시체 폭발(광역 12 피해)' },
   { id: 'ring', ko: '핏방울 반지', desc: 'HP 30% 이하일 때 피해 +25%' },
@@ -152,6 +152,22 @@ const RELICS = [
 ];
 const RELIC_MAP = {};
 RELICS.forEach(r => RELIC_MAP[r.id] = r);
+
+/* ---------------- v1.3 확정 유물 시너지 10종 (특정 유물 2종 보유 시 자동 발동) ---------------- */
+const SYNERGIES = [
+  { id: 'blood_rite', ko: '피의 성배 의식', icon: '🩸', relics: ['chalice', 'ring'], desc: '출혈 피해 +35%, 8킬마다 HP +1 추가 회복' },
+  { id: 'dark_lantern', ko: '꺼지지 않는 등불', icon: '🕯️', relics: ['lantern', 'wick'], desc: '어둠 속 적 피해 +20%, 어둠의 추적자 출현 지연 (대신 횃불 소모 +10%)' },
+  { id: 'mad_vow', ko: '광인의 서약', icon: '⛓️', relics: ['mask', 'coin'], desc: '광폭 지속 +1.5초, 공속 +15% (대신 받는 피해 +15%)' },
+  { id: 'steel_shroud', ko: '강철의 수의', icon: '🛡️', relics: ['plate', 'shroud'], desc: '층당 1회 피격 피해 50% 감쇠' },
+  { id: 'hunter_barrel', ko: '사냥꾼의 눈과 총열', icon: '🎯', relics: ['hunter', 'scope'], desc: '치명타 시 주변 25% 핏빛 파열, 탄속 +15%' },
+  { id: 'dead_gold', ko: '망자의 황금률', icon: '🪙', relics: ['dice', 'fang'], desc: '코인 +15%, 보스 처치 시 젬 +1, 유해 회수 시 공포 -5' },
+  { id: 'exec_nail', ko: '처형인의 대못', icon: '🔪', relics: ['claw', 'nail'], desc: '근접 치명타 시 1.5초 출혈 + 처치 시 구르기 쿨 -0.4초' },
+  { id: 'light_gear', ko: '가벼운 톱니날개', icon: '⚡', relics: ['gear', 'feather'], desc: '구르기 직후 1.5초간 공속 +25% (구르기 쿨 +10%)' },
+  { id: 'ghost_mirror', ko: '망령의 부서진 거울', icon: '💀', relics: ['hand', 'mirror'], desc: '시체 폭발 반경 +25%, 피격 반사 피해 +6' },
+  { id: 'silent_sanctuary', ko: '침묵의 성소', icon: '🕯️', relics: ['bone', 'candle'], desc: '공포 50% 이상일 때 이동속도 +10%, 캠프·고해소 정화량 +15%' }
+];
+const SYNERGY_MAP = {};
+SYNERGIES.forEach(s => SYNERGY_MAP[s.id] = s);
 
 /* ---------------- room types ---------------- */
 const ROOMS = {
