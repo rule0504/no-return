@@ -1266,6 +1266,302 @@ def main():
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
         ok(len(errsq) == 0, 'N18 v1.0.0 검증 콘솔/페이지 에러 0', errsq[:5])
         ctxq.close()
+
+        # ================= O. v1.1.0 — 로그인 · 클라우드 계정 저장 (Supabase 모킹) =================
+        print('== O. 로그인 · 클라우드 계정 저장 ==')
+        import re as _re, urllib.parse
+        o_uid = '11111111-1111-4111-8111-111111111111'
+        o_cloud = {'rows': {}, 'calls': [], 'player_hits': [], 'refresh': 0, 'valid_token': 'at-1', 'push_bodies': [], 'push_headers': [], 'signup_bodies': [], 'login_bodies': []}
+        o_cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '600'}
+        def o_json(route, status, obj):
+            route.fulfill(status=status, headers=dict(o_cors, **{'content-type': 'application/json'}), body=json.dumps(obj))
+        def o_route(route, request):
+            u = request.url; meth = request.method; pd = request.post_data
+            if meth == 'OPTIONS':
+                route.fulfill(status=204, headers=o_cors, body=''); return
+            if '/rest/v1/player_saves' in u:
+                o_cloud['player_hits'].append((meth, u)); o_json(route, 200, []); return
+            o_cloud['calls'].append({'m': meth, 'u': u, 'pd': pd, 'auth': request.headers.get('authorization', ''), 'prefer': request.headers.get('prefer', ''), 'apikey': request.headers.get('apikey', '')})
+            if '/auth/v1/signup' in u:
+                b = json.loads(pd or '{}'); o_cloud['signup_bodies'].append(b)
+                if b.get('email', '').startswith('taken'):
+                    o_json(route, 422, {'code': 'user_already_exists', 'msg': 'User already registered'}); return
+                o_cloud['valid_token'] = 'at-1'
+                o_json(route, 200, {'access_token': 'at-1', 'refresh_token': 'rt-signup', 'expires_in': 3600, 'user': {'id': o_uid, 'email': b.get('email'), 'user_metadata': {'username': (b.get('data') or {}).get('username')}}}); return
+            if '/auth/v1/token' in u and 'grant_type=password' in u:
+                b = json.loads(pd or '{}'); o_cloud['login_bodies'].append(b)
+                if b.get('email') != 'newbie@mana.dungeon.app' or b.get('password') != 'secret12':
+                    o_json(route, 400, {'error': 'invalid_grant', 'error_description': 'Invalid login credentials'}); return
+                o_json(route, 200, {'access_token': o_cloud['valid_token'], 'refresh_token': 'rt-1', 'expires_in': 3600, 'user': {'id': o_uid, 'email': b.get('email')}}); return
+            if '/auth/v1/token' in u and 'grant_type=refresh_token' in u:
+                o_cloud['refresh'] += 1
+                tk = 'at-r%d' % o_cloud['refresh']; o_cloud['valid_token'] = tk
+                o_json(route, 200, {'access_token': tk, 'refresh_token': 'rt-%d' % o_cloud['refresh'], 'expires_in': 3600, 'user': {'id': o_uid}}); return
+            if '/rest/v1/no_return_saves' in u:
+                if request.headers.get('apikey', '') != 'sb_publishable_Mf82JIVJ9HoSt39hzWr-cQ_Mmpk6Hoh':
+                    o_json(route, 401, {'message': 'bad apikey'}); return
+                if request.headers.get('authorization', '') != 'Bearer ' + o_cloud['valid_token']:
+                    o_json(route, 401, {'message': 'JWT expired'}); return
+                if meth == 'GET':
+                    row = o_cloud['rows'].get(o_uid)
+                    o_json(route, 200, [row] if row else []); return
+                if meth == 'POST':
+                    b = json.loads(pd or '{}')
+                    o_cloud['push_bodies'].append(b); o_cloud['push_headers'].append({'prefer': request.headers.get('prefer', ''), 'url': u})
+                    o_cloud['rows'][b.get('user_id')] = {'save': b.get('save'), 'username': b.get('username'), 'updated_at': b.get('updated_at')}
+                    route.fulfill(status=201, headers=dict(o_cors, **{'content-type': 'application/json'}), body=''); return
+            o_json(route, 404, {'message': 'unexpected mock path ' + u})
+        def o_new_page(vp=(1280, 720), mobile=False):
+            c = browser.new_context(viewport={'width': vp[0], 'height': vp[1]}, device_scale_factor=1, is_mobile=mobile, has_touch=mobile)
+            p_ = c.new_page(); es = []
+            p_.on('console', lambda m: es.append('console::' + m.text) if m.type == 'error' else None)
+            p_.on('pageerror', lambda e: es.append('pageerror::' + str(e)))
+            p_.route(_re.compile(r'https://vctufuoqxyfdfcmusjhu\.supabase\.co/.*'), o_route)
+            p_.goto(URL); p_.wait_for_timeout(600)
+            return c, p_, es
+
+        octx, pgo, errso = o_new_page()
+        ok(pgo.evaluate("window.__NR.cloud.session") is None, 'O1 비로그인 초기 상태 — 세션 없음')
+        ob = pgo.locator('#btnAccount').bounding_box()
+        otxt = pgo.inner_text('#btnAccount')
+        ok(pgo.locator('#btnAccount').is_visible() and '로그인 / 계정 저장' in otxt and pgo.get_attribute('#btnAccount', 'data-authed') == '0', 'O2 로비 상단 비로그인 버튼 「로그인 / 계정 저장」', otxt)
+        ok(bool(ob) and ob['x'] >= 0 and ob['x'] + ob['width'] <= 1280 and ob['y'] >= 0 and ob['y'] + ob['height'] <= 720, 'O2b 계정 버튼 화면 안 표시', ob)
+        gb = pgo.locator('.headGems').bounding_box()
+        ok(not (ob['x'] < gb['x'] + gb['width'] - 0.5 and gb['x'] < ob['x'] + ob['width'] - 0.5), 'O2c 계정 버튼이 GEM 배지와 겹치지 않음', (gb, ob))
+        # 로그아웃 상태 로컬 세이브 준비 (플레이 기록)
+        pgo.evaluate("""() => { const s = window.__NR.save; s.gems = 140; s.totalGems = 180; s.codex = ['gear','seal']; s.bestFloor = 1; s.bestDepth = 3; s.runs = 3; s.kills = 25; s.classes.exec.level = 2; s.classes.exec.alloc = { STR: 4, SPD: 0, VIT: 0, GREED: 0, SANITY: 0 }; s.classes.flag.unlocked = true; window.__NR.persist(); window.__NR.renderLobby(); }""")
+        pgo.click('#btnAccount'); pgo.wait_for_timeout(320)
+        ok(st(pgo)['modal'] == 'account', 'O3 계정 버튼 클릭 → 로그인 모달 열림', st(pgo)['modal'])
+        mdata = pgo.evaluate("(()=>{const m=document.querySelector('.modal.account'); const cs=getComputedStyle(m); return {cls:m.className, bi:cs.borderImageSource.slice(0,24), bg:cs.backgroundImage.includes('data:image'), close:!!m.querySelector('.closeX'), tabs:[...m.querySelectorAll('.acctTab')].map(x=>x.textContent.trim())};})()")
+        ok('account' in mdata['cls'] and 'data:image' in mdata['bi'] and mdata['bg'] and mdata['close'] and mdata['tabs'] == ['로그인', '회원가입'], 'O3b 로그인 모달 — 기존 굳은 피·녹슨 철판 고딕 프레임 통일 · 로그인/회원가입 탭', mdata)
+        mbx = pgo.locator('[data-testid="modal"]').bounding_box()
+        ok(bool(mbx) and mbx['x'] >= 0 and mbx['y'] >= 0 and mbx['x'] + mbx['width'] <= 1280 and mbx['y'] + mbx['height'] <= 720, 'O3c 로그인 모달 화면 안 수납', mbx)
+        shot(pgo, '_qa_login.png')
+        # 닫기 4종: ESC / ✕ / 바깥 배경 / 뒤로가기
+        pgo.keyboard.press('Escape'); pgo.wait_for_timeout(250)
+        ok(st(pgo)['modal'] is None, 'O4a 로그인 모달 ESC 닫힘', st(pgo)['modal'])
+        pgo.click('#btnAccount'); pgo.wait_for_timeout(250)
+        pgo.click('.modal .closeX'); pgo.wait_for_timeout(250)
+        ok(st(pgo)['modal'] is None, 'O4b 로그인 모달 ✕ 닫힘', st(pgo)['modal'])
+        pgo.click('#btnAccount'); pgo.wait_for_timeout(250)
+        pgo.mouse.click(8, 8); pgo.wait_for_timeout(250)
+        ok(st(pgo)['modal'] is None, 'O4c 로그인 모달 바깥 배경 클릭으로 닫힘', st(pgo)['modal'])
+        pgo.click('#btnAccount'); pgo.wait_for_timeout(250)
+        pgo.evaluate("history.back()"); pgo.wait_for_timeout(450)
+        ok(st(pgo)['modal'] is None, 'O4d 로그인 모달 뒤로가기로 닫힘', st(pgo)['modal'])
+        pgo.wait_for_timeout(150)
+        # 입력 유효성 검사 (서버 호출 0)
+        pgo.click('#btnAccount'); pgo.wait_for_timeout(280)
+        nc0 = len(o_cloud['calls'])
+        pgo.click('[data-testid="acctTabSignup"]'); pgo.wait_for_timeout(220)
+        ok(pgo.locator('#acctPw2').is_visible(), 'O5a 회원가입 탭 → 비밀번호 확인 입력란 표시')
+        pgo.fill('#acctId', 'a'); pgo.fill('#acctPw', '123456'); pgo.fill('#acctPw2', '123456')
+        pgo.click('[data-testid="acctSubmit"]'); pgo.wait_for_timeout(220)
+        e1 = pgo.inner_text('[data-testid="acctErr"]')
+        ok('2~20' in e1, 'O5b 아이디 형식 오류 안내', e1)
+        pgo.fill('#acctId', 'newbie'); pgo.fill('#acctPw', 'secret12'); pgo.fill('#acctPw2', 'different')
+        pgo.click('[data-testid="acctSubmit"]'); pgo.wait_for_timeout(220)
+        e2 = pgo.inner_text('[data-testid="acctErr"]')
+        ok('일치하지 않' in e2, 'O5c 비밀번호 확인 불일치 안내', e2)
+        pgo.click('[data-testid="acctTabLogin"]'); pgo.wait_for_timeout(220)
+        ok(not pgo.locator('#acctPw2').is_visible(), 'O5d 로그인 탭 → 확인 입력란 숨김')
+        pgo.fill('#acctId', 'newbie'); pgo.fill('#acctPw', '123')
+        pgo.click('[data-testid="acctSubmit"]'); pgo.wait_for_timeout(220)
+        e3 = pgo.inner_text('[data-testid="acctErr"]')
+        ok('6자 이상' in e3, 'O5e 짧은 비밀번호 안내', e3)
+        ok(len(o_cloud['calls']) == nc0, 'O5f 잘못된 입력은 서버 호출 0', len(o_cloud['calls']) - nc0)
+        # 회원가입 → 세션 보존 → 클라우드 업서트
+        pgo.click('[data-testid="acctTabSignup"]'); pgo.wait_for_timeout(220)
+        pgo.fill('#acctId', 'newbie'); pgo.fill('#acctPw', 'secret12'); pgo.fill('#acctPw2', 'secret12')
+        pgo.click('[data-testid="acctSubmit"]'); pgo.wait_for_timeout(1000)
+        sess = pgo.evaluate("window.__NR.cloud.session")
+        ok(bool(sess) and sess.get('access_token') == 'at-1' and sess.get('refresh_token') == 'rt-signup' and sess.get('user', {}).get('id') == o_uid and sess.get('username') == 'newbie' and sess.get('expires_at', 0) > 0, 'O6a 회원가입 → 세션(access·refresh·user·username·expires_at) 보존', {k: sess.get(k) for k in ('username', 'expires_at')} if sess else None)
+        sb_stored = pgo.evaluate("(()=>{try{const s=JSON.parse(localStorage.getItem('noReturn.sb.v1')||'null'); return s && {at:s.access_token, rt:s.refresh_token, uid:s.user&&s.user.id, un:s.username};}catch(e){return null;}})()")
+        ok(bool(sb_stored) and sb_stored['at'] == 'at-1' and sb_stored['rt'] == 'rt-signup' and sb_stored['uid'] == o_uid, 'O6b 세션 localStorage(noReturn.sb.v1) 영구 보존', sb_stored)
+        ok(len(o_cloud['signup_bodies']) == 1 and o_cloud['signup_bodies'][0].get('email') == 'newbie@mana.dungeon.app' and (o_cloud['signup_bodies'][0].get('data') or {}).get('username') == 'newbie', 'O6c 마나 던전 호환 아이디 규격 — newbie → newbie@mana.dungeon.app', o_cloud['signup_bodies'])
+        row = o_cloud['rows'].get(o_uid)
+        ok(bool(row) and row['save'].get('gems') == 140 and row['username'] == 'newbie' and row['save'].get('codex') == ['gear', 'seal'], 'O6d 회원가입 직후 로컬 세이브가 no_return_saves에 업서트', {k: row['save'].get(k) for k in ('gems', 'codex', 'runs')} if row else None)
+        pb = o_cloud['push_bodies']
+        ok(len(pb) == 1 and pb[0].get('user_id') == o_uid and 'save' in pb[0] and bool(pb[0].get('updated_at')) and pb[0].get('username') == 'newbie', 'O6e 업서트 본문(user_id·username·save·updated_at)', list(pb[0].keys()) if pb else None)
+        ok(bool(o_cloud['push_headers']) and 'resolution=merge-duplicates' in o_cloud['push_headers'][0]['prefer'] and 'on_conflict=user_id' in o_cloud['push_headers'][0]['url'], 'O6f 업서트 Prefer: resolution=merge-duplicates · on_conflict=user_id', o_cloud['push_headers'][:1])
+        ok(len(o_cloud['player_hits']) == 0, 'O7 마나 던전 player_saves 무접근 (요청 0)', o_cloud['player_hits'])
+        rest_paths = set(c['u'].split('?')[0].split('supabase.co')[1] for c in o_cloud['calls'] if '/rest/' in c['u'])
+        ok(rest_paths == {'/rest/v1/no_return_saves'}, 'O7b REST 접근은 전용 표 no_return_saves 뿐', rest_paths)
+        badge = pgo.inner_text('#btnAccount')
+        ok('👤' in badge and 'newbie' in badge and '동기화됨' in badge and pgo.get_attribute('#btnAccount', 'data-authed') == '1', 'O8 로그인 상태 배지 「👤 newbie · 동기화됨」', badge)
+        ok(st(pgo)['modal'] == 'account' and pgo.locator('[data-testid="acctWhoName"]').inner_text() == 'newbie' and pgo.locator('[data-testid="acctSync"]').is_visible() and pgo.locator('[data-testid="acctLogout"]').is_visible(), 'O8b 계정 모달 — 계정·수동 동기화·로그아웃 버튼 표시', st(pgo)['modal'])
+        # 로그아웃 → 로컬 세이브 보존 + 로컬 플레이 계속
+        pgo.click('[data-testid="acctLogout"]'); pgo.wait_for_timeout(350)
+        ok(pgo.evaluate("window.__NR.cloud.session") is None and pgo.evaluate("localStorage.getItem('noReturn.sb.v1')") is None, 'O9a 로그아웃 → 세션 삭제')
+        ok(st(pgo)['modal'] == 'account' and pgo.locator('#acctId').is_visible(), 'O9b 로그아웃 후 로그인 화면으로 전환')
+        badge = pgo.inner_text('#btnAccount')
+        ok('로그인 / 계정 저장' in badge and pgo.get_attribute('#btnAccount', 'data-authed') == '0', 'O9c 로그아웃 후 비로그인 배지 복귀', badge)
+        lsave = pgo.evaluate("(()=>{try{return JSON.parse(localStorage.getItem('no-return-save-v1')||'null');}catch(e){return null;}})()")
+        ok(bool(lsave) and lsave.get('gems') == 140 and lsave.get('runs') == 3 and 'gear' in lsave.get('codex', []), 'O10 로그아웃 후 로컬 세이브 보존 (gems 140·runs 3·codex)', {k: lsave.get(k) for k in ('gems', 'runs')} if lsave else None)
+        pgo.keyboard.press('Escape'); pgo.wait_for_timeout(250)
+        ncall = len(o_cloud['calls'])
+        pgo.evaluate("window.__NR.test.setGems(150)"); pgo.wait_for_timeout(1500)
+        ok(pgo.evaluate("window.__NR.save.gems") == 150 and pgo.evaluate("JSON.parse(localStorage.getItem('no-return-save-v1')).gems") == 150 and len(o_cloud['calls']) == ncall, 'O11 로그아웃 상태에서도 로컬 플레이·저장 계속 · 클라우드 호출 0', len(o_cloud['calls']) - ncall)
+        # 병합 로직 단위 검증
+        local_s = {'v': 1, 'gems': 150, 'totalGems': 200, 'classes': {'exec': {'unlocked': True, 'level': 2, 'alloc': {'STR': 4, 'SPD': 0, 'VIT': 0, 'GREED': 0, 'SANITY': 0}}, 'flag': {'unlocked': True, 'level': 1, 'alloc': {'STR': 1, 'SPD': 0, 'VIT': 0, 'GREED': 0, 'SANITY': 0}}}, 'codex': ['gear', 'seal', 'rift'], 'bestFloor': 2, 'bestDepth': 5, 'runs': 4, 'kills': 30, 'remains': [{'floor': 1, 'coins': 40}]}
+        cloud_s = {'v': 1, 'gems': 999, 'totalGems': 500, 'classes': {'exec': {'unlocked': False, 'level': 3, 'alloc': {'STR': 1, 'SPD': 4, 'VIT': 0, 'GREED': 0, 'SANITY': 0}}, 'flag': {'unlocked': False, 'level': 4, 'alloc': {'STR': 2, 'SPD': 3, 'VIT': 0, 'GREED': 0, 'SANITY': 0}}, 'hound': {'unlocked': True, 'level': 2, 'alloc': {'STR': 0, 'SPD': 0, 'VIT': 2, 'GREED': 0, 'SANITY': 0}}}, 'codex': ['seal', 'bone'], 'bestFloor': 1, 'bestDepth': 8, 'runs': 2, 'kills': 70, 'remains': [{'floor': 1, 'coins': 90}, {'floor': 2, 'coins': 20}]}
+        mm = pgo.evaluate("([a,b]) => window.__NR.cloud.merge(a, b, '2026-12-20T01:00:00Z', '2026-12-20T02:00:00Z')", [local_s, cloud_s])
+        ok(mm['gems'] == 999 and mm['totalGems'] == 500, 'O12a 병합: 젬·총젬은 max (150+999 합산 1149 아님)', (mm['gems'], mm['totalGems']))
+        ok(mm['classes']['exec']['level'] == 3 and mm['classes']['exec']['alloc'] == {'STR': 1, 'SPD': 4, 'VIT': 0, 'GREED': 0, 'SANITY': 0} and mm['classes']['exec']['unlocked'] is True, 'O12b 병합: 직업 레벨 max(3) · 레벨 높은 쪽 배분 · 해금 OR', mm['classes']['exec'])
+        ok(mm['classes']['flag']['level'] == 4 and mm['classes']['flag']['unlocked'] is True and mm['classes']['flag']['alloc']['STR'] == 2 and mm['classes']['flag']['alloc']['SPD'] == 3, 'O12c 병합: flag 잠금→해금 합집합 · 레벨 4 · 배분 5pt', mm['classes']['flag'])
+        ok(mm['classes']['hound']['unlocked'] is True and mm['classes']['hound']['level'] == 2 and mm['classes']['hound']['alloc']['VIT'] == 2, 'O12d 병합: 클라우드에만 있던 해금 직업(hound)도 보존', mm['classes']['hound'])
+        ok(set(mm['codex']) == {'gear', 'seal', 'rift', 'bone'} and len(mm['codex']) == 4, 'O12e 병합: 유물 도감(codex) 합집합', mm['codex'])
+        ok(mm['bestFloor'] == 2 and mm['bestDepth'] == 8 and mm['runs'] == 4 and mm['kills'] == 70, 'O12f 병합: bestFloor/bestDepth/runs/kills 각 max', {k: mm[k] for k in ('bestFloor', 'bestDepth', 'runs', 'kills')})
+        ok(mm['remains'] == [{'floor': 1, 'coins': 90}, {'floor': 2, 'coins': 20}], 'O12g 병합: 유해는 층별 최대 코인으로 합침', mm['remains'])
+        mm2 = pgo.evaluate("([a,b]) => window.__NR.cloud.merge(a, b, '2026-12-20T03:00:00Z', '2026-12-20T01:00:00Z')", [local_s, {'v': 1, 'gems': 0, 'totalGems': 0, 'classes': {}, 'codex': [], 'bestFloor': 0, 'bestDepth': 0, 'runs': 0, 'kills': 0, 'remains': []}])
+        ok(mm2['gems'] == 150 and mm2['runs'] == 4 and mm2['kills'] == 30 and set(mm2['codex']) == {'gear', 'seal', 'rift'} and mm2['classes']['exec']['level'] == 2 and mm2['classes']['exec']['alloc']['STR'] == 4 and mm2['bestFloor'] == 2, 'O12h 병합: 빈/0 세이브가 로컬을 0으로 덮어쓰지 않음', {k: mm2[k] for k in ('gems', 'runs', 'kills', 'bestFloor')})
+        # 로컬 세이브를 병합 테스트용 상태로 맞추고, 클라우드에 다른 기기 세이브를 준비
+        pgo.evaluate("(s) => { const cur = window.__NR.save; ['gems','totalGems','codex','bestFloor','bestDepth','runs','kills','remains'].forEach(k => cur[k] = JSON.parse(JSON.stringify(s[k]))); Object.keys(s.classes).forEach(id => { cur.classes[id].unlocked = s.classes[id].unlocked; cur.classes[id].level = s.classes[id].level; cur.classes[id].alloc = Object.assign({}, s.classes[id].alloc); }); window.__NR.persist(); window.__NR.renderLobby(); }", local_s)
+        o_cloud['rows'][o_uid] = {'save': cloud_s, 'username': 'newbie', 'updated_at': '2026-12-20T02:00:00+09:00'}
+        pgo.click('#btnAccount'); pgo.wait_for_timeout(280)
+        pgo.fill('#acctId', 'newbie'); pgo.fill('#acctPw', 'wrongpw')
+        pgo.click('[data-testid="acctSubmit"]'); pgo.wait_for_timeout(400)
+        ok('맞지 않' in pgo.inner_text('[data-testid="acctErr"]') and pgo.evaluate("window.__NR.cloud.session") is None, 'O13a 잘못된 비밀번호 → 안내 문구·세션 없음', pgo.inner_text('[data-testid="acctErr"]'))
+        pgo.fill('#acctId', 'newbie'); pgo.fill('#acctPw', 'secret12')
+        pgo.click('[data-testid="acctSubmit"]'); pgo.wait_for_timeout(1200)
+        ok(len(o_cloud['login_bodies']) >= 2 and o_cloud['login_bodies'][-1].get('email') == 'newbie@mana.dungeon.app' and o_cloud['login_bodies'][-1].get('password') == 'secret12', 'O13b 로그인 — POST /auth/v1/token?grant_type=password · 병합 계정 이메일 규격', o_cloud['login_bodies'][-1] if o_cloud['login_bodies'] else None)
+        ls = pgo.evaluate("(()=>{const s=window.__NR.save; return {gems:s.gems, totalGems:s.totalGems, codex:s.codex, exec:s.classes.exec, flag:s.classes.flag, hound:s.classes.hound, bestFloor:s.bestFloor, bestDepth:s.bestDepth, runs:s.runs, kills:s.kills, remains:s.remains};})()")
+        ok(ls['gems'] == 999 and ls['totalGems'] == 500, 'O14a 로그인 병합 → 로컬 젬 max(999)·총젬 max(500)', (ls['gems'], ls['totalGems']))
+        ok(ls['exec']['level'] == 3 and ls['exec']['alloc'] == {'STR': 1, 'SPD': 4, 'VIT': 0, 'GREED': 0, 'SANITY': 0} and ls['exec']['unlocked'] is True and ls['flag']['level'] == 4 and ls['flag']['unlocked'] is True and ls['hound']['unlocked'] is True and ls['hound']['level'] == 2, 'O14b 로그인 병합 → 직업 레벨 max·해금 합집합·배분 보존 (exec3/flag4/hound2)', {k: ls[k]['level'] for k in ('exec', 'flag', 'hound')})
+        ok(set(ls['codex']) == {'gear', 'seal', 'rift', 'bone'} and ls['bestFloor'] == 2 and ls['bestDepth'] == 8 and ls['runs'] == 4 and ls['kills'] == 70 and ls['remains'] == [{'floor': 1, 'coins': 90}, {'floor': 2, 'coins': 20}], 'O14c 로그인 병합 → 도감 합집합·기록 max·유해 보존', {k: ls[k] for k in ('codex', 'bestFloor', 'bestDepth', 'runs', 'kills', 'remains')})
+        lpb = o_cloud['push_bodies'][-1]['save']
+        ok(lpb.get('gems') == 999 and lpb.get('bestDepth') == 8 and lpb.get('kills') == 70 and set(lpb.get('codex', [])) == {'gear', 'seal', 'rift', 'bone'} and lpb['classes']['flag']['level'] == 4 and lpb['classes']['hound']['unlocked'] is True, 'O14d 병합본이 클라우드로 업서트됨 (로컬·클라우드 어느 쪽도 손실 없음)', {k: lpb.get(k) for k in ('gems', 'bestDepth', 'kills')})
+        badge = pgo.inner_text('#btnAccount')
+        ok('👤' in badge and 'newbie' in badge and '동기화됨' in badge and bool(lsave), 'O14e 로그인 후 배지 「👤 newbie · 동기화됨」', badge)
+        ok(st(pgo)['modal'] == 'account' and pgo.locator('[data-testid="acctSync"]').is_visible() and pgo.locator('[data-testid="acctLogout"]').is_visible(), 'O14f 로그인 완료 후 계정 모달(수동 동기화·로그아웃) 표시')
+        # 수동 동기화 — 다른 기기에서 오른 클라우드 기록을 당겨와 합침
+        o_cloud['rows'][o_uid]['save']['gems'] = 1200
+        o_cloud['rows'][o_uid]['save']['codex'].append('crown')
+        o_cloud['rows'][o_uid]['save']['kills'] = 99
+        o_cloud['rows'][o_uid]['updated_at'] = '2026-12-20T04:00:00+09:00'
+        pgo.click('[data-testid="acctSync"]'); pgo.wait_for_timeout(800)
+        ls2 = pgo.evaluate("(()=>{const s=window.__NR.save; return {gems:s.gems, kills:s.kills, codex:s.codex, state:document.getElementById('acctSyncState').textContent};})()")
+        ok(ls2['gems'] == 1200 and ls2['kills'] == 99 and 'crown' in ls2['codex'] and ls2['state'] == '동기화됨', 'O15 수동 동기화 버튼 → 클라우드 변경분 pull·병합·push (gems 1200·kills 99·crown)', ls2)
+        ok(o_cloud['push_bodies'][-1]['save'].get('gems') == 1200 and 'crown' in o_cloud['push_bodies'][-1]['save'].get('codex', []), 'O15b 수동 동기화 결과가 클라우드에도 반영')
+        # 토큰 만료 자동 갱신 — 동시 호출에도 refresh_token 1회만 (중복 방지)
+        pgo.evaluate("window.__NR.cloud.session.expires_at = Date.now() - 5000")
+        rf = pgo.evaluate("""async () => {
+          const r0 = window.__NR.cloud.dbg.refreshes;
+          const rs = await Promise.all([window.__NR.cloud.refresh(true), window.__NR.cloud.refresh(true), window.__NR.cloud.refresh(true)]);
+          return { delta: window.__NR.cloud.dbg.refreshes - r0, tokens: rs, sess: window.__NR.cloud.session.access_token, exp: window.__NR.cloud.session.expires_at > Date.now(), stored: JSON.parse(localStorage.getItem('noReturn.sb.v1')).access_token };
+        }""")
+        ok(rf['delta'] == 1 and rf['tokens'][0] and len(set(rf['tokens'])) == 1 and rf['sess'] == rf['tokens'][0] and rf['exp'] is True and rf['stored'] == rf['tokens'][0], 'O16 만료 토큰 자동 refresh_token 갱신 · 동시 3회 호출에도 1회만(중복 방지) · 세션 저장', rf)
+        # REST 401 → 강제 갱신 후 1회 재시도 성공
+        o_cloud['valid_token'] = 'server-rotated'
+        p0 = len(o_cloud['push_bodies']); r0 = o_cloud['refresh']
+        rt = pgo.evaluate("async () => { const ok = await window.__NR.cloud.flush({reason:'401retry'}); return {ok, refreshes: window.__NR.cloud.dbg.refreshes, status: window.__NR.cloud.status}; }")
+        ok(rt['ok'] is True and rt['refreshes'] - r0 == 1 and len(o_cloud['push_bodies']) == p0 + 1 and rt['status'] == 'ok', 'O16b REST 401 → 토큰 강제 갱신 후 1회 재시도 성공', rt)
+        ok(len(o_cloud['player_hits']) == 0, 'O17 모든 로그인·병합·동기화 과정에서 player_saves 요청 0', o_cloud['player_hits'])
+        # 로비 변경 자동 저장(디바운스): 레벨업 클릭 → 일정 시간 뒤 자동 push
+        pgo.keyboard.press('Escape'); pgo.wait_for_timeout(250)
+        p1 = len(o_cloud['push_bodies'])
+        pgo.click('#btnLevelUp'); pgo.wait_for_timeout(300)
+        g_after = pgo.evaluate("window.__NR.save.gems"); lv_after = pgo.evaluate("window.__NR.save.classes.exec.level")
+        ok(lv_after == 4 and g_after < 1200, 'O18a 로비 레벨업(exec 3→4) · 젬 차감', (lv_after, g_after))
+        pgo.wait_for_timeout(4700)
+        auto_ok = len(o_cloud['push_bodies']) > p1 and o_cloud['push_bodies'][-1]['save'].get('gems') == g_after and o_cloud['push_bodies'][-1]['save']['classes']['exec']['level'] == 4
+        ok(auto_ok, 'O18b 로비 스탯/레벨 변경 → 디바운스 자동 클라우드 저장', (len(o_cloud['push_bodies']) - p1, o_cloud['push_bodies'][-1]['save'].get('gems') if o_cloud['push_bodies'] else None))
+        # 1-1 출정 → 즉시 저장
+        p2 = len(o_cloud['push_bodies']); runs_before = pgo.evaluate("window.__NR.save.runs")
+        pgo.click('#btnEnter'); pgo.wait_for_timeout(700)
+        ok(st(pgo)['mode'] == 'run' and len(o_cloud['push_bodies']) == p2 + 1 and o_cloud['push_bodies'][-1]['save'].get('runs') == runs_before + 1, 'O19a 1-1 출정 → 즉시 클라우드 저장(runs +1)', (st(pgo)['mode'], len(o_cloud['push_bodies']) - p2))
+        # 방 이동 → 즉시 저장
+        p3 = len(o_cloud['push_bodies'])
+        pgo.evaluate("window.__NR.enterRoom('battle')"); pgo.wait_for_timeout(600)
+        ok(len(o_cloud['push_bodies']) == p3 + 1 and pgo.evaluate("window.__NR.cloud.dbg.lastReason") == 'room', 'O19b 방 이동 → 즉시 클라우드 저장', (len(o_cloud['push_bodies']) - p3, pgo.evaluate("window.__NR.cloud.dbg.lastReason")))
+        # 보스 처치 → 즉시 저장 (+GEM)
+        pgo.evaluate("window.__NR.enterRoom('boss')"); pgo.wait_for_timeout(600)
+        g_boss0 = pgo.evaluate("window.__NR.save.gems"); p4 = len(o_cloud['push_bodies'])
+        pgo.evaluate("window.__NR.player.god = true; window.__NR.test.killEnemies();"); pgo.wait_for_timeout(800)
+        boss_body = o_cloud['push_bodies'][-1]['save']
+        ok(len(o_cloud['push_bodies']) == p4 + 1 and boss_body.get('gems') == g_boss0 + 10 and boss_body.get('bestFloor', 0) >= 2, 'O19c 보스 처치 → 즉시 클라우드 저장 (+10 GEM·bestFloor)', (len(o_cloud['push_bodies']) - p4, boss_body.get('gems'), boss_body.get('bestFloor')))
+        # 사망 정산 → 즉시 저장
+        p5 = len(o_cloud['push_bodies'])
+        pgo.evaluate("window.__NR.test.killPlayer('시험의 함정')"); pgo.wait_for_timeout(700)
+        death_body = o_cloud['push_bodies'][-1]['save']
+        cur_save = pgo.evaluate("(()=>{const s=window.__NR.save; return {gems:s.gems, bestDepth:s.bestDepth, kills:s.kills, runs:s.runs, remains:s.remains};})()")
+        ok(st(pgo)['mode'] == 'dead' and len(o_cloud['push_bodies']) == p5 + 1 and death_body.get('bestDepth') == cur_save['bestDepth'] and death_body.get('gems') == cur_save['gems'] and pgo.evaluate("window.__NR.cloud.dbg.lastReason") == 'death', 'O19d 사망 정산 → 즉시 클라우드 저장', (st(pgo)['mode'], len(o_cloud['push_bodies']) - p5))
+        # 페이지 이탈(visibilitychange hidden / pagehide) → keepalive 백업 저장
+        p6 = len(o_cloud['push_bodies']); k0 = pgo.evaluate("window.__NR.cloud.dbg.keepalives")
+        pgo.evaluate("Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true}); document.dispatchEvent(new Event('visibilitychange'));"); pgo.wait_for_timeout(500)
+        k1 = pgo.evaluate("window.__NR.cloud.dbg.keepalives")
+        ok(len(o_cloud['push_bodies']) == p6 + 1 and k1 == k0 + 1 and pgo.evaluate("window.__NR.cloud.dbg.lastReason") == 'pageleave', 'O19e visibilitychange(hidden) → keepalive 백업 저장', (len(o_cloud['push_bodies']) - p6, k1 - k0))
+        pgo.evaluate("window.dispatchEvent(new Event('pagehide'))"); pgo.wait_for_timeout(500)
+        k2 = pgo.evaluate("window.__NR.cloud.dbg.keepalives")
+        ok(len(o_cloud['push_bodies']) == p6 + 2 and k2 == k1 + 1, 'O19f pagehide → keepalive 백업 저장', (len(o_cloud['push_bodies']) - p6, k2 - k1))
+        has_keep = pgo.evaluate("window.__NR.cloud.dbg.calls.filter(c => c.m === 'POST' && c.keepalive && c.path.includes('no_return_saves')).length")
+        ok(has_keep >= 2, 'O19g pageleave 요청이 실제 keepalive 플래그로 전송됨', has_keep)
+        real_errso = [e for e in errso if not e.startswith('console::Failed to load resource: the server responded with a status of 40')]
+        ok(len(real_errso) == 0 and all(e.startswith('console::Failed to load resource: the server responded with a status of 40') for e in errso if e not in real_errso), 'O40 데스크톱 로그인·동기화 콘솔/페이지 에러 0 (실패 응답 모킹 로그 400·401 제외)', real_errso[:5])
+        octx.close()
+
+        # ---- O-M. 모바일 가로 844×390 로그인 모달 ----
+        moctx, mpgo, merrso = o_new_page((844, 390), mobile=True)
+        mpgo.wait_for_timeout(500)
+        def _ov(a, b):
+            return bool(a and b) and a['x'] < b['x'] + b['width'] - 0.5 and b['x'] < a['x'] + a['width'] - 0.5 and a['y'] < b['y'] + b['height'] - 0.5 and b['y'] < a['y'] + a['height'] - 0.5
+        ab = mpgo.locator('#btnAccount').bounding_box()
+        ok(bool(ab) and ab['x'] >= 0 and ab['y'] >= 0 and ab['x'] + ab['width'] <= 844.5 and ab['y'] + ab['height'] <= 390.5, 'O20 모바일 가로(844×390) 계정 버튼 화면 안', ab)
+        gb2 = mpgo.locator('.headGems').bounding_box(); rb2 = mpgo.locator('.headRec').bounding_box(); tb2 = mpgo.locator('.titleWrap').bounding_box()
+        ok(not _ov(ab, gb2) and not _ov(ab, rb2) and not _ov(ab, tb2) and not _ov(gb2, rb2) and not _ov(gb2, tb2) and not _ov(rb2, tb2), 'O20b 모바일 헤더 요소(타이틀·최고도달·GEM·계정) 겹침 0', [ab, gb2, rb2, tb2])
+        mpgo.tap('#btnAccount'); mpgo.wait_for_timeout(350)
+        ok(st(mpgo)['modal'] == 'account', 'O21 모바일 가로 계정 모달 열림')
+        mb = mpgo.locator('[data-testid="modal"]').bounding_box()
+        ok(bool(mb) and mb['x'] >= -0.5 and mb['y'] >= -0.5 and mb['x'] + mb['width'] <= 844.5 and mb['y'] + mb['height'] <= 390.5, 'O21b 모바일 가로 모달 화면 안 수납', mb)
+        xb = mpgo.locator('.modal .closeX').bounding_box()
+        ok(mpgo.locator('.modal .closeX').is_visible() and bool(xb) and xb['x'] >= -0.5 and xb['y'] >= -0.5 and xb['x'] + xb['width'] <= 844.5 and xb['y'] + xb['height'] <= 390.5, 'O21c 모바일 가로 닫기 ✕ 화면 안', xb)
+        idb = mpgo.locator('#acctId').bounding_box(); pwb = mpgo.locator('#acctPw').bounding_box(); sbx = mpgo.locator('[data-testid="acctSubmit"]').bounding_box()
+        ok(all(b and b['y'] >= -0.5 and b['y'] + b['height'] <= 390.5 and b['x'] >= -0.5 and b['x'] + b['width'] <= 844.5 for b in (idb, pwb, sbx)), 'O21d 모바일 가로 아이디·비밀번호·로그인 버튼 화면 안', [idb, pwb, sbx])
+        scroll_info = mpgo.evaluate("(()=>{const b=document.querySelector('.modal.account .mBody'); return {ov:getComputedStyle(b).overflowY, ch:b.clientHeight, sh:b.scrollHeight};})()")
+        ok(scroll_info['ov'] == 'auto' and scroll_info['sh'] >= scroll_info['ch'], 'O21e 모달 본문 스크롤 가능(overflow-y auto)', scroll_info)
+        shot(mpgo, '_qa_login_mobile.png')
+        mpgo.tap('[data-testid="acctTabSignup"]'); mpgo.wait_for_timeout(250)
+        ok(mpgo.locator('#acctPw2').is_visible(), 'O22 모바일 가로 회원가입 탭 → 비번 확인 표시')
+        mpgo.locator('[data-testid="acctSubmit"]').scroll_into_view_if_needed(); mpgo.wait_for_timeout(140)
+        sbx2 = mpgo.locator('[data-testid="acctSubmit"]').bounding_box()
+        ok(bool(sbx2) and sbx2['y'] >= -0.5 and sbx2['y'] + sbx2['height'] <= 390.5, 'O22b 스크롤 후 회원가입 버튼 탭 가능', sbx2)
+        mpgo.tap('[data-testid="acctTabLogin"]'); mpgo.wait_for_timeout(220)
+        xb = mpgo.locator('.modal .closeX').bounding_box()
+        mpgo.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); mpgo.wait_for_timeout(320)
+        ok(st(mpgo)['modal'] is None, 'O23 모바일 가로 ✕ 터치로 로그인 모달 닫힘', st(mpgo)['modal'])
+        mpgo.tap('#btnAccount'); mpgo.wait_for_timeout(300)
+        mpgo.touchscreen.tap(6, 200); mpgo.wait_for_timeout(340)
+        ok(st(mpgo)['modal'] is None, 'O24 모바일 가로 바깥 배경 터치로 닫힘', st(mpgo)['modal'])
+        mpgo.tap('#btnAccount'); mpgo.wait_for_timeout(300)
+        mpgo.evaluate("history.back()"); mpgo.wait_for_timeout(450)
+        ok(st(mpgo)['modal'] is None, 'O24b 모바일 가로 뒤로가기로 닫힘', st(mpgo)['modal'])
+        ok(len(merrso) == 0, 'O25 모바일 가로 콘솔 에러 0', merrso[:5])
+        moctx.close()
+
+        # ---- O-P. 세로 390×844 90도 자동 회전 로그인 모달 ----
+        poctx, ppgo, perrso = o_new_page((390, 844), mobile=True)
+        ppgo.wait_for_timeout(900)
+        ok(ppgo.evaluate("window.__NR.App.rot"), 'O30 세로 390×844 → 90도 회전 상태')
+        abp = ppgo.locator('#btnAccount').bounding_box()
+        ok(bool(abp) and abp['x'] >= -0.5 and abp['y'] >= -0.5 and abp['x'] + abp['width'] <= 390.5 and abp['y'] + abp['height'] <= 844.5, 'O30b 세로 회전 계정 버튼 화면 안', abp)
+        ppgo.touchscreen.tap(abp['x'] + abp['width'] / 2, abp['y'] + abp['height'] / 2); ppgo.wait_for_timeout(350)
+        ok(st(ppgo)['modal'] == 'account', 'O31 세로 회전 상태 계정 모달 열림', st(ppgo)['modal'])
+        mpb = ppgo.locator('[data-testid="modal"]').bounding_box()
+        ok(bool(mpb) and mpb['x'] >= -0.5 and mpb['y'] >= -0.5 and mpb['x'] + mpb['width'] <= 390.5 and mpb['y'] + mpb['height'] <= 844.5, 'O31b 세로 회전 모달 화면 안', mpb)
+        xbp = ppgo.locator('.modal .closeX').bounding_box()
+        ok(ppgo.locator('.modal .closeX').is_visible() and bool(xbp) and xbp['x'] >= -0.5 and xbp['y'] >= -0.5 and xbp['x'] + xbp['width'] <= 390.5 and xbp['y'] + xbp['height'] <= 844.5, 'O31c 세로 회전 닫기 ✕ 화면 안', xbp)
+        shot(ppgo, '_qa_login_portrait.png')
+        ppgo.touchscreen.tap(xbp['x'] + xbp['width'] / 2, xbp['y'] + xbp['height'] / 2); ppgo.wait_for_timeout(340)
+        ok(st(ppgo)['modal'] is None, 'O32 세로 회전 ✕ 터치로 로그인 모달 닫힘', st(ppgo)['modal'])
+        ppgo.touchscreen.tap(abp['x'] + abp['width'] / 2, abp['y'] + abp['height'] / 2); ppgo.wait_for_timeout(320)
+        ppgo.evaluate("history.back()"); ppgo.wait_for_timeout(450)
+        ok(st(ppgo)['modal'] is None, 'O33 세로 회전 뒤로가기로 닫힘', st(ppgo)['modal'])
+        ppgo.touchscreen.tap(abp['x'] + abp['width'] / 2, abp['y'] + abp['height'] / 2); ppgo.wait_for_timeout(320)
+        ppgo.touchscreen.tap(6, 200); ppgo.wait_for_timeout(350)
+        ok(st(ppgo)['modal'] is None, 'O33b 세로 회전 바깥 배경 터치로 닫힘', st(ppgo)['modal'])
+        ok(len(perrso) == 0, 'O34 세로 회전 콘솔 에러 0', perrso[:5])
+        poctx.close()
+
         browser.close()
     srv.shutdown()
 

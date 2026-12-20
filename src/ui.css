@@ -317,3 +317,61 @@ body.compact .modal .closeX{width:30px;height:30px;font-size:14px;right:0;top:0}
 }
 .hpRow .bar{box-shadow:0 0 0 1px #050305, 0 2px 6px #000d, inset 0 2px 4px #000, 0 0 10px #7a0d1488}
 .bar.hp .fill{background-color:#8a0f18;background-image:linear-gradient(180deg,rgba(255,200,188,0.6) 0%,rgba(255,255,255,0) 36%,rgba(0,0,0,0.42) 100%),linear-gradient(180deg,#d93a32 0%,#9a141c 45%,#4a060c 100%);box-shadow:0 0 8px #b0101a99}
+
+/* ================= 계정 · 클라우드 저장 (account) ================= */
+.headAcct{display:flex;align-items:center;gap:6px;font-family:var(--serif);font-size:13px;font-weight:700;color:#d9c8a8;cursor:pointer;white-space:nowrap;
+  background-color:#1a1418;background-image:linear-gradient(180deg,rgba(64,54,60,0.85),rgba(20,15,18,0.92));background-clip:padding-box;
+  border:6px solid #3a2e32;border-image:var(--om-framesm) 14/6px stretch;padding:5px 14px;letter-spacing:.5px;min-height:44px;
+  box-shadow:0 4px 10px #000a;text-shadow:0 1px 0 #000;transition:filter .12s, transform .06s}
+.headAcct:hover{filter:brightness(1.2)}
+.headAcct:active{transform:translateY(1px)}
+.headAcct .acctIco{font-size:14px;line-height:1}
+.headAcct.on{color:#ffe6a8;border-image:none;border:2px solid #c9a25c;background:linear-gradient(180deg,#3a2c20,#1a1310);box-shadow:0 0 12px #ffb64844,0 4px 10px #000a}
+.headAcct.warn{color:#ffc6a0;border-color:#b26a3a;box-shadow:0 0 12px #c2501e44,0 4px 10px #000a}
+body.compact .headAcct{font-size:9.5px;padding:1px 8px;gap:4px;border-width:3px;border-image-width:3px;min-height:0;letter-spacing:0}
+body.compact .headAcct.on,body.compact .headAcct.warn{border-width:1.5px}
+body.compact .headAcct .acctIco{font-size:10px}
+
+.modal.account{width:min(560px,94%)}
+.acctIntro{text-align:center;font-size:12.5px;color:#bda88a;margin:4px 0 8px;line-height:1.5}
+.acctIntro small{color:#8f7a60;font-size:11px}
+.acctTabs{display:flex;gap:6px;margin:6px 0 8px}
+.acctTab{flex:1;min-height:40px;cursor:pointer;font-family:var(--serif);font-weight:700;font-size:14px;letter-spacing:1px;color:#bda98c;
+  background:linear-gradient(180deg,#2a2226,#151013);border:3px solid #3a2e32;border-image:var(--om-framesm) 14/3px stretch;
+  box-shadow:inset 0 0 14px #000b;touch-action:manipulation}
+.acctTab:hover{filter:brightness(1.18)}
+.acctTab.active{color:#fff0cf;background:linear-gradient(180deg,rgba(124,32,34,.9),rgba(64,14,18,.95));border-image:none;border:3px solid #c9a25c;box-shadow:0 0 14px #c2282f66,inset 0 0 14px #000a}
+.acctForm{display:flex;flex-direction:column;gap:8px}
+.acctField{display:flex;flex-direction:column;gap:3px;font-family:var(--serif);font-size:12px;color:#b7a184;letter-spacing:.5px}
+.acctField input{width:100%;min-height:42px;padding:8px 12px;font-family:var(--serif);font-size:16px;color:#f4e8d2;background:#100b0d;
+  border:2px solid #6b5334;box-shadow:inset 0 2px 8px #000c;outline:none;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.acctField input:focus{border-color:#e2bd78;box-shadow:inset 0 2px 8px #000c,0 0 10px #ffb64855}
+.acctField input::placeholder{color:#6e5a44;font-size:13px}
+.acctPw2.hidden{display:none}
+.acctErr{min-height:18px;text-align:center;font-family:var(--serif);font-size:12.5px;color:#ff8f84;letter-spacing:.3px;text-shadow:0 1px 0 #000}
+.acctBtns{margin-top:2px}
+.acctFoot{text-align:center;font-size:11px;color:#8f7a60;margin:8px 0 0;line-height:1.45}
+.acctBadge{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px auto 4px;padding:8px 12px;background:#150f12;border:4px solid #3a2e32;border-image:var(--om-framesm) 14/4px stretch;font-family:var(--serif);font-size:15px;color:#f2e2c2}
+.acctBadge b{color:#ffe6a8;letter-spacing:.5px}
+.acctSyncState{font-size:12px;color:#9fdc8f}
+.acctSyncState.syncing{color:#e2c584}
+.acctSyncState.err,.acctSyncState.notable{color:#ff9a8c}
+.acctMeta{text-align:center;font-family:var(--title);font-size:11px;letter-spacing:1px;color:#8f7a60;margin-bottom:4px}
+.acctStats{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;font-family:var(--title);font-size:12px;color:#b9a482;margin:4px 0 2px}
+.acctStats b{color:#f4e2c0}
+body.compact .modal.account{width:min(560px,96%)}
+body.compact .acctIntro{font-size:10px;margin:2px 0 4px;line-height:1.4}
+body.compact .acctIntro small{font-size:9px}
+body.compact .acctTabs{margin:3px 0 5px;gap:5px}
+body.compact .acctTab{min-height:30px;font-size:12px;border-width:2px;border-image-width:2px}
+body.compact .acctForm{gap:4px}
+body.compact .acctField{font-size:9.5px;gap:1px}
+body.compact .acctField input{min-height:32px;padding:4px 9px;font-size:13px}
+body.compact .acctErr{min-height:14px;font-size:10px}
+body.compact .acctBtns{margin-top:0}
+body.compact .acctBtns .ironBtn{min-height:32px}
+body.compact .acctFoot{font-size:9px;margin:4px 0 0}
+body.compact .acctBadge{font-size:12px;padding:4px 9px;margin:4px auto 3px;border-width:3px;border-image-width:3px}
+body.compact .acctSyncState{font-size:10px}
+body.compact .acctMeta{font-size:9px}
+body.compact .acctStats{font-size:10px;gap:8px}

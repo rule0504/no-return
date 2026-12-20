@@ -55,6 +55,28 @@
 - **무기**: 18종 무기 유형 × 4등급(일반 철→희귀 은→영웅 핏빛→심연 보라) × 저주 인장, 2슬롯·탄창·재장전·3열 스펙 비교.
 - **사망/유해/젬**: 사망 시 코인 100:1 환전, 유해 남기기·다음 판 회수, 1-1 리셋. 젬: 보스 10/20/35/60 + 공허 균열 8~15 + 젬 제단 300코인→10 + 코인 환전.
 
+## 🔐 계정 · 클라우드 저장 (Supabase)
+- 로비 상단 **`☁ 로그인 / 계정 저장`** 버튼 → 로그인/회원가입 모달(기존 굳은 피·녹슨 철판 고딕 프레임). 로그인 후에는 **`👤 {아이디} · 동기화됨`** 배지 + 계정 모달(수동 동기화/로그아웃).
+- 마나 던전과 **같은 Supabase 프로젝트·같은 아이디 규격** — 아이디는 `{id}@mana.dungeon.app`으로 매핑되며(이메일 직접 입력도 가능), 마나 던전 계정으로 그대로 로그인된다. 세션은 `localStorage['noReturn.sb.v1']`, 만료 시 `refresh_token` 자동 갱신(동시 호출 1회 공유).
+- 저장은 전용 표 **`public.no_return_saves`**(`user_id uuid PK`, `username`, `save jsonb`, `updated_at`)만 사용 — 마나 던전 `player_saves`는 건드리지 않는다.
+- 로그인·저장 시 **안전 병합**: 젬·총젬·`runs`/`kills`/`bestFloor`/`bestDepth`는 max(합산 충돌 없음), 해금 직업·유물 도감(`codex`)은 합집합, 직업 레벨은 max(배분은 레벨 높은 쪽, 동률이면 최신 `updated_at`), 유해는 층별 최대 코인. 빈/0 세이브가 로컬을 덮어쓰지 않는다.
+- 자동 저장: 로비 스탯·해금·레벨업 변경(디바운스), 1-1 출정·방 이동·보스 처치·사망/승리 정산(즉시), `visibilitychange(hidden)`/`pagehide` 시 keepalive 백업. 로그아웃해도 로컬 플레이·기존 세이브는 그대로.
+- Supabase 표 준비 SQL(사용자 실행):
+```sql
+create table if not exists public.no_return_saves (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  username text, save jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.no_return_saves enable row level security;
+create policy "own nr save select" on public.no_return_saves for select using (auth.uid() = user_id);
+create policy "own nr save insert" on public.no_return_saves for insert with check (auth.uid() = user_id);
+create policy "own nr save update" on public.no_return_saves for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "own nr save delete" on public.no_return_saves for delete using (auth.uid() = user_id);
+grant select, insert, update, delete on public.no_return_saves to anon, authenticated;
+notify pgrst, 'reload schema';
+```
+
 ## 스크린샷
 
 | | |
@@ -69,7 +91,7 @@
 ## 개발 · 검증
 
 ```
-src/shell.html, style.css, ui.css, assets.js, data.js, ornaments.js, art.js, game.js, ui.js
+src/shell.html, style.css, ui.css, assets.js, data.js, ornaments.js, art.js, game.js, cloud.js, ui.js
   → python3 build.py → index.html   (단일 파일로 합쳐짐)
 cp index.html ../no-return-mini/index.html
 
@@ -78,6 +100,6 @@ python3 tools/gen_v5.py <name...>     # images CLI + PIL 크로마키 → art_sr
 python3 tools/pack_assets.py          # art_src/**/*.webp → src/assets.js (data URI)
 ```
 
-- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **341 체크 PASS · 콘솔/페이지 에러 0** — 로비·스탯·레벨업·해금 / 출정·전투·무기·유물·룬·심장 / 방 클리어·3갈래 문·문 앞 패널·경고·캠프·제단·보물·균열·고해소 / **보스 4종(1~4층)과 3층 눈알 거수의 눈알 탄막·암흑 장막·레이저 빔, 4층 공허왕의 코인 탄막·코인 흡수·황금 가시 충격파, 최종 승리 모달** / 공포·광기 분기·사망 정산·유해 / **12직업 전수 스탯 5pt·고유 무기·고유 Q 스킬 차별화** / **유물 31종 도감·신규 유물 효과 수치** / 모바일 844×390·세로 90도 회전 / UI 프레임·모달 닫기·상호작용 버튼·쿨타임 / **모션 톤다운·구버전 이펙트 제거·먹선 스프라이트 단일화·어둠 픽셀 휘도·바닥 그레이딩·HUD 혈흔/가시 CSS** / **PWA manifest·sw.js·서비스 워커 등록** / localStorage 지속성.
+- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **426 체크 PASS · 콘솔/페이지 에러 0** — 로비·스탯·레벨업·해금 / 출정·전투·무기·유물·룬·심장 / 방 클리어·3갈래 문·문 앞 패널·경고·캠프·제단·보물·균열·고해소 / **보스 4종(1~4층)과 3층 눈알 거수의 눈알 탄막·암흑 장막·레이저 빔, 4층 공허왕의 코인 탄막·코인 흡수·황금 가시 충격파, 최종 승리 모달** / 공포·광기 분기·사망 정산·유해 / **12직업 전수 스탯 5pt·고유 무기·고유 Q 스킬 차별화** / **유물 31종 도감·신규 유물 효과 수치** / 모바일 844×390·세로 90도 회전 / UI 프레임·모달 닫기·상호작용 버튼·쿨타임 / **모션 톤다운·구버전 이펙트 제거·먹선 스프라이트 단일화·어둠 픽셀 휘도·바닥 그레이딩·HUD 혈흔/가시 CSS** / **PWA manifest·sw.js·서비스 워커 등록** / localStorage 지속성.
 - 실행: `./run_qa.sh qa.py` (이 워크스페이스의 로컬 Chromium 라이브러리 경로를 잡아 주는 래퍼), 로그 `qa_last.log`.
 - GitHub Pages: `rule0504/no-return` `main` 브랜치 루트(`/`)에서 배포.

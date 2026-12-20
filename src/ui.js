@@ -99,6 +99,7 @@ function renderLobby() {
   EL.bestRec.textContent = save.bestFloor ? `${save.bestFloor}층` : '—';
   EL.codexCount.textContent = `${save.codex.length}/${RELICS.length}`;
   EL.btnEnter.classList.toggle('pulse', true);
+  if (typeof cloudRenderBadge === 'function') cloudRenderBadge();
 }
 function onClassTileClick(id) {
   const cs = save.classes[id];
@@ -115,7 +116,7 @@ function onClassTileClick(id) {
    MODAL SYSTEM
    ============================================================ */
 /* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
-const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, upg: 1, camp: 1, confession: 1, altar: 1 };
+const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1 };
 let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
 function openModal(html, cls) {
   const root = EL.modalRoot;
@@ -962,6 +963,7 @@ function boot() {
     if (App.modal && App.modal.type === 'doors') openDoorsModal();
   });
   requestAnimationFrame(loop);
+  if (typeof cloudInit === 'function') cloudInit();
 }
 
 /* ============================================================
@@ -1003,7 +1005,13 @@ window.__NR = {
     return snap;
   },
   startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
-  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist,
+  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal,
+  cloud: {
+    get session() { return sbRead(); }, get name() { return sbName(); }, get status() { return sbStatus; }, get dbg() { return sbDbg; }, get meta() { return sbMetaRead(); },
+    get pending() { return !!sbTimer; },
+    merge: sbMergeSaves, norm: sbNormSave, sync: cloudSync, flush: cloudFlush, touch: cloudTouch, event: cloudEvent, logout: cloudLogout,
+    signIn: sbSignIn, signUp: sbSignUp, open: openAccountModal, refresh: sbRefresh, idOf: sbIdOf, pageLeave: cloudPageLeave
+  },
   nearestDoor, doorHitTest, doorPanelRect, nearestInteractable, nearestInteractTarget,
   test: {
     setGems(n) { save.gems = n; persist(); renderLobby(); },

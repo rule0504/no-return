@@ -55,7 +55,9 @@ function loadSave() {
   } catch (e) { /* ignore corrupt */ }
   return defaultSave();
 }
-function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } }
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { }
+  if (typeof cloudTouch === 'function') cloudTouch();   // 로그인 상태면 디바운스 클라우드 저장 예약
+}
 
 /* ---------------- Lobby logic ---------------- */
 function classStats(clsId) {
@@ -184,6 +186,8 @@ function enterRoom(type) {
   if (type === 'camp') openCampModal();
   else if (type === 'confession') openConfessionModal();
   else if (type === 'altar') openAltarModal();
+  // 출정(1-1)·방 이동 시 즉시 클라우드 저장
+  if (typeof cloudEvent === 'function' && App.mode === 'run') cloudEvent('room');
 }
 
 function spawnRoomContent(type) {
@@ -748,6 +752,7 @@ function die(causeText) {
   save.bestFloor = Math.max(save.bestFloor || 0, run.floor);
   save.bestDepth = Math.max(save.bestDepth || 0, run.depth);
   persist();
+  if (typeof cloudEvent === 'function') cloudEvent('death');   // 사망 정산 즉시 저장
   const sum = {
     victory: false, floor: run.floor, depth: run.depth, roomType: run.room ? run.room.type : 'battle',
     cause: causeText || '어둠', gems: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), coins: run.coins, coinGems,
@@ -1131,10 +1136,12 @@ function onBossKilled(e) {
   player.buffs.veil = 0;
   if (fl < 4) {
     run.doors = null; save.bestFloor = Math.max(save.bestFloor || 0, fl + 1); persist(); renderMini();
+    if (typeof cloudEvent === 'function') cloudEvent('boss');   // 보스 처치 즉시 저장
     openBossClearModal(b);
   } else {
     run.victory = true;
     save.bestFloor = Math.max(save.bestFloor || 0, 4); persist();
+    if (typeof cloudEvent === 'function') cloudEvent('victory');   // 최종 승리 정산 즉시 저장
     setTimeout(() => openVictoryModal(), 700);
   }
 }
