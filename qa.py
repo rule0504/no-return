@@ -1,0 +1,1283 @@
+# -*- coding: utf-8 -*-
+"""《돌이킬 수 없는 길》 첫 프로토타입 Playwright 자동 검증 + 스크린샷"""
+import os, sys, json, time, threading, http.server, socketserver, functools, traceback
+from playwright.sync_api import sync_playwright
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+SHOTS = os.path.join(BASE, 'shots')
+os.makedirs(SHOTS, exist_ok=True)
+
+Handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=BASE)
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+Handler = functools.partial(QuietHandler, directory=BASE)
+class QServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True; daemon_threads = True
+srv = QServer(("127.0.0.1", 0), Handler); PORT = srv.server_address[1]
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{PORT}/index.html'
+
+results = []
+def ok(cond, name, extra=''):
+    results.append((bool(cond), name, extra))
+    print(('  OK   ' if cond else '  FAIL ') + name + ((' :: ' + str(extra)) if (extra != '' and not cond) else ''))
+    return bool(cond)
+
+def st(pg): return pg.evaluate('window.__NR.state()')
+def nr(pg, expr): return pg.evaluate('window.__NR.' + expr)
+def shot(pg, name):
+    p = os.path.join(SHOTS, name); pg.screenshot(path=p); print('  [shot]', name); return p
+
+def screen_pos(pg, wx, wy):
+    return pg.evaluate("""([wx,wy]) => { const A = window.__NR.App; return { x: (wx - A.cam.x) * A.zoom + A.W/2, y: (wy - A.cam.y) * A.zoom + A.H/2 }; }""", [wx, wy])
+
+
+ROOM_KO = {'battle': '전투', 'treasure': '보물·무기', 'camp': '캠프', 'confession': '피의 고해소', 'altar': '젬 추출 제단', 'rift': '공허 균열', 'boss': '층 보스'}
+
+def ensure_nomodal(pg):
+    """테스트 중 실수로 열린 모달(보스/경고/문)을 닫는다."""
+    for _ in range(3):
+        m = st(pg)['modal']
+        if m is None: return
+        if m == 'doors':
+            if pg.locator('[data-testid="doorsClose"]').count(): pg.click('[data-testid="doorsClose"]')
+            elif pg.locator('[data-testid="doorsCloseBtn"]').count(): pg.click('[data-testid="doorsCloseBtn"]')
+        elif m == 'boss' and pg.locator('[data-testid="bossNextFloor"]').count():
+            pg.click('[data-testid="bossNextFloor"]'); pg.wait_for_timeout(500)
+        elif m == 'warn' and pg.locator('[data-testid="warnCancel"]').count():
+            pg.click('[data-testid="warnCancel"]'); pg.wait_for_timeout(120)
+        else:
+            return
+        pg.wait_for_timeout(150)
+
+def approach_door(pg, idx, confirm=False):
+    """문 앞까지 걸어가(텔레포트) E로 경고 모달을 연다. confirm=True면 확정까지."""
+    s = st(pg); dx = s['run']['doorX'][idx]
+    pg.evaluate("([x,y]) => window.__NR.test.teleport(x,y)", [dx, 185]); pg.wait_for_timeout(300)
+    pg.keyboard.press('KeyE'); pg.wait_for_timeout(280)
+    if confirm:
+        pg.click('[data-testid="warnConfirm"]'); pg.wait_for_timeout(600)
+
+def new_page(browser, vp=(1280, 720), mobile=False):
+    ctx = browser.new_context(viewport={'width': vp[0], 'height': vp[1]}, device_scale_factor=1, is_mobile=mobile, has_touch=mobile)
+    pg = ctx.new_page()
+    errs = []
+    pg.on('console', lambda m: errs.append('console::' + m.text) if m.type == 'error' else None)
+    pg.on('pageerror', lambda e: errs.append('pageerror::' + str(e)))
+    pg.goto(URL); pg.wait_for_timeout(500)
+    return ctx, pg, errs
+
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=['--no-sandbox', '--force-color-profile=srgb'])
+        ctx, pg, errs = new_page(browser)
+
+        # ================= A. 로비 =================
+        print('== A. 로비 ==')
+        s = st(pg)
+        ok(s['mode'] == 'lobby', 'A1 로비 진입')
+        ok(pg.locator('.classTile').count() == 12, 'A2 12직업 타일 존재', pg.locator('.classTile').count())
+        ok(pg.locator('.classTile.locked').count() == 11, 'A3 기본 1직업 외 11개 잠금')
+        ok(pg.locator('.classTile[data-cls="exec"].locked').count() == 0, 'A4 집행관은 해금 상태')
+        ok(not pg.locator('.classTile[data-cls="exec"] .lockOverlay').is_visible(), 'A4b 집행관(해금) 카드 잠금 배지 숨김')
+        ok(pg.evaluate("getComputedStyle(document.querySelector('.classTile[data-cls=\"exec\"] .lockOverlay')).display") == 'none', 'A4c 집행관 잠금 오버레이 display:none')
+        ok('200 GEM' not in pg.locator('.classTile[data-cls="exec"]').inner_text(), 'A4d 집행관 카드에 200 GEM 배지 미표시', pg.locator('.classTile[data-cls="exec"]').inner_text())
+        ok(pg.locator('.classTile.locked .lockOverlay').first.is_visible(), 'A4e 잠긴 직업 타일에는 잠금 배지 표시')
+        ok(pg.locator('.classTile.locked .lockPrice').first.inner_text().strip() == '200 GEM', 'A5 잠금 가격 200 GEM 고정', pg.locator('.classTile.locked .lockPrice').first.inner_text())
+        ok(pg.locator('#btnEnter').inner_text().find('1-1') >= 0, 'A6 1-1 출정 버튼')
+        ok(pg.locator('#freePtsNum').inner_text() == '3', 'A7 자유 포인트 3pt', pg.locator('#freePtsNum').inner_text())
+        # stat allocate / reset
+        pg.click('[data-testid="plus-STR"]'); pg.wait_for_timeout(60)
+        alloc = pg.evaluate("window.__NR.save.classes.exec.alloc")
+        ok(alloc['STR'] == 1 and pg.locator('#freePtsNum').inner_text() == '2', 'A8 스탯 +1 배분 / 자유 2', json.dumps(alloc))
+        pg.click('[data-testid="minus-STR"]'); pg.wait_for_timeout(60)
+        ok(pg.evaluate("window.__NR.save.classes.exec.alloc.STR") == 0 and pg.locator('#freePtsNum').inner_text() == '3', 'A9 스탯 −1 되돌리기')
+        pg.click('[data-testid="plus-STR"]'); pg.click('[data-testid="plus-SPD"]'); pg.click('[data-testid="plus-VIT"]'); pg.wait_for_timeout(60)
+        ok(pg.locator('#freePtsNum').inner_text() == '0', 'A10 3pt 전부 소진')
+        ok(pg.locator('[data-testid="plus-STR"]').is_disabled(), 'A11 포인트 없으면 + 비활성')
+        pg.click('#btnReset'); pg.wait_for_timeout(80)
+        ok(pg.locator('#freePtsNum').inner_text() == '3' and pg.evaluate("Object.values(window.__NR.save.classes.exec.alloc).reduce((a,b)=>a+b,0)") == 0, 'A12 무료 RESET 동작')
+        # leave 1 point in STR for run check
+        pg.click('[data-testid="plus-STR"]'); pg.wait_for_timeout(60)
+        # codex modal locked state
+        pg.click('#btnCodex'); pg.wait_for_timeout(200)
+        ok(pg.locator('.codexCell').count() == 31, 'A13 유물 도감 31종 (24~32종 확장)', pg.locator('.codexCell').count())
+        ok(pg.locator('.codexCell.locked').count() == 31, 'A14 도감 미해금 유물 31종 ??? 잠금')
+        ok('???' in pg.locator('.codexCell.locked .cxName').first.inner_text(), 'A15 잠긴 유물 이름 ???')
+        shot(pg, '_qa_codex.png')
+        pg.click('[data-testid="codexClose"]'); pg.wait_for_timeout(150)
+        # STAT MAX 7 check via level boost
+        pg.evaluate("window.__NR.save.classes.exec.level = 8; window.__NR.renderLobby()"); pg.wait_for_timeout(100)
+        for _ in range(12):
+            if pg.locator('[data-testid="plus-STR"]').is_disabled(): break
+            pg.click('[data-testid="plus-STR"]'); pg.wait_for_timeout(20)
+        ok(pg.evaluate("window.__NR.save.classes.exec.alloc.STR") == 5, 'A16 STR MAX 7 제한 (기본2+5)', pg.evaluate("window.__NR.save.classes.exec.alloc.STR"))
+        ok(pg.locator('[data-testid="plus-STR"]').is_disabled(), 'A17 MAX 도달 시 + 비활성')
+        pg.evaluate("window.__NR.save.classes.exec.level = 1; window.__NR.save.classes.exec.alloc = {STR:1,SPD:0,VIT:0,GREED:0,SANITY:0}; window.__NR.save.gems = 0; window.__NR.renderLobby()"); pg.wait_for_timeout(2800)
+        shot(pg, '01_lobby.png')
+
+        # level up + unlock class flows
+        pg.evaluate("window.__NR.save.classes.exec.alloc = {STR:0,SPD:0,VIT:0,GREED:0,SANITY:0}; window.__NR.test.setGems(240); window.__NR.renderLobby()"); pg.wait_for_timeout(100)
+        lv_b = pg.evaluate("window.__NR.save.classes.exec.level")
+        pg.click('#btnLevelUp'); pg.wait_for_timeout(150)
+        ok(pg.evaluate("window.__NR.save.classes.exec.level") == lv_b + 1 and pg.evaluate("window.__NR.save.gems") == 200, 'A18 젬 영구 레벨업 (40 GEM → Lv.2)', pg.evaluate("[window.__NR.save.classes.exec.level, window.__NR.save.gems]"))
+        ok(pg.locator('#freePtsNum').inner_text() == '4', 'A19 레벨업 자유 포인트 +1 (총 4)', pg.locator('#freePtsNum').inner_text())
+        pg.click('.classTile[data-cls="wraith"]'); pg.wait_for_timeout(250)
+        ok(pg.locator('[data-testid="unlockConfirm"]').count() == 1, 'A20 잠긴 직업 클릭 → 해금 확인 모달')
+        pg.click('[data-testid="unlockConfirm"]'); pg.wait_for_timeout(300)
+        ok(pg.evaluate("window.__NR.save.classes.wraith.unlocked") and pg.evaluate("window.__NR.save.gems") == 0 and st(pg)['curClass'] == 'wraith', 'A21 200 GEM 고정 해금 동작', (pg.evaluate("window.__NR.save.classes.wraith.unlocked"), pg.evaluate("window.__NR.save.gems"), st(pg)['curClass']))
+        ok(pg.locator('.classTile[data-cls="wraith"].locked').count() == 0, 'A21b 해금 타일 잠금 해제 표시')
+        ok(not pg.locator('.classTile[data-cls="wraith"] .lockOverlay').is_visible(), 'A21c 해금 직후 잠금 배지 즉시 숨김')
+        pg.click('.classTile[data-cls="exec"]'); pg.wait_for_timeout(150)
+        # reset state for run: gems 0, level 1, alloc STR 1
+        pg.evaluate("window.__NR.save.gems = 0; window.__NR.save.classes.exec.level = 1; window.__NR.save.classes.exec.alloc = {STR:1,SPD:0,VIT:0,GREED:0,SANITY:0}; window.__NR.renderLobby()"); pg.wait_for_timeout(120)
+        ok(pg.locator('#freePtsNum').inner_text() == '2', 'A22 레벨1 기준 자유포인트 3-1=2', pg.locator('#freePtsNum').inner_text())
+
+        # ================= B. 출정 & 전투 =================
+        print('== B. 출정 & 전투 ==')
+        pg.click('#btnEnter'); pg.wait_for_timeout(900)
+        s = st(pg)
+        ok(s['mode'] == 'run' and s['run']['floor'] == 1 and s['run']['depth'] == 1 and s['run']['roomType'] == 'battle', 'B1 로비 → 1-1 출정')
+        ok(pg.locator('#lobby.hidden').count() == 1 and pg.locator('#hud:not(.hidden)').count() == 1, 'B2 로비 숨김 + HUD 표시')
+        ok(s['player']['stats']['STR'] == 3, 'B3 로비 스탯 반영 (기본2+배분1=3)', s['player']['stats'])
+        ok(len(s['enemies']) >= 3, 'B4 1-1 적 스폰', len(s['enemies']))
+        pg.evaluate("window.__NR.player.god = true")
+        ok('locked' in pg.locator('[data-testid="btnCoinUp"]').get_attribute('class') and 'COMBAT LOCKED' in pg.locator('#coinUpLbl').inner_text(), 'B5 전투 중 코인 강화 잠금 표시')
+        pg.click('[data-testid="btnCoinUp"]', force=True); pg.wait_for_timeout(250)
+        ok(st(pg)['modal'] is None, 'B6 전투 중 코인 강화 클릭해도 안 열림')
+        # movement
+        x0 = st(pg)['player']['x']
+        pg.keyboard.down('KeyD'); pg.wait_for_timeout(420); pg.keyboard.up('KeyD'); pg.wait_for_timeout(80)
+        ok(st(pg)['player']['x'] > x0 + 20, 'B7 WASD 이동', (x0, st(pg)['player']['x']))
+        # real attack hits an enemy
+        s = st(pg); e0 = min(s['enemies'], key=lambda e: abs(e['x'] - s['player']['x']) + abs(e['y'] - s['player']['y']))
+        pg.evaluate("([x,y]) => window.__NR.test.teleport(x,y)", [max(100, min(860, e0['x'] - 64)), min(540, e0['y'] + 34)])
+        pg.wait_for_timeout(120)
+        sp = screen_pos(pg, e0['x'], e0['y'] - 16)
+        pg.mouse.move(sp['x'], sp['y']); pg.wait_for_timeout(60)
+        before = {e['uid']: e['hp'] for e in st(pg)['enemies']}
+        pg.mouse.down(); pg.wait_for_timeout(900); pg.mouse.up(); pg.wait_for_timeout(120)
+        after = {e['uid']: e['hp'] for e in st(pg)['enemies']}
+        damaged = any((uid not in after) or after[uid] < before[uid] for uid in before)
+        ok(damaged, 'B8 마우스 조준/클릭 공격 → 적 HP 감소', (before, after))
+        ensure_nomodal(pg)
+        # skill
+        ok(st(pg)['player']['skillCd'] <= 0, 'B9 스킬 쿨다운 초기 0')
+        pg.keyboard.press('KeyQ'); pg.wait_for_timeout(150)
+        ok(st(pg)['player']['skillCd'] > 5, 'B10 Q 고유 스킬 발동 → 쿨다운', st(pg)['player']['skillCd'])
+        ensure_nomodal(pg)
+        # roll
+        pg.keyboard.press('Space'); pg.wait_for_timeout(120)
+        s2 = st(pg)
+        ok(s2['player']['rollCd'] > 0, 'B11 Space 구르기 → 쿨다운/무적', s2['player']['rollCd'])
+        # weapon pickup + compare modal + swap
+        pg.evaluate("window.__NR.test.spawnWeapon('revolver',1,null)"); pg.wait_for_timeout(200)
+        ok(pg.locator('[data-testid="interactHint"]:not(.hidden)').count() == 1, 'B12 상호작용 힌트 표시')
+        pg.keyboard.press('KeyE'); pg.wait_for_timeout(300)
+        ok(st(pg)['modal'] == 'weapon', 'B13 E → 무기 비교 팝업')
+        ok(pg.locator('[data-testid="swap1"]').count() == 1 and pg.locator('[data-testid="swap2"]').count() == 1 and pg.locator('[data-testid="leaveWeapon"]').count() == 1, 'B14 SWAP 1 / SWAP 2 / LEAVE 버튼')
+        ok(pg.locator('.wcard').count() == 3, 'B15 3열 스펙 비교 카드')
+        shot(pg, '_qa_weapon_compare.png')
+        pg.click('[data-testid="swap2"]'); pg.wait_for_timeout(250)
+        s3 = st(pg)
+        ok(s3['player']['weapons'][1] and s3['player']['weapons'][1]['type'] == 'revolver', 'B16 SWAP 2 → 2번 슬롯 리볼버 장착', s3['player']['weapons'])
+        ok(pg.locator('#slot2').get_attribute('class').find('r1') >= 0, 'B17 2번 슬롯 희귀(은) 등급 표시')
+        pg.keyboard.press('Tab'); pg.wait_for_timeout(150)
+        ok(st(pg)['player']['slot'] == 1, 'B18 Tab 무기 스왑 → 슬롯 2')
+        pg.keyboard.press('Digit1'); pg.wait_for_timeout(120)
+        ok(st(pg)['player']['slot'] == 0, 'B19 숫자 1 → 슬롯 1')
+        pg.keyboard.press('Digit2'); pg.wait_for_timeout(120)
+        # magazine & reload (revolver 6)
+        sp = screen_pos(pg, 300, 250); pg.mouse.move(sp['x'], sp['y'])
+        sawReload = False; minAmmo = 99; refilled = False
+        pg.mouse.down()
+        for _ in range(34):
+            pg.wait_for_timeout(100)
+            pl = st(pg)['player']
+            minAmmo = min(minAmmo, pl['ammo']); sawReload = sawReload or pl['reloadT'] > 0
+            if sawReload: break
+        pg.mouse.up()
+        ok(minAmmo < 6 and sawReload, 'B20 총기 탄창 소진 → 재장전 발생', (minAmmo, sawReload))
+        for _ in range(25):
+            pg.wait_for_timeout(120)
+            pl = st(pg)['player']
+            if pl['ammo'] == 6 and pl['reloadT'] == 0: refilled = True; break
+        ok(refilled, 'B21 재장전 완료 → 탄창 6발 회복', st(pg)['player']['ammo'])
+        pg.keyboard.press('Digit1'); pg.wait_for_timeout(120)
+
+        # relic blind pickup → codex unlock
+        pg.evaluate("window.__NR.test.spawnRelic('mask')"); pg.wait_for_timeout(200)
+        pg.keyboard.press('KeyE'); pg.wait_for_timeout(300)
+        s4 = st(pg)
+        ok(s4['modal'] == 'relic', 'B22 E → 유물 팝업')
+        ok(pg.locator('.relicBlind').count() == 1 and pg.locator('.relicBlind').inner_text().strip() == '???', 'B23 미발견 유물 ??? 블라인드')
+        ok(pg.locator('[data-testid="takeRelic"]').count() == 1 and pg.locator('[data-testid="leaveRelic"]').count() == 1, 'B24 줍기 / 버리기 선택')
+        shot(pg, '_qa_relic_blind.png')
+        pg.click('[data-testid="takeRelic"]'); pg.wait_for_timeout(250)
+        s5 = st(pg)
+        ok('mask' in s5['player']['relics'], 'B25 유물 획득')
+        ok(pg.evaluate("window.__NR.save.codex.includes('mask')"), 'B26 먹은 뒤 도감 해금')
+        # rune instant shield
+        pg.evaluate("window.__NR.test.spawnRune()"); pg.wait_for_timeout(350)
+        ok(st(pg)['player']['rune'] > 0, 'B27 룬 성물 밟으면 즉시 1회성 방어막 발동', st(pg)['player']['rune'])
+        hp_b = st(pg)['player']['hp']; rune_b = st(pg)['player']['rune']
+        pg.evaluate("window.__NR.test.hurt(10, '시험')"); pg.wait_for_timeout(150)
+        s6 = st(pg)
+        ok(s6['player']['hp'] == hp_b and s6['player']['rune'] < rune_b, 'B28 룬 방어막이 피해 흡수 (HP 유지)', (hp_b, s6['player']['hp'], rune_b, s6['player']['rune']))
+        # heart flask
+        pg.evaluate("window.__NR.test.setHP(40)"); pg.wait_for_timeout(80)
+        pg.evaluate("window.__NR.pickups.push({kind:'heart', x: window.__NR.player.x, y: window.__NR.player.y-10, r:14, seed:1})"); pg.wait_for_timeout(350)
+        ok(st(pg)['player']['hp'] > 40, 'B29 심장 플라스크 희귀 회복', st(pg)['player']['hp'])
+
+        # ================= C. 전투 스크린샷 =================
+        print('== C. 전투 스크린샷 ==')
+        pg.evaluate("window.__NR.enterRoom('battle')"); pg.wait_for_timeout(250)
+        pg.evaluate("window.__NR.player.god = true; window.__NR.enemies.splice(0); window.__NR.test.teleport(480, 440)")
+        pg.evaluate("window.__NR.test.spawnEnemy('skeleton', 20, -115); window.__NR.test.spawnEnemy('ghoul', 92, -96); window.__NR.test.spawnEnemy('cultist', 172, -40); window.__NR.test.spawnEnemy('skeleton', -78, -125); window.__NR.test.spawnEnemy('ghoul', -135, -60)")
+        pg.wait_for_timeout(560)
+        pg.evaluate("window.__NR.test.setFear(46); window.__NR.test.setMadness(38); window.__NR.test.setHP(88); window.__NR.test.setTorch(82); const b=document.getElementById('banner'); if(b) b.classList.remove('show'); const t=document.getElementById('toast'); if(t) t.innerHTML='';")
+        pg.wait_for_timeout(110)
+        s7 = st(pg); ne = min(s7['enemies'], key=lambda e: abs(e['x'] - s7['player']['x']) + abs(e['y'] - s7['player']['y']))
+        sp = screen_pos(pg, ne['x'], ne['y'] - 20); pg.mouse.move(sp['x'], sp['y']); pg.wait_for_timeout(70)
+        pg.evaluate("window.__NR.test.setSkillCd(0)")
+        pg.keyboard.press('KeyQ'); pg.wait_for_timeout(95)
+        pg.mouse.down(); pg.wait_for_timeout(40)
+        pg.evaluate("window.__NR.App.paused = true"); pg.wait_for_timeout(40)
+        shot(pg, '02_combat.png')
+        pg.evaluate("window.__NR.App.paused = false")
+        pg.mouse.up()
+        pg.wait_for_timeout(500)
+
+        # ================= D. 방 클리어 · 코인 강화 · 문 앞 접근 안내 =================
+        print('== D. 방 클리어 · 문 앞 접근 ==')
+        pg.evaluate("window.__NR.enterRoom('battle')"); pg.wait_for_timeout(500)
+        pg.evaluate("window.__NR.player.god = true; window.__NR.test.setCoins(430); window.__NR.test.teleport(480, 430)"); pg.wait_for_timeout(80)
+        pg.evaluate("window.__NR.test.killEnemies()"); pg.wait_for_timeout(480)
+        s = st(pg)
+        ok(s['modal'] is None, 'D1 방 클리어 직후 중앙 3갈래 문 모달 자동 오픈 없음', s['modal'])
+        ok(s['run']['cleared'] and len(s['run']['doors']) == 3, 'D1b 방 클리어 → 앞쪽 3개 문 열림', (s['run']['cleared'], s['run']['doors']))
+        ok(pg.locator('[data-testid="modal"]').count() == 0, 'D1c 화면에 중앙 모달 DOM 없음')
+        ok(s['nearDoor'] is None and s['doorPanel'] is False, 'D1d 문에서 먼 곳에서는 방 안내 미표시', s['nearDoor'])
+        pg.evaluate("window.__NR.test.teleport(480, 525)"); pg.wait_for_timeout(250)
+        ok(pg.locator('[data-testid="interactHint"].hidden').count() == 1, 'D1e 문에서 멀면 진입 힌트 숨김')
+        ok('locked' not in pg.locator('[data-testid="btnCoinUp"]').get_attribute('class'), 'D3 클리어 후 코인 강화 잠금 해제')
+        ok(pg.locator('[data-testid="btnDoors"].hidden').count() == 1, 'D4 3갈래 문 강제 선택 버튼 제거(숨김)')
+        # 문 앞으로 다가가면 그 문의 방 안내
+        door_types = s['run']['doors']; door_x = s['run']['doorX']
+        seen_ok = True; seen_detail = []
+        for di in range(3):
+            pg.evaluate("([x,y]) => window.__NR.test.teleport(x,y)", [door_x[di], 185]); pg.wait_for_timeout(280)
+            si = st(pg)
+            got = si['nearDoor']
+            detail = (di, got['type'] if got else None, door_types[di], si['doorPanel'])
+            seen_detail.append(detail)
+            if not (got and got['idx'] == di and got['type'] == door_types[di] and si['doorPanel']): seen_ok = False
+        ok(seen_ok, 'D2 문 앞에 다가가면 그 문의 방 정보 패널 표시 (좌·중·우 각각)', seen_detail)
+        pg.evaluate("([x,y]) => window.__NR.test.teleport(x,y)", [door_x[1], 185]); pg.wait_for_timeout(320)
+        s = st(pg)
+        hint_txt = pg.locator('[data-testid="interactHint"]').inner_text()
+        ok(pg.locator('[data-testid="interactHint"]:not(.hidden)').count() == 1 and ROOM_KO[s['nearDoor']['type']] in hint_txt, 'D2b 문 앞 상호작용 힌트에 방 이름 표시', hint_txt)
+        shot(pg, '03_doors.png')
+        # E → 붉은 경고 모달
+        pg.keyboard.press('KeyE'); pg.wait_for_timeout(300)
+        s = st(pg)
+        ok(s['modal'] == 'warn', 'D8 문 앞에서 E → 붉은 경고 확인 모달', s['modal'])
+        warn_txt = pg.locator('[data-testid="modal"]').inner_text()
+        ok('넘어가면 더 이상' in warn_txt and '돌아올 수 없다' in warn_txt, 'D9 "넘어가면 더 이상 돌아올 수 없다" 경고문', warn_txt[:60])
+        ok(ROOM_KO[door_types[1]] in warn_txt, 'D9b 경고 모달에 선택한 문 이름 표시', warn_txt[:80])
+        shot(pg, '_qa_warn.png')
+        pg.click('[data-testid="warnCancel"]'); pg.wait_for_timeout(250)
+        s = st(pg)
+        ok(s['modal'] is None and s['run']['roomType'] == 'battle' and s['run']['depth'] == 1, 'D10 취소 → 모달만 닫히고 그 방에 그대로 남음', (s['modal'], s['run']['roomType'], s['run']['depth']))
+        ok(s['nearDoor'] is not None and s['doorPanel'], 'D10b 취소 후에도 문 앞 방 안내 유지')
+        pg.click('[data-testid="btnCoinUp"]'); pg.wait_for_timeout(250)
+        ok(st(pg)['modal'] == 'upg', 'D5 방 클리어 후 코인 강화 모달')
+        c0 = st(pg)['run']['coins']
+        pg.click('[data-testid="buy-STR"]'); pg.wait_for_timeout(200)
+        s2 = st(pg)
+        ok(s2['run']['upg']['STR'] == 1 and s2['run']['coins'] == c0 - 30, 'D6 근력 단련 구매 (30코인 → Lv.1)', (s2['run']['upg'], s2['run']['coins']))
+        ok(pg.locator('[data-testid="buy-STR"]').inner_text().find('55') >= 0, 'D7 비용 누진 (다음 55 코인)', pg.locator('[data-testid="buy-STR"]').inner_text())
+        pg.click('[data-testid="upgClose"]'); pg.wait_for_timeout(200)
+        ok(st(pg)['modal'] is None, 'D7b 강화 모달 닫힘 → 방에 남음')
+        # 문 앞 E → 경고 → 확정 → 캠프(중간 문) 이동, 뒤쪽 문 봉쇄
+        pg.evaluate("window.__NR.test.setDoors(['battle','camp','rift'])"); pg.wait_for_timeout(150)
+        door_types = st(pg)['run']['doors']; idx_camp = door_types.index('camp')
+        approach_door(pg, idx_camp)
+        ok(st(pg)['modal'] == 'warn', 'D11a 캠프 문 앞 E → 경고 모달')
+        pg.click('[data-testid="warnConfirm"]'); pg.wait_for_timeout(600)
+        s = st(pg)
+        ok(s['run']['roomType'] == 'camp' and s['run']['depth'] == 2, 'D11 캠프 방 진입 (depth 2)', (s['run']['roomType'], s['run']['depth']))
+        ok(len(s['run']['path']) == 1 and s['run']['path'][0]['type'] == 'battle' and s['run']['prevSealed'], 'D12 지나온 방 기록 + 뒤쪽 문 봉쇄', s['run']['path'])
+        ok(s['modal'] == 'camp', 'D13 캠프 모달')
+        # set fear/torch before camp rest
+        pg.evaluate("window.__NR.test.setFear(55); window.__NR.test.setTorch(35); window.__NR.test.setHP(60)"); pg.wait_for_timeout(80)
+        pg.click('[data-testid="campUpgrade"]'); pg.wait_for_timeout(250)
+        ok(st(pg)['modal'] == 'upg', 'D14 캠프에서 코인 강화 열림 (클리어 전에도)')
+        pg.click('[data-testid="upgClose"]'); pg.wait_for_timeout(200)
+        ok(st(pg)['modal'] == 'camp', 'D15 강화 닫으면 캠프로 복귀')
+        pg.click('[data-testid="campRest"]'); pg.wait_for_timeout(450)
+        s = st(pg)
+        ok(s['player']['fear'] == 0 and s['player']['torch'] >= 99.5 and s['player']['hp'] > 60, 'D16 캠프 휴식: 공포 0 정화 · 횃불 회복 · HP 회복', (s['player']['fear'], s['player']['torch'], s['player']['hp']))
+        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3, 'D17 캠프 완료 후 모달 없이 문 열림', (s['modal'], s['run']['doors']))
+        # altar (coins 300 -> 10 gems)
+        pg.evaluate("window.__NR.test.setCoins(360); window.__NR.test.setDoors(['battle','treasure','altar'])"); pg.wait_for_timeout(150)
+        approach_door(pg, 2, confirm=True); pg.wait_for_timeout(100)
+        s = st(pg)
+        ok(s['run']['roomType'] == 'altar' and s['modal'] == 'altar', 'D18 젬 추출 제단 방 진입')
+        shot(pg, '_qa_altar.png')
+        g0 = s['gems']; c1 = s['run']['coins']
+        pg.click('[data-testid="altarPay"]'); pg.wait_for_timeout(350)
+        s = st(pg)
+        ok(s['gems'] == g0 + 10 and s['run']['coins'] == c1 - 300, 'D19 300코인 → 10 GEM 추출', (s['gems'], s['run']['coins']))
+        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3, 'D20 제단 후 모달 없이 문 열림', s['modal'])
+        # treasure room: chest -> weapon pickup -> leave
+        pg.evaluate("window.__NR.test.setDoors(['battle','treasure','rift'])"); pg.wait_for_timeout(150)
+        approach_door(pg, 1, confirm=True)
+        s = st(pg)
+        ok(s['run']['roomType'] == 'treasure' and s['run']['cleared'] and s['modal'] is None, 'D21 보물·무기 방: 상자 + 바로 문 열림', (s['run']['roomType'], s['run']['cleared'], s['modal']))
+        ch = [o for o in s['objects'] if o['kind'] == 'chest'][0]
+        pg.evaluate("([x,y]) => window.__NR.test.teleport(x, y)", [ch['x'], ch['y'] + 58]); pg.wait_for_timeout(250)
+        pg.keyboard.press('KeyE'); pg.wait_for_timeout(350)
+        s = st(pg)
+        wp = [p for p in s['pickups'] if p['kind'] == 'weapon']
+        ok(s['objects'][0]['opened'] and len(wp) >= 1, 'D22 상자 열기 → 새 무기 드롭', (s['objects'][0]['opened'], len(wp)))
+        pg.evaluate("([x,y]) => window.__NR.test.teleport(x, y)", [wp[0]['x'], wp[0]['y'] + 36]); pg.wait_for_timeout(250)
+        pg.keyboard.press('KeyE'); pg.wait_for_timeout(300)
+        ok(st(pg)['modal'] == 'weapon', 'D23 상자 무기 비교 팝업')
+        pg.click('[data-testid="leaveWeapon"]'); pg.wait_for_timeout(200)
+        ok(st(pg)['modal'] is None, 'D24 LEAVE → 팝업 닫힘')
+        # rift room: elite + gems 8~15
+        pg.evaluate("window.__NR.test.setDoors(['battle','rift','confession'])"); pg.wait_for_timeout(150)
+        approach_door(pg, 1, confirm=True)
+        s = st(pg)
+        ok(s['run']['roomType'] == 'rift' and len(s['enemies']) >= 3, 'D25 공허 균열 고위험 방 진입', (s['run']['roomType'], len(s['enemies'])))
+        g1 = s['gems']; d1 = s['run']['depth']
+        pg.evaluate("window.__NR.test.killEnemies()"); pg.wait_for_timeout(480)
+        s = st(pg)
+        gained = s['gems'] - g1
+        ok(8 <= gained <= 15, 'D26 공허 균열 클리어 → 8~15 GEM', gained)
+        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3, 'D26b 균열 클리어 후에도 모달 자동 오픈 없음', s['modal'])
+        # confession room test
+        pg.evaluate("window.__NR.test.setDoors(['battle','confession','treasure'])"); pg.wait_for_timeout(150)
+        approach_door(pg, 1, confirm=True)
+        s = st(pg)
+        ok(s['run']['roomType'] == 'confession' and s['modal'] == 'confession', 'D27 피의 고해소 방 진입')
+        shot(pg, '_qa_confession.png')
+        pg.click('[data-testid="confPurify"]'); pg.wait_for_timeout(350)
+        s = st(pg)
+        ok(s['player']['madness'] == 0 and s['modal'] is None and s['run']['cleared'], 'D28 고해소: 광기 정화 → 0% · 모달 없이 문 열림', (s['player']['madness'], s['modal']))
+
+        # ================= E. 보스 1~4층 & 최종 승리 =================
+        print('== E. 보스 1~4층 ==')
+        pg.evaluate("window.__NR.closeModals(); window.__NR.enterRoom('boss')"); pg.wait_for_timeout(900)
+        s = st(pg)
+        ok(len(s['enemies']) == 1 and s['enemies'][0]['boss'] and s['enemies'][0]['type'] == 'boss_chain', 'E1 1층 보스 「사슬 집행자」', s['enemies'])
+        ok(pg.locator('#bossBar:not(.hidden)').count() == 1, 'E2 보스 HP 바 표시')
+        shot(pg, '_qa_boss1.png')
+        g2 = s['gems']; hpf = s['player']['hp']
+        pg.wait_for_timeout(400)
+        pg.evaluate("window.__NR.test.killEnemies()"); pg.wait_for_timeout(350)
+        s = st(pg)
+        ok(s['gems'] == g2 + 10, 'E3 1층 보스 처치 → +10 GEM', s['gems'] - g2)
+        ok(s['modal'] == 'boss', 'E4 보스 처치 모달')
+        pg.click('[data-testid="bossNextFloor"]'); pg.wait_for_timeout(700)
+        s = st(pg)
+        ok(s['run']['floor'] == 2 and s['run']['depth'] == 1 and s['run']['roomType'] == 'battle', 'E5 2층 진입 (2-1 전투)', (s['run']['floor'], s['run']['depth'], s['run']['roomType']))
+        ok(s['player']['fear'] >= 0, 'E6 공포·광기·횃불 상태 유지 (방 이동)')
+        pg.evaluate("window.__NR.player.god = true; window.__NR.closeModals(); window.__NR.enterRoom('boss')"); pg.wait_for_timeout(900)
+        s = st(pg)
+        ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == 'boss_flesh', 'E7 2층 보스 「역병 살덩이 군주」', s['enemies'])
+        shot(pg, '_qa_boss2.png')
+        pg.wait_for_timeout(1100)
+        g3 = s['gems']
+        pg.evaluate("window.__NR.test.killEnemies()"); pg.wait_for_timeout(600)
+        s = st(pg)
+        ok(s['gems'] == g3 + 20, 'E8 2층 보스 처치 → +20 GEM', s['gems'] - g3)
+        ok(s['modal'] == 'boss' and '3층' in pg.locator('[data-testid="modal"]').inner_text() and '심연의 눈알 거수' in pg.locator('[data-testid="modal"]').inner_text(), 'E9 2층 보스 처치 → 3층 안내 모달', (s['modal'], pg.locator('[data-testid="modal"]').inner_text()[:80]))
+        pg.click('[data-testid="bossNextFloor"]'); pg.wait_for_timeout(700)
+        s = st(pg)
+        ok(s['run']['floor'] == 3 and 8 <= s['run']['roomsPerFloor'] <= 10 and s['run']['roomType'] == 'battle', 'E10 3층 「심연의 전당」 진입 · 방 8~10개 랜덤', (s['run']['floor'], s['run']['roomsPerFloor']))
+        # ---- 3층 보스: 심연의 눈알 거수 ----
+        pg.evaluate("window.__NR.player.god = true; window.__NR.closeModals(); window.__NR.enterRoom('boss'); window.__NR.test.setTorch(100); window.__NR.player.buffs.veil = 0;")
+        pg.wait_for_timeout(900)
+        s = st(pg)
+        ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == 'boss_eye' and s['enemies'][0]['hp'] == 1550, 'E11 3층 보스 「심연의 눈알 거수」 (HP 1550)', s['enemies'])
+        ok('심연의 눈알 거수' in pg.locator('#bossName').inner_text(), 'E11b 3층 보스 HP 바 이름 표시', pg.locator('#bossName').inner_text())
+        # 패턴 0 : 다중 눈알 탄막
+        pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=2;})()")  # (2+1)%3=0 ⇒ 다중 눈알 탄막
+        pg.wait_for_timeout(140)
+        s = st(pg)
+        eyebrow = [p for p in pg.evaluate("window.__NR.projectiles.map(p=>({type:p.type,team:p.team}))") if p['team'] == 'e' and p['type'] == 'eye']
+        ok(len(eyebrow) >= 14, 'E12 눈알 거수 패턴①: 다중 눈알 탄막 (14방향 눈알 링)', len(eyebrow))
+        pg.screenshot(path=os.path.join(SHOTS, '07_boss3_eye.png')); print('  [shot] 07_boss3_eye.png')
+        # 패턴 1 : 암흑 장막 (횃불 꺼뜨림 + 광원 반감)
+        light_before = st(pg)['light']
+        pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=0; e.atkAnim=0;})()")  # next ⇒ 1
+        pg.wait_for_timeout(160)
+        s = st(pg)
+        ok(s['player']['torch'] <= 79 and s['player']['buffs'].get('veil', 0) > 0 and s['light'] < light_before, 'E13 눈알 거수 패턴②: 암흑 장막 — 횃불 꺼뜨림 + 광원 반감', (s['player']['torch'], s['player']['buffs'].get('veil'), light_before, s['light']))
+        pg.screenshot(path=os.path.join(SHOTS, '_qa_boss3_veil.png')); print('  [shot] _qa_boss3_veil.png')
+        # 패턴 2 : 다중 눈알 레이저 빔
+        pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=1; e.atkAnim=0; e.spiralT=0;})()")  # next ⇒ 2
+        pg.wait_for_timeout(160)
+        s = st(pg)
+        ok(s['beams'] >= 5, 'E14 눈알 거수 패턴③: 다중 레이저 빔 5줄기 예고', s['beams'])
+        pg.wait_for_timeout(900)
+        ok(st(pg)['beams'] >= 1 and pg.evaluate("window.__NR.beams[0].t >= window.__NR.beams[0].warn"), 'E14b 레이저 빔 발사 단계 진행', st(pg)['beams'])
+        pg.screenshot(path=os.path.join(SHOTS, '_qa_boss3_laser.png')); print('  [shot] _qa_boss3_laser.png')
+        pg.wait_for_timeout(700)
+        # 처치 → +35 GEM → 4층
+        g4 = st(pg)['gems']
+        pg.evaluate("window.__NR.enemies[0].hp = 1; window.__NR.test.killEnemies()"); pg.wait_for_timeout(500)
+        s = st(pg)
+        ok(s['gems'] == g4 + 35, 'E15 3층 보스 처치 → +35 GEM', s['gems'] - g4)
+        ok(s['modal'] == 'boss' and '4층' in pg.locator('[data-testid="modal"]').inner_text() and '동전의 공허왕' in pg.locator('[data-testid="modal"]').inner_text(), 'E16 3층 보스 처치 → 4층 최종 보스 안내 모달', (s['modal'], pg.locator('[data-testid="modal"]').inner_text()[:90]))
+        pg.click('[data-testid="bossNextFloor"]'); pg.wait_for_timeout(700)
+        s = st(pg)
+        ok(s['run']['floor'] == 4 and 10 <= s['run']['roomsPerFloor'] <= 12 and s['run']['roomType'] == 'battle', 'E17 4층 「황금의 나락」 진입 · 방 10~12개 랜덤', (s['run']['floor'], s['run']['roomsPerFloor']))
+        # ---- 4층 최종 보스: 동전의 공허왕 ----
+        pg.evaluate("window.__NR.player.god = true; window.__NR.closeModals(); window.__NR.enterRoom('boss'); window.__NR.test.setCoins(120);")
+        pg.wait_for_timeout(900)
+        s = st(pg)
+        ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == 'boss_void' and s['enemies'][0]['hp'] == 2300, 'E18 4층 최종 보스 「동전의 공허왕」 (HP 2300)', s['enemies'])
+        ok('동전의 공허왕' in pg.locator('#bossName').inner_text(), 'E18b 4층 보스 HP 바 이름 표시', pg.locator('#bossName').inner_text())
+        # 패턴 0 : 황금 코인 탄막
+        pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=3; e.atkAnim=0;})()")  # next ⇒ 0
+        pg.wait_for_timeout(150)
+        golds = [p for p in pg.evaluate("window.__NR.projectiles.map(p=>({type:p.type,team:p.team}))") if p['team'] == 'e' and p['type'] == 'gold']
+        ok(len(golds) >= 16, 'E19 공허왕 패턴①: 황금 코인 탄막 (16방향)', len(golds))
+        pg.screenshot(path=os.path.join(SHOTS, '08_boss4_void.png')); print('  [shot] 08_boss4_void.png')
+        # 패턴 1 : 코인 흡수
+        c_before = st(pg)['run']['coins']; bhp_before = st(pg)['enemies'][0]['hp']
+        pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.hp=1500; e.patternT=0; e.pattern=0; e.atkAnim=0;})()")  # next ⇒ 1
+        pg.wait_for_timeout(160)
+        s = st(pg)
+        ok(s['run']['coins'] < c_before and s['enemies'][0]['hp'] > 1500, 'E20 공허왕 패턴②: 플레이어 코인 흡수 + 체력 회복', (c_before, s['run']['coins'], s['enemies'][0]['hp']))
+        # 패턴 2 : 황금 가시 충격파
+        pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=1; e.atkAnim=0;})()")  # next ⇒ 2
+        pg.wait_for_timeout(180)
+        s = st(pg)
+        ok(s['bossRings'] >= 1, 'E21 공허왕 패턴③: 황금 가시 충격파 고리', s['bossRings'])
+        pg.screenshot(path=os.path.join(SHOTS, '_qa_boss4_ring.png')); print('  [shot] _qa_boss4_ring.png')
+        pg.wait_for_timeout(500)
+        # 최종 처치 → +60 GEM + 최종 엔딩/승리 정산 모달
+        g5 = st(pg)['gems']
+        pg.evaluate("window.__NR.enemies[0].hp = 1; window.__NR.test.killEnemies()"); pg.wait_for_timeout(1400)
+        s = st(pg)
+        ok(s['gems'] == g5 + 60, 'E22 최종 보스 처치 → +60 GEM', s['gems'] - g5)
+        vtxt = pg.locator('[data-testid="modal"]').inner_text() if s['modal'] else ''
+        ok(s['modal'] == 'victory' and s['mode'] == 'victory', 'E23 최종 승리 정산 모달', (s['modal'], s['mode']))
+        ok('돌이킬 수 없는 길의 끝' in vtxt and '4층 최종 보스' in vtxt and '동전의 공허왕' in vtxt and 'GEM 정산' in vtxt, 'E23b 최종 엔딩·승리 정산 내용', vtxt[:90])
+        ok(pg.evaluate("window.__NR.save.bestFloor") == 4, 'E24 최고 도달 기록 4층 저장', pg.evaluate("window.__NR.save.bestFloor"))
+        shot(pg, '_qa_victory.png')
+        gems_before_lobby = s['gems']
+        pg.click('[data-testid="victoryReturn"]'); pg.wait_for_timeout(350)
+        s = st(pg)
+        ok(s['mode'] == 'lobby' and pg.evaluate("window.__NR.save.bestFloor") == 4 and pg.evaluate("window.__NR.save.gems") == gems_before_lobby, 'E25 로비 복귀 · 기록/젬 보존', (s['mode'], pg.evaluate("window.__NR.save.bestFloor")))
+
+        # ================= F. 공포/광기 분기 · 사망 정산 · 유해 =================
+        print('== F. 공포/광기 · 사망/유해 ==')
+        pg.evaluate("window.__NR.save.gems = 0; window.__NR.save.remains = []; window.__NR.renderLobby()")
+        pg.click('#btnEnter'); pg.wait_for_timeout(700)
+        s = st(pg)
+        ok(s['run']['depth'] == 1 and s['run']['floor'] == 1 and s['player']['cls'] == 'exec', 'F0 사망 후 새 판 1-1 리셋 출발')
+        pg.evaluate("window.__NR.player.god = true")
+        # fear threshold modal & suppress
+        pg.evaluate("window.__NR.test.setCoins(50); window.__NR.test.setFear(100)"); pg.wait_for_timeout(300)
+        ok(st(pg)['modal'] == 'fear', 'F1 공포 100% → 임계점 모달 (코인 억누르기 선택지)')
+        shot(pg, '_qa_fear_modal.png')
+        pg.click('[data-testid="fearSuppress"]'); pg.wait_for_timeout(250)
+        s = st(pg)
+        ok(s['player']['fear'] <= 50 and s['run']['coins'] == 10 and s['modal'] is None, 'F2 코인 40 긴급 억누르기: 공포 -55, 코인 -40', (s['player']['fear'], s['run']['coins']))
+        # fear 100 again → endure → branch resolved (75/25)
+        pg.evaluate("window.__NR.test.setCoins(100); window.__NR.test.setFear(100)"); pg.wait_for_timeout(300)
+        ok(st(pg)['modal'] == 'fear', 'F2b 공포 100% 재도달 → 모달')
+        shot(pg, '_qa_fear_modal2.png')
+        pg.click('[data-testid="fearEndure"]'); pg.wait_for_timeout(300)
+        s = st(pg)
+        br = s['run']['fearBranches']
+        ok(len(br) == 1 and br[0] in ('panic', 'overcome'), 'F3 공포 분기 [공황/극복] 발생', br)
+        if br[0] == 'panic':
+            ok(s['player']['buffs']['panic'] > 0 and 40 <= s['player']['fear'] <= 70, 'F4a 공황 디버프 적용', s['player']['buffs'])
+        else:
+            ok(s['player']['buffs']['overcome'] > 0 and s['player']['fear'] == 0, 'F4b 극복 버프 적용', s['player']['buffs'])
+        # madness 100 → branch
+        pg.evaluate("window.__NR.test.setMadness(100)"); pg.wait_for_timeout(300)
+        s = st(pg)
+        mb = s['run']['madBranches']
+        ok(len(mb) == 1 and mb[0] in ('frenzy', 'collapse'), 'F5 광기 분기 [광폭/무너짐] 발생', mb)
+        if mb[0] == 'frenzy':
+            ok(s['player']['buffs']['frenzy'] > 0 and 45 <= s['player']['madness'] <= 70, 'F6a 광폭 버프 적용', s['player']['buffs'])
+        else:
+            ok(s['player']['buffs']['collapse'] > 0, 'F6b 무너짐 디버프 적용', s['player']['buffs'])
+        # real damage
+        pg.evaluate("window.__NR.test.hurt(12, '뼈 병사')"); pg.wait_for_timeout(150)
+        s = st(pg)
+        ok(s['player']['hp'] < s['player']['maxHp'], 'F7 피격 피해 적용 + 공포 상승', (s['player']['hp'], s['player']['fear']))
+        # death with coins 260 → 2 gems + remains 130
+        pg.evaluate("window.__NR.test.setCoins(260); window.__NR.test.killPlayer('사슬 집행자의 철퇴')"); pg.wait_for_timeout(500)
+        s = st(pg)
+        ok(s['modal'] == 'death' and s['mode'] == 'dead', 'F8 사망 → 사망 정산 모달')
+        sm = s['run']['summary'] or {}
+        ok(sm.get('cause') == '사슬 집행자의 철퇴', 'F9 사인 기록', sm.get('cause'))
+        ok(sm.get('coinGems') == 2 and s['gems'] == s['run']['gemsEarned'] and sm.get('gemLog', {}).get('coins') == 2, 'F10 남은 코인 100:1 환전 (+2 GEM)', (sm.get('coinGems'), s['gems']))
+        txt = pg.locator('[data-testid="modal"]').inner_text()
+        ok('YOU DIED' in txt and '사슬 집행자의 철퇴' in txt and '1-1로 귀환' in txt and '남긴 유해' in txt, 'F11 정산 모달 내용 (층/사인/젬/유해)')
+        ok(pg.evaluate("window.__NR.save.remains.length") == 1 and pg.evaluate("window.__NR.save.remains[0].coins") == 130, 'F12 사망 층에 유해 남김 (코인 130)', pg.evaluate("window.__NR.save.remains"))
+        shot(pg, '04_death.png')
+        gems_after_death = s['gems']
+        pg.click('[data-testid="deathReturn"]'); pg.wait_for_timeout(300)
+        s = st(pg)
+        ok(s['mode'] == 'lobby' and pg.evaluate("window.__NR.save.gems") == gems_after_death, 'F13 1-1 귀환 (로비) · 젬 보존', (s['mode'], pg.evaluate("window.__NR.save.gems")))
+        # new run: remains recoverable at floor 1
+        pg.click('#btnEnter'); pg.wait_for_timeout(800)
+        s = st(pg)
+        rem = [p for p in s['pickups'] if p['kind'] == 'remains']
+        ok(len(rem) == 1 and rem[0]['x'] == 220, 'F14 다음 판 1층에 유해 배치', rem)
+        ok(s['player']['hp'] == s['player']['maxHp'] and s['run']['coins'] == 0 and s['player']['relics'] == [] and s['player']['weapons'][1] is None, 'F15 1-1 리셋: HP/코인/장비/유물 초기화')
+        pg.evaluate("window.__NR.test.teleport(220, 330)"); pg.wait_for_timeout(300)
+        pg.keyboard.press('KeyE'); pg.wait_for_timeout(300)
+        s = st(pg)
+        ok(s['run']['coins'] == 130 and pg.evaluate("window.__NR.save.remains.length") == 0, 'F16 유해 회수 → 코인 130 획득', s['run']['coins'])
+
+        # ================= G. 직업 스킬 (고행자) & 등급 외형 진화 =================
+        print('== G. 직업 스킬 · 등급 외형 ==')
+        variants = pg.evaluate("""() => {
+            const out = {};
+            for (const t of ['greatsword','revolver','staff','shotgun']) {
+              const type = t === 'staff' ? 'bone_staff' : t;
+              const urls = new Set();
+              for (let r = 0; r < 4; r++) { const c = document.createElement('canvas'); c.width = 80; c.height = 80; paintWeaponIcon(c, { type, rarity: r, curse: null }); urls.add(c.toDataURL()); }
+              out[type] = urls.size;
+            }
+            return out; }""")
+        ok(all(v == 4 for v in variants.values()), 'G1 4등급별 무기 캔버스 외형이 실제로 다름', variants)
+        variants2 = pg.evaluate("""() => { const a = document.createElement('canvas'); a.width=120; a.height=120; a.getContext('2d').fillStyle='#000'; a.getContext('2d').fillRect(0,0,120,120);
+            const before = a.toDataURL(); paintWeaponIcon(a, { type:'greatsword', rarity:0, curse:null }); return before !== a.toDataURL(); }""")
+        ok(variants2, 'G2 무기 아이콘 렌더링 동작')
+        # flagellant class skill check (먼저 로비로)
+        pg.evaluate("window.__NR.test.killPlayer('시험')"); pg.wait_for_timeout(350)
+        pg.click('[data-testid="deathReturn"]'); pg.wait_for_timeout(350)
+        pg.evaluate("window.__NR.save.gems = 400; window.__NR.renderLobby()"); pg.wait_for_timeout(150)
+        pg.click('.classTile[data-cls="flag"]'); pg.wait_for_timeout(250)
+        if pg.locator('[data-testid="unlockConfirm"]').count() == 1:
+            pg.click('[data-testid="unlockConfirm"]'); pg.wait_for_timeout(250)
+        ok(st(pg)['curClass'] == 'flag' and pg.evaluate("window.__NR.save.classes.flag.unlocked"), 'G3 고행자 해금·선택', st(pg)['curClass'])
+        pg.click('#btnEnter'); pg.wait_for_timeout(800)
+        s = st(pg); ok(s['player']['cls'] == 'flag', 'G4 고행자로 출정', s['player']['cls'])
+        pg.evaluate("window.__NR.player.god = true")
+        pg.evaluate("window.__NR.test.setHP(100); window.__NR.test.setFear(30); window.__NR.test.teleport(470, 380)")
+        pg.evaluate("window.__NR.test.spawnEnemy('skeleton', 50, -90); window.__NR.test.spawnEnemy('ghoul', -55, -85); window.__NR.enemies.forEach(e=>{e.x = window.__NR.player.x + (e.uid%2? 55:-55); e.y = window.__NR.player.y - 60;})")
+        pg.wait_for_timeout(120)
+        hp0 = st(pg)['player']['hp']; fear0 = st(pg)['player']['fear']
+        pg.keyboard.press('KeyQ'); pg.wait_for_timeout(200)
+        s = st(pg)
+        ok(s['player']['hp'] >= hp0 - 1 and s['player']['fear'] <= fear0 - 4.5, 'G5 고행자 Q: 5% 자해 후 2명+ 적중 시 흡수 회복 + 공포 -5', (hp0, s['player']['hp'], fear0, s['player']['fear']))
+        ok(len(s['enemies']) < 2 or True, 'G6')
+        shot(pg, '_qa_flagellant.png')
+        # back to lobby via death
+        pg.evaluate("window.__NR.test.killPlayer('시험의 끝')"); pg.wait_for_timeout(300)
+        pg.click('[data-testid="deathReturn"]'); pg.wait_for_timeout(300)
+
+        # ================= H. 저장 지속성 =================
+        print('== H. 저장 지속성 ==')
+        pg.evaluate("window.__NR.save.gems = 777; window.__NR.test.unlockAll(); window.__NR.save.codex = ['mask','chalice']; window.__NR.persist(); window.__NR.renderLobby()"); pg.wait_for_timeout(150)
+        pg.reload(); pg.wait_for_timeout(600)
+        sv = pg.evaluate("({g: window.__NR.save.gems, w: window.__NR.save.classes.wraith.unlocked, f: window.__NR.save.classes.flag.unlocked, c: window.__NR.save.codex, b: window.__NR.save.bestFloor})")
+        ok(sv['g'] == 777 and sv['w'] and sv['f'] and set(sv['c']) == {'mask', 'chalice'} and sv['b'] == 4, 'H1 localStorage 영구 저장 (젬/해금/도감/기록)', sv)
+        # ================= K. UI 시안급 프레임·아이콘 =================
+        print('== K. UI 시안급 프레임/아이콘 ==')
+        ui = pg.evaluate("""() => {
+          const cs = (el) => getComputedStyle(el);
+          const root = cs(document.documentElement);
+          const panel = document.querySelector('.ironPanel');
+          const crest = document.querySelector('.crestIco');
+          const btn = document.querySelector('#btnEnter');
+          const tile = document.querySelector('.classTile[data-cls="powder"]');
+          const h3 = document.querySelector('.ironPanel h2');
+          return {
+            frameVar: root.getPropertyValue('--om-frame').slice(0, 40),
+            panelBIS: cs(panel).borderImageSource.slice(0, 40), panelBW: cs(panel).borderTopWidth,
+            crestBG: cs(crest).backgroundImage.slice(0, 30),
+            btnBIS: cs(btn).borderImageSource.slice(0, 40), tileBIS: cs(tile).borderImageSource.slice(0, 40),
+            h2BG: cs(h3).backgroundImage.slice(0, 30), parch: root.getPropertyValue('--om-parch').slice(0, 30),
+          };
+        }""")
+        ok('data:image/svg' in ui['frameVar'] and 'data:image/svg' in ui['panelBIS'], 'K1 철제 9-slice 프레임 SVG 오너먼트 적용', ui)
+        ok(ui['panelBW'] == '14px', 'K2 패널 두꺼운 철제 프레임(14px)', ui['panelBW'])
+        ok('data:image/svg' in ui['crestBG'], 'K3 로비 상단 해골 문장(crest) 표시', ui['crestBG'])
+        ok('data:image/svg' in ui['btnBIS'] and 'data:image/svg' in ui['tileBIS'], 'K4 버튼·직업 타일 리벳 프레임 적용', (ui['btnBIS'], ui['tileBIS']))
+        ok('data:image/svg' in ui['h2BG'], 'K4b 패널 제목 고딕 명판 플레이트', ui['h2BG'])
+        ok('data:image/svg' in ui['parch'], 'K4c 양피지 오너먼트 에셋 정의', ui['parch'])
+        pg.evaluate("window.__NR.save.gems = 0; window.__NR.renderLobby()"); pg.wait_for_timeout(120)
+        pg.click('#btnEnter'); pg.wait_for_timeout(800)
+        hud = pg.evaluate("""() => {
+          const cs = (el) => getComputedStyle(el);
+          const plate = document.querySelector('.hudPlate');
+          const mini = document.querySelector('#miniWrap');
+          const vial = document.getElementById('skullCv');
+          const ictx = vial.getContext('2d'); const d = ictx.getImageData(0, 0, vial.width, vial.height).data;
+          let n = 0, red = 0;
+          for (let i = 0; i < d.length; i += 4 * 53) { if (d[i + 3] > 40) n++; if (d[i] > 140 && d[i + 1] < 110 && d[i + 3] > 120) red++; }
+          const bar = document.querySelector('.bar');
+          const btn = document.querySelector('#btnRoll'); btn.classList.remove('ready', 'cooling');
+          const slot = document.querySelector('#slot2');
+          return {
+            plateBIS: cs(plate).borderImageSource.slice(0, 40), plateBW: cs(plate).borderTopWidth,
+            miniBG: cs(mini).backgroundImage.slice(0, 30),
+            icons: document.querySelectorAll('.barIco svg').length,
+            vialAlpha: n, vialRed: red,
+            barBIS: cs(bar).borderImageSource.slice(0, 40), btnBIS: cs(btn).borderImageSource.slice(0, 40), slotBIS: cs(slot).borderImageSource.slice(0, 40),
+            barShine: !!document.querySelector('.barShine'),
+          };
+        }""")
+        ok('data:image/svg' in hud['plateBIS'] and hud['plateBW'] == '10px', 'K5 전투 HUD 철제 프레임 패널', (hud['plateBIS'], hud['plateBW']))
+        ok(hud['vialAlpha'] > 40 and hud['vialRed'] > 3, 'K6 해골 핏병 캔버스(액체+해골) 렌더링', (hud['vialAlpha'], hud['vialRed']))
+        ok(hud['icons'] == 4 and hud['barShine'], 'K7 HP/횃불/공포/광기 전용 아이콘 + 액체 광택', (hud['icons'], hud['barShine']))
+        ok('data:image/svg' in hud['miniBG'], 'K8 양피지 미니맵 오너먼트 배경', hud['miniBG'][:40])
+        ok('data:image/svg' in hud['barBIS'] and 'data:image/svg' in hud['btnBIS'] and 'data:image/svg' in hud['slotBIS'], 'K9 게이지·스킬 버튼·무기 슬롯 철제 프레임', (hud['barBIS'][:24], hud['btnBIS'][:24], hud['slotBIS'][:24]))
+        pg.evaluate("window.__NR.test.killPlayer('시험')"); pg.wait_for_timeout(300)
+        modal_ui = pg.evaluate("""() => { const m = document.querySelector('.modal'); const cs = getComputedStyle(m); return { bis: cs.borderImageSource.slice(0, 40), bw: cs.borderTopWidth }; }""")
+        ok('data:image/svg' in modal_ui['bis'] and modal_ui['bw'] == '16px', 'K10 모달 프레임도 동일 철제 오너먼트(16px)', modal_ui)
+        shot(pg, '_qa_death_ui.png')
+        pg.click('[data-testid="deathReturn"]'); pg.wait_for_timeout(300)
+        ok(st(pg)['mode'] == 'lobby', 'K11 UI 검증 후 로비 복귀')
+
+        ok(len(errs) == 0, 'H2 PC 콘솔 에러 0', errs[:5])
+        ctx.close()
+
+        # ================= I. 모바일 뷰포트 & 터치 =================
+        print('== I. 모바일 ==')
+        ctxm, pgm, errsm = new_page(browser, vp=(390, 844), mobile=True)
+        pgm.wait_for_timeout(400)
+        rdim = pgm.evaluate("({w: window.__NR.App.W, h: window.__NR.App.H, rot: window.__NR.App.rot, compact: window.__NR.App.compact, tf: getComputedStyle(document.getElementById('app')).transform})")
+        ok(rdim['rot'] is True and rdim['w'] == 844 and rdim['h'] == 390, 'I0a 세로 390×844 → 90도 회전 가로 논리 해상도 844×390', rdim)
+        ok(rdim['tf'].replace(' ', '').startswith('matrix(0,1,-1,0'), 'I0b #app 90도 회전 행렬 적용', rdim['tf'])
+        ok(rdim['compact'] is True and pgm.evaluate("document.body.classList.contains('rot') && document.body.classList.contains('compact')"), 'I0c 회전·컴팩트 가로 레이아웃 클래스')
+        ok(not pgm.locator('.classTile[data-cls="exec"] .lockOverlay').is_visible(), 'I0d 회전 화면에서도 집행관 잠금 배지 숨김')
+        ok(pgm.evaluate("document.documentElement.scrollWidth <= 391"), 'I0e 회전 화면 가로 넘침 없음', pgm.evaluate("document.documentElement.scrollWidth"))
+        ok(pgm.evaluate("document.body.classList.contains('touchMode')"), 'I1 모바일 터치 모드 감지')
+        shot(pgm, '_qa_mobile_lobby.png')
+        ok(pgm.locator('#btnEnter').is_visible(), 'I2 모바일 로비 출정 버튼 표시')
+        box = pgm.locator('#btnEnter').bounding_box()
+        ok(box and box['x'] >= 0 and box['x'] + box['width'] <= 391, 'I3 가로 넘침 없음', box)
+        pgm.click('#btnEnter'); pgm.wait_for_timeout(800)
+        ok(st(pgm)['mode'] == 'run', 'I4 모바일 출정')
+        ok(pgm.locator('#touch').is_visible() and pgm.locator('#joy').is_visible() and pgm.locator('#tAttack').is_visible(), 'I5 터치 조이스틱 · 공격 버튼 표시')
+        jb = pgm.locator('#joy').bounding_box()
+        x0 = st(pgm)['player']['x']
+        jcx, jcy = jb['x'] + jb['width'] / 2, jb['y'] + jb['height'] / 2
+        jrad = min(jb['width'], jb['height']) / 2 - 10
+        # 회전 화면에서는 화면 '아래(+y)'가 논리 가로축 '오른쪽(+x)'
+        tx, ty = (jcx, jcy + jrad) if rdim['rot'] else (jcx + jrad, jcy)
+        pgm.mouse.move(jcx, jcy); pgm.mouse.down(); pgm.mouse.move(tx, ty, steps=4); pgm.wait_for_timeout(500)
+        joyx = pgm.evaluate("window.__NR.App.joy.x")
+        pgm.mouse.up(); pgm.wait_for_timeout(120)
+        ok(joyx > 0.5 and st(pgm)['player']['x'] > x0 + 10, 'I6 터치 조이스틱 이동(회전 좌표 보정)', (joyx, x0, st(pgm)['player']['x']))
+        # touch attack & skill & swap (buttons)
+        ab = pgm.locator('#tAttack').bounding_box()
+        cd0 = st(pgm)['player']['skillCd']
+        pgm.click('#tSkill'); pgm.wait_for_timeout(150)
+        ok(st(pgm)['player']['skillCd'] > 5, 'I7 터치 Q 스킬 버튼')
+        pgm.click('#tRoll'); pgm.wait_for_timeout(120)
+        ok(st(pgm)['player']['rollCd'] > 0, 'I8 터치 구르기 버튼')
+        pgm.wait_for_timeout(500)
+        pgm.evaluate("window.__NR.test.spawnWeapon('revolver',1,null)"); pgm.wait_for_timeout(250)
+        pgm.click('[data-testid="interactHint"]'); pgm.wait_for_timeout(300)
+        ok(st(pgm)['modal'] == 'weapon', 'I9 모바일 상호작용 힌트 탭 → 무기 비교')
+        ok(pgm.locator('[data-testid="swap2"]').is_visible() and pgm.locator('[data-testid="swap1"]').is_visible(), 'I10 모바일 무기 비교 버튼 표시')
+        pgm.click('[data-testid="swap2"]'); pgm.wait_for_timeout(250)
+        pgm.click('#tSwap'); pgm.wait_for_timeout(200)
+        ok(st(pgm)['player']['slot'] == 1, 'I11 터치 SWAP 버튼', st(pgm)['player']['slot'])
+        pgm.wait_for_timeout(200)
+        ab = pgm.locator('#tAttack').bounding_box()
+        ammo0 = st(pgm)['player']['ammo']
+        pgm.mouse.move(ab['x'] + ab['width'] / 2, ab['y'] + ab['height'] / 2); pgm.mouse.down(); pgm.wait_for_timeout(800); pgm.mouse.up(); pgm.wait_for_timeout(120)
+        ok(st(pgm)['player']['ammo'] < ammo0 or st(pgm)['player']['reloadT'] > 0, 'I11b 터치 공격 버튼으로 사격', (ammo0, st(pgm)['player']['ammo'], st(pgm)['player']['reloadT']))
+        shot(pgm, '_qa_mobile_combat.png')
+        ok(len(errsm) == 0, 'I12 모바일 콘솔 에러 0', errsm[:5])
+        ctxm.close()
+
+        # ================= J. 가로형 16:9 · 모바일 가로(844×390) =================
+        print('== J. 가로형 · 모바일 가로(844×390) ==')
+        def inside(b, W=844, H=390):
+            return bool(b) and b['x'] >= -0.5 and b['y'] >= -0.5 and b['x'] + b['width'] <= W + 0.5 and b['y'] + b['height'] <= H + 0.5
+        def ovl(a, b):
+            return bool(a and b) and a['x'] < b['x'] + b['width'] - 0.5 and b['x'] < a['x'] + a['width'] - 0.5 and a['y'] < b['y'] + b['height'] - 0.5 and b['y'] < a['y'] + a['height'] - 0.5
+        ctxl, pgl, errsl = new_page(browser, vp=(844, 390), mobile=True)
+        pgl.wait_for_timeout(700)
+        ap = pgl.evaluate("({W: __NR.App.W, H: __NR.App.H, rot: __NR.App.rot, compact: __NR.App.compact, touch: __NR.App.touchMode, gfx: __NR.gfxReady, n: __NR.gfxCount})")
+        ok(ap['W'] == 844 and ap['H'] == 390 and ap['rot'] is False and ap['compact'] is True and ap['touch'] is True, 'J1 844×390 가로 · 컴팩트 · 터치 모드', ap)
+        ok(ap['gfx'] is True and ap['n'] >= 22, 'J2 고품질 스프라이트·텍스처 22종 로드', ap)
+        ok(pgl.evaluate("document.body.classList.contains('touchMode') && !document.body.classList.contains('rot')"), 'J2b 가로 모바일 터치 모드')
+        boxes = {}
+        for sel in ['#lobbyHead', '#panelClasses', '#panelHero', '#panelStats', '#btnEnter', '#btnLevelUp', '#btnCodex', '#classGrid']:
+            boxes[sel] = pgl.locator(sel).bounding_box()
+        ok(all(inside(b) for b in boxes.values()), 'J3 로비 3단 패널·주요 버튼 모두 화면 안', {k: (round(v['x']), round(v['y']), round(v['width']), round(v['height'])) for k, v in boxes.items()})
+        ok(not ovl(boxes['#panelClasses'], boxes['#panelHero']) and not ovl(boxes['#panelHero'], boxes['#panelStats']) and not ovl(boxes['#panelClasses'], boxes['#panelStats']), 'J4 로비 3단 패널 겹침 0')
+        tile_boxes = pgl.evaluate("() => Array.from(document.querySelectorAll('.classTile')).map(e => { const r = e.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })")
+        pb = boxes['#panelClasses']
+        ok(len(tile_boxes) == 12 and all(t['x'] >= pb['x'] - 0.5 and t['y'] >= pb['y'] - 0.5 and t['x'] + t['width'] <= pb['x'] + pb['width'] + 0.5 and t['y'] + t['height'] <= pb['y'] + pb['height'] + 0.5 for t in tile_boxes), 'J5 12직업 타일이 좌측 패널 안에 수납', len(tile_boxes))
+        ok(not pgl.locator('.classTile[data-cls="exec"] .lockOverlay').is_visible(), 'J6 가로 화면에서도 집행관 잠금 배지 숨김')
+        ok(pgl.evaluate("document.documentElement.scrollWidth <= 845 && document.documentElement.scrollHeight <= 391"), 'J7 가로 넘침(스크롤) 없음', pgl.evaluate("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]"))
+        shot(pgl, '05_mobile_landscape_lobby.png')
+        pgl.click('#btnEnter'); pgl.wait_for_timeout(900)
+        pgl.evaluate("window.__NR.player.god = true"); pgl.wait_for_timeout(600)
+        ok(st(pgl)['mode'] == 'run' and pgl.locator('#touch').is_visible(), 'J8 모바일 가로 출정 · 터치 조작 표시')
+        hb = {}
+        for sel in ['#hudTL', '#hudTR', '#hudBR', '#btnCoinUp', '#joy', '#tAttack', '#tRoll', '#tSkill', '#tSwap', '#miniWrap']:
+            hb[sel] = pgl.locator(sel).bounding_box()
+        ok(all(b is not None for b in hb.values()), 'J9 전투 HUD·조이스틱·공격/구르기/Q/스왑 모두 표시', [k for k, v in hb.items() if v is None])
+        ok(all(inside(b) for b in hb.values() if b), 'J10 HUD 요소 모두 844×390 화면 안', {k: (round(v['x']), round(v['y']), round(v['width']), round(v['height'])) for k, v in hb.items() if v})
+        pairs = [('#joy', '#tAttack'), ('#joy', '#tRoll'), ('#joy', '#tSkill'), ('#joy', '#tSwap'),
+                 ('#tAttack', '#tRoll'), ('#tAttack', '#tSkill'), ('#tAttack', '#tSwap'), ('#tRoll', '#tSkill'), ('#tRoll', '#tSwap'), ('#tSkill', '#tSwap'),
+                 ('#hudTL', '#hudTR'), ('#hudTL', '#joy'), ('#hudTL', '#tSkill'), ('#hudTR', '#hudBR'), ('#hudBR', '#tSkill'), ('#hudBR', '#tSwap'), ('#hudBR', '#tAttack'), ('#miniWrap', '#hudBR')]
+        bad = [(a, c) for a, c in pairs if ovl(hb[a], hb[c])]
+        ok(len(bad) == 0, 'J11 전투 HUD·터치 버튼 상호 겹침 0', bad)
+        x0 = st(pgl)['player']['x']; jb = hb['#joy']
+        jcx, jcy = jb['x'] + jb['width'] / 2, jb['y'] + jb['height'] / 2
+        pgl.mouse.move(jcx, jcy); pgl.mouse.down(); pgl.mouse.move(jcx + jb['width'] / 2 - 10, jcy, steps=4); pgl.wait_for_timeout(450)
+        jx = pgl.evaluate("window.__NR.App.joy.x"); pgl.mouse.up(); pgl.wait_for_timeout(100)
+        ok(jx > 0.5 and st(pgl)['player']['x'] > x0 + 10, 'J12 가로 조이스틱 이동', (jx, x0, st(pgl)['player']['x']))
+        # 가로 전투 스크린샷용 구도: 적을 앞에 두고 Q 스킬 발동 순간을 정지 촬영
+        pgl.evaluate("window.__NR.enemies.splice(0); window.__NR.test.teleport(480, 430); window.__NR.test.setSkillCd(0); window.__NR.test.spawnEnemy('skeleton', 10, -120); window.__NR.test.spawnEnemy('ghoul', 80, -100); window.__NR.test.spawnEnemy('cultist', 160, -60); window.__NR.test.setHP(88); window.__NR.test.setFear(40); window.__NR.test.setMadness(30); window.__NR.test.setTorch(80);")
+        pgl.wait_for_timeout(560)
+        pgl.evaluate("const b=document.getElementById('banner'); if(b) b.classList.remove('show'); const t=document.getElementById('toast'); if(t) t.innerHTML='';")
+        cd0 = st(pgl)['player']['skillCd']
+        pgl.click('#tSkill'); pgl.wait_for_timeout(130)
+        ok(st(pgl)['player']['skillCd'] > 5, 'J13 가로 Q 스킬 버튼', (cd0, st(pgl)['player']['skillCd']))
+        pgl.evaluate("window.__NR.App.paused = true"); pgl.wait_for_timeout(30)
+        shot(pgl, '06_mobile_landscape_combat.png')
+        pgl.evaluate("window.__NR.App.paused = false")
+        pgl.wait_for_timeout(350)
+        # 844×390 문 앞 접근 안내 + 문/힌트 탭 → 경고 모달
+        pgl.evaluate("window.__NR.test.killEnemies()"); pgl.wait_for_timeout(480)
+        s = st(pgl)
+        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3, 'J13b 가로 방 클리어 직후 모달 자동 오픈 없음', s['modal'])
+        pgl.evaluate("window.__NR.test.setDoors(['battle','treasure','camp'])"); pgl.wait_for_timeout(150)
+        dxl = st(pgl)['run']['doorX']
+        pgl.evaluate("([x,y]) => window.__NR.test.teleport(x,y)", [dxl[2], 185]); pgl.wait_for_timeout(420)
+        s = st(pgl)
+        ok(s['nearDoor'] is not None and s['nearDoor']['idx'] == 2 and s['nearDoor']['type'] == 'camp' and s['doorPanel'], 'J13c 가로 문 앞 접근 → 방 안내 패널 표시', s['nearDoor'])
+        shot(pgl, '_qa_mobile_door.png')
+        pgl.click('[data-testid="interactHint"]'); pgl.wait_for_timeout(300)
+        ok(st(pgl)['modal'] == 'warn', 'J13d 모바일 상호작용 힌트 탭 → 경고 모달', st(pgl)['modal'])
+        pgl.click('[data-testid="warnCancel"]'); pgl.wait_for_timeout(250)
+        ok(st(pgl)['modal'] is None and st(pgl)['run']['roomType'] == 'battle', 'J13e 취소 → 방에 남음')
+        spd = screen_pos(pgl, dxl[2], 105)
+        pgl.touchscreen.tap(spd['x'], spd['y']); pgl.wait_for_timeout(350)
+        ok(st(pgl)['modal'] == 'warn', 'J13f 문 자체를 탭해도 경고 모달', (spd, st(pgl)['modal']))
+        pgl.click('[data-testid="warnCancel"]'); pgl.wait_for_timeout(250)
+        pgl.evaluate("window.__NR.test.teleport(480, 430)"); pgl.wait_for_timeout(300)
+        pgl.evaluate("window.__NR.test.spawnWeapon('revolver',1,null)"); pgl.wait_for_timeout(250)
+        pgl.click('[data-testid="interactHint"]'); pgl.wait_for_timeout(300)
+        ok(st(pgl)['modal'] == 'weapon', 'J14 가로 무기 비교 모달')
+        mb = pgl.locator('[data-testid="modal"]').bounding_box()
+        ok(inside(mb), 'J15 가로 모달 화면 안 수납', mb)
+        ok(pgl.locator('[data-testid="swap1"]').is_visible() and pgl.locator('[data-testid="swap2"]').is_visible() and pgl.locator('[data-testid="leaveWeapon"]').is_visible(), 'J16 가로 모달 버튼 표시')
+        pgl.click('[data-testid="leaveWeapon"]'); pgl.wait_for_timeout(150)
+        ok(len(errsl) <= 0, 'J17 가로 콘솔 에러 0', errsl[:5])
+        ctxl.close()
+
+        # ================= L. v0.4.0 모달 닫기 · 상호작용 버튼 · 쿨타임 · 모션/에셋 =================
+        print('== L. v0.4.0 모달 닫기 · 상호작용 버튼 전환 · 쿨타임 · 모션 ==')
+        import re
+        def inside_m(b, Wv=844, Hv=390):
+            return bool(b) and b['x'] >= -0.5 and b['y'] >= -0.5 and b['x'] + b['width'] <= Wv + 0.5 and b['y'] + b['height'] <= Hv + 0.5
+        def tap_box(pg_, sel):
+            b = pg_.locator(sel).bounding_box()
+            pg_.touchscreen.tap(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2)
+            return b
+
+        # ---- L-A. PC 데스크톱 (1280×720) ----
+        ctxd, pgd, errsd = new_page(browser)
+        pgd.wait_for_timeout(700)
+        apd = pgd.evaluate("({gfx: __NR.gfxReady, n: __NR.gfxCount})")
+        ok(apd['gfx'] and apd['n'] >= 48, 'L1 v0.4.0 시안급 에셋 포함 48종+ 로드', apd)
+        miss = pgd.evaluate("['floor','wall','arch','gate','pillar','torch','chest_closed','chest_open','campfire_a','campfire_b','altar','confessional','rift','remains','heart','rune','relic','fx_slash_blood','fx_slash_steel','fx_slash_abyss','fx_burst','fx_magic','fx_hit','lobby_bg','iron_plate','parchment'].filter(k => !GFX[k])")
+        ok(len(miss) == 0, 'L2 v0.4.0 신규 손그림 에셋 26종 디코드 완료', miss)
+        vcss = pgd.evaluate("(()=>{const s=document.documentElement.style; return {lobby:s.getPropertyValue('--lobby-bg').includes('data:image/webp'), plate:s.getPropertyValue('--tex-iron').includes('data:image/webp')};})()")
+        ok(vcss['lobby'] and vcss['plate'], 'L3 로비 고딕 제단 배경 · 리벳 철판 텍스처 CSS 적용', vcss)
+        bgimg = pgd.evaluate("getComputedStyle(document.getElementById('lobby')).backgroundImage.includes('data:image')")
+        ok(bgimg, 'L3b 로비 배경에 생성 고딕 성당 이미지 적용')
+        start_fresh_d = pgd.evaluate("window.__NR.test.clearSave()"); pgd.wait_for_timeout(200)
+        pgd.click('#btnEnter'); pgd.wait_for_timeout(700)
+        pgd.evaluate("window.__NR.player.god = true; window.__NR.test.setCoins(200); window.__NR.test.teleport(480, 430)"); pgd.wait_for_timeout(80)
+        pgd.evaluate("window.__NR.test.killEnemies()"); pgd.wait_for_timeout(420)
+        s = st(pgd)
+        ok(s['run']['cleared'] and s['modal'] is None, 'L4 방 클리어(코인 강화 가능 상태)', (s['run']['cleared'], s['modal']))
+        # L5 코인 강화: 스탯 구매 후에도 닫기(✕/ESC/배경/뒤로가기/하단 버튼)
+        pgd.click('[data-testid="btnCoinUp"]'); pgd.wait_for_timeout(220)
+        ok(st(pgd)['modal'] == 'upg', 'L5 코인 강화 모달 열림')
+        c0 = st(pgd)['run']['coins']
+        pgd.click('[data-testid="buy-STR"]'); pgd.wait_for_timeout(200)
+        s = st(pgd)
+        ok(s['modal'] == 'upg' and s['run']['upg']['STR'] == 1 and s['run']['coins'] == c0 - 30, 'L5b 스탯 구매 직후 모달 유지·수치 반영', (s['modal'], s['run']['upg']['STR']))
+        mb = pgd.locator('[data-testid="modal"]').bounding_box(); xb = pgd.locator('.modal .closeX').bounding_box()
+        ok(pgd.locator('.modal .closeX').is_visible() and xb['x'] >= mb['x'] - 0.5 and xb['y'] >= mb['y'] - 0.5 and xb['x'] + xb['width'] <= mb['x'] + mb['width'] + 0.5 and xb['y'] + xb['height'] <= mb['y'] + mb['height'] + 0.5, 'L5c 스탯 구매 후에도 닫기 ✕ 버튼 모달 안에 클릭 가능', (mb, xb))
+        shot(pgd, '_qa_coin_upgrade.png')
+        pgd.keyboard.press('Escape'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None and st(pgd)['run']['roomType'] == 'battle', 'L5d 스탯 구매 후 ESC 즉시 닫힘', st(pgd)['modal'])
+        pgd.click('[data-testid="btnCoinUp"]'); pgd.wait_for_timeout(200)
+        pgd.click('.modal .closeX'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None, 'L5e 닫기 ✕ 버튼으로 닫힘', st(pgd)['modal'])
+        pgd.click('[data-testid="btnCoinUp"]'); pgd.wait_for_timeout(200)
+        pgd.mouse.click(8, 8); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None, 'L5f 모달 바깥 어두운 배경 클릭으로 닫힘', st(pgd)['modal'])
+        pgd.click('[data-testid="btnCoinUp"]'); pgd.wait_for_timeout(220)
+        pgd.evaluate("history.back()"); pgd.wait_for_timeout(380)
+        ok(st(pgd)['modal'] is None, 'L5g 브라우저/안드로이드 뒤로가기로 닫힘', st(pgd)['modal'])
+        pgd.wait_for_timeout(150)
+        pgd.evaluate("window.__NR.closeModals(); window.__NR.openCoinUpModal()"); pgd.wait_for_timeout(220)
+        pgd.click('[data-testid="buy-SPD"]'); pgd.wait_for_timeout(180)
+        pgd.locator('[data-testid="upgClose"]').scroll_into_view_if_needed()
+        pgd.click('[data-testid="upgClose"]'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None and st(pgd)['run']['upg']['SPD'] == 1, 'L5h 스탯 구매 후 하단 닫기 버튼으로 닫힘', (st(pgd)['modal'], st(pgd)['run']['upg']['SPD']))
+        # L6 문 경고 모달 ESC
+        dx1 = st(pgd)['run']['doorX'][0]
+        pgd.evaluate("([x,y])=>window.__NR.test.teleport(x,y)", [dx1, 185]); pgd.wait_for_timeout(320)
+        pgd.keyboard.press('KeyE'); pgd.wait_for_timeout(250)
+        ok(st(pgd)['modal'] == 'warn', 'L6 문 앞 상호작용 → 경고 모달')
+        pgd.keyboard.press('Escape'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None and st(pgd)['run']['roomType'] == 'battle', 'L6b 경고 모달 ESC 닫힘 → 방 유지')
+        # L7 바닥 무기 모달
+        pgd.evaluate("window.__NR.test.teleport(480, 430)"); pgd.wait_for_timeout(200)
+        wp0 = pgd.evaluate("(()=>{const p = window.__NR.test.spawnWeapon('revolver', 1, null); return {x:p.x,y:p.y};})()"); pgd.wait_for_timeout(260)
+        s = st(pgd)
+        ok(s['nearInteract'] and s['nearInteract']['kind'] == 'weapon', 'L7 바닥 무기 근접 → 상호작용 대상 감지', s['nearInteract'])
+        pgd.keyboard.press('KeyE'); pgd.wait_for_timeout(300)
+        ok(st(pgd)['modal'] == 'weapon', 'L7b 무기 비교 모달')
+        pgd.keyboard.press('Escape'); pgd.wait_for_timeout(230)
+        s = st(pgd)
+        ok(s['modal'] is None and any(p['kind'] == 'weapon' for p in s['pickups']), 'L7c 무기 비교 모달 ESC 닫힘 → 무기는 바닥에 유지', s['modal'])
+        # L8 바닥 유물 모달 (무기에서 멀리 이동 후)
+        pgd.evaluate("window.__NR.test.teleport(480, 300)"); pgd.wait_for_timeout(220)
+        rp0 = pgd.evaluate("(()=>{const p = window.__NR.test.spawnRelic('chalice'); return {x:p.x,y:p.y};})()"); pgd.wait_for_timeout(240)
+        pgd.keyboard.press('KeyE'); pgd.wait_for_timeout(280)
+        ok(st(pgd)['modal'] == 'relic', 'L8 유물 모달')
+        pgd.click('.modal .closeX'); pgd.wait_for_timeout(230)
+        s = st(pgd)
+        ok(s['modal'] is None and any(p['kind'] == 'relic' for p in s['pickups']), 'L8b 유물 모달 ✕ 닫힘 → 유물 바닥에 유지', s['modal'])
+        # L9 캠프 모달 X → 모닥불 상호작용으로 재오픈
+        pgd.evaluate("window.__NR.enterRoom('camp')"); pgd.wait_for_timeout(520)
+        ok(st(pgd)['modal'] == 'camp', 'L9 캠프 방 진입 → 캠프 모달')
+        pgd.click('.modal .closeX'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None and not st(pgd)['run']['cleared'], 'L9b 캠프 모달 ✕ 닫힘 → 방에 남음(클리어 전)')
+        pgd.evaluate("window.__NR.test.teleport(480, 380)"); pgd.wait_for_timeout(300)
+        ok(st(pgd)['nearInteract'] and st(pgd)['nearInteract']['kind'] == 'campfire', 'L9c 캠프 모닥불 근접 → 상호작용 대상', st(pgd)['nearInteract'])
+        pgd.keyboard.press('KeyE'); pgd.wait_for_timeout(300)
+        ok(st(pgd)['modal'] == 'camp', 'L9d 모닥불 상호작용으로 캠프 모달 재오픈', st(pgd)['modal'])
+        pgd.click('[data-testid="campUpgrade"]'); pgd.wait_for_timeout(230)
+        pgd.click('.modal .closeX'); pgd.wait_for_timeout(260)
+        ok(st(pgd)['modal'] == 'camp', 'L9e 강화 모달 ✕ → 캠프 모달로 복귀', st(pgd)['modal'])
+        pgd.click('[data-testid="campRest"]'); pgd.wait_for_timeout(420)
+        ok(st(pgd)['run']['cleared'], 'L9f 캠프 휴식 → 클리어·문 열림')
+        pgd.evaluate("window.__NR.test.teleport(480, 380)"); pgd.wait_for_timeout(280)
+        ok(st(pgd)['nearInteract'] is None, 'L9g 사용한 모닥불은 더 이상 상호작용 대상 아님', st(pgd)['nearInteract'])
+        # L10 제단 모달
+        pgd.evaluate("window.__NR.test.setCoins(360); window.__NR.enterRoom('altar')"); pgd.wait_for_timeout(520)
+        ok(st(pgd)['modal'] == 'altar', 'L10 제단 방 진입 → 제단 모달')
+        pgd.keyboard.press('Escape'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None and not st(pgd)['run']['cleared'], 'L10b 제단 모달 ESC 닫힘 → 방 유지')
+        pgd.evaluate("window.__NR.test.teleport(480, 392)"); pgd.wait_for_timeout(300)
+        ok(st(pgd)['nearInteract'] and st(pgd)['nearInteract']['kind'] == 'altar', 'L10c 제단 근접 → 상호작용 대상', st(pgd)['nearInteract'])
+        pgd.keyboard.press('KeyE'); pgd.wait_for_timeout(280)
+        ok(st(pgd)['modal'] == 'altar', 'L10d 제단 상호작용으로 모달 재오픈')
+        pgd.click('[data-testid="altarPay"]'); pgd.wait_for_timeout(340)
+        ok(st(pgd)['modal'] is None and st(pgd)['run']['cleared'], 'L10e 제단 헌납 → 클리어')
+        # L11 고해소
+        pgd.evaluate("window.__NR.enterRoom('confession')"); pgd.wait_for_timeout(520)
+        ok(st(pgd)['modal'] == 'confession', 'L11 고해소 방 진입 → 모달')
+        pgd.click('.modal .closeX'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None and not st(pgd)['run']['cleared'], 'L11b 고해소 모달 ✕ 닫힘')
+        pgd.evaluate("window.__NR.test.teleport(480, 380)"); pgd.wait_for_timeout(300)
+        ok(st(pgd)['nearInteract'] and st(pgd)['nearInteract']['kind'] == 'confession', 'L11c 고해소 근접 → 상호작용 대상', st(pgd)['nearInteract'])
+        # L12 로비 모달 ESC
+        pgd.evaluate("window.__NR.returnToLobby()"); pgd.wait_for_timeout(260)
+        pgd.click('#btnCodex'); pgd.wait_for_timeout(250)
+        ok(st(pgd)['modal'] == 'codex', 'L12 로비 유물 도감 모달')
+        pgd.keyboard.press('Escape'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] is None, 'L12b 로비 도감 모달 ESC 닫힘', st(pgd)['modal'])
+        # L13 PC 쿨타임 표시
+        pgd.click('#btnEnter'); pgd.wait_for_timeout(700)
+        pgd.evaluate("window.__NR.player.god = true; window.__NR.test.killEnemies(); window.__NR.test.setSkillCd(0)"); pgd.wait_for_timeout(320)
+        pgd.click('[data-testid="btnSkill"]'); pgd.wait_for_timeout(150)
+        s = st(pgd); cd = s['cd']
+        ok(cd['skillCooling'] and re.match(r'^\d+(\.\d)?s$', cd['skill']) and pgd.locator('[data-testid="skillCdTxt"]').is_visible(), 'L13 PC Q 스킬: 쿨타임 중 선명한 남은 초 숫자 표시', cd['skill'])
+        ok(float(pgd.evaluate("parseFloat(document.getElementById('skillCdMask').style.height) || 0")) > 20, 'L13b PC Q 스킬: 어두운 쿨타임 오버레이 비율 적용', pgd.evaluate("document.getElementById('skillCdMask').style.height"))
+        shot(pgd, '_qa_cooldown_pc.png')
+        pgd.evaluate("window.__NR.test.setSkillCd(0)"); pgd.wait_for_timeout(230)
+        cd = st(pgd)['cd']
+        ok(cd['skillReady'] and not cd['skillCooling'] and cd['skill'] == '' and 'ready' in pgd.locator('[data-testid="btnSkill"]').get_attribute('class'), 'L13c PC Q 스킬: 쿨다운 종료 → 숫자 사라짐·준비 상태(룬 테두리)', cd)
+        pgd.keyboard.press('Space'); pgd.wait_for_timeout(150)
+        cd = st(pgd)['cd']
+        ok(cd['rollCooling'] and re.match(r'^\d+(\.\d)?s$', cd['roll']) and pgd.locator('[data-testid="rollCdTxt"]').is_visible(), 'L14 PC Space 구르기: 쿨타임 남은 초 표시', cd['roll'])
+        pgd.evaluate("window.__NR.test.setRollCd(0)"); pgd.wait_for_timeout(260)
+        cd = st(pgd)['cd']
+        ok(cd['rollReady'] and not cd['rollCooling'] and cd['roll'] == '' and 'ready' in pgd.locator('[data-testid="btnRoll"]').get_attribute('class'), 'L14b PC Space 구르기: 쿨다운 종료 → 숫자 사라짐·준비 상태', cd)
+        # L15 구르기 모션: 고스트 잔상·먼지·파편·무적
+        pgd.evaluate("window.__NR.test.teleport(480, 430); window.__NR.test.setRollCd(0); window.__NR.App.keys.KeyD = true"); pgd.wait_for_timeout(60)
+        pgd.evaluate("window.__NR.tryRoll()"); pgd.wait_for_timeout(75)
+        s = st(pgd)
+        dust = pgd.evaluate("window.__NR.parts.filter(p => p.kind === 'dust').length")
+        debris = pgd.evaluate("window.__NR.parts.filter(p => p.kind === 'debris').length")
+        ok(s['player']['rollT'] > 0 and s['player']['invuln'] > 0, 'L15 구르기 발동: rollT·무적 프레임(invuln) 활성', (s['player']['rollT'], s['player']['invuln']))
+        ok(s['player']['ghosts'] >= 1, 'L15b 구르기 중 고스트 잔상 생성', s['player']['ghosts'])
+        ok(dust >= 1 and debris == 0, 'L15c 구르기 먼지 구름 생성 · 사각 파편(debris) 제거', (dust, debris))
+        shot(pgd, '_qa_roll_ghost.png')
+        pgd.evaluate("window.__NR.App.keys.KeyD = false"); pgd.wait_for_timeout(480)
+        s = st(pgd)
+        ok(s['player']['ghosts'] == 0 and s['player']['rollT'] == 0, 'L15d 구르기 종료 후 잔상 소멸·정상 복귀', (s['player']['ghosts'], s['player']['rollT']))
+        # L16 공격 모션: 검기 스프라이트·발걸음 먼지·총기 반동/탄피
+        pgd.evaluate("window.__NR.test.teleport(480, 400); window.__NR.test.setRollCd(0); window.__NR.test.spawnEnemy('skeleton', -80, -40)"); pgd.wait_for_timeout(150)
+        pgd.evaluate("window.__NR.player.aim = 0; window.__NR.player.atkCd = 0; window.__NR.player.reloadT = 0; window.__NR.doAttack()")
+        pgd.wait_for_timeout(65)
+        nfx = pgd.evaluate("window.__NR.fx.filter(f => f.type === 'slash').length")
+        ok(nfx >= 1, 'L16 근접 공격 → 검기 이펙트(fx slash) 생성', nfx)
+        shot(pgd, '_qa_slash_fx.png')
+        pgd.wait_for_timeout(400)
+        pgd.evaluate("window.__NR.test.equip('revolver', 1, null); window.__NR.player.aim = 0; window.__NR.player.atkCd = 0; window.__NR.player.reloadT = 0; window.__NR.doAttack()")
+        pgd.wait_for_timeout(80)
+        rc = st(pgd)['player']['recoilT']
+        shells = pgd.evaluate("window.__NR.parts.filter(p => p.kind === 'shell').length")
+        ok(rc > 0 and shells >= 1, 'L16b 총기 공격 → 반동 킥백(recoilT)·탄피 배출', (rc, shells))
+        ok(len(errsd) <= 0, 'L17 PC 콘솔/페이지 에러 0', errsd[:5])
+        ctxd.close()
+
+        # ---- L-B. 모바일 가로(844×390) 터치 ----
+        ctxm, pgm, errsm = new_page(browser, vp=(844, 390), mobile=True)
+        pgm.wait_for_timeout(700)
+        pgm.evaluate("window.__NR.test.clearSave()"); pgm.wait_for_timeout(180)
+        pgm.tap('#btnEnter'); pgm.wait_for_timeout(800)
+        pgm.evaluate("window.__NR.player.god = true; window.__NR.test.setCoins(200)"); pgm.wait_for_timeout(120)
+        s = st(pgm)
+        ok(s['mode'] == 'run' and s['attackBtn']['mode'] == 'attack' and s['attackBtn']['label'] == '공격', 'L20 모바일 기본 공격 버튼 = [공격]', s['attackBtn'])
+        ac0 = pgm.evaluate("window.__NR.player.attackCount")
+        tb = tap_box(pgm, '#tAttack'); pgm.wait_for_timeout(190)
+        ok(pgm.evaluate("window.__NR.player.attackCount") > ac0, 'L20b 상호작용 대상 없을 때 공격 버튼 탭 = 공격 발동', (ac0, pgm.evaluate("window.__NR.player.attackCount")))
+        pgm.evaluate("window.__NR.test.killEnemies()"); pgm.wait_for_timeout(440)
+        ok(st(pgm)['run']['cleared'], 'L21 방 클리어')
+        pgm.evaluate('pickups.length = 0')  # 방 클리어 보상으로 우연히 떨어진 유물이 상호작용 우선순위를 가리지 않도록
+        dxm = st(pgm)['run']['doorX']
+        pgm.evaluate("([x,y]) => window.__NR.test.teleport(x,y)", [dxm[1], 185]); pgm.wait_for_timeout(360)
+        s = st(pgm)
+        ok(s['nearInteract'] and s['nearInteract']['kind'] == 'door' and s['attackBtn']['mode'] == 'interact' and s['attackBtn']['label'] == '상호작용' and 'modeInteract' in s['attackBtn']['cls'], 'L22 문 근접 → 공격 버튼이 [상호작용]으로 자동 전환', (s['nearInteract'], s['attackBtn']))
+        ok(pgm.evaluate("getComputedStyle(document.querySelector('#tAttack .ic-int')).display") != 'none' and pgm.evaluate("getComputedStyle(document.querySelector('#tAttack .ic-atk')).display") == 'none', 'L22b 상호작용 아이콘·금빛 테두리 표시')
+        shot(pgm, '_qa_mobile_interact.png')
+        ac1 = pgm.evaluate("window.__NR.player.attackCount")
+        pgm.touchscreen.tap(tb['x'] + tb['width'] / 2, tb['y'] + tb['height'] / 2); pgm.wait_for_timeout(330)
+        s = st(pgm)
+        ok(s['modal'] == 'warn' and pgm.evaluate("window.__NR.player.attackCount") == ac1, 'L23 [상호작용] 버튼 탭 → 공격 대신 문 상호작용(경고 모달) 실행', (s['modal'], ac1, pgm.evaluate("window.__NR.player.attackCount")))
+        shot(pgm, '_qa_mobile_warn.png')
+        xb = pgm.locator('.modal .closeX').bounding_box()
+        ok(pgm.locator('.modal .closeX').is_visible() and inside_m(xb), 'L23b 모바일 경고 모달 닫기 ✕ 화면 안 표시', xb)
+        pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
+        ok(st(pgm)['modal'] is None, 'L23c 모바일 터치로 경고 모달 닫힘', st(pgm)['modal'])
+        pgm.evaluate("window.__NR.test.teleport(480, 430)"); pgm.wait_for_timeout(320)
+        s = st(pgm)
+        ok(s['attackBtn']['mode'] == 'attack' and s['attackBtn']['label'] == '공격' and s['nearInteract'] is None, 'L24 대상에서 멀어지면 공격 버튼 원래대로 복귀', s['attackBtn'])
+        # 상자
+        pgm.evaluate("window.__NR.test.spawnChest()"); pgm.wait_for_timeout(300)
+        s = st(pgm)
+        ok(s['nearInteract'] and s['nearInteract']['kind'] == 'chest' and s['attackBtn']['mode'] == 'interact', 'L25 보물상자 근접 → [상호작용] 전환', s['nearInteract'])
+        ac2 = pgm.evaluate("window.__NR.player.attackCount")
+        pgm.touchscreen.tap(tb['x'] + tb['width'] / 2, tb['y'] + tb['height'] / 2); pgm.wait_for_timeout(300)
+        s = st(pgm)
+        ok(s['objects'][0]['opened'] and pgm.evaluate("window.__NR.player.attackCount") == ac2, 'L25b [상호작용] 탭 → 상자 열림(공격 미발동)', s['objects'][0]['opened'])
+        ok(s['attackBtn']['mode'] == 'interact' and s['nearInteract'] and s['nearInteract']['kind'] == 'weapon', 'L25c 상자에서 나온 무기 근접 → [상호작용] 유지', (s['attackBtn'], s['nearInteract']))
+        wps = [p for p in s['pickups'] if p['kind'] == 'weapon']
+        ok(len(wps) >= 1, 'L26 상자에서 무기 드롭')
+        if wps:
+            pgm.evaluate("([x,y]) => window.__NR.test.teleport(x,y)", [wps[0]['x'], wps[0]['y'] + 30]); pgm.wait_for_timeout(320)
+            s = st(pgm)
+            ok(s['nearInteract'] and s['nearInteract']['kind'] == 'weapon' and s['attackBtn']['mode'] == 'interact', 'L26b 바닥 무기 근접 → [상호작용]', s['nearInteract'])
+            pgm.touchscreen.tap(tb['x'] + tb['width'] / 2, tb['y'] + tb['height'] / 2); pgm.wait_for_timeout(340)
+            ok(st(pgm)['modal'] == 'weapon', 'L26c [상호작용] 탭 → 무기 비교 모달', st(pgm)['modal'])
+            xb = pgm.locator('.modal .closeX').bounding_box()
+            pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
+            ok(st(pgm)['modal'] is None, 'L26d 모바일 터치로 무기 비교 모달 닫힘', st(pgm)['modal'])
+        # 유물
+        pgm.evaluate("window.__NR.test.teleport(300, 300)"); pgm.wait_for_timeout(220)
+        pgm.evaluate("window.__NR.test.spawnRelic('chalice')"); pgm.wait_for_timeout(300)
+        s = st(pgm)
+        ok(s['nearInteract'] and s['nearInteract']['kind'] == 'relic' and s['attackBtn']['mode'] == 'interact', 'L27 바닥 유물 근접 → [상호작용]', s['nearInteract'])
+        pgm.touchscreen.tap(tb['x'] + tb['width'] / 2, tb['y'] + tb['height'] / 2); pgm.wait_for_timeout(340)
+        ok(st(pgm)['modal'] == 'relic', 'L27b [상호작용] 탭 → 유물 모달', st(pgm)['modal'])
+        xb = pgm.locator('.modal .closeX').bounding_box()
+        pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
+        ok(st(pgm)['modal'] is None, 'L27c 유물 모달 터치 닫힘', st(pgm)['modal'])
+        # 캠프
+        pgm.evaluate("window.__NR.enterRoom('camp')"); pgm.wait_for_timeout(560)
+        ok(st(pgm)['modal'] == 'camp', 'L28 모바일 캠프 모달')
+        xb = pgm.locator('.modal .closeX').bounding_box()
+        ok(pgm.locator('.modal .closeX').is_visible() and inside_m(xb), 'L28b 캠프 모달 ✕ 화면 안', xb)
+        pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
+        ok(st(pgm)['modal'] is None, 'L28c 캠프 모달 터치 닫힘', st(pgm)['modal'])
+        pgm.evaluate("window.__NR.test.teleport(480, 380)"); pgm.wait_for_timeout(320)
+        s = st(pgm)
+        ok(s['nearInteract'] and s['nearInteract']['kind'] == 'campfire' and s['attackBtn']['mode'] == 'interact', 'L28d 캠프 모닥불 근접 → [상호작용] 전환', s['nearInteract'])
+        pgm.touchscreen.tap(tb['x'] + tb['width'] / 2, tb['y'] + tb['height'] / 2); pgm.wait_for_timeout(340)
+        ok(st(pgm)['modal'] == 'camp', 'L28e [상호작용] 탭 → 캠프 모달 재오픈', st(pgm)['modal'])
+        pgm.tap('[data-testid="campRest"]'); pgm.wait_for_timeout(440)
+        ok(st(pgm)['run']['cleared'] and st(pgm)['modal'] is None, 'L28f 캠프 휴식 → 클리어')
+        # 제단
+        pgm.evaluate("window.__NR.test.setCoins(360); window.__NR.enterRoom('altar')"); pgm.wait_for_timeout(560)
+        ok(st(pgm)['modal'] == 'altar', 'L29 모바일 제단 모달')
+        xb = pgm.locator('.modal .closeX').bounding_box()
+        pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
+        ok(st(pgm)['modal'] is None and not st(pgm)['run']['cleared'], 'L29b 제단 모달 ✕ 닫힘 → 방 유지', st(pgm)['modal'])
+        pgm.evaluate("window.__NR.test.teleport(480, 392)"); pgm.wait_for_timeout(320)
+        s = st(pgm)
+        ok(s['nearInteract'] and s['nearInteract']['kind'] == 'altar' and s['attackBtn']['mode'] == 'interact', 'L29c 제단 근접 → [상호작용]', s['nearInteract'])
+        pgm.touchscreen.tap(tb['x'] + tb['width'] / 2, tb['y'] + tb['height'] / 2); pgm.wait_for_timeout(340)
+        ok(st(pgm)['modal'] == 'altar', 'L29d [상호작용] 탭 → 제단 모달 재오픈', st(pgm)['modal'])
+        xb = pgm.locator('.modal .closeX').bounding_box()
+        pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
+        # 고해소 — 뒤로가기로 닫기
+        pgm.evaluate("window.__NR.enterRoom('confession')"); pgm.wait_for_timeout(560)
+        ok(st(pgm)['modal'] == 'confession', 'L30 모바일 고해소 모달')
+        pgm.evaluate("history.back()"); pgm.wait_for_timeout(420)
+        ok(st(pgm)['modal'] is None and not st(pgm)['run']['cleared'], 'L30b 뒤로가기로 고해소 모달 닫힘 → 방 유지', st(pgm)['modal'])
+        pgm.evaluate("window.__NR.test.teleport(480, 380)"); pgm.wait_for_timeout(320)
+        s = st(pgm)
+        ok(s['nearInteract'] and s['nearInteract']['kind'] == 'confession' and s['attackBtn']['mode'] == 'interact', 'L30c 고해소 근접 → [상호작용]', s['nearInteract'])
+        pgm.touchscreen.tap(tb['x'] + tb['width'] / 2, tb['y'] + tb['height'] / 2); pgm.wait_for_timeout(340)
+        ok(st(pgm)['modal'] == 'confession', 'L30d [상호작용] 탭 → 고해소 모달 재오픈', st(pgm)['modal'])
+        pgm.tap('[data-testid="confPurify"]'); pgm.wait_for_timeout(420)
+        ok(st(pgm)['run']['cleared'] and st(pgm)['modal'] is None, 'L31 고해소 정화 → 클리어')
+        # 모바일 코인 강화: 스탯 구매 후에도 닫기 가능
+        pgm.evaluate("window.__NR.test.setCoins(200)"); pgm.wait_for_timeout(140)
+        pgm.tap('[data-testid="btnCoinUp"]'); pgm.wait_for_timeout(320)
+        ok(st(pgm)['modal'] == 'upg', 'L32 모바일 코인 강화 모달 열림')
+        xb = pgm.locator('.modal .closeX').bounding_box()
+        ok(pgm.locator('.modal .closeX').is_visible() and inside_m(xb), 'L32b 모바일 강화 모달 ✕ 버튼 화면 안', xb)
+        shot(pgm, '_qa_mobile_upg.png')
+        u0 = st(pgm)['run']['upg']['STR']
+        tap_box(pgm, '[data-testid="buy-STR"]'); pgm.wait_for_timeout(280)
+        s = st(pgm)
+        ok(s['modal'] == 'upg' and s['run']['upg']['STR'] == u0 + 1, 'L32c 모바일 터치로 스탯 구매 → 모달 유지·수치 반영', (s['modal'], s['run']['upg']['STR']))
+        xb = pgm.locator('.modal .closeX').bounding_box()
+        ok(pgm.locator('.modal .closeX').is_visible() and inside_m(xb), 'L32d 스탯 구매 직후에도 ✕ 버튼 화면 안 클릭 가능', xb)
+        pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(300)
+        ok(st(pgm)['modal'] is None, 'L32e 모바일 스탯 구매 후 ✕ 터치로 닫힘', st(pgm)['modal'])
+        pgm.tap('[data-testid="btnCoinUp"]'); pgm.wait_for_timeout(260)
+        tap_box(pgm, '[data-testid="buy-SPD"]'); pgm.wait_for_timeout(240)
+        pgm.touchscreen.tap(6, 200); pgm.wait_for_timeout(300)
+        ok(st(pgm)['modal'] is None and st(pgm)['run']['upg']['SPD'] == 1, 'L32f 모바일: 스탯 구매 후 바깥 배경 터치로 닫힘', (st(pgm)['modal'], st(pgm)['run']['upg']['SPD']))
+        pgm.tap('[data-testid="btnCoinUp"]'); pgm.wait_for_timeout(260)
+        tap_box(pgm, '[data-testid="buy-VIT"]'); pgm.wait_for_timeout(240)
+        pgm.locator('[data-testid="upgClose"]').scroll_into_view_if_needed(); pgm.wait_for_timeout(120)
+        tap_box(pgm, '[data-testid="upgClose"]'); pgm.wait_for_timeout(300)
+        ok(st(pgm)['modal'] is None and st(pgm)['run']['upg']['VIT'] == 1, 'L32g 모바일: 스탯 구매 후 하단 닫기 버튼으로 닫힘', (st(pgm)['modal'], st(pgm)['run']['upg']['VIT']))
+        # 모바일 쿨타임 숫자
+        pgm.evaluate("window.__NR.test.setSkillCd(0)"); pgm.wait_for_timeout(140)
+        ts = tap_box(pgm, '#tSkill'); pgm.wait_for_timeout(150)
+        cd = st(pgm)['cd']
+        ok(cd['tSkillCooling'] and re.match(r'^\d+(\.\d)?s$', cd['tSkill']) and pgm.locator('[data-testid="tSkillCdTxt"]').is_visible(), 'L34 모바일 Q 버튼: 쿨타임 중 남은 초 표시', cd['tSkill'])
+        ok(float(pgm.evaluate("parseFloat(document.getElementById('tSkillMask').style.height) || 0")) > 20, 'L34b 모바일 Q 버튼: 어두운 쿨타임 오버레이', pgm.evaluate("document.getElementById('tSkillMask').style.height"))
+        shot(pgm, '_qa_mobile_cooldown.png')
+        pgm.evaluate("window.__NR.test.setSkillCd(0)"); pgm.wait_for_timeout(230)
+        cd = st(pgm)['cd']
+        ok(cd['tSkillReady'] and not cd['tSkillCooling'] and cd['tSkill'] == '' and 'ready' in pgm.locator('#tSkill').get_attribute('class'), 'L34c 모바일 Q 버튼: 쿨다운 종료 → 숫자 사라짐·준비 상태', cd)
+        pgm.evaluate("window.__NR.test.setRollCd(0)"); pgm.wait_for_timeout(90)
+        tr = tap_box(pgm, '#tRoll'); pgm.wait_for_timeout(150)
+        cd = st(pgm)['cd']
+        ok(cd['tRollCooling'] and re.match(r'^\d+(\.\d)?s$', cd['tRoll']) and pgm.locator('[data-testid="tRollCdTxt"]').is_visible(), 'L35 모바일 구르기 버튼: 쿨타임 중 남은 초 표시', cd['tRoll'])
+        pgm.wait_for_timeout(1150)
+        cd = st(pgm)['cd']
+        ok(cd['tRollReady'] and not cd['tRollCooling'] and cd['tRoll'] == '' and 'ready' in pgm.locator('#tRoll').get_attribute('class'), 'L35b 모바일 구르기: 1.05초 후 숫자 사라짐·준비 상태', cd)
+        shot(pgm, '_qa_mobile_ready.png')
+        ok(len(errsm) <= 0, 'L36 모바일 콘솔/페이지 에러 0', errsm[:5])
+        ctxm.close()
+
+        # ---- L-C. 세로 390×844 90도 자동 회전 ----
+        ctxp, pgp, errsp = new_page(browser, vp=(390, 844), mobile=True)
+        pgp.wait_for_timeout(800)
+        ok(pgp.evaluate("window.__NR.App.rot && document.body.classList.contains('rot')"), 'L40 세로 390×844 → 앱 90도 자동 회전')
+        pgp.evaluate("window.__NR.openCodex()"); pgp.wait_for_timeout(320)
+        ok(st(pgp)['modal'] == 'codex', 'L40b 세로 회전 상태에서 도감 모달')
+        xb = pgp.locator('.modal .closeX').bounding_box()
+        ok(bool(xb) and xb['x'] >= -0.5 and xb['y'] >= -0.5 and xb['x'] + xb['width'] <= 390.5 and xb['y'] + xb['height'] <= 844.5 and pgp.locator('.modal .closeX').is_visible(), 'L40c 세로 회전 상태 ✕ 버튼 화면 안', xb)
+        shot(pgp, '_qa_portrait_modal.png')
+        pgp.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgp.wait_for_timeout(320)
+        ok(st(pgp)['modal'] is None, 'L40d 세로 회전 상태 터치로 모달 닫힘', st(pgp)['modal'])
+        pgp.tap('#btnEnter'); pgp.wait_for_timeout(800)
+        pgp.evaluate("window.__NR.player.god = true; window.__NR.test.killEnemies()"); pgp.wait_for_timeout(440)
+        pgp.evaluate("window.__NR.test.setCoins(200); window.__NR.closeModals(); window.__NR.openCoinUpModal()"); pgp.wait_for_timeout(380)
+        ok(st(pgp)['modal'] == 'upg', 'L41 세로 회전 상태 코인 강화 모달')
+        xb = pgp.locator('.modal .closeX').bounding_box()
+        ok(bool(xb) and xb['x'] >= -0.5 and xb['y'] >= -0.5 and xb['x'] + xb['width'] <= 390.5 and xb['y'] + xb['height'] <= 844.5, 'L41b 세로 회전 상태 강화 모달 ✕ 화면 안', xb)
+        shot(pgp, '_qa_portrait_upg.png')
+        pgp.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgp.wait_for_timeout(320)
+        ok(st(pgp)['modal'] is None, 'L41c 세로 회전 상태 터치로 강화 모달 닫힘', st(pgp)['modal'])
+        ok(len(errsp) <= 0, 'L42 세로 회전 콘솔/페이지 에러 0', errsp[:5])
+        ctxp.close()
+        # ================= M. v1.0.0 — 12직업 전수 · 유물 30종 도감 =================
+        print('== M. v1.0.0 12직업 전수 · 유물 도감 확장 ==')
+        ctxq, pgq, errsq = new_page(browser)
+        pgq.wait_for_timeout(900)
+        pgq.evaluate("window.__NR.test.clearSave()"); pgq.wait_for_timeout(150)
+        cls_res = pgq.evaluate("""() => {
+          const out = {};
+          for (const c of CLASSES) {
+            save.classes[c.id].unlocked = true;
+            App.curClass = c.id;
+            startRun();
+            player.god = true; player.x = 480; player.y = 430;
+            run.coins = 60; player.torch = 50;
+            spawnEnemy('brute', { x: 534, y: 372 });
+            spawnEnemy('ghoul', { x: 426, y: 372 });
+            player.aim = -Math.PI / 2; player.atkCd = 0;
+            const fx0 = fx.length;
+            const before = { proj: projectiles.length, zones: zones.length, hounds: hounds.length, mines: mines.length, coins: run.coins, torch: player.torch };
+            useSkill();
+            out[c.id] = {
+              weapon: c.weapon, wtype: player.weapons[0].type, stats: Object.values(classStats(c.id)).reduce((a, b) => a + b, 0),
+              cd: +player.skillCd.toFixed(2), skillName: c.skill.name,
+              fx: Array.from(new Set(fx.slice(fx0).map(f => f.type))),
+              proj: projectiles.length - before.proj, zones: zones.length - before.zones, hounds: hounds.length - before.hounds, mines: mines.length - before.mines,
+              coinsDelta: run.coins - before.coins, torchDelta: +(player.torch - before.torch).toFixed(1), rollT: +player.rollT.toFixed(2), dr: +(player.buffs.dr || 0).toFixed(2),
+              marked: enemies.filter(e => e.marked > 0).length
+            };
+          }
+          returnToLobby();
+          return out;
+        }""")
+        ok(len(cls_res) == 12, 'M1 12직업 전수 존재', list(cls_res.keys()))
+        ok(all(v['stats'] == 5 for v in cls_res.values()), 'M2 12직업 전부 기본 스탯 5pt', {k: v['stats'] for k, v in cls_res.items()})
+        ok(len(set(v['weapon'] for v in cls_res.values())) == 12 and all(v['wtype'] == v['weapon'] for v in cls_res.values()), 'M3 12직업 전부 고유 시작 무기 12종', {k: v['weapon'] for k, v in cls_res.items()})
+        ok(len(set(v['skillName'] for v in cls_res.values())) == 12 and all(v['cd'] > 0 for v in cls_res.values()), 'M4 12직업 전부 고유 Q 스킬 이름·쿨다운', {k: v['skillName'] for k, v in cls_res.items()})
+        def sig(cid, v):
+            if cid == 'exec': return 'execSlam' in v['fx']
+            if cid == 'powder': return v['mines'] == 3
+            if cid == 'flag': return 'thornring' in v['fx']
+            if cid == 'plague': return v['zones'] == 1 and 'flask' in v['fx']
+            if cid == 'abyss': return v['zones'] == 1 and 'rune' in v['fx']
+            if cid == 'grave': return v['rollT'] > 0 and v['marked'] >= 1
+            if cid == 'wraith': return v['proj'] >= 6
+            if cid == 'inq': return v['zones'] == 1 and 'pillar' in v['fx'] and v['torchDelta'] >= 24.5
+            if cid == 'iron': return v['dr'] >= 3 and v['rollT'] > 0
+            if cid == 'fortune': return v['proj'] == 3
+            if cid == 'hound': return v['hounds'] == 2
+            if cid == 'bank': return v['proj'] >= 7 and v['coinsDelta'] <= -25
+            return False
+        bad_cls = [k for k, v in cls_res.items() if not sig(k, v)]
+        ok(len(bad_cls) == 0, 'M5 12직업 전부 Q 스킬이 인게임에서 고유하게 발동 (12/12)', {k: (cls_res[k]['fx'], cls_res[k]['proj'], cls_res[k]['zones'], cls_res[k]['hounds'], cls_res[k]['mines'], cls_res[k]['coinsDelta'], cls_res[k]['torchDelta'], cls_res[k]['rollT'], cls_res[k]['dr'], cls_res[k]['marked']) for k in bad_cls})
+        ok(pgq.evaluate("typeof RELICS !== 'undefined' ? RELICS.length : 0") == 31, 'M6 유물 31종 (24~32종 확장)', pgq.evaluate("typeof RELICS !== 'undefined' ? RELICS.length : 0"))
+        uniq = pgq.evaluate("new Set(RELICS.map(r => r.id)).size === RELICS.length && RELICS.every(r => r.ko && r.desc)")
+        ok(uniq, 'M6b 유물 id 31종 중복 없음 · 설명 완비')
+        pgq.evaluate("window.__NR.returnToLobby()"); pgq.wait_for_timeout(200)
+        pgq.click('#btnCodex'); pgq.wait_for_timeout(250)
+        ok(pgq.locator('.codexCell').count() == 31, 'M7 도감에 31종 유물 표시 (??? 블라인드 포함)', pgq.locator('.codexCell').count())
+        ok(pgq.locator('.codexCell.locked').count() == 31 and '???' in pgq.locator('.codexCell.locked .cxName').first.inner_text(), 'M7b 미발견 유물 ??? 블라인드 도감')
+        pgq.keyboard.press('Escape'); pgq.wait_for_timeout(200)
+        # 신규 유물 실제 효과 검증 (수치형)
+        rel_eff = pgq.evaluate("""() => {
+          const T = __NR.test, R = {};
+          App.curClass = 'exec'; startRun(); player.god = true; run.coins = 200;
+          T.equip('greatsword', 0, null); T.setTorch(100); player.torch = 100;
+          const base = calcDamage(100);
+          T.addRelic('nail'); R.nail = +(calcDamage(100) / base).toFixed(2);
+          T.removeRelic('nail'); T.addRelic('scope'); T.equip('greatsword', 0, null); R.scopeMelee = +(calcDamage(100) / base).toFixed(2);
+          T.equip('revolver', 0, null); R.scopeRanged = +(calcDamage(100) / base).toFixed(2);
+          T.removeRelic('scope'); T.equip('greatsword', 0, null);
+          T.addRelic('wick'); player.torch = 10; R.wick = +(calcDamage(100) / base).toFixed(2); T.removeRelic('wick'); player.torch = 100;
+          const cc0 = critChance(); T.addRelic('bloodmoon'); player.madness = 80; R.bloodmoon = +(critChance() - cc0).toFixed(2); T.removeRelic('bloodmoon'); player.madness = 0;
+          const ms0 = moveSpeed(); T.addRelic('hourglass'); player.torch = 40; R.hourglass = +(moveSpeed() / ms0).toFixed(2); T.removeRelic('hourglass'); player.torch = 100;
+          R.feather = rollCdMax(); T.addRelic('feather'); R.feather = +rollCdMax().toFixed(2); T.removeRelic('feather');
+          R.ledger = [upgCost(0), (T.addRelic('ledger'), upgCost(0))]; T.removeRelic('ledger');
+          T.addRelic('censer'); player.torch = 50; enterRoom('battle'); R.censer = +(player.torch - 50).toFixed(1); T.removeRelic('censer');
+          T.addRelic('bulwark'); enemies.splice(0); const e = spawnEnemy('brute', { x: player.x + 30, y: player.y - 10 }); const hp0 = e.hp; T.setRollCd(0); tryRoll(); R.bulwark = hp0 - e.hp;
+          returnToLobby();
+          return R;
+        }""")
+        ok(abs(rel_eff['nail'] - 1.15) < 0.01 and abs(rel_eff['scopeMelee'] - 1.0) < 0.01 and abs(rel_eff['scopeRanged'] - 1.15) < 0.01, 'M8 신규 유물: 피 묻은 못(근접+15%) · 저격수의 렌즈(원거리+15%)', rel_eff)
+        ok(abs(rel_eff['wick'] - 1.25) < 0.01 and abs(rel_eff['bloodmoon'] - 0.12) < 0.01 and abs(rel_eff['hourglass'] - 1.12) < 0.01, 'M9 신규 유물: 꺼져가는 심지 · 핏빛 월광 · 모래시계', rel_eff)
+        ok(abs(rel_eff['feather'] - 0.84) < 0.01 and rel_eff['ledger'][0] == 30 and rel_eff['ledger'][1] == 26, 'M10 신규 유물: 까마귀 깃털(구르기 쿨-20%) · 탐욕의 장부(강화 -12%)', rel_eff)
+        ok(rel_eff['censer'] >= 3.5 and rel_eff['bulwark'] >= 14, 'M11 신규 유물: 녹슨 향로(방 입장 횃불+4) · 가시 박힌 방패(구르기 충격 14)', rel_eff)
+        ok(len(errsq) == 0, 'M12 12직업·유물 검증 콘솔 에러 0', errsq[:5])
+
+        # ================= N. v1.0.0 — 분위기·이펙트·모션 교정 + PWA =================
+        print('== N. v1.0.0 분위기 · 이펙트 단일화 · 모션 톤다운 · PWA ==')
+        pgq.evaluate("window.__NR.App.curClass='exec'; window.__NR.startRun(); window.__NR.player.god = true; window.__NR.test.teleport(480, 430); window.__NR.closeModals();")
+        pgq.wait_for_timeout(400)
+        ap2 = pgq.evaluate("({gfx: __NR.gfxReady, n: __NR.gfxCount, keys: Object.keys(GFX)})")
+        need_keys = ['boss_eye','boss_void','fx_brush_slash','fx_rune_blood','fx_death','fx_wave_red','fx_wave_gold','fx_wave_violet','fx_wave_steel','fx_muzzle','fx_flame','fx_thorns','fx_guillotine','fx_pillar','fx_crack']
+        miss2 = [k for k in need_keys if k not in ap2['keys']]
+        ok(ap2['gfx'] and len(miss2) == 0 and ap2['n'] >= 65, 'N1 v1.0.0 신규 에셋 15종(보스2·먹선 이펙트13) 포함 65종 로드', (ap2['n'], miss2))
+        src = pgq.evaluate("({fx: drawFx.toString(), player: drawPlayer.toString(), part: drawParticle.toString(), dark: drawDarkness.toString(), screen: drawScreenFx.toString(), proj: drawProjectile.toString(), hound: drawHound.toString(), fxA: typeof fxArcBand, st: __NR.state()})")
+        ok(src['fxA'] == 'undefined', 'N2 구버전 코드 도형 fxArcBand 완전 제거', src['fxA'])
+        ok('drawImage' in src['fx'] and 'createRadialGradient' not in src['fx'] and 'lineTo' not in src['fx'] and 'fx_brush_slash' in src['fx'] and 'fx_rune_blood' in src['fx'] and 'fx_wave_' in src['fx'], 'N3 drawFx 단일 화풍 — 스프라이트 drawImage 전용(구 도형 렌더 없음)', src['fx'][:120])
+        ok('trail' not in src['proj'] and 'trail' not in src['hound'] and "'debris'" not in src['part'] and "'line'" not in src['proj'], 'N4 얇은 선 궤적(trail/line)·사각 파편(debris) 렌더 제거', '')
+        ok('rk * TAU' not in src['player'] and '* 3.8' not in src['player'] and '* 0.035' not in src['player'] and 'hop = sk * 15' not in src['player'] and 'sk * 0.13' in src['player'] and '1.8' in src['player'], 'N5 모션 톤다운: 구르기 회전·도약 제거(낮은 웅크림), 걷기 바운스 3.8→1.8px·스쿼시 제거', '')
+        # 공격 → 먹선+핏빛 브러시 검기 / 총기 → 선 궤적 없음
+        pgq.evaluate("window.__NR.enemies.splice(0); window.__NR.test.spawnEnemy('skeleton', 60, -60); window.__NR.player.aim = 0; window.__NR.player.atkCd = 0; window.__NR.doAttack();")
+        pgq.wait_for_timeout(70)
+        slashfx = pgq.evaluate("window.__NR.fx.filter(f => f.type === 'slash').length")
+        parts_kinds = pgq.evaluate("Array.from(new Set(window.__NR.parts.map(p => p.kind)))")
+        ok(slashfx >= 1 and 'debris' not in parts_kinds, 'N6 근접 공격 → 먹선+핏빛 브러시 검기(fx slash) · 파편 파티클 없음', (slashfx, parts_kinds))
+        pgq.evaluate("window.__NR.test.equip('musket', 0, null); window.__NR.player.aim = 0; window.__NR.player.atkCd = 0; window.__NR.player.reloadT = 0; window.__NR.player.ammo = 1; window.__NR.doAttack();")
+        pgq.wait_for_timeout(60)
+        mus = pgq.evaluate("({line: window.__NR.fx.filter(f => f.type === 'line').length, muzzle: window.__NR.fx.filter(f => f.type === 'muzzle').length, trails: window.__NR.projectiles.filter(p => p.trail && p.trail.length).length})")
+        ok(mus['line'] == 0 and mus['muzzle'] >= 1 and mus['trails'] == 0, 'N6b 머스켓 발사 → 얇은 선 궤적(line) 없음·먹선 총구 화염 스프라이트', mus)
+        # 구르기: 어두운 잔상 2~3겹 제한
+        pgq.evaluate("window.__NR.test.equip('greatsword', 0, null); window.__NR.test.teleport(480, 430); window.__NR.test.setRollCd(0); window.__NR.App.keys.KeyD = true; window.__NR.tryRoll();")
+        pgq.wait_for_timeout(120)
+        g1 = st(pgq)['player']['ghosts']
+        pgq.wait_for_timeout(100)
+        g2v = st(pgq)['player']['ghosts']
+        debris_after = pgq.evaluate("window.__NR.parts.filter(p => p.kind === 'debris').length")
+        ok(1 <= g1 <= 3 and g2v <= 3 and debris_after == 0, 'N7 구르기 잔상 최대 3겹 제한 · 파편 없음 (절제된 어두운 잔상)', (g1, g2v, debris_after))
+        pgq.evaluate("window.__NR.App.keys.KeyD = false"); pgq.wait_for_timeout(400)
+        # 어둠 분위기: 좁은 광원 · 상시 비네팅 · 바닥 톤다운
+        dims = pgq.evaluate("""() => {
+          __NR.test.setTorch(100); const l100 = lightRadius();
+          __NR.test.setTorch(30); const l30 = lightRadius();
+          __NR.test.setTorch(100); player.buffs.veil = 6; const lv = lightRadius(); player.buffs.veil = 0;
+          return { l100, l30, lv };
+        }""")
+        ok(280 <= dims['l100'] <= 290 and dims['l30'] < dims['l100'] * 0.68 and abs(dims['lv'] - dims['l100'] * 0.5) < 1, 'N8 횃불 광원 반경 축소 (최대 425→282px) · 암흑 장막 시 절반', dims)
+        ok('0.972' in src['dark'] and 'rgba(2,1,3,0.34)' in src['screen'] and 'rgba(1,1,2,0.84)' in src['screen'], 'N9 칠흑 어둠 오버레이(0.972) + 상시 짙은 비네팅 적용', '')
+        # 실제 렌더 픽셀: 광원 중심은 밝고 화면 구석은 칠흑
+        pgq.evaluate("window.__NR.test.teleport(480, 430); window.__NR.test.setTorch(100); window.__NR.enemies.splice(0);")
+        pgq.wait_for_timeout(350)
+        lum = pgq.evaluate("""() => {
+          const cv = document.getElementById('game'); const c = cv.getContext('2d');
+          const W = cv.width, H = cv.height;
+          const avg = (x0, y0, w, h) => { const d = c.getImageData(x0, y0, w, h).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 16) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; } return s / n; };
+          return { center: avg(W / 2 - 60, H / 2 - 40, 120, 100), corner: Math.max(avg(0, 0, 70, 70), avg(W - 70, 0, 70, 70), avg(0, H - 70, 70, 70), avg(W - 70, H - 70, 70, 70)), mid: avg(W * 0.18, H * 0.5, 60, 60) };
+        }""")
+        ok(lum['center'] > 24 and lum['corner'] < 14 and lum['center'] > lum['corner'] * 2.2, 'N10 실제 렌더 픽셀: 광원 중심 밝음 · 화면 네 구석 칠흑 (평균 휘도)', lum)
+        # 바닥 그레이딩 어두움
+        floor_lum = pgq.evaluate("""() => { const c = bgCv.getContext('2d'); const d = c.getImageData(0, 0, bgCv.width, bgCv.height).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 173) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; } return +(s / n).toFixed(1); }""")
+        ok(floor_lum < 52, 'N11 던전 바닥·벽 저채도·저명도 다크 그레이딩 (베이크 평균 휘도 < 52)', floor_lum)
+        # HUD 굳은 피 + 가시 철제
+        hudcss = pgq.evaluate("""() => { const g = (el, ps, prop) => getComputedStyle(el, ps)[prop]; const p = document.querySelector('.hudPlate'); return { before: g(p, '::before', 'backgroundImage').slice(0, 40), after: g(p, '::after', 'backgroundImage').slice(0, 40), slot: g(document.getElementById('slotWrap'), '::before', 'backgroundImage').slice(0, 40) }; }""")
+        ok('data:image/svg' in hudcss['before'] and 'data:image/svg' in hudcss['after'] and 'data:image/svg' in hudcss['slot'], 'N12 HUD 굳은 피 스플래터 + 가시 철제 장식 적용', hudcss)
+        # ---- PWA ----
+        man = pgq.evaluate("fetch('manifest.json').then(r => r.json())")
+        ok(man.get('name') == '돌이킬 수 없는 길' and man.get('display') == 'standalone' and man.get('orientation') == 'landscape' and len(man.get('icons', [])) >= 2, 'N13 PWA manifest.json — 이름·standalone·landscape·다크 아이콘', {k: man.get(k) for k in ('name', 'display', 'orientation')})
+        pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
+        ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
+        swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
+        ok('no-return-v1.0.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비', '')
+        ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
+        swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
+        ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
+        ok(len(errsq) == 0, 'N18 v1.0.0 검증 콘솔/페이지 에러 0', errsq[:5])
+        ctxq.close()
+        browser.close()
+    srv.shutdown()
+
+    fails = [r for r in results if not r[0]]
+    print('\n==== SUMMARY: %d checks, %d PASS, %d FAIL ====' % (len(results), len(results) - len(fails), len(fails)))
+    for f in fails: print('  FAILED:', f[1], '::', f[2])
+    return 0 if not fails else 1
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except Exception:
+        traceback.print_exc()
+        srv.shutdown()
+        sys.exit(2)

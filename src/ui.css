@@ -1,0 +1,319 @@
+/* ===== extra UI rules (ui.css) ===== */
+.tBtn#tSkill{width:66px;height:66px}
+#banner{position:absolute;left:0;right:0;top:22%;z-index:30;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;
+  opacity:0;transform:scale(.94);transition:opacity .3s, transform .3s}
+#banner.show{opacity:1;transform:scale(1)}
+#banner h1{margin:0;font-family:var(--serif);font-size:clamp(26px,5vw,44px);letter-spacing:6px;color:#f4e3c2;
+  text-shadow:0 3px 0 #000,0 0 26px #000,0 0 40px #c2282f88}
+#banner p{margin:0;font-family:var(--title);font-size:clamp(10px,1.6vw,14px);letter-spacing:3px;color:#c8b18e;text-shadow:0 2px 4px #000}
+#banner:before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,90vw);height:120px;
+  background:radial-gradient(50% 50% at 50% 50%,#000000d8,#0000 75%);z-index:-1}
+
+#interactHint{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:14;pointer-events:auto;cursor:pointer;
+  display:flex;align-items:center;gap:8px;padding:6px 16px;border-radius:4px;border:1.5px solid var(--gold);background:#0b0709ec;
+  color:#ffe6a8;font-family:var(--serif);font-weight:700;font-size:13px;letter-spacing:.5px;box-shadow:0 4px 14px #000c,0 0 16px #ffb13b55;white-space:nowrap}
+#interactHint .key{font-family:var(--title);font-size:11px;background:linear-gradient(180deg,#f0d9a8,#b8986a);color:#0d090b;padding:0 6px;border-radius:2px;font-weight:700}
+#interactHint.hidden{display:none}
+
+#btnDoors{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:15;width:auto;min-width:180px;
+  background-image:linear-gradient(180deg,rgba(180,134,44,0.92) 0%,rgba(120,84,20,0.94) 55%,rgba(64,42,10,0.96) 100%),var(--tex-iron);
+  border-color:#ffd77a;color:#fff3d1;animation:pulseGold 1.4s infinite}
+#btnDoors.hidden{display:none}
+
+#bossBar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:13;width:min(540px,60vw);pointer-events:none;text-align:center}
+#bossBar.hidden{display:none}
+#bossBar .bName{font-family:var(--serif);font-weight:700;font-size:15px;letter-spacing:3px;color:#ffd0c8;text-shadow:0 2px 0 #000,0 0 12px #ff3030aa}
+#bossBar .bSub{font-family:var(--title);font-size:9px;letter-spacing:3px;color:#c28d84}
+#bossBar .bTrack{position:relative;height:18px;margin-top:3px;background:#0b0709;overflow:hidden;
+  border:5px solid #3a2e32;border-image:var(--om-framesm) 14 / 5px stretch;box-shadow:0 0 0 1px #050305,0 0 18px #ff2a2a66}
+#bossBar .bFill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,rgba(255,200,180,0.55),rgba(255,255,255,0) 36%,rgba(0,0,0,0.32)),linear-gradient(180deg,#ff7a60 0%,#c2282f 48%,#5a0a10 100%);box-shadow:0 0 10px #ff3a3a99}
+#bossBar .bTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 36px,#0007 36px 38px)}
+
+/* doors modal tweaks */
+.modal.doors{width:min(760px,96vw)}
+
+/* weapon compare columns */
+.wcol{display:flex;flex-direction:column}
+.wcol .ironBtn{margin-top:6px;min-height:42px}
+.wcol .ironBtn .btnMain{font-size:14px}
+.wcmp{grid-template-columns:1fr 1fr 1fr;gap:8px}
+.wcmp .wArrow{display:none}
+
+/* camp / confession / altar modal icons */
+.mIconRow{display:flex;justify-content:center;margin:2px 0 6px}
+.mIconRow canvas{width:96px;height:96px}
+.mStatRow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.mStat{background-color:#140e11;background-clip:padding-box;border:4px solid #3a2e32;border-image:var(--om-framesm) 14 / 4px stretch;padding:5px 4px;text-align:center;font-family:var(--title);font-size:11px;color:#a48c6f;letter-spacing:1px}
+.mStat b{display:block;font-size:18px;color:#f2e2c2}
+.mStat.fear b{color:#c7aeff}.mStat.mad b{color:#ff8a8a}.mStat.torch b{color:#ffd06e}.mStat.hp b{color:#ff9a90}
+
+.unlockBig{display:flex;flex-direction:column;align-items:center;gap:4px}
+.unlockBig canvas{width:150px;height:150px}
+.unlockBig .uName{font-family:var(--serif);font-size:22px;color:#f2e2c2}
+.unlockBig .uEn{font-family:var(--title);font-size:10px;letter-spacing:3px;color:#a48c6f}
+
+#lobby, #lobbyMain, .modal, .modalBack{touch-action:pan-y}
+body.touchMode #interactHint .key{display:none}
+body.touchMode #hudBR{top:128px;right:8px;bottom:auto}
+body.touchMode #btnCoinUp{min-width:108px;min-height:36px;font-size:11px;padding:3px 8px}
+body.touchMode #relicRow{max-width:122px}
+body.touchMode #banner{top:34%}
+body.touchMode #hudBL{display:none}
+body.touchMode #hudTL{max-width:64%}
+body.touchMode #miniCv{width:128px;height:82px}
+
+
+/* ================= COMPACT LANDSCAPE (phone-sized, height <= 540px) ================= */
+body.compact #lobby{overflow:hidden}
+body.compact #lobbyHead{padding:2px 10px 1px;gap:8px}
+body.compact .crestIco{width:26px;height:26px}
+body.compact .titleWrap{gap:6px}
+body.compact .titleWrap .tSub{font-size:7.5px;letter-spacing:3px}
+body.compact .titleWrap h1{margin:1px 0 0;font-size:17px;letter-spacing:2px}
+body.compact .headRec{font-size:9.5px;padding:1px 8px;gap:4px;border-width:3px;border-image-width:3px}
+body.compact .headRec .recLbl{font-size:8px}
+body.compact .headRec b{font-size:12px;margin-left:2px}
+body.compact .headGems{font-size:14px;padding:1px 9px;gap:5px;border-width:3px;border-image-width:3px}
+body.compact .headGems .gemUnit{font-size:7.5px;letter-spacing:1px}
+body.compact .headGems .icoGem{width:10px;height:13px}
+body.compact #lobbyMain{grid-template-columns:33.5% minmax(0,1fr) 27.5%;gap:6px;padding:2px 6px 5px}
+body.compact #lobbyMain .ironPanel{border-width:8px;border-image-width:8px;padding:3px 5px 4px}
+body.compact .ironPanel h2{font-size:11.5px;margin:-1px -1px 4px;padding:3px 12px 2px;letter-spacing:.5px;display:flex;align-items:baseline;justify-content:center;gap:5px}
+body.compact .ironPanel h2 small{display:inline;font-size:7px;letter-spacing:1.5px;margin:0}
+body.compact #classGrid{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:1px;overflow:hidden}
+body.compact .classTile{min-height:0;padding:1px 1px 13px;border-width:3px;border-image-width:3px}
+body.compact .classTile .cName{font-size:9.5px;letter-spacing:0}
+body.compact .classTile .lockOverlay{padding:1px 1px 12px;gap:1px}
+body.compact .classTile .lockOverlay .lockIco{font-size:11px}
+body.compact .classTile .lockOverlay .lockPrice{font-size:8px;padding:0 3px;gap:2px;border-width:1px;margin-bottom:1px}
+body.compact .classTile .lockOverlay .lockPrice i{width:7px;height:9px}
+body.compact .classTile.selected:after{font-size:6px;padding:0 3px;top:1px;left:1px}
+body.compact #heroName{padding:2px 12px 1px;min-width:58%;border-width:3px;border-image-width:3px}
+body.compact #heroName #heroKo{font-size:15px;letter-spacing:2px}
+body.compact #heroName #heroEn{font-size:6.5px;letter-spacing:2px}
+body.compact #heroStage{min-height:0}
+body.compact .heroTorch{width:10px;height:32px;bottom:22%}
+body.compact .heroTorch:before{width:10px;height:18px}
+body.compact .heroTorch:after{width:4px;height:14px;bottom:-10px}
+body.compact #heroCv{max-height:none;height:100%}
+body.compact #heroSkill{padding:2px 6px;font-size:9px;line-height:1.26;border-width:3px;border-image-width:3px}
+body.compact #heroSkill b{font-size:10.5px}
+body.compact #heroLv{font-size:9.5px;letter-spacing:1px}
+body.compact #heroLv b{font-size:13px}
+body.compact #panelHero{gap:3px}
+body.compact #btnLevelUp{min-height:26px;padding:1px 8px;border-width:4px;border-image-width:4px}
+body.compact .ironBtn .btnMain{font-size:12px}
+body.compact .ironBtn .btnSub{font-size:7.5px;letter-spacing:1px}
+body.compact #btnEnter{min-height:40px;padding:2px 8px;border-width:4px;border-image-width:4px}
+body.compact #btnEnter .btnMain{font-size:16px}
+body.compact #btnEnter .btnSub{font-size:7.5px}
+body.compact #freePts{font-size:9px;margin-bottom:2px;letter-spacing:1px;padding:1px 8px}
+body.compact #freePts b{font-size:14px}
+body.compact #statRows{gap:2px}
+body.compact .statRow{grid-template-columns:46px 1fr auto;gap:3px}
+body.compact .statRow .stName{font-size:10.5px;letter-spacing:0}
+body.compact .statRow .stName small{font-size:7.5px}
+body.compact .statRow .pips{gap:2px}
+body.compact .statRow .pip{width:8px;height:9px;border-width:1px}
+body.compact .statRow .stBtns{gap:3px}
+body.compact .statRow .stBtn{width:22px;height:22px;font-size:13px;border-width:3px;border-image-width:3px}
+body.compact .ironBtn.small{min-height:26px;font-size:10px;gap:5px;padding:2px 8px;letter-spacing:0;border-width:4px;border-image-width:4px}
+body.compact #panelStats .ironBtn{margin-top:3px}
+body.compact #statHint{margin-top:3px;font-size:8px;line-height:1.25;min-height:0}
+
+/* compact HUD */
+body.compact #hudTL{left:5px;top:4px;gap:2px;max-width:50%}
+body.compact .hudPlate{border-width:7px;border-image-width:7px;padding:3px 6px 3px 3px;gap:2px}
+body.compact .vialWrap{width:54px;height:54px;margin:-7px -3px -7px -5px}
+body.compact .bars{gap:2px}
+body.compact .barRow{grid-template-columns:16px 1fr;gap:3px}
+body.compact .barIco{width:16px;height:16px}
+body.compact .barIco svg{width:12px;height:12px}
+body.compact .bar{height:12px;min-width:76px;border-width:3px;border-image-width:3px}
+body.compact .hpRow .bar{height:15px}
+body.compact .barTxt{font-size:7.5px}
+body.compact .barTag{font-size:6px;left:2px;letter-spacing:0}
+body.compact #hudCounts{gap:7px;padding:0 0 0 2px}
+body.compact .count{font-size:12.5px;gap:3px}
+body.compact .icoCoin{width:13px;height:13px;border-width:1.5px}
+body.compact .icoCoin:after{inset:2.5px}
+body.compact .count.gem .icoGem{width:9px;height:12px}
+body.compact #hudFloor{font-size:8.5px;padding:0 5px}
+body.compact .buffChip{font-size:8px;padding:0 4px;border-width:1px}
+body.compact #hudTR{right:5px;top:4px}
+body.compact #miniWrap{padding:8px 10px 7px;transform:none}
+body.compact #miniTitle{font-size:6px;letter-spacing:1.5px}
+body.compact #miniCv{width:108px;height:68px}
+body.compact #hudBL{left:5px;bottom:5px;gap:4px}
+body.compact .slot{width:54px;height:62px;border-width:4px;border-image-width:4px}
+body.compact .slot canvas{left:4px;top:1px;width:40px;height:40px}
+body.compact .slot .slotKey{font-size:7.5px;padding:0 3px;left:2px;top:2px}
+body.compact .slot .slotName{font-size:7.5px;bottom:9px}
+body.compact .slot .slotRar{font-size:6px;letter-spacing:.5px;padding:0}
+body.compact .hudBtn{width:52px;height:62px;border-width:4px;border-image-width:4px}
+body.compact .hudBtn canvas{left:4px;top:2px;width:38px;height:38px}
+body.compact .hudBtn .hbKey{font-size:6.5px;padding:0 3px;left:2px;top:2px}
+body.compact .hudBtn .hbLbl{font-size:8px;bottom:1px}
+body.compact #hudBR{right:5px;bottom:5px;gap:4px}
+body.compact #btnCoinUp{min-width:104px;min-height:30px;font-size:10px;padding:2px 8px;border-width:4px;border-image-width:4px}
+body.compact #relicRow{max-width:150px;gap:3px}
+body.compact .relicIco{width:24px;height:24px}
+body.compact .relicIco canvas{width:20px;height:20px}
+body.compact #hintBar{display:none}
+body.compact #joy{left:8px;bottom:10px;width:110px;height:110px}
+body.compact #joyRing{inset:18px}
+body.compact #joyKnob{width:44px;height:44px;margin:-22px 0 0 -22px}
+body.compact #touchBtns{right:8px;bottom:8px;width:176px;height:158px}
+body.compact .tBtn.big{width:82px;height:82px;font-size:15px}
+body.compact .tBtn#tRoll{right:88px;bottom:6px;width:56px;height:56px;font-size:11px}
+body.compact .tBtn#tSkill{right:86px;bottom:68px;width:56px;height:56px;font-size:14px}
+body.compact .tBtn.small{right:4px;bottom:88px;width:46px;height:46px;font-size:9px}
+body.compact #interactHint{bottom:16px;padding:4px 12px;font-size:11px;min-height:0}
+body.compact #bossBar{top:4px;width:52%}
+body.compact #bossBar .bName{font-size:12px;letter-spacing:1px}
+body.compact #bossBar .bSub{font-size:7px;letter-spacing:2px}
+body.compact #bossBar .bTrack{height:13px;border-width:4px;border-image-width:4px}
+body.compact #btnDoors{top:4px;min-width:140px;min-height:28px;font-size:11px;padding:2px 10px}
+body.compact.touchMode #hudBR{top:104px;right:6px;bottom:auto}
+body.compact.touchMode #relicRow{max-width:132px}
+body.compact.touchMode #btnCoinUp{min-width:96px;min-height:28px;font-size:9px}
+body.compact.touchMode #interactHint{bottom:20px}
+body.compact.touchMode #miniCv{width:108px;height:68px}
+
+/* compact modals */
+body.compact .modalBack{padding:6px}
+body.compact .modal{width:min(700px,96%);max-height:96%;padding:6px 10px 8px;border-width:10px;border-image-width:10px}
+body.compact .modal h3{font-size:17px;letter-spacing:1px;margin-bottom:1px}
+body.compact .modal .mSub{font-size:8.5px;letter-spacing:2px;margin-bottom:4px}
+body.compact .modal p{margin:3px 0;font-size:11px;line-height:1.4}
+body.compact .modal .mBtns{margin-top:7px;gap:8px}
+body.compact .modal .mBtns .ironBtn{min-height:36px;padding:3px 8px}
+body.compact .modal .mBtns .ironBtn .btnMain{font-size:13px}
+body.compact .modal .bloodRule{margin:4px 0;height:12px}
+body.compact .modal.death h3{font-size:27px;letter-spacing:5px}
+body.compact .modal.death h3:before{width:34px;height:34px;margin-bottom:0}
+body.compact .modal .closeX{width:26px;height:26px;font-size:12px;right:0;top:0}
+body.compact .modal.doors{width:min(700px,96%)}
+body.compact #doorCards{gap:8px;margin-top:8px}
+body.compact .doorCard{padding:5px 6px 6px;gap:2px;flex-direction:column;border-width:4px;border-image-width:4px}
+body.compact .doorCard canvas{width:56px;height:56px}
+body.compact .doorCard .dName{font-size:13px}
+body.compact .doorCard .dDesc{font-size:9.5px;line-height:1.25}
+body.compact .wcmp{gap:6px;margin-top:4px}
+body.compact .wcard{padding:4px 5px;border-width:4px;border-image-width:4px}
+body.compact .wcard canvas{width:56px;height:56px}
+body.compact .wcard .wName{font-size:12px;min-height:0;margin:0}
+body.compact .wcard .wStats{font-size:9.5px;line-height:1.35}
+body.compact .wcard .wDesc{font-size:9px;margin-top:1px}
+body.compact .relicBig canvas{width:80px;height:80px}
+body.compact .relicBig{gap:3px;margin:3px 0}
+body.compact .relicBlind{font-size:32px}
+body.compact .relicNameQ{font-size:16px}
+body.compact .upgRow{padding:3px 6px;margin-top:4px;border-width:3px;border-image-width:3px}
+body.compact .upgRow .uName{font-size:12px}
+body.compact .upgRow .uDesc{font-size:9.5px}
+body.compact .upgRow .ironBtn{min-height:30px;min-width:92px;font-size:11px;border-width:4px}
+body.compact #codexGrid{grid-template-columns:repeat(6,1fr);gap:4px;margin-top:4px}
+body.compact .codexCell{border-width:3px;border-image-width:3px;padding:3px 2px}
+body.compact .codexCell canvas{width:30px;height:30px}
+body.compact .codexCell .cxName{font-size:8px}
+body.compact .codexInfo{font-size:10px;padding:5px 8px;min-height:0;margin-top:5px;border-width:3px}
+body.compact .sumGrid{gap:2px 10px;padding:6px 8px;font-size:11px;margin:5px 0;border-width:3px}
+body.compact .sumGrid dd.big{font-size:15px}
+body.compact .sumGrid dd.gemV{font-size:14px}
+body.compact .sumList{font-size:10px;line-height:1.5}
+body.compact .sumHead{font-size:9px;margin-top:5px}
+body.compact .unlockBig canvas{width:96px;height:96px}
+body.compact .unlockBig .uName{font-size:16px}
+body.compact .mIconRow canvas{width:64px;height:64px}
+body.compact .mStatRow{margin:4px 0;gap:4px}
+body.compact .mStat{font-size:8.5px;padding:3px 2px;letter-spacing:0;border-width:3px}
+body.compact .mStat b{font-size:13px}
+body.compact #toast{top:30%}
+body.compact .toastMsg{font-size:12px;padding:3px 12px}
+
+/* ================= v0.4.0: COOLDOWN TEXT / TOUCH COOLDOWN / INTERACT ATTACK BTN ================= */
+.hudBtn .cdTxt{position:absolute;left:0;right:0;top:16px;text-align:center;z-index:3;font-family:var(--title);font-weight:700;font-size:19px;color:#fff7e2;letter-spacing:.3px;
+  text-shadow:0 2px 3px #000,0 0 8px #000,0 0 14px #ff5a3a99;display:none;pointer-events:none;line-height:1}
+.hudBtn.cooling .cdTxt{display:block}
+.hudBtn.cooling .hbLbl{opacity:.6}
+.hudBtn.cooling canvas{opacity:.45}
+.hudBtn .cdMask{background:linear-gradient(180deg,#000000cc,#000000e6)}
+.hudBtn.ready{border-image:none;border:6px solid #ffcf6e;box-shadow:0 0 0 1px #ffe6a8,0 0 18px #ffb648cc,0 0 6px #fff2c4, inset 0 0 16px #ff9a2e44;animation:cdReadyPulse 1.2s ease-in-out infinite}
+@keyframes cdReadyPulse{0%,100%{box-shadow:0 0 0 1px #ffe6a8,0 0 10px #ffb64888, inset 0 0 14px #ff9a2e33}50%{box-shadow:0 0 0 1px #fff2c4,0 0 24px #ffcf6e, inset 0 0 18px #ff9a2e55}}
+body.compact .hudBtn .cdTxt{top:10px;font-size:14px}
+
+.tBtn{align-items:center;justify-content:center}
+.tBtn .tLbl{position:relative;z-index:2;line-height:1.05;text-align:center;pointer-events:none}
+.tBtn .cdMask{position:absolute;left:0;right:0;bottom:0;height:0%;background:radial-gradient(ellipse at 50% 100%,#000000e6,#000000c0 66%,#00000088);pointer-events:none;z-index:1;transition:height .08s linear}
+.tBtn .cdTxt{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:3;font-family:var(--title);font-weight:700;color:#fff7e2;letter-spacing:.3px;pointer-events:none;
+  text-shadow:0 2px 4px #000,0 0 10px #000,0 0 16px #ff5a3a99;line-height:1}
+.tBtn.cooling .cdTxt{display:flex}
+.tBtn.cooling .tLbl{opacity:.22}
+.tBtn#tSkill .cdTxt{font-size:22px}
+.tBtn#tRoll .cdTxt{font-size:15px}
+.tBtn.cooling{filter:saturate(.5) brightness(.8)}
+.tBtn.ready{border-color:#ffcf6e;animation:tReadyPulse 1.25s ease-in-out infinite}
+@keyframes tReadyPulse{0%,100%{box-shadow:0 0 0 2px #050305,0 0 0 3px #ffb64888,0 5px 14px #000d,0 0 12px #ffb64866, inset 0 2px 2px #ffffff2e}50%{box-shadow:0 0 0 2px #050305,0 0 0 4px #ffe09aff,0 5px 14px #000d,0 0 28px #ffb648dd, inset 0 2px 2px #ffffff2e}}
+body.compact .tBtn#tSkill .cdTxt{font-size:18px}
+body.compact .tBtn#tRoll .cdTxt{font-size:13px}
+
+/* main touch attack button -> interact mode */
+.tBtn.big{flex-direction:column;gap:0}
+.tBtn.big .tIco{position:relative;z-index:2;display:block;width:44px;height:44px;margin-top:-2px;pointer-events:none;filter:drop-shadow(0 2px 2px #000d)}
+.tBtn.big .tIco svg{display:block;width:100%;height:100%}
+.tBtn.big .ic-int{display:none}
+.tBtn.big.modeInteract .ic-atk{display:none}
+.tBtn.big.modeInteract .ic-int{display:block}
+.tBtn.big .tLbl{position:absolute;left:0;right:0;bottom:9px;font-size:14px;letter-spacing:1px}
+.tBtn.big.modeInteract{border-color:#ffe08a;
+  background:radial-gradient(circle at 38% 28%,#e2ae44 0%,#8f6018 56%,#3a2208 100%);
+  box-shadow:0 0 0 2px #050305,0 0 0 3.5px #ffd76b,0 5px 16px #000d,0 0 30px #ffb648cc, inset 0 2px 2px #ffffff55;
+  animation:tInteractPulse 1s ease-in-out infinite}
+.tBtn.big.modeInteract .tLbl{color:#fff8e2;font-size:13px;letter-spacing:-.3px;bottom:10px}
+.tBtn.big.modeInteract .tIco{animation:tInteractIco 1s ease-in-out infinite}
+@keyframes tInteractPulse{0%,100%{box-shadow:0 0 0 2px #050305,0 0 0 3px #ffd76b,0 5px 16px #000d,0 0 16px #ffb648aa, inset 0 2px 2px #ffffff55}50%{box-shadow:0 0 0 2px #050305,0 0 0 4.5px #fff0b8,0 5px 16px #000d,0 0 34px #ffcf6e, inset 0 2px 2px #ffffff55}}
+@keyframes tInteractIco{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.06)}}
+body.compact .tBtn.big .tIco{width:38px;height:38px}
+body.compact .tBtn.big .tLbl{font-size:12.5px;bottom:7px}
+body.compact .tBtn.big.modeInteract .tLbl{font-size:11.5px}
+
+/* modal scroll body + pinned close button tweaks */
+body.compact .modal .closeX{width:30px;height:30px;font-size:14px;right:0;top:0}
+.modal .closeX:active{filter:brightness(1.4);transform:scale(.94)}
+.modalBack{cursor:default}
+.modalBack.cxHit .modal{animation:none}
+
+
+
+/* ================= v1.0.0 : 굳은 피 얼룩 + 가시·리벳 철제 HUD ================= */
+.hudPlate{
+  background-image:
+    linear-gradient(180deg, rgba(52,42,44,0.72) 0%, rgba(26,20,23,0.88) 48%, rgba(8,6,8,0.96) 100%),
+    var(--tex-iron);
+  background-size:auto,380px auto; background-position:center top,center top;
+  box-shadow:0 8px 22px #000e, inset 0 0 34px #000d, inset 0 0 16px #4a060f88;
+}
+.hudPlate::before{
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:2px;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27300%27%20height%3D%27120%27%20viewBox%3D%270%200%20300%20120%27%3E%0A%3Cg%20fill%3D%27%237d0f17%27%20opacity%3D%27.8%27%3E%0A%3Cpath%20d%3D%27M10%206%20C24%202%2034%2010%2029%2019%20C24%2027%2011%2025%207%2019%20C3%2013%205%208%2010%206Z%27%2F%3E%0A%3Ccircle%20cx%3D%2738%27%20cy%3D%2712%27%20r%3D%272.6%27%2F%3E%3Ccircle%20cx%3D%2746%27%20cy%3D%2721%27%20r%3D%271.6%27%2F%3E%3Ccircle%20cx%3D%2735%27%20cy%3D%2727%27%20r%3D%271.8%27%2F%3E%3Ccircle%20cx%3D%2752%27%20cy%3D%2710%27%20r%3D%271.2%27%2F%3E%0A%3Cpath%20d%3D%27M284%2088%20C294%2084%20300%2092%20296%20101%20C292%20109%20280%20105%20278%2099%20C276%2093%20280%2090%20284%2088Z%27%2F%3E%0A%3Ccircle%20cx%3D%27271%27%20cy%3D%2795%27%20r%3D%272.1%27%2F%3E%3Ccircle%20cx%3D%27264%27%20cy%3D%27104%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27278%27%20cy%3D%27110%27%20r%3D%271.5%27%2F%3E%0A%3Cpath%20d%3D%27M148%20102%20C158%2098%20167%20104%20164%20112%20C161%20119%20149%20116%20145%20110%20C142%20106%20144%20104%20148%20102Z%27%2F%3E%0A%3Ccircle%20cx%3D%27136%27%20cy%3D%27108%27%20r%3D%271.7%27%2F%3E%3Ccircle%20cx%3D%27172%27%20cy%3D%27106%27%20r%3D%271.4%27%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20fill%3D%27%23560710%27%20opacity%3D%27.85%27%3E%0A%3Cpath%20d%3D%27M20%2020%20C24%2022%2025%2042%2022%2054%20C21%2059%2016%2058%2016%2052%20C17%2040%2016%2027%2020%2020Z%27%2F%3E%0A%3Cpath%20d%3D%27M282%20100%20C285%20102%20285%20115%20282%20120%20L279%20120%20C278%20112%20279%20104%20282%20100Z%27%2F%3E%0A%3Cpath%20d%3D%27M150%20112%20C152%20113%20152%20118%20151%20120%20L148%20120%20C148%20117%20148%20114%20150%20112Z%27%2F%3E%0A%3C%2Fg%3E%0A%3C%2Fsvg%3E") center/100% 100% no-repeat;
+  mix-blend-mode:multiply; opacity:.92;
+}
+.hudPlate::after{
+  content:""; position:absolute; left:10px; right:10px; bottom:-15px; height:15px; pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2748%27%20height%3D%2714%27%20viewBox%3D%270%200%2048%2014%27%3E%3Cpath%20d%3D%27M0%2014%20L4%203%20L10%2014%20L16%200%20L22%2014%20L28%204%20L34%2014%20L40%201%20L46%2014%20Z%27%20fill%3D%27%231b1417%27%20stroke%3D%27%230a0709%27%20stroke-width%3D%271.6%27%2F%3E%3Cpath%20d%3D%27M4%205%20L9%2012%20M16%203%20L21%2012%20M28%206%20L33%2012%20M40%204%20L45%2012%27%20stroke%3D%27%236b5a52%27%20stroke-width%3D%271%27%20opacity%3D%27.55%27%2F%3E%3C%2Fsvg%3E") repeat-x; background-size:48px 14px; opacity:.96; filter:drop-shadow(0 2px 2px #000c);
+}
+.slot, .hudBtn{
+  background-image:
+    radial-gradient(circle at 16% 22%, #7a0d1488 0 9%, transparent 11%),
+    radial-gradient(circle at 88% 78%, #5a081080 0 11%, transparent 13%),
+    linear-gradient(180deg,#2e2226 0%,#160f12 100%);
+  background-clip:padding-box;
+}
+#slotWrap{position:relative}
+#slotWrap::before{
+  content:""; position:absolute; left:4px; right:4px; top:-11px; height:11px; pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2736%27%20height%3D%2711%27%20viewBox%3D%270%200%2036%2011%27%3E%3Cpath%20d%3D%27M0%2011%20L3%202%20L7%2011%20L11%200%20L15%2011%20L19%203%20L23%2011%20L27%201%20L31%2011%20L35%204%20L36%2011%20Z%27%20fill%3D%27%231b1417%27%20stroke%3D%27%230a0709%27%20stroke-width%3D%271.4%27%2F%3E%3C%2Fsvg%3E") repeat-x; background-size:36px 11px; filter:drop-shadow(0 2px 2px #000c);
+}
+.hpRow .bar{box-shadow:0 0 0 1px #050305, 0 2px 6px #000d, inset 0 2px 4px #000, 0 0 10px #7a0d1488}
+.bar.hp .fill{background-color:#8a0f18;background-image:linear-gradient(180deg,rgba(255,200,188,0.6) 0%,rgba(255,255,255,0) 36%,rgba(0,0,0,0.42) 100%),linear-gradient(180deg,#d93a32 0%,#9a141c 45%,#4a060c 100%);box-shadow:0 0 8px #b0101a99}

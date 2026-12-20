@@ -1,0 +1,1040 @@
+/* ============================================================
+   돌이킬 수 없는 길 (NO RETURN) — ui.js
+   Lobby, HUD, modals, input, boot, QA hooks
+   ============================================================ */
+'use strict';
+
+const UI = {
+  el: {},
+  toastQ: [],
+  lastInteract: null
+};
+const EL = {};
+
+/* ============================================================
+   TOAST / BANNER
+   ============================================================ */
+function toast(msg, kind) {
+  const root = EL.toast || $('toast'); if (!root) return;
+  while (root.children.length >= 3) root.removeChild(root.firstChild);
+  const d = document.createElement('div');
+  d.className = 'toastMsg' + (kind ? ' ' + kind : '');
+  d.textContent = msg;
+  root.appendChild(d);
+  setTimeout(() => { if (d.parentNode) d.parentNode.removeChild(d); }, 2500);
+}
+let bannerTimer = null;
+function showBanner(title, sub, col) {
+  let b = $('banner');
+  if (!b) { b = document.createElement('div'); b.id = 'banner'; $('app').appendChild(b); }
+  b.innerHTML = `<h1 style="color:${col || '#f4e3c2'}">${title}</h1><p>${sub || ''}</p>`;
+  b.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.remove('show'), 1400);
+}
+
+/* ============================================================
+   LOBBY
+   ============================================================ */
+function renderLobby() {
+  const grid = EL.classGrid;
+  if (!grid.dataset.built) {
+    grid.dataset.built = '1';
+    CLASSES.forEach((c, i) => {
+      const tile = document.createElement('div');
+      tile.className = 'classTile'; tile.dataset.cls = c.id; tile.dataset.testid = 'class-' + c.id;
+      tile.innerHTML = `<canvas width="160" height="160"></canvas><span class="cName">${c.ko}</span>
+        <div class="lockOverlay"><span class="lockIco">🔒</span><span class="lockPrice"><i class="icoGem"></i>${CLASS_COST} GEM</span></div>`;
+      tile.addEventListener('click', () => onClassTileClick(c.id));
+      grid.appendChild(tile);
+    });
+    // stat rows
+    ST.forEach(k => {
+      const row = document.createElement('div'); row.className = 'statRow'; row.dataset.stat = k; row.dataset.testid = 'stat-' + k;
+      row.innerHTML = `<div class="stName">${k}<small>${ST_KO[k]}</small></div>
+        <div class="pips">${'<i class="pip"></i>'.repeat(STAT_MAX)}</div>
+        <div class="stBtns"><button class="stBtn minus" data-testid="minus-${k}" aria-label="${k} 감소">−</button><button class="stBtn plus" data-testid="plus-${k}" aria-label="${k} 증가">+</button></div>`;
+      row.querySelector('.plus').addEventListener('click', () => { if (statAlloc(App.curClass, k, +1)) renderLobby(); });
+      row.querySelector('.minus').addEventListener('click', () => { if (statAlloc(App.curClass, k, -1)) renderLobby(); });
+      EL.statRows.appendChild(row);
+    });
+  }
+  // class tiles
+  CLASSES.forEach(c => {
+    const cs = save.classes[c.id];
+    const tile = grid.querySelector(`[data-cls="${c.id}"]`);
+    tile.classList.toggle('locked', !cs.unlocked);
+    tile.classList.toggle('unlocked', !!cs.unlocked);
+    tile.classList.toggle('selected', App.curClass === c.id);
+    const lo = tile.querySelector('.lockOverlay');
+    if (lo) lo.style.display = cs.unlocked ? 'none' : '';
+    paintClassSprite(tile.querySelector('canvas'), c, 'tile');
+  });
+  const cur = CLASS_MAP[App.curClass], cs = save.classes[App.curClass];
+  EL.heroKo.textContent = cur.ko; EL.heroEn.textContent = cur.en;
+  EL.heroSkillName.textContent = `Q · ${cur.skill.name}`;
+  EL.heroSkillDesc.textContent = cur.skill.desc;
+  EL.heroLvNum.textContent = cs.level;
+  paintClassSprite(EL.heroCv, cur, 'hero');
+  const cost = levelCost(cs.level);
+  if (cost == null) { EL.btnLevelUp.classList.add('disabled'); EL.lvCost.textContent = 'MAX LEVEL'; }
+  else {
+    EL.btnLevelUp.classList.toggle('disabled', save.gems < cost);
+    EL.lvCost.textContent = `${cost} GEMS`;
+    EL.btnLevelUp.classList.toggle('pulse', save.gems >= cost);
+  }
+  // free points & stat rows
+  const fp = freePoints(App.curClass);
+  EL.freePtsNum.textContent = fp;
+  ST.forEach(k => {
+    const row = EL.statRows.querySelector(`[data-stat="${k}"]`);
+    const pips = row.querySelectorAll('.pip');
+    const base = cur.base[k], alloc = cs.alloc[k] || 0;
+    pips.forEach((p, i) => { p.className = 'pip' + (i < base ? ' base' : i < base + alloc ? ' on' : ''); });
+    row.querySelector('.plus').disabled = fp <= 0 || base + alloc >= STAT_MAX;
+    row.querySelector('.minus').disabled = alloc <= 0;
+  });
+  EL.statHint.textContent = `근력 피해 +8% · 공속 +6%/+3% · 생명 HP +10 · 탐욕 치명 +4%·코인 +8% · 정신 저항 +8%`;
+  EL.lobbyGems.textContent = save.gems;
+  EL.bestRec.textContent = save.bestFloor ? `${save.bestFloor}층` : '—';
+  EL.codexCount.textContent = `${save.codex.length}/${RELICS.length}`;
+  EL.btnEnter.classList.toggle('pulse', true);
+}
+function onClassTileClick(id) {
+  const cs = save.classes[id];
+  if (cs.unlocked) { App.curClass = id; renderLobby(); return; }
+  if (save.gems >= CLASS_COST) { openUnlockModal(id); }
+  else {
+    const tile = EL.classGrid.querySelector(`[data-cls="${id}"]`);
+    tile.classList.remove('shake'); void tile.offsetWidth; tile.classList.add('shake');
+    toast(`잠긴 직업 — ${CLASS_COST} GEM 필요`, 'red');
+  }
+}
+
+/* ============================================================
+   MODAL SYSTEM
+   ============================================================ */
+/* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
+const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, upg: 1, camp: 1, confession: 1, altar: 1 };
+let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
+function openModal(html, cls) {
+  const root = EL.modalRoot;
+  const bn = $('banner'); if (bn) bn.classList.remove('show');
+  root.style.pointerEvents = '';
+  root.innerHTML = `<div class="modalBack"><div class="modal ${cls || ''}" data-testid="modal">${html}</div></div>`;
+  const m = root.querySelector('.modal');
+  // .mBody 안에서 내용이 스크롤되고, 닫기 ✕ 버튼은 스크롤 밖(.modal 바로 아래)에 고정된다
+  const cx = m.querySelector('.closeX'); if (cx) cx.remove();
+  const body = document.createElement('div'); body.className = 'mBody';
+  while (m.firstChild) body.appendChild(m.firstChild);
+  m.appendChild(body);
+  if (cx) m.appendChild(cx);
+  return m;
+}
+function closeModals(fromHistory) {
+  if (EL.modalRoot) { EL.modalRoot.innerHTML = ''; EL.modalRoot.style.pointerEvents = 'none'; }
+  App.modal = null;
+  App.touchFire = false;
+  if (!fromHistory && modalHistPushed) {
+    modalHistPushed = false;
+    // 같은 틱에 다른 모달이 바로 열리면 그 history 항목을 그대로 쓰도록 취소할 수 있게 지연한다
+    if (!histBackTimer) histBackTimer = setTimeout(() => {
+      histBackTimer = null;
+      if (modalHistPushed) return;
+      modalHistIgnore++;
+      try { history.back(); } catch (e) { modalHistIgnore = Math.max(0, modalHistIgnore - 1); }
+    }, 0);
+  }
+}
+function requestCloseModal() {
+  if (!App.modal || !App.modal.closable) return;
+  const oc = App.modal.onClose;
+  if (oc && oc.keepOpen) { oc(); return; } // 모달을 다른 모달로 바로 교체(예: 강화 닫기 → 캠프로 복귀)
+  closeModals();
+  if (typeof oc === 'function') oc();
+}
+function modalOpen(type, onClose) {
+  const closable = !!MODAL_CLOSE_TYPES[type];
+  App.modal = { type: type || 'generic', closable, onClose: onClose || null };
+  if (!closable) return;
+  const m = EL.modalRoot ? EL.modalRoot.querySelector('.modal') : null;
+  if (!m) return;
+  let cx = m.querySelector('.closeX');
+  if (!cx) {
+    cx = document.createElement('button'); cx.className = 'closeX'; cx.dataset.testid = 'modalClose';
+    cx.setAttribute('aria-label', '닫기'); cx.title = '닫기'; cx.textContent = '✕';
+    m.appendChild(cx);
+  } else if (!cx.dataset.testid) cx.dataset.testid = 'modalClose';
+  cx.dataset.modalclose = '1';
+  cx.onclick = (e) => { e.preventDefault(); e.stopPropagation(); requestCloseModal(); };
+  const back = EL.modalRoot.querySelector('.modalBack');
+  if (back) {
+    back.addEventListener('pointerdown', (e) => { modalBackDownAt = (e.target === back) ? Date.now() : 0; });
+    back.addEventListener('click', (e) => { if (e.target === back && Date.now() - modalBackDownAt < 1200) requestCloseModal(); });
+  }
+  if (!modalHistPushed) {
+    if (histBackTimer) { clearTimeout(histBackTimer); histBackTimer = null; modalHistPushed = true; }
+    else { try { history.pushState({ nrModal: 1 }, ''); modalHistPushed = true; } catch (e) { } }
+  }
+  if (!modalPopBound) {
+    modalPopBound = true;
+    window.addEventListener('popstate', () => {
+      if (modalHistIgnore > 0) { modalHistIgnore--; return; } // 우리가 부른 history.back()의 메아리는 무시
+      modalHistPushed = false;
+      if (App.modal && App.modal.closable) {
+        const oc = App.modal.onClose;
+        closeModals(true);
+        if (typeof oc === 'function') setTimeout(() => { if (!App.modal) oc(); }, 0);
+      }
+    });
+  }
+}
+
+/* ---- unlock confirm ---- */
+function openUnlockModal(id) {
+  const c = CLASS_MAP[id];
+  const m = openModal(`
+    <h3>잠긴 생존자 해금</h3><div class="mSub">UNLOCK SURVIVOR</div>
+    <div class="unlockBig"><canvas id="uCv" width="220" height="220"></canvas><div class="uName">${c.ko}</div><div class="uEn">${c.en}</div></div>
+    <p style="text-align:center">${CLASS_COST} GEM을 지불하고 <b>${c.ko}</b>을(를) 해금할까?<br><small style="color:#a48c6f">보유: ${save.gems} GEM → ${save.gems - CLASS_COST} GEM</small></p>
+    <div class="mBtns"><button class="ironBtn" data-testid="unlockCancel" onclick="closeModals();App.modal=null;renderLobby()"><span class="btnMain">취소</span></button>
+    <button class="ironBtn purple" data-testid="unlockConfirm"><span class="btnMain">해금한다 (${CLASS_COST} GEM)</span></button></div>`);
+  paintClassSprite($('uCv'), c, 'hero');
+  m.querySelector('[data-testid="unlockConfirm"]').addEventListener('click', () => {
+    if (unlockClass(id)) { App.curClass = id; closeModals(); toast(`${c.ko} 해금 완료!`, 'violet'); renderLobby(); }
+  });
+  modalOpen('unlock', () => { renderLobby(); });
+}
+
+/* ---- relic codex ---- */
+function openCodex() {
+  const m = openModal(`
+    <button class="closeX" data-testid="codexClose">✕</button>
+    <h3>유물 도감</h3><div class="mSub">RELIC CODEX · ${save.codex.length}/${RELICS.length}</div>
+    <p style="text-align:center;font-size:12.5px;color:#a48c6f">한 번도 먹어보지 않은 유물은 <b>???</b> 실루엣으로 남는다. 먹어야만 기록된다.</p>
+    <div id="codexGrid"></div><div class="codexInfo" id="codexInfo">유물을 눌러 설명을 확인하라.</div>`);
+  const grid = m.querySelector('#codexGrid');
+  RELICS.forEach(r => {
+    const un = save.codex.indexOf(r.id) >= 0;
+    const cell = document.createElement('div'); cell.className = 'codexCell' + (un ? '' : ' locked'); cell.dataset.relic = r.id;
+    cell.innerHTML = `<canvas width="92" height="92"></canvas><div class="cxName">${un ? r.ko : '???'}</div>`;
+    paintRelicIcon(cell.querySelector('canvas'), un ? r.id : pick(RELICS).id, !un);
+    if (un) paintRelicIcon(cell.querySelector('canvas'), r.id, false);
+    cell.addEventListener('click', () => {
+      m.querySelector('#codexInfo').innerHTML = un ? `<b>${r.ko}</b> — ${r.desc}` : `<b>???</b> — 아직 먹어보지 못한 유물이다. 어딘가의 상자나 방에서 발견될지도 모른다.`;
+    });
+    grid.appendChild(cell);
+  });
+  m.querySelector('[data-testid="codexClose"]').addEventListener('click', () => { requestCloseModal(); });
+  modalOpen('codex');
+}
+
+/* ---- doors ---- */
+function openDoorsModal() {
+  if (!run || !run.doors) return;
+  const isBossNext = run.doors.length === 1 && run.doors[0].type === 'boss';
+  const m = openModal(`
+    <button class="closeX" data-testid="doorsClose" title="방 둘러보기">✕</button>
+    <h3>${isBossNext ? '층 보스의 문' : '앞쪽 3갈래 문'}</h3><div class="mSub">CHOOSE YOUR PATH · 되돌아갈 수 없다</div>
+    <p style="text-align:center">${isBossNext ? '이 문 너머에는 이 층의 주인이 기다린다.' : '셋 중 어느 문으로든 넘어가면 <b style="color:#ff7a70">뒤쪽 문은 영구히 봉쇄된다.</b> 방 종류를 보고 선택하라.'}</p>
+    <div id="doorCards">${run.doors.map((d, i) => `
+      <div class="doorCard ${ROOMS[d.type].tag}" data-testid="door-${i}" data-door="${i}" data-type="${d.type}">
+        <span class="dTag">${ROOMS[d.type].en}</span>
+        <canvas width="150" height="150"></canvas>
+        <div class="dName">${ROOMS[d.type].ko}</div>
+        <div class="dDesc">${ROOMS[d.type].desc}</div>
+      </div>`).join('')}</div>
+    <div class="mBtns"><button class="ironBtn small" data-testid="doorsCloseBtn"><span>방 둘러보기 (닫기)</span></button></div>`, 'doors');
+  run.doors.forEach((d, i) => {
+    const card = m.querySelector(`[data-door="${i}"]`);
+    paintDoorIcon(card.querySelector('canvas'), d.type);
+    card.addEventListener('click', () => chooseDoor(i));
+  });
+  m.querySelector('[data-testid="doorsClose"]').addEventListener('click', () => { requestCloseModal(); });
+  m.querySelector('[data-testid="doorsCloseBtn"]').addEventListener('click', () => { requestCloseModal(); });
+  modalOpen('doors');
+}
+
+/* ---- red warning ---- */
+function openWarnModal(door) {
+  const info = ROOMS[door.type];
+  const nextLabel = door.type === 'boss' ? `${run.floor}층 보스` : (run.depth + 1) + '번째 방';
+  const m = openModal(`
+    <h3>넘어가면 더 이상<br>돌아올 수 없다</h3><div class="mSub">NO RETURN · 되돌아갈 길은 봉쇄된다</div>
+    <div class="bloodRule"></div>
+    <p style="text-align:center;font-size:16px;color:#ffd8cf">선택한 문 — <b style="color:#ffe1a0">${info.ko} (${info.en})</b></p>
+    <p style="text-align:center">${info.desc}</p>
+    <p style="text-align:center;color:#ff8a80;font-size:13px">지금 서 있는 방의 뒤쪽 문은 영구히 봉쇄되고, 공포·광기·횃불은 그대로 다음 방으로 이어진다.</p>
+    <div class="mBtns"><button class="ironBtn" data-testid="warnCancel"><span class="btnMain">돌아간다</span></button>
+    <button class="ironBtn blood" data-testid="warnConfirm"><span class="btnMain">문을 열고 넘어간다</span><span class="btnSub">${nextLabel}</span></button></div>`, 'warn');
+  m.querySelector('[data-testid="warnCancel"]').addEventListener('click', () => { requestCloseModal(); });
+  m.querySelector('[data-testid="warnConfirm"]').addEventListener('click', () => { closeModals(); confirmDoor(door.idx); });
+  modalOpen('warn');
+}
+
+/* ---- weapon compare ---- */
+function weaponCardHtml(w, label, found) {
+  if (!w) return `<div class="wcard" style="border-style:dashed;opacity:.7"><div class="wHead">${label}</div><div class="wName">비어 있음</div><div class="wDesc" style="padding:20px 0">어떤 무기든 담을 수 있다.</div></div>`;
+  const s = wStats(w), R = RARITY[w.rarity];
+  const cs = w.curse ? CURSES[w.curse] : null;
+  const extra = [];
+  if (s.mag) extra.push(`탄창 ${s.mag}발 · 재장전 ${s.reload}s`);
+  if (s.pierce) extra.push(`관통 ${s.pierce}`);
+  if (s.pellets) extra.push(`산탄 ${s.pellets}발`);
+  if (s.homing) extra.push('유도');
+  if (s.pull) extra.push('끌어당김');
+  if (s.bounce) extra.push(`튕김 ${s.bounce}회`);
+  if (s.bolts) extra.push(`${s.bolts}갈래`);
+  const tagCol = { r0: '#a9adb5', r1: '#d6e2f2', r2: '#ff8274', r3: '#c59bff' }[R.tag];
+  return `<div class="wcard ${found ? 'found' : ''}" style="border-color:${R.col}">
+      <div class="wHead">${label}</div>
+      <canvas width="150" height="150"></canvas>
+      <div class="wName" style="color:${tagCol}">${wFullName(w)}</div>
+      <div class="wStats">피해 <b>${s.dmg}</b> · 연사 <b>${(1 / s.cd).toFixed(1)}</b>/s<br>사거리 <b>${s.range}</b> · ${CAT_KO[s.cat]}<br><span style="color:#9c8870">${extra.join(' · ') || s.desc}</span></div>
+      ${cs ? `<span class="wTag" style="color:${cs.col};border-color:${cs.col}">[${cs.ko}]</span><div class="wDesc">${cs.desc}</div>` : `<div class="wDesc">${s.desc}</div>`}
+    </div>`;
+}
+function openWeaponModal(p) {
+  const fw = p.weapon;
+  const cards = weaponCardHtml(player.weapons[0], 'SLOT 1', false) + weaponCardHtml(fw, 'FOUND · 발견', true) + weaponCardHtml(player.weapons[1], 'SLOT 2', false);
+  const m = openModal(`
+    <h3>무기 발견</h3><div class="mSub">WEAPON COMPARE · ${CAT_KO[WTYPES[fw.type].cat]} · ${RARITY[fw.rarity].en}</div>
+    <p style="text-align:center;font-size:13px">${fw.curse ? `<span style="color:${CURSES[fw.curse].col}">${CURSES[fw.curse].ko}</span> — ${CURSES[fw.curse].desc}` : '저주 없는 깨끗한 무기다.'}</p>
+    <div class="wcmp">${cards}</div>
+    <div class="mBtns"><button class="ironBtn purple" data-testid="swap1"><span class="btnMain">SWAP 1</span><span class="btnSub">1번 슬롯과 교체</span></button>
+    <button class="ironBtn purple" data-testid="swap2"><span class="btnMain">SWAP 2</span><span class="btnSub">2번 슬롯과 교체</span></button>
+    <button class="ironBtn" data-testid="leaveWeapon"><span class="btnMain">LEAVE</span><span class="btnSub">두고 간다</span></button></div>`, 'weapon');
+  const cvses = m.querySelectorAll('.wcard canvas');
+  const ws = [player.weapons[0], fw, player.weapons[1]].filter(Boolean);
+  cvses.forEach((c, i) => { if (ws[i]) paintWeaponIcon(c, ws[i]); });
+  const finish = (idx) => {
+    if (idx != null) {
+      player.weapons[idx] = fw;
+      if (player.slot === idx) { player.reloadT = 0; player.ammo = wMag(fw); player.swingT = 0; }
+      removePickup(p);
+      toast(`${wFullName(fw)} 장착 (${idx + 1}번 슬롯)${fw.rarity >= 2 ? ' — 외형이 진화했다!' : ''}`, 'gold');
+      updateSlotIcons(true);
+    }
+    closeModals(); updateHud();
+  };
+  m.querySelector('[data-testid="swap1"]').addEventListener('click', () => finish(0));
+  m.querySelector('[data-testid="swap2"]').addEventListener('click', () => finish(1));
+  m.querySelector('[data-testid="leaveWeapon"]').addEventListener('click', () => { closeModals(); });
+  modalOpen('weapon');
+}
+
+/* ---- relic pickup (blind) ---- */
+function openRelicModal(p) {
+  const id = p.id, r = RELIC_MAP[id], known = save.codex.indexOf(id) >= 0;
+  const m = openModal(`
+    <h3>${known ? '유물 발견' : '정체불명의 유물'}</h3><div class="mSub">${known ? 'RELIC · ' + r.ko : 'BLIND RELIC · ???'}</div>
+    <div class="relicBig">
+      ${known ? `<canvas id="relCv" width="220" height="220"></canvas><div class="relicNameQ">${r.ko}</div><p style="text-align:center;color:#e6d6ff">${r.desc}</p>` :
+      `<div class="relicBlind">???</div><div class="relicNameQ" style="color:#8f7bb0">정체를 알 수 없다</div>
+       <p style="text-align:center">한 번도 먹어보지 않은 유물이다. 먹어야만 이름과 효과가 밝혀지고 <b>유물 도감</b>에 기록된다.<br><small style="color:#a48c6f">먹을지, 버릴지 선택하라.</small></p>`}
+    </div>
+    <div class="mBtns"><button class="ironBtn blood" data-testid="takeRelic"><span class="btnMain">줍기</span><span class="btnSub">먹고 도감 해금</span></button>
+    <button class="ironBtn" data-testid="leaveRelic"><span class="btnMain">버리기</span><span class="btnSub">두고 간다</span></button></div>`, 'relic');
+  if (known) paintRelicIcon($('relCv'), id, false);
+  m.querySelector('[data-testid="takeRelic"]').addEventListener('click', () => onTakeRelic(p));
+  m.querySelector('[data-testid="leaveRelic"]').addEventListener('click', () => { closeModals(); toast('유물을 버렸다 — 아직 도감에 기록되지 않았다', 'red'); });
+  modalOpen('relic', () => { toast('유물을 버렸다 — 아직 도감에 기록되지 않았다', 'red'); });
+}
+
+/* ---- coin upgrade ---- */
+function openCoinUpModal(backToCamp) {
+  if (coinUpgradeLocked()) { toast('COMBAT LOCKED — 전투 중에는 코인 강화를 열 수 없다', 'red'); return; }
+  const build = () => {
+    const rows = UPG_KEYS.map(k => {
+      const lv = run.upg[k], maxed = lv >= UPG_MAX, cost = maxed ? null : upgCost(lv);
+      return `<div class="upgRow" data-testid="upg-${k}">
+        <div><div class="uName">${UPG_KO[k]} <small>${k} · <span class="uLv">Lv.${lv}/${UPG_MAX}</span></small></div><div class="uDesc">${UPG_DESC[k]} (로비의 약 1/3~1/2 효율)</div></div>
+        <button class="ironBtn" data-testid="buy-${k}" ${maxed || run.coins < cost ? 'disabled' : ''}><span class="btnMain">${maxed ? 'MAX' : cost + ' 코인'}</span><span class="btnSub">${maxed ? '완료' : 'COIN UPGRADE'}</span></button>
+      </div>`;
+    }).join('');
+    return `<h3>인런 코인 강화</h3><div class="mSub">COIN UPGRADE · 보유 코인 <b id="upgCoins" style="color:#ffd76b">${run.coins}</b></div>
+      <p style="text-align:center;font-size:12px;color:#a48c6f">전투 중에는 잠긴다. 방을 클리어하거나 캠프에서만 열린다.</p>
+      ${rows}
+      <div class="mBtns"><button class="ironBtn small" data-testid="upgClose"><span>닫기</span></button></div>`;
+  };
+  const m = openModal(build(), 'upg');
+  const wire = () => {
+    UPG_KEYS.forEach(k => {
+      const b = m.querySelector(`[data-testid="buy-${k}"]`);
+      if (b) b.addEventListener('click', () => {
+        if (buyUpgrade(k)) {
+          const bd = m.querySelector('.mBody'); const st = bd ? bd.scrollTop : 0;
+          if (bd) { bd.innerHTML = build(); bd.scrollTop = st; }
+          wire();
+        }
+      });
+    });
+    m.querySelector('[data-testid="upgClose"]').addEventListener('click', () => {
+      if (backToCamp) { openCampModal(); } else requestCloseModal();
+    });
+  };
+  wire();
+  modalOpen('upg', backToCamp ? Object.assign(() => { openCampModal(); }, { keepOpen: true }) : null);
+}
+
+/* ---- camp ---- */
+function openCampModal() {
+  const m = openModal(`
+    <h3>캠프 — 꺼져가는 불</h3><div class="mSub">CAMP · 공포 정화 · 횃불 회복</div>
+    <div class="mIconRow"><canvas id="campCv" width="150" height="150"></canvas></div>
+    <div class="mStatRow">
+      <div class="mStat fear">공포<b>${Math.round(player.fear)}%</b></div>
+      <div class="mStat torch">횃불<b>${Math.round(player.torch)}%</b></div>
+      <div class="mStat hp">HP<b>${Math.max(0, Math.round(player.hp))}/${player.maxHp}</b></div>
+      <div class="mStat mad">광기<b>${Math.round(player.madness)}%</b></div>
+    </div>
+    <p style="text-align:center">불가에서 몸을 녹이면 <b style="color:#c7aeff">공포 0 정화</b>, <b style="color:#ffd06e">횃불 100%</b>, <b style="color:#ff9a90">HP 25% 회복</b>.<br>여기서는 <b>코인 강화</b>도 열 수 있다.</p>
+    <div class="mBtns"><button class="ironBtn purple" data-testid="campUpgrade"><span class="btnMain">코인 강화</span><span class="btnSub">COIN UPGRADE</span></button>
+    <button class="ironBtn blood" data-testid="campRest"><span class="btnMain">불가에서 쉰다</span><span class="btnSub">정화하고 문을 연다</span></button></div>`, 'camp');
+  paintDoorIcon($('campCv'), 'camp');
+  m.querySelector('[data-testid="campUpgrade"]').addEventListener('click', () => openCoinUpModal(true));
+  m.querySelector('[data-testid="campRest"]').addEventListener('click', () => {
+    const mul = hasRelic('candle') ? 1.35 : 1;
+    player.fear = 0; player.fearLock = false; player.torch = 100; player.buffs.panic = 0;
+    healPlayer(Math.round(player.maxHp * 0.25 * mul));
+    const cf = objects.find(o => o.kind === 'campfire'); if (cf) cf.used = true;
+    closeModals(); toast('캠프에서 공포를 정화하고 횃불을 지폈다', 'gold');
+    updateHud(); afterClear();
+  });
+  modalOpen('camp');
+}
+
+/* ---- confession ---- */
+function openConfessionModal() {
+  const m = openModal(`
+    <h3>피의 고해소</h3><div class="mSub">BLOOD CONFESSION · 광기를 다룬다</div>
+    <div class="mIconRow"><canvas id="confCv" width="150" height="150"></canvas></div>
+    <div class="mStatRow">
+      <div class="mStat mad">현재 광기<b>${Math.round(player.madness)}%</b></div>
+      <div class="mStat">정화 시<b>0%</b></div>
+      <div class="mStat">치환 시<b>+${Math.round(player.madness * 3 * (hasRelic('candle') ? 1.35 : 1))} 코인</b></div>
+      <div class="mStat">치환 버프<b>12초</b></div>
+    </div>
+    <p style="text-align:center">광기를 <b>씻어내면</b> 0%가 되어 광폭·무너짐의 위험이 사라진다.<br>반대로 광기를 <b>코인과 힘으로 바꾸면</b> 광기는 0이 되지만 코인과 12초간 피해 +15% 버프를 얻는다.</p>
+    <div class="mBtns"><button class="ironBtn purple" data-testid="confPurify"><span class="btnMain">광기를 씻어낸다</span><span class="btnSub">광기 → 0%</span></button>
+    <button class="ironBtn blood" data-testid="confConvert" ${player.madness < 5 ? 'disabled' : ''}><span class="btnMain">코인·힘으로 치환</span><span class="btnSub">광기 0% + 코인 + 버프</span></button></div>`, 'confession');
+  paintDoorIcon($('confCv'), 'confession');
+  const done = (msg, kind) => { const cf = objects.find(o => o.kind === 'confession'); if (cf) cf.used = true; closeModals(); toast(msg, kind); updateHud(); afterClear(); };
+  m.querySelector('[data-testid="confPurify"]').addEventListener('click', () => {
+    const gain = hasRelic('candle') ? 1.35 : 1; player.madness = 0; player.madLock = false;
+    if (gain > 1) healPlayer(Math.round(player.maxHp * 0.08)); done('피의 고해소에서 광기를 씻어냈다', 'violet');
+  });
+  m.querySelector('[data-testid="confConvert"]').addEventListener('click', () => {
+    const gain = Math.round(player.madness * 3 * (hasRelic('candle') ? 1.35 : 1));
+    run.coins += gain; player.madness = 0; player.madLock = false; player.buffs.dmgUp = 12; player.buffs.dmgUpMul = 1.15;
+    done(`광기를 코인 ${gain}개와 힘으로 바꿨다 (12초 피해 +15%)`, 'gold');
+  });
+  modalOpen('confession');
+}
+
+/* ---- altar ---- */
+function openAltarModal() {
+  const m = openModal(`
+    <h3>젬 추출 제단</h3><div class="mSub">GEM EXTRACTION ALTAR · 300 코인 → 10 GEM</div>
+    <div class="mIconRow"><canvas id="altCv" width="150" height="150"></canvas></div>
+    <div class="mStatRow">
+      <div class="mStat">보유 코인<b>${run.coins}</b></div>
+      <div class="mStat">보유 GEM<b style="color:#d9c2ff">${save.gems}</b></div>
+      <div class="mStat">필요 코인<b>300</b></div>
+      <div class="mStat">얻는 GEM<b style="color:#d9c2ff">+10</b></div>
+    </div>
+    <p style="text-align:center">인런 코인 300개를 제단에 바쳐 <b style="color:#c59bff">GEM 10개</b>를 지금 즉시 빼둘 수 있다.<br><small style="color:#ff8a80">죽으면 젬은 남지만 코인은 사라진다.</small></p>
+    <div class="mBtns"><button class="ironBtn" data-testid="altarLeave"><span class="btnMain">그냥 떠난다</span></button>
+    <button class="ironBtn purple" data-testid="altarPay" ${run.coins < 300 ? 'disabled' : ''}><span class="btnMain">300 코인을 바친다</span><span class="btnSub">+10 GEM 즉시 추출</span></button></div>`, 'altar');
+  paintDoorIcon($('altCv'), 'altar');
+  m.querySelector('[data-testid="altarLeave"]').addEventListener('click', () => { closeModals(); afterClear(); });
+  m.querySelector('[data-testid="altarPay"]').addEventListener('click', () => {
+    if (run.coins < 300) return;
+    run.coins -= 300; grantGems(10, 'altar');
+    const cf = objects.find(o => o.kind === 'altar'); if (cf) cf.used = true;
+    fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.7, r0: 20, r1: 190, col: '#9a6bff' });
+    closeModals(); updateHud(); afterClear();
+  });
+  modalOpen('altar');
+}
+
+/* ---- fear threshold ---- */
+function openFearModal() {
+  const m = openModal(`
+    <h3>공포가 임계점에 달했다</h3><div class="mSub">FEAR 100% · 75% 공황 / 25% 극복</div>
+    <div class="bloodRule"></div>
+    <p style="text-align:center">지금 넘어가면 <b style="color:#c3a8ff">75% [공황]</b> — 시야 축소·이동/공격 저하.<br>
+    <b style="color:#ffe08a">25% [극복]</b> — 공포를 삼키고 모든 힘이 강해진다.</p>
+    <p style="text-align:center;font-size:12.5px;color:#a48c6f">정신(SANITY) 스탯이 높을수록 극복 확률이 오른다 (현재 극복 ${Math.min(65, Math.round((0.25 + player.stats.SANITY * 0.025) * 100))}%).</p>
+    <p style="text-align:center;font-size:13px;color:#ffd76b">코인 40개로 지금 긴급 억누르기 가능 (보유 ${run.coins})</p>
+    <div class="mBtns"><button class="ironBtn purple" data-testid="fearSuppress"><span class="btnMain">코인 40으로 억누르기</span><span class="btnSub">공포 -55%</span></button>
+    <button class="ironBtn blood" data-testid="fearEndure"><span class="btnMain">견딘다 — 운명을 건다</span><span class="btnSub">공황 / 극복 분기</span></button></div>`, 'fear');
+  m.querySelector('[data-testid="fearSuppress"]').addEventListener('click', () => { closeModals(); resolveFear(true); });
+  m.querySelector('[data-testid="fearEndure"]').addEventListener('click', () => { closeModals(); resolveFear(false); });
+  modalOpen('fear');
+}
+
+/* ---- boss clear (1~3층 → 다음 층) ---- */
+function openBossClearModal(b) {
+  const fl = run.floor, nf = FLOORS[fl + 1] || FLOORS[4], nb = BOSSES[fl + 1] || BOSSES[4];
+  const m = openModal(`
+    <h3>${b.ko} 처치</h3><div class="mSub">${b.en} SLAIN · +${b.gem} GEM</div>
+    <div class="bloodRule"></div>
+    <p style="text-align:center"><b>${fl}층 · ${FLOORS[fl] ? FLOORS[fl].ko : ''}</b>의 주인이 무너졌다. <b style="color:#d9c2ff">+${b.gem} GEM</b>을 얻었다.<br>더 깊은 <b>${fl + 1}층 · ${nf.ko}</b>의 문이 열린다.<br><small style="color:#b9a58a">다음 주인 — ${nb.ko} (${nb.en})</small></p>
+    <div class="mBtns"><button class="ironBtn blood" data-testid="bossNextFloor"><span class="btnMain">${fl + 1}층으로 내려간다</span><span class="btnSub">DEPTH ${fl + 1} · ${nb.ko}</span></button></div>`, 'boss');
+  m.querySelector('[data-testid="bossNextFloor"]').addEventListener('click', () => nextFloor());
+  modalOpen('boss');
+}
+
+/* ---- death summary ---- */
+function summaryHtml(s) {
+  const roomName = ROOMS[s.roomType] ? ROOMS[s.roomType].ko : s.roomType;
+  const fb = s.fearBranches.length ? s.fearBranches.map(x => x === 'overcome' ? '극복' : '공황').join(', ') : '—';
+  const mb = s.madBranches.length ? s.madBranches.map(x => x === 'frenzy' ? '광폭' : '무너짐').join(', ') : '—';
+  return `
+    <dl class="sumGrid">
+      <dt>도달 층</dt><dd>${s.floor}층 · ${s.depth}번째 방 (${roomName})</dd>
+      <dt>사인</dt><dd style="color:#ff8a80">${s.cause}</dd>
+      <dt>총 획득 젬</dt><dd class="big" style="color:#d9c2ff">${s.gems ? '+' + s.gems + ' GEM' : '0 GEM'}</dd>
+      <dt>처치한 적</dt><dd>${s.kills}마리 · 정리한 방 ${s.roomsCleared}개</dd>
+      <dt>생존 시간</dt><dd>${Math.floor(s.time / 60)}분 ${s.time % 60}초</dd>
+    </dl>
+    <div class="sumHead">GEM 정산 내역</div>
+    <ul class="sumList">
+      <li><span>층 보스 처치</span><b>+${s.gemLog.boss || 0}</b></li>
+      <li><span>공허 균열</span><b>+${s.gemLog.rift || 0}</b></li>
+      <li><span>젬 추출 제단</span><b>+${s.gemLog.altar || 0}</b></li>
+      <li><span>남은 코인 ${s.coins}개 → 100:1 환전</span><b>+${s.gemLog.coins || 0}</b></li>
+      <li><span>합계 (계정 보유 젬 ${s.totalGems})</span><b style="color:#d9c2ff">+${s.gems} GEM</b></li>
+    </ul>
+    <div class="sumHead">기록</div>
+    <ul class="sumList">
+      <li><span>신규 유물 도감 해금</span><b>${s.newCodex.length ? s.newCodex.join(', ') : '없음'}</b></li>
+      <li><span>공포 분기 / 광기 분기</span><b>${fb} / ${mb}</b></li>
+      <li><span>남긴 유해 (다음 판 회수 가능)</span><b>${s.hadRemains ? `${s.floor}층에 코인 ${s.remains}개` : '없음'}</b></li>
+    </ul>`;
+}
+function openDeathModal(s) {
+  const m = openModal(`
+    <h3>YOU DIED</h3><div class="mSub">돌이킬 수 없는 길 — 1-1로 되돌아간다</div>
+    <div class="bloodRule"></div>
+    ${summaryHtml(s)}
+    <div class="mBtns"><button class="ironBtn blood" data-testid="deathReturn"><span class="btnMain">1-1로 귀환</span><span class="btnSub">인런 코인·강화·장비 초기화</span></button></div>`, 'death');
+  m.querySelector('[data-testid="deathReturn"]').addEventListener('click', () => returnToLobby());
+  modalOpen('death');
+  playDeathCss();
+}
+function openVictoryModal() {
+  if (!run || App.mode === 'dead' || App.mode === 'lobby') return;
+  if (!run.summary && App.mode !== 'run') return;
+  const sum = { victory: true, floor: 4, depth: run.depth, roomType: 'boss', cause: '동전의 공허왕 처치', gems: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), coins: run.coins, coinGems: 0, kills: run.kills, roomsCleared: run.roomsCleared, newCodex: run.newCodex.slice(), remains: 0, hadRemains: false, time: Math.round(App.time - run.startTime), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), totalGems: save.gems };
+  App.mode = 'victory';
+  const m = openModal(`
+    <h3>돌이킬 수 없는 길의 끝</h3><div class="mSub">NO RETURN CLEARED · 4층 최종 보스 「동전의 공허왕」 격파</div>
+    <div class="bloodRule"></div>
+    <p style="text-align:center;color:#ffe6a8">심연의 전당을 지나 황금의 나락까지 —<br>동전의 공허왕이 무너지고, 돌아올 수 없는 길이 마침내 끝났다.</p>
+    ${summaryHtml(sum)}
+    <div class="mBtns"><button class="ironBtn blood" data-testid="victoryReturn"><span class="btnMain">로비로 귀환</span><span class="btnSub">최종 승리 기록 저장</span></button></div>`, 'death victory');
+  m.querySelector('[data-testid="victoryReturn"]').addEventListener('click', () => returnToLobby());
+  modalOpen('victory');
+}
+function playDeathCss() {
+  document.body.animate([{ filter: 'brightness(1.6) saturate(0.4)' }, { filter: 'none' }], { duration: 500 });
+}
+function returnToLobby() {
+  run = null; player = null; enemies = []; pickups = []; fx = []; projectiles = []; zones = []; objects = []; texts = []; telegraphs = []; hounds = []; mines = []; parts = []; beams = []; bossRings = [];
+  App.mode = 'lobby'; closeModals();
+  EL.hud.classList.add('hidden'); EL.lobby.classList.remove('hidden');
+  renderLobby();
+}
+
+/* ============================================================
+   HUD
+   ============================================================ */
+function showHud() { EL.hud.classList.remove('hidden'); EL.lobby.classList.add('hidden'); }
+function updateSlotIcons(rerender) {
+  if (!run || !player) return;
+  [0, 1].forEach(i => {
+    const el = EL['slot' + (i + 1)], w = player.weapons[i];
+    el.classList.toggle('active', player.slot === i);
+    el.classList.toggle('empty', !w);
+    el.classList.remove('r0', 'r1', 'r2', 'r3');
+    if (w) {
+      el.classList.add(RARITY[w.rarity].tag);
+      paintWeaponIcon(el.querySelector('canvas'), w);
+      el.querySelector('.slotRar').textContent = RARITY[w.rarity].ko + (w.curse ? ' · ' + CURSES[w.curse].ko.slice(0, 2) : '');
+    } else {
+      paintWeaponIcon(el.querySelector('canvas'), null);
+      el.querySelector('.slotRar').textContent = '—';
+    }
+  });
+  updateSlotText();
+}
+function updateSlotText() {
+  if (!run || !player) return;
+  [0, 1].forEach(i => {
+    const el = EL['slot' + (i + 1)], w = player.weapons[i];
+    const nm = el.querySelector('.slotName');
+    if (!w) { nm.textContent = '빈 슬롯'; return; }
+    const mag = wMag(w);
+    if (mag > 0) {
+      if (player.slot === i && player.reloadT > 0) nm.textContent = `${WTYPES[w.type].ko} 재장전…`;
+      else nm.textContent = `${WTYPES[w.type].ko} ${player.slot === i ? player.ammo : mag}/${mag}`;
+    } else nm.textContent = WTYPES[w.type].ko;
+  });
+}
+let hudAcc = 0;
+function updateHud() {
+  if (!run || !player) return;
+  const p = player;
+  EL.hpFill.style.width = clamp(p.hp / p.maxHp * 100, 0, 100) + '%';
+  EL.hpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+  EL.torchFill.style.width = clamp(p.torch, 0, 100) + '%';
+  EL.torchText.textContent = Math.round(p.torch) + '%';
+  EL.fearFill.style.width = clamp(p.fear, 0, 100) + '%';
+  EL.fearText.textContent = Math.round(p.fear) + '%';
+  EL.madFill.style.width = clamp(p.madness, 0, 100) + '%';
+  EL.madText.textContent = Math.round(p.madness) + '%';
+  EL.coinText.textContent = run.coins;
+  EL.gemText.textContent = save.gems;
+  EL.hudFloor.textContent = `${run.floor}층 · ${run.floor}-${run.depth}`;
+  const locked = coinUpgradeLocked();
+  EL.btnCoinUp.classList.toggle('locked', locked);
+  EL.btnCoinUp.querySelector('.lockIco').style.display = locked ? '' : 'none';
+  EL.coinUpLbl.textContent = locked ? 'COMBAT LOCKED' : '코인 강화';
+  // buff chips
+  const chips = [];
+  if (p.buffs.panic > 0) chips.push(`<span class="buffChip panic">공황 ${Math.ceil(p.buffs.panic)}s</span>`);
+  if (p.buffs.overcome > 0) chips.push(`<span class="buffChip overcome">극복 ${Math.ceil(p.buffs.overcome)}s</span>`);
+  if (p.buffs.frenzy > 0) chips.push(`<span class="buffChip frenzy">광폭 ${Math.ceil(p.buffs.frenzy)}s</span>`);
+  if (p.buffs.collapse > 0) chips.push(`<span class="buffChip collapse">무너짐 ${Math.ceil(p.buffs.collapse)}s</span>`);
+  if (p.buffs.dr > 0) chips.push(`<span class="buffChip buff">쇠사슬 방어 ${Math.ceil(p.buffs.dr)}s</span>`);
+  if (p.buffs.dmgUp > 0) chips.push(`<span class="buffChip buff">피해 +15% ${Math.ceil(p.buffs.dmgUp)}s</span>`);
+  if (p.rune) chips.push(`<span class="buffChip rune">룬 방어막 ${Math.ceil(p.rune.hp)}</span>`);
+  if (p.buffs.lightT > 0) chips.push(`<span class="buffChip buff">광휘 ${Math.ceil(p.buffs.lightT)}s</span>`);
+  if (p.buffs.veil > 0) chips.push(`<span class="buffChip panic">암흑 장막 ${Math.ceil(p.buffs.veil)}s</span>`);
+  EL.buffRow.innerHTML = chips.join('');
+  // relics
+  const sig = player.relics.join(',');
+  if (EL.relicRow.dataset.sig !== sig) {
+    EL.relicRow.dataset.sig = sig;
+    EL.relicRow.innerHTML = player.relics.map(id => `<div class="relicIco" title="${RELIC_MAP[id].ko}: ${RELIC_MAP[id].desc}"><canvas width="52" height="52" data-relic="${id}"></canvas></div>`).join('');
+    EL.relicRow.querySelectorAll('canvas').forEach(c => paintRelicIcon(c, c.dataset.relic, false));
+  }
+  // skill / roll cd — PC 하단 슬롯 + 모바일 터치 버튼 모두 쿨타임 숫자·마스크 표시
+  const cls = CLASS_MAP[p.cls];
+  applyCd(EL.btnSkill, EL.skillCdMask, EL.skillCdTxt, p.skillCd, cls.skill.cd);
+  applyCd(EL.tSkill, EL.tSkillMask, EL.tSkillCdTxt, p.skillCd, cls.skill.cd);
+  const rcm = (typeof rollCdMax === 'function') ? rollCdMax() : 1.05;
+  applyCd(EL.btnRoll, EL.rollCdMask, EL.rollCdTxt, p.rollCd, rcm);
+  applyCd(EL.tRoll, EL.tRollMask, EL.tRollCdTxt, p.rollCd, rcm);
+  updateAttackButton();
+  // doors button — 3갈래 문 중앙 모달 자동 오픈은 폐지 (문 앞 접근 안내로 대체)
+  EL.btnDoors.classList.add('hidden');
+  // boss bar
+  const boss = enemies.find(e => e.boss && !e.dead);
+  if (boss) {
+    EL.bossBar.classList.remove('hidden');
+    EL.bossName.textContent = boss.def.ko; EL.bossSub.textContent = boss.def.en || '';
+    EL.bossFill.style.width = clamp(boss.hp / boss.maxHp * 100, 0, 100) + '%';
+  } else EL.bossBar.classList.add('hidden');
+  // interact hint — target = items/chest, objects (campfire/confession/altar), or door
+  let hint = '';
+  let hintKey = 'E';
+  if (!App.modal && App.mode === 'run' && run.room) {
+    const it = (typeof nearestInteractTarget === 'function') ? nearestInteractTarget() : null;
+    if (it) {
+      hint = it.kind === 'chest' ? '상자 열기' : it.kind === 'weapon' ? `[${wFullName(it.ref.weapon)}] 비교하기` : it.kind === 'relic' ? '정체불명의 유물 확인' : it.kind === 'remains' ? '유해 회수'
+        : it.kind === 'campfire' ? '캠프 모닥불 — 불가에서 쉰다' : it.kind === 'confession' ? '피의 고해소 — 광기를 다룬다' : it.kind === 'altar' ? '젬 추출 제단 — 300 코인 → 10 GEM'
+        : it.kind === 'door' ? `${ROOMS[it.ref.type].ko} 문으로 진입` : '상호작용';
+    }
+  }
+  if (hint) { EL.interactHint.innerHTML = `<span class="key">${hintKey}</span> ${hint}`; EL.interactHint.classList.remove('hidden'); }
+  else EL.interactHint.classList.add('hidden');
+  updateSlotText();
+  updateSlotIcons();
+}
+
+/* 쿨타임 오버레이 + 남은 초 숫자 (PC HUD 슬롯 · 모바일 터치 버튼 공용) */
+function applyCd(btn, mask, txt, cur, max) {
+  if (!btn) return;
+  const cooling = cur > 0.001;
+  btn.classList.toggle('cooling', cooling);
+  btn.classList.toggle('ready', !cooling);
+  if (mask) mask.style.height = (max > 0 ? clamp(cur / max, 0, 1) * 100 : 0).toFixed(1) + '%';
+  let label = '';
+  if (cooling) label = (cur >= 10 ? String(Math.ceil(cur)) : cur.toFixed(1)) + 's';
+  if (txt) txt.textContent = label;
+  btn.dataset.cd = cooling ? cur.toFixed(2) : '0';
+}
+
+/* 근접 상호작용 대상이 있으면 우하단 공격 버튼이 [상호작용] 버튼으로 자동 전환 */
+function updateAttackButton() {
+  const btn = EL.tAttack; if (!btn) return;
+  const it = (App.mode === 'run' && !App.modal && typeof nearestInteractTarget === 'function' && player) ? nearestInteractTarget() : null;
+  App.nearInteract = it || null;
+  const on = !!it;
+  const mode = on ? 'interact' : 'attack';
+  const lbl = on ? '상호작용' : '공격';
+  if (btn.dataset.mode === mode && EL.tAttackLbl && EL.tAttackLbl.textContent === lbl) return;
+  btn.classList.toggle('modeInteract', on);
+  btn.dataset.mode = mode;
+  if (EL.tAttackLbl) EL.tAttackLbl.textContent = lbl;
+  btn.setAttribute('aria-label', on ? '상호작용' : '공격');
+  if (!on) App.touchFire = false;
+}
+
+/* ---- parchment minimap ---- */
+const MINI_GLYPH = { battle: '전', treasure: '보', camp: '캠', confession: '고', altar: '제', rift: '균', boss: '왕', '?': '?' };
+const MINI_COL = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30' };
+function renderMini() {
+  const cv = EL.miniCv; if (!cv || !run) return;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height;
+  c.clearRect(0, 0, W, H);
+  const nodes = [];
+  (run.path || []).forEach(p => nodes.push({ t: p.type, done: true }));
+  if (run.room) nodes.push({ t: run.room.type, cur: true });
+  if (run.doors && run.room && run.room.cleared) run.doors.forEach(d => nodes.push({ t: d.type, next: true }));
+  else if (run.room && !run.room.cleared) { nodes.push({ t: '?', next: true }); }
+  const perRow = 7, cw = (W - 14) / perRow, rh = 42;
+  const rows = Math.max(1, Math.ceil(nodes.length / perRow));
+  const startY = H - 30 - (rows - 1) * rh;
+  c.save();
+  // faded ink map grid in the background
+  c.strokeStyle = 'rgba(92,58,30,0.16)'; c.lineWidth = 1;
+  for (let gx = 12; gx < W; gx += 18) { c.beginPath(); c.moveTo(gx, 22); c.lineTo(gx, H - 4); c.stroke(); }
+  for (let gy = 26; gy < H; gy += 18) { c.beginPath(); c.moveTo(6, gy); c.lineTo(W - 6, gy); c.stroke(); }
+  // connecting dotted routes
+  c.strokeStyle = '#5c3a1e'; c.lineWidth = 2; c.lineCap = 'round'; c.setLineDash([5, 4]);
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const a = miniPos(i, nodes.length, perRow, cw, rh, startY, W), b = miniPos(i + 1, nodes.length, perRow, cw, rh, startY, W);
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+  }
+  c.setLineDash([]);
+  nodes.forEach((n, i) => {
+    const p = miniPos(i, nodes.length, perRow, cw, rh, startY, W);
+    if (n.done) {
+      // sealed room — ink blot + crimson X
+      c.fillStyle = 'rgba(40,22,10,0.16)'; c.beginPath(); c.arc(p.x, p.y, 13, 0, TAU); c.fill();
+      c.strokeStyle = '#3a2410'; c.globalAlpha = .5; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y, 12.5, 0, TAU); c.stroke(); c.globalAlpha = 1;
+      c.lineCap = 'round';
+      c.strokeStyle = '#2a0c0a'; c.lineWidth = 5.4; c.beginPath(); c.moveTo(p.x - 8, p.y - 8); c.lineTo(p.x + 8, p.y + 8); c.moveTo(p.x + 8, p.y - 8); c.lineTo(p.x - 8, p.y + 8); c.stroke();
+      c.strokeStyle = '#8c1c18'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(p.x - 8, p.y - 8); c.lineTo(p.x + 8, p.y + 8); c.moveTo(p.x + 8, p.y - 8); c.lineTo(p.x - 8, p.y + 8); c.stroke();
+      c.fillStyle = '#5c3a1e'; c.font = 'bold 10px "Noto Serif CJK KR",serif'; c.textAlign = 'center'; c.fillText(MINI_GLYPH[n.t] || '?', p.x, p.y + 23);
+    } else if (n.cur) {
+      // current room — glowing gold seal
+      c.save(); c.shadowColor = '#ffb13b'; c.shadowBlur = 10;
+      c.fillStyle = '#2a1708'; c.beginPath(); c.arc(p.x, p.y, 14, 0, TAU); c.fill();
+      c.strokeStyle = '#ffb648'; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y, 14, 0, TAU); c.stroke();
+      c.restore();
+      c.strokeStyle = '#ffe6a8'; c.lineWidth = 1.2; c.beginPath(); c.arc(p.x, p.y, 10.5, 0, TAU); c.stroke();
+      c.fillStyle = '#ffe6a8'; c.font = 'bold 12px "Noto Serif CJK KR",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(MINI_GLYPH[n.t] || '?', p.x, p.y + 1); c.textBaseline = 'alphabetic';
+      c.fillStyle = '#3d2512'; c.font = 'bold 9px Georgia'; c.fillText('NOW', p.x, p.y + 26);
+      // spinning marker ticks
+      c.strokeStyle = '#ffb648'; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y, 17.5, App.time * 1.6, App.time * 1.6 + 1.1); c.stroke();
+    } else {
+      const col = MINI_COL[n.t] || '#6b4522';
+      c.strokeStyle = col; c.lineWidth = 2.6; c.setLineDash(n.t === '?' ? [4, 3] : [6, 3]);
+      c.beginPath(); c.arc(p.x, p.y, 12.5, 0, TAU); c.stroke(); c.setLineDash([]);
+      c.fillStyle = col; c.font = 'bold 12px "Noto Serif CJK KR",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(MINI_GLYPH[n.t] || '?', p.x, p.y + 1); c.textBaseline = 'alphabetic';
+    }
+  });
+  // floor label
+  c.fillStyle = '#3d2512'; c.font = 'bold 12px Georgia'; c.textAlign = 'left'; c.fillText('FLOOR ' + run.floor, 8, 15);
+  c.textAlign = 'right'; c.fillText(run.depth + ' / ' + run.roomsPerFloor, W - 8, 15);
+  c.fillStyle = '#8c1c18'; c.font = 'bold 9px "Noto Serif CJK KR",serif'; c.textAlign = 'left';
+  c.fillText(run.room && run.room.cleared ? '문 앞에서 진입 · 뒤쪽 봉쇄' : '탐험 중', 8, 27);
+  c.restore();
+}
+function miniPos(i, total, perRow, cw, rh, startY, W) {
+  const row = Math.floor(i / perRow), col = i % perRow;
+  const inRow = Math.min(perRow, total - row * perRow);
+  const offsetX = (W - 14 - inRow * cw) / 2 + 7;
+  return { x: offsetX + col * cw + cw / 2, y: startY + row * rh };
+}
+
+/* HUD frame-level animation (skull, cooldown masks) */
+function hudFrame(dt) {
+  if (App.mode !== 'run' || !player) return;
+  paintSkullVial(EL.skullCv, player.hp / player.maxHp, App.time);
+  updateAttackButton();
+  hudAcc += dt;
+  if (hudAcc >= 0.08) { hudAcc = 0; updateHud(); }
+}
+
+/* ============================================================
+   INPUT
+   ============================================================ */
+function bindInput() {
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(code) >= 0) e.preventDefault();
+    if (e.repeat) { App.keys[code] = true; return; }
+    App.keys[code] = true;
+    if (App.mode !== 'run') {
+      if (App.modal && code === 'Escape') { requestCloseModal(); }
+      return;
+    }
+    if (App.modal) { if (code === 'Escape') { e.preventDefault(); requestCloseModal(); } return; }
+    if (code === 'Space') tryRoll();
+    else if (code === 'KeyQ') useSkill();
+    else if (code === 'KeyE') interact();
+    else if (code === 'Digit1') swapWeapon(0);
+    else if (code === 'Digit2') swapWeapon(1);
+    else if (code === 'Tab') swapWeapon(null);
+    else if (code === 'KeyP') App.paused = !App.paused;
+  });
+  window.addEventListener('keyup', (e) => { App.keys[e.code] = false; });
+  window.addEventListener('blur', () => { App.keys = {}; App.mouse.down = false; App.touchFire = false; });
+  const cvs = EL.cv;
+  // logical pointer position (accounts for 90deg rotated portrait container)
+  cvs.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const lp = screenToLogical(e.clientX, e.clientY); App.mouse.x = lp.x; App.mouse.y = lp.y;
+  });
+  cvs.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') {
+      // 모바일: 문 또는 인월드 문 안내 패널을 탭하면 방 진입 경고로
+      const lp = screenToLogical(e.clientX, e.clientY);
+      if (App.mode === 'run' && !App.modal && typeof doorHitTest === 'function') {
+        const dr = doorHitTest(lp.x, lp.y);
+        if (dr) { e.preventDefault(); chooseDoor(dr.idx); }
+      }
+      return;
+    }
+    if (e.button === 0) { App.mouse.down = true; const lp = screenToLogical(e.clientX, e.clientY); App.mouse.x = lp.x; App.mouse.y = lp.y; }
+  });
+  window.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') App.mouse.down = false; });
+  cvs.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---- touch joystick ----
+  const joy = EL.joy, knob = EL.joyKnob;
+  const setJoy = (e) => {
+    const r = joy.getBoundingClientRect();
+    const c0 = screenToLogical(r.left + r.width / 2, r.top + r.height / 2);
+    const lp = screenToLogical(e.clientX, e.clientY);
+    let dx = lp.x - c0.x, dy = lp.y - c0.y; const size = App.rot ? r.height : r.width;
+    const max = size / 2 - 12, len = Math.hypot(dx, dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    App.joy.x = dx / max; App.joy.y = dy / max; App.joy.active = true;
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+  };
+  const endJoy = () => { App.joy.active = false; App.joy.x = 0; App.joy.y = 0; knob.style.transform = ''; };
+  joy.addEventListener('pointerdown', (e) => { e.preventDefault(); joy.setPointerCapture(e.pointerId); setJoy(e); });
+  joy.addEventListener('pointermove', (e) => { if (App.joy.active) { e.preventDefault(); setJoy(e); } });
+  joy.addEventListener('pointerup', endJoy); joy.addEventListener('pointercancel', endJoy);
+  const holdBtn = (el, on, off) => {
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); on(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, () => off && off()));
+  };
+  holdBtn(EL.tAttack, () => {
+    if (App.mode === 'run' && !App.modal && typeof nearestInteractTarget === 'function' && player) {
+      const it = nearestInteractTarget();
+      if (it) { interact(); return; }
+    }
+    // 빠른 탭도 즉시 한 번 공격이 나가도록 pointerdown에서 바로 발사 (+ 홀드 연사)
+    App.touchFire = true;
+    if (player && player.atkCd <= 0 && player.reloadT <= 0) doAttack();
+  }, () => { App.touchFire = false; });
+  EL.tRoll.addEventListener('pointerdown', (e) => { e.preventDefault(); tryRoll(); });
+  EL.tSkill.addEventListener('pointerdown', (e) => { e.preventDefault(); useSkill(); });
+  EL.tSwap.addEventListener('pointerdown', (e) => { e.preventDefault(); swapWeapon(null); });
+
+  // ---- HUD buttons ----
+  EL.btnSkill.addEventListener('click', () => useSkill());
+  EL.btnRoll.addEventListener('click', () => tryRoll());
+  EL.btnCoinUp.addEventListener('click', () => { if (coinUpgradeLocked()) toast('COMBAT LOCKED — 전투 중에는 강화할 수 없다', 'red'); else openCoinUpModal(); });
+  EL.slot1.addEventListener('click', () => swapWeapon(0));
+  EL.slot2.addEventListener('click', () => swapWeapon(1));
+  EL.btnDoors.addEventListener('click', () => openDoorsModal());
+  EL.interactHint.addEventListener('click', () => interact());
+
+  // ---- lobby buttons ----
+  EL.btnEnter.addEventListener('click', () => { startRun(); showHud(); });
+  EL.btnReset.addEventListener('click', () => { resetStats(App.curClass); toast('스탯을 초기화했다 (무료)', 'gold'); renderLobby(); });
+  EL.btnCodex.addEventListener('click', () => openCodex());
+  EL.btnLevelUp.addEventListener('click', () => {
+    const c = levelCost(save.classes[App.curClass].level);
+    if (c != null && doLevelUp(App.curClass)) { toast(`LV.${save.classes[App.curClass].level} 달성 — 자유 포인트 +1`, 'violet'); renderLobby(); }
+    else if (c == null) toast('이미 최대 레벨이다', 'red'); else toast('GEM이 부족하다', 'red');
+  });
+}
+
+/* ============================================================
+   RESIZE / BOOT / LOOP
+   ============================================================ */
+function screenToLogical(clientX, clientY) {
+  if (!App.rot) return { x: clientX, y: clientY };
+  // #app is rotated 90deg clockwise: screen = (Vw - ly, lx)
+  return { x: clientY, y: window.innerWidth - clientX };
+}
+function resize() {
+  const portrait = window.matchMedia('(orientation: portrait)').matches;
+  App.rot = portrait;
+  const vw = portrait ? window.innerHeight : window.innerWidth;
+  const vh = portrait ? window.innerWidth : window.innerHeight;
+  App.W = vw; App.H = vh;
+  document.body.classList.toggle('rot', portrait);
+  App.compact = vh <= 540;
+  document.body.classList.toggle('compact', App.compact);
+  const app = $('app');
+  if (app) {
+    if (portrait) { app.style.width = vw + 'px'; app.style.height = vh + 'px'; }
+    else { app.style.width = ''; app.style.height = ''; }
+  }
+  App.dpr = Math.min(2, window.devicePixelRatio || 1);
+  EL.cv.width = Math.round(App.W * App.dpr); EL.cv.height = Math.round(App.H * App.dpr);
+  if (darkCv) { darkCv.width = EL.cv.width; darkCv.height = EL.cv.height; }
+  App.touchMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || App.W < 820;
+  document.body.classList.toggle('touchMode', App.touchMode);
+}
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (!App.last) App.last = ts;
+  let dt = (ts - App.last) / 1000; App.last = ts;
+  if (dt > 0.06) dt = 0.06; if (dt < 0) dt = 0;
+  App.time += dt;
+  if (App.hitstop > 0) {
+    // 미세 히트스톱 — 타격 순간의 짧은 정지
+    App.hitstop = Math.max(0, App.hitstop - dt);
+    render();
+    hudFrame(0);
+    return;
+  }
+  if (App.mode === 'run' && !App.modal && !App.paused) {
+    updateRun(dt);
+  } else if (App.mode === 'run' && App.modal) {
+    // keep animations alive lightly
+    updateFx(0);
+  }
+  render();
+  hudFrame(dt);
+}
+
+function boot() {
+  // cache elements
+  ['lobby', 'hud', 'cv', 'game', 'classGrid', 'statRows', 'heroCv', 'heroKo', 'heroEn', 'heroSkillName', 'heroSkillDesc', 'heroLvNum',
+    'btnLevelUp', 'lvCost', 'btnEnter', 'btnReset', 'btnCodex', 'codexCount', 'lobbyGems', 'bestRec', 'freePtsNum', 'statHint',
+    'hpFill', 'hpText', 'torchFill', 'torchText', 'fearFill', 'fearText', 'madFill', 'madText', 'coinText', 'gemText', 'hudFloor', 'buffRow',
+    'relicRow', 'btnCoinUp', 'coinUpLbl', 'slot1', 'slot2', 'btnSkill', 'btnRoll', 'skillCdMask', 'rollCdMask', 'skullCv', 'miniCv',
+    'modalRoot', 'toast', 'joy', 'joyKnob', 'tAttack', 'tRoll', 'tSkill', 'tSwap',
+    'tAttackLbl', 'tSkillMask', 'tSkillCdTxt', 'tRollMask', 'tRollCdTxt', 'skillCdTxt', 'rollCdTxt'].forEach(id => { EL[id] = $(id); });
+  EL.cv = $('game'); EL.cv = EL.cv; EL.cv = $('game');
+  EL.modalRoot = $('modalRoot'); EL.toast = $('toast');
+
+  // dynamic HUD elements
+  const hud = $('hud');
+  const bossBar = document.createElement('div'); bossBar.id = 'bossBar'; bossBar.className = 'hidden';
+  bossBar.innerHTML = `<div class="bName" id="bossName"></div><div class="bSub" id="bossSub"></div><div class="bTrack"><div class="bFill" id="bossFill"></div></div>`;
+  hud.appendChild(bossBar);
+  EL.bossBar = bossBar; EL.bossName = bossBar.querySelector('#bossName'); EL.bossSub = bossBar.querySelector('#bossSub'); EL.bossFill = bossBar.querySelector('#bossFill');
+  const hint = document.createElement('div'); hint.id = 'interactHint'; hint.className = 'hidden'; hint.dataset.testid = 'interactHint';
+  hud.appendChild(hint); EL.interactHint = hint;
+  const btnDoors = document.createElement('button'); btnDoors.id = 'btnDoors'; btnDoors.className = 'ironBtn small hidden'; btnDoors.dataset.testid = 'btnDoors';
+  btnDoors.textContent = '앞쪽 문 선택'; hud.appendChild(btnDoors); EL.btnDoors = btnDoors;
+
+  save = loadSave();
+  ctx = $('game').getContext('2d');
+  bgCv = document.createElement('canvas'); bgCv.width = 1200; bgCv.height = 800;
+  darkCv = document.createElement('canvas'); darkCtx = darkCv.getContext('2d');
+  // gothic iron SVG ornaments + textures as CSS custom properties
+  if (typeof installOrnaments === 'function') installOrnaments();
+  if (typeof ASSET_URI !== 'undefined') {
+    const rs = document.documentElement.style;
+    ['tex_iron', 'tex_parch', 'tex_wall', 'tex_floor'].forEach(k => { if (ASSET_URI[k]) rs.setProperty('--' + k.replace('_', '-'), 'url("' + ASSET_URI[k] + '")'); });
+    if (ASSET_URI.iron_plate) rs.setProperty('--tex-iron', 'url("' + ASSET_URI.iron_plate + '")');
+    if (ASSET_URI.lobby_bg) rs.setProperty('--lobby-bg', 'url("' + ASSET_URI.lobby_bg + '")');
+    if (ASSET_URI.parchment) rs.setProperty('--tex-paper', 'url("' + ASSET_URI.parchment + '")');
+  }
+  // canvases for skill/roll icons
+  paintSkillIcon($('skillCv'), CLASS_MAP.exec); paintRollIcon($('rollCv'));
+
+  resize();
+  window.addEventListener('resize', resize);
+  if (window.matchMedia) { const mqO = window.matchMedia('(orientation: portrait)'); if (mqO.addEventListener) mqO.addEventListener('change', resize); }
+  bindInput();
+  renderLobby();
+  // load keyed high-quality sprites, then repaint whatever needs them
+  loadGfx(() => {
+    renderLobby();
+    if (run && run.room) paintRoomBg(bgCv, run.floor, run.room.seed);
+    if (App.mode === 'run' && run && run.room && run.room.cleared && !App.modal && run.doors) { /* modal stays closed */ }
+    if (App.modal && App.modal.type === 'doors') openDoorsModal();
+  });
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   QA / DEBUG API
+   ============================================================ */
+window.__NR = {
+  get save() { return save; }, get run() { return run; }, get player() { return player; },
+  get enemies() { return enemies; }, get pickups() { return pickups; }, get objects() { return objects; },
+  get fx() { return fx; }, get projectiles() { return projectiles; }, get zones() { return zones; }, get parts() { return parts; }, get beams() { return beams; }, get bossRings() { return bossRings; }, get telegraphs() { return telegraphs; }, get mines() { return mines; }, get hounds() { return hounds; },
+  get texts() { return texts; },
+  get gfxReady() { return GFX_READY; }, get gfxCount() { return Object.keys(GFX).length; },
+  App,
+  state() {
+    const snap = { mode: App.mode, modal: App.modal ? App.modal.type : null, gems: save ? save.gems : 0, curClass: App.curClass, time: App.time };
+    if (run && player) {
+      snap.run = { floor: run.floor, depth: run.depth, roomsPerFloor: run.roomsPerFloor, roomType: run.room ? run.room.type : null, cleared: run.room ? run.room.cleared : false,
+        coins: run.coins, gemsEarned: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), kills: run.kills, upg: Object.assign({}, run.upg), path: run.path.slice(), prevSealed: run.prevSealed,
+        doors: run.doors ? run.doors.map(d => d.type) : null, doorX: run.doors ? run.doors.map(d => d.x) : null, newCodex: run.newCodex.slice(), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), victory: run.victory, summary: run.summary || null };
+      snap.player = { cls: player.cls, x: Math.round(player.x), y: Math.round(player.y), hp: player.hp, maxHp: player.maxHp, fear: +player.fear.toFixed(2), madness: +player.madness.toFixed(2), torch: +player.torch.toFixed(2),
+        coins: run.coins, slot: player.slot, skillCd: +player.skillCd.toFixed(2), rollCd: +player.rollCd.toFixed(2), rollT: +player.rollT.toFixed(2), invuln: +player.invuln.toFixed(2),
+        weapons: player.weapons.map(w => w ? { type: w.type, rarity: w.rarity, curse: w.curse } : null), relics: player.relics.slice(), ammo: player.ammo, reloadT: +player.reloadT.toFixed(2),
+        buffs: Object.assign({}, player.buffs), rune: player.rune ? player.rune.hp : 0, stats: Object.assign({}, player.stats), alloc: save.classes[player.cls] ? Object.assign({}, save.classes[player.cls].alloc) : null, guillotineMark: player.guillotineMark || 0, ghosts: (player.ghosts || []).length, recoilT: +player.recoilT.toFixed(2), rollCdMax: +rollCdMax().toFixed(2) };
+      snap.light = +lightRadius().toFixed(1);
+      snap.beams = beams ? beams.length : 0;
+      snap.bossRings = bossRings ? bossRings.length : 0;
+      snap.enemies = enemies.filter(e => !e.dead).map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, boss: e.boss, elite: e.elite, pattern: e.pattern }));
+      snap.pickups = pickups.map(p => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y), weapon: p.weapon ? { type: p.weapon.type, rarity: p.weapon.rarity, curse: p.weapon.curse } : undefined, id: p.id }));
+      snap.objects = objects.map(o => ({ kind: o.kind, x: o.x, y: o.y, opened: !!o.opened }));
+      const nd = (typeof nearestDoor === 'function') ? nearestDoor() : null;
+      snap.nearDoor = nd ? { idx: nd.idx, type: nd.type, x: nd.x } : null;
+      snap.doorPanel = nd ? true : false;
+      const ni = (typeof nearestInteractTarget === 'function') ? nearestInteractTarget() : null;
+      snap.nearInteract = ni ? { kind: ni.kind, label: ni.label || '' } : null;
+    }
+    snap.attackBtn = EL.tAttack ? { mode: EL.tAttack.dataset.mode || 'attack', label: EL.tAttackLbl ? EL.tAttackLbl.textContent : '', cls: EL.tAttack.className } : null;
+    snap.cd = { skill: EL.skillCdTxt ? EL.skillCdTxt.textContent : '', roll: EL.rollCdTxt ? EL.rollCdTxt.textContent : '', tSkill: EL.tSkillCdTxt ? EL.tSkillCdTxt.textContent : '', tRoll: EL.tRollCdTxt ? EL.tRollCdTxt.textContent : '',
+      skillCooling: EL.btnSkill ? EL.btnSkill.classList.contains('cooling') : false, skillReady: EL.btnSkill ? EL.btnSkill.classList.contains('ready') : false, rollCooling: EL.btnRoll ? EL.btnRoll.classList.contains('cooling') : false, rollReady: EL.btnRoll ? EL.btnRoll.classList.contains('ready') : false,
+      tSkillCooling: EL.tSkill ? EL.tSkill.classList.contains('cooling') : false, tSkillReady: EL.tSkill ? EL.tSkill.classList.contains('ready') : false, tRollCooling: EL.tRoll ? EL.tRoll.classList.contains('cooling') : false, tRollReady: EL.tRoll ? EL.tRoll.classList.contains('ready') : false };
+    return snap;
+  },
+  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
+  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist,
+  nearestDoor, doorHitTest, doorPanelRect, nearestInteractable, nearestInteractTarget,
+  test: {
+    setGems(n) { save.gems = n; persist(); renderLobby(); },
+    setCoins(n) { run.coins = n; updateHud(); },
+    setFear(v) { player.fear = clamp(v, 0, 100); player.fearLock = false; if (player.fear >= 100) triggerFearThreshold(); updateHud(); },
+    setMadness(v) { player.madness = clamp(v, 0, 100); player.madLock = false; if (player.madness >= 100) resolveMadness(); updateHud(); },
+    setTorch(v) { player.torch = clamp(v, 0, 100); updateHud(); },
+    setHP(v) { player.hp = clamp(v, 0, player.maxHp); updateHud(); },
+    setSkillCd(v) { player.skillCd = v; updateHud(); },
+    setRollCd(v) { player.rollCd = v; updateHud(); },
+    killEnemies() { enemies.slice().forEach(e => { if (!e.dead) { e.hp = 0; killEnemy(e); } }); },
+    damageEnemies(n) { enemies.slice().forEach(e => { if (!e.dead) damageEnemy(e, n || 10, {}); }); },
+    spawnEnemy(type, dx, dy) { return spawnEnemy(type, { x: clamp(player.x + (dx || 100), 90, 870), y: clamp(player.y + (dy || 0) - 100, 170, 520) }); },
+    hurt(n, cause) { const g = player.god; player.god = false; player.invuln = 0; player.rollT = 0; hurtPlayer(n, cause || '시험의 칼날'); player.god = g; },
+    killPlayer(cause) { player.god = false; player.hp = 1; player.invuln = 0; player.rollT = 0; player.rune = null; player.shroudUsed = true; player.hp = 0; die(cause || '어둠의 손아귀'); },
+    setDoors(types) { run.doors = types.map((t, i) => ({ type: t, idx: i, x: DOOR_X[i] || DOOR_X[0], sealed: false })); renderMini(); updateHud(); },
+    spawnWeapon(type, rarity, curse) { const w = mkWeapon(type || 'revolver', rarity == null ? 2 : rarity, curse === undefined ? 'madness' : curse); const p = { kind: 'weapon', x: player.x + 36, y: player.y - 6, r: 20, weapon: w, seed: 1 }; pickups.push(p); return p; },
+    spawnRelic(id) { const rid = id || rollRelicForDrop() || 'chalice'; const p = { kind: 'relic', x: player.x + 36, y: player.y - 6, r: 20, id: rid, seed: 1 }; pickups.push(p); return p; },
+    addRelic(id) { if (player && player.relics.indexOf(id) < 0) player.relics.push(id); updateHud(); },
+    removeRelic(id) { if (player) player.relics = player.relics.filter(x => x !== id); updateHud(); },
+    spawnRune() { pickups.push({ kind: 'rune', x: player.x, y: player.y, r: 16, seed: 1 }); },
+    spawnChest() { const o = { kind: 'chest', x: player.x + 60, y: player.y - 40, r: 30, opened: false, seed: 1 }; objects.push(o); return o; },
+    teleport(x, y) { player.x = x; player.y = y; },
+    openChest(o) { openChest(o); },
+    unlockAll() { CLASSES.forEach(c => save.classes[c.id].unlocked = true); persist(); renderLobby(); },
+    clearSave() { localStorage.removeItem(SAVE_KEY); save = defaultSave(); run = null; player = null; App.mode = 'lobby'; closeModals(); EL.hud.classList.add('hidden'); EL.lobby.classList.remove('hidden'); renderLobby(); },
+    equip(type, rarity, curse) { const w = mkWeapon(type || 'greatsword', rarity == null ? 0 : rarity, curse === undefined ? null : curse); player.weapons[0] = w; player.slot = 0; player.ammo = wMag(w); player.atkCd = 0; player.reloadT = 0; player.swingT = 0; refreshHudWeapons(true); updateHud(); return w; },
+    wMag, mkWeapon,
+    resolveFear, resolveMadness, grantGems, nextFloor, rollWeapon, wStats, wFullName, RELICS, WTYPES, CLASSES, FLOORS, BOSSES, ENEMIES
+  }
+};
+
+window.addEventListener('DOMContentLoaded', boot);
+if (document.readyState !== 'loading') { if (!save) boot(); }
