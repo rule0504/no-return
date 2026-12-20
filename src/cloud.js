@@ -149,6 +149,14 @@ function sbIsNoTable(r) {
   const msg = String(d.message || d.error_description || d.error || '');
   return !!(r && r.status === 404 && (code === 'PGRST205' || code === '42P01' || /no_return_saves/i.test(msg)));
 }
+// 표에 대한 권한(grant)·정책이 아직 없을 때 (42501 permission denied) — 세션은 살리고 '저장소 준비'로 안내
+function sbIsNoPerm(r) {
+  if (!r) return false;
+  const d = r.d || {};
+  const code = String(d.code || '');
+  const msg = String(d.message || d.error_description || d.error || '');
+  return code === '42501' || /permission denied for table|row-level security policy/i.test(msg);
+}
 
 /* ---------------- Auth: 마나 던전과 동일 규격 ---------------- */
 function sbIdOf(raw) {
@@ -345,7 +353,7 @@ async function sbPull() {
   const path = SB_TABLE + '?user_id=eq.' + encodeURIComponent(s.user.id) + '&select=save,updated_at,username&limit=1';
   const r = await sbRest(path, { method: 'GET' });
   sbDbg.pulls++;
-  if (!r.ok) return { ok: false, status: r.status, noTable: sbIsNoTable(r) };
+  if (!r.ok) return { ok: false, status: r.status, noTable: sbIsNoTable(r), noPerm: sbIsNoPerm(r) };
   const rows = Array.isArray(r.d) ? r.d : [];
   return { ok: true, row: rows[0] || null };
 }
@@ -360,9 +368,10 @@ function cloudSync(opts) {
     try {
       const pr = await sbPull();
       if (!pr.ok) {
-        const st = pr.noTable ? 'notable' : (pr.status === 0 ? 'err' : 'err');
-        sbSetStatus(st, pr.noTable ? '저장소 준비 필요' : '불러오기 실패');
-        return { ok: false, why: sbStatusText(st), notable: !!pr.noTable };
+        const notable = !!(pr.noTable || pr.noPerm);
+        const st = notable ? 'notable' : 'err';
+        sbSetStatus(st, notable ? '저장소 준비 필요' : '불러오기 실패');
+        return { ok: false, why: sbStatusText(st), notable: notable };
       }
       let merged;
       if (pr.row && pr.row.save && typeof pr.row.save === 'object') {
@@ -374,9 +383,10 @@ function cloudSync(opts) {
       sbApplySave(merged);
       const r = await sbPush({ keepalive: !!opts.keepalive });
       if (!r.ok) {
-        const st = sbIsNoTable(r) ? 'notable' : 'err';
+        const notable = !!(sbIsNoTable(r) || sbIsNoPerm(r));
+        const st = notable ? 'notable' : 'err';
         sbSetStatus(st, sbErr(r));
-        return { ok: false, why: sbStatusText(st), notable: st === 'notable' };
+        return { ok: false, why: sbStatusText(st), notable: notable };
       }
       sbDirty = false; sbLastPush = Date.now();
       sbSetStatus('ok');
@@ -435,7 +445,7 @@ async function cloudFlush(opts) {
       sbSetStatus('ok');
       return true;
     }
-    const st = sbIsNoTable(r) ? 'notable' : 'err';
+    const st = (sbIsNoTable(r) || sbIsNoPerm(r)) ? 'notable' : 'err';
     sbSetStatus(st, sbErr(r));
     if (r.status === 401 && !sbRead()) sbSetStatus('idle');
     return false;
@@ -461,7 +471,7 @@ function cloudPageLeave() {
     p.then(r => {
       sbSending = false;
       if (r && r.ok) { const m = sbMetaRead(); m.lastSyncAt = new Date().toISOString(); m.lastPushOk = true; sbMetaWrite(m); sbDirty = false; sbLastPush = Date.now(); sbSetStatus('ok'); }
-      else if (r && sbIsNoTable(r)) sbSetStatus('notable');
+      else if (r && (sbIsNoTable(r) || sbIsNoPerm(r))) sbSetStatus('notable');
       if (sbAgain) { sbAgain = false; cloudSchedule(); }
     }).catch(() => { sbSending = false; });
     return true;
