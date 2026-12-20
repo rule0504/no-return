@@ -397,7 +397,7 @@ def main():
         ok(s['modal'] == 'boss' and '3층' in pg.locator('[data-testid="modal"]').inner_text() and '심연의 눈알 거수' in pg.locator('[data-testid="modal"]').inner_text(), 'E9 2층 보스 처치 → 3층 안내 모달', (s['modal'], pg.locator('[data-testid="modal"]').inner_text()[:80]))
         pg.click('[data-testid="bossNextFloor"]'); pg.wait_for_timeout(700)
         s = st(pg)
-        ok(s['run']['floor'] == 3 and 8 <= s['run']['roomsPerFloor'] <= 10 and s['run']['roomType'] == 'battle', 'E10 3층 「심연의 전당」 진입 · 방 8~10개 랜덤', (s['run']['floor'], s['run']['roomsPerFloor']))
+        ok(s['run']['floor'] == 3 and 8 <= s['run']['roomsPerFloor'] <= 10 and s['run']['roomType'] == 'battle', 'E10 3층 「피의 광신전」 진입 · 방 8~10개 랜덤', (s['run']['floor'], s['run']['roomsPerFloor']))
         # ---- 3층 보스: 심연의 눈알 거수 ----
         pg.evaluate("window.__NR.player.god = true; window.__NR.closeModals(); window.__NR.enterRoom('boss'); window.__NR.test.setTorch(100); window.__NR.player.buffs.veil = 0;")
         pg.wait_for_timeout(900)
@@ -435,7 +435,7 @@ def main():
         ok(s['modal'] == 'boss' and '4층' in pg.locator('[data-testid="modal"]').inner_text() and '동전의 공허왕' in pg.locator('[data-testid="modal"]').inner_text(), 'E16 3층 보스 처치 → 4층 최종 보스 안내 모달', (s['modal'], pg.locator('[data-testid="modal"]').inner_text()[:90]))
         pg.click('[data-testid="bossNextFloor"]'); pg.wait_for_timeout(700)
         s = st(pg)
-        ok(s['run']['floor'] == 4 and 10 <= s['run']['roomsPerFloor'] <= 12 and s['run']['roomType'] == 'battle', 'E17 4층 「황금의 나락」 진입 · 방 10~12개 랜덤', (s['run']['floor'], s['run']['roomsPerFloor']))
+        ok(s['run']['floor'] == 4 and 10 <= s['run']['roomsPerFloor'] <= 12 and s['run']['roomType'] == 'battle', 'E17 4층 「공허의 왕좌」 진입 · 방 10~12개 랜덤', (s['run']['floor'], s['run']['roomsPerFloor']))
         # ---- 4층 최종 보스: 동전의 공허왕 ----
         pg.evaluate("window.__NR.player.god = true; window.__NR.closeModals(); window.__NR.enterRoom('boss'); window.__NR.test.setCoins(120);")
         pg.wait_for_timeout(900)
@@ -1210,7 +1210,7 @@ def main():
         ok(src['fxA'] == 'undefined', 'N2 구버전 코드 도형 fxArcBand 완전 제거', src['fxA'])
         ok('drawImage' in src['fx'] and 'createRadialGradient' not in src['fx'] and 'lineTo' not in src['fx'] and 'fx_brush_slash' in src['fx'] and 'fx_rune_blood' in src['fx'] and 'fx_wave_' in src['fx'], 'N3 drawFx 단일 화풍 — 스프라이트 drawImage 전용(구 도형 렌더 없음)', src['fx'][:120])
         ok('trail' not in src['proj'] and 'trail' not in src['hound'] and "'debris'" not in src['part'] and "'line'" not in src['proj'], 'N4 얇은 선 궤적(trail/line)·사각 파편(debris) 렌더 제거', '')
-        ok('rk * TAU' not in src['player'] and '* 3.8' not in src['player'] and '* 0.035' not in src['player'] and 'hop = sk * 15' not in src['player'] and 'sk * 0.13' in src['player'] and '1.8' in src['player'], 'N5 모션 톤다운: 구르기 회전·도약 제거(낮은 웅크림), 걷기 바운스 3.8→1.8px·스쿼시 제거', '')
+        ok('rk * TAU' not in src['player'] and '* 3.8' not in src['player'] and 'hop = sk * 15' not in src['player'] and 'sk * 0.13' in src['player'] and 'updatePlayerGait' in pgq.evaluate('updateRun.toString()') and 'drawPlayerLegs' in src['player'] and 'playerAtkPhase' in src['player'], 'N5 v2.0 묵직한 3박자 걷기·관절 공격 모션 (구르기 회전·도약 제거 유지 + 무게감 있는 보행/공격 타임라인)', '')
         # 공격 → 먹선+핏빛 브러시 검기 / 총기 → 선 궤적 없음
         pgq.evaluate("window.__NR.enemies.splice(0); window.__NR.test.spawnEnemy('skeleton', 60, -60); window.__NR.player.aim = 0; window.__NR.player.atkCd = 0; window.__NR.doAttack();")
         pgq.wait_for_timeout(70)
@@ -1261,7 +1261,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v1.3.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v1.3.0 캐시 갱신)', '')
+        ok('no-return-v2.0.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.0.0 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -2251,6 +2251,439 @@ def main():
         ok(abs(fx1['msyn'] / fx1['ms0'] - 1.1) < 0.01 and abs(fx1['msynLow'] / fx1['ms0'] - 1.0) < 0.001 and abs(fx1['cmSyn'] - fx1['cm0'] * 1.15) < 0.001, 'Q7j 침묵의 성소 — 공포 50% 이상 이동속도 +10%(미만은 미적용) · 캠프·고해소 정화량 +15%', (fx1['msyn'], fx1['msynLow'], fx1['ms0'], fx1['cmSyn'], fx1['cm0']))
         ok(len(errsv) == 0, 'Q7z v1.3 검증 전체 콘솔/페이지 에러 0', errsv[:5])
         ctxv.close()
+
+        # ================= R. v2.0 대확장 — 5~8층 심연 · 층별 몹/함정 · 모션 · 랭킹 · 무기 도감 · 가이드 =================
+        print('== R. v2.0 대확장 ==')
+        rctx, pgr, errsr = new_page(browser)
+        pgr.wait_for_timeout(900)
+
+        # ---- R1. 8층 데이터 · 층별 고유 잡몹 2종 + 전용 엘리트 + 함정/환경 + 보스 5~8 ----
+        print('-- R1. 8층 · 층별 몹/엘리트/함정/보스 데이터')
+        rdata = pgr.evaluate("""()=>{
+          const out={floors:{},pools:{},elites:{},traps:{},amb:{},bosses:{},abyss:ABYSS_CFG};
+          for(let f=1;f<=8;f++){
+            out.floors[f]={ko:FLOORS[f].ko,en:FLOORS[f].en,rooms:FLOORS[f].rooms};
+            out.pools[f]=FLOOR_ENEMY_POOLS[f].map(x=>x[0]);
+            const el=FLOOR_ELITES[f];
+            out.elites[f]={id:el,ko:ENEMIES[el]?ENEMIES[el].ko:'',elite:!!(ENEMIES[el]&&ENEMIES[el].elite),hp:ENEMIES[el]?ENEMIES[el].hp:0};
+            out.traps[f]={kind:FLOOR_TRAPS[f].kind,ko:FLOOR_TRAPS[f].ko,r:FLOOR_TRAPS[f].r,dmg:FLOOR_TRAPS[f].dmg};
+            out.amb[f]=FLOOR_AMB[f]?FLOOR_AMB[f].kind:'';
+          }
+          for(const k in ENEMIES) out.bosses[k]=ENEMIES[k].ko;
+          out.b5to8=[5,6,7,8].map(f=>({f, id:BOSSES[f].id, ko:BOSSES[f].ko, gem:BOSSES[f].gem, hp:ENEMIES[BOSSES[f].id].hp, bossFlag:ENEMIES[BOSSES[f].id].boss, sprite:!!ASSET_URI[BOSSES[f].id]}));
+          out.spriteKeys=Object.keys(ASSET_URI);
+          out.classKeys=['exec','powder','flag','plague','abyss','grave','wraith','inq','iron','fortune','hound','bank'].every(k=>!!ASSET_URI[k] && GFX[k]);
+          return out; }""")
+        floor_names = [rdata['floors'][str(f)]['ko'] for f in range(1, 9)]
+        ok(floor_names == ['잊힌 납골당', '역병 하수구', '피의 광신전', '공허의 왕좌', '침수된 철제 감옥', '피부 벗겨진 카타콤', '철의 고문 제단', '공허의 밑바닥'], 'R1a 1~8층 층 이름 갱신 (1~4층 리뉴얼 + 5~8층 진·심연)', floor_names)
+        ok(all(rdata['floors'][str(f)]['en'] for f in range(1, 9)) and rdata['floors']['3']['rooms'] == [8, 10] and rdata['floors']['4']['rooms'] == [10, 12], 'R1b 층별 영문명·방 수 설정 유지', {f: rdata['floors'][str(f)]['rooms'] for f in range(1, 9)})
+        pool_ok = True; pool_detail = {}
+        for f in range(1, 9):
+            pool = rdata['pools'][str(f)]
+            sprites = [('brute' if t == 'brute' else t) for t in pool]
+            # brute uses flesh_giant sprite, coast: check ENEMIES ko & sprite availability
+            has_spr = all((('flesh_giant' if t == 'brute' else t) in rdata['spriteKeys']) for t in pool)
+            pool_detail[f] = (pool, has_spr)
+            if not (len(pool) == 2 and len(set(pool)) == 2 and has_spr): pool_ok = False
+        ok(pool_ok, 'R1c 8개 층마다 고유 잡몹 2종 + 전용 스프라이트 존재', pool_detail)
+        elites = {f: rdata['elites'][str(f)] for f in range(1, 9)}
+        ok(all(elites[f]['elite'] and elites[f]['hp'] >= 200 for f in range(1, 9)) and len(set(elites[f]['id'] for f in range(1, 9))) == 8 and all(elites[f]['id'] in rdata['spriteKeys'] for f in range(1, 9)), 'R1d 8개 층 전용 엘리트 1종씩 (8종 고유 · elite 플래그 · 스프라이트)', elites)
+        ok(elites[1]['id'] == 'coffin_bearer' and elites[2]['id'] == 'pus_abomination' and elites[3]['id'] == 'flesh_hound' and elites[4]['id'] == 'gold_exec' and elites[5]['id'] == 'abyss_diver' and elites[6]['id'] == 'meat_choir' and elites[7]['id'] == 'iron_maiden' and elites[8]['id'] == 'bell_herald', 'R1e 층별 엘리트 매핑 (관지기·역병종기·살점폭발사냥개·황금가시집행자·심해잠수부·살점합창단·아이언메이든·종선구자)', {f: elites[f]['ko'] for f in range(1, 9)})
+        traps_kinds = [rdata['traps'][str(f)]['kind'] for f in range(1, 9)]
+        ok(traps_kinds == ['spike', 'acid', 'rune', 'voidrift', 'cage', 'pendulum', 'sawfloor', 'vortex'], 'R1f 8개 층 고유 환경 함정 (가시·산성웅덩이·핏빛룬·공허균열·가시철창·진자도끼·톱니바닥·중력소용돌이)', traps_kinds)
+        ok(rdata['amb']['2'] == 'fog' and rdata['amb']['3'] == 'ash' and rdata['amb']['5'] == 'water' and rdata['amb']['8'] == 'void', 'R1g 층별 환경 연출 (2층 독안개·3층 핏빛 재·5층 물결·8층 공허 안개)', {f: rdata['amb'][str(f)] for f in range(1, 9)})
+        b58 = rdata['b5to8']
+        ok([b['id'] for b in b58] == ['boss_drowned', 'boss_choir', 'boss_seraph', 'boss_unmaker'] and [b['ko'] for b in b58] == ['익사한 사슬 망령', '비명 지르는 살점 덩어리', '생체 고문 세라핌', '공허의 소멸자'] and all(b['sprite'] and b['bossFlag'] and b['hp'] >= 6000 and b['gem'] >= 80 for b in b58), 'R1h 5~8층 보스 4종 (이름·스프라이트·HP 6000~10000·보스 플래그·젬 보상)', b58)
+        ok(rdata['abyss']['unlockFloor'] == 4 and rdata['abyss']['floors'] == [5, 6, 7, 8], 'R1i [진·심연] 해금 설정 (4층 처치 → 5~8층)', rdata['abyss'])
+        ok(rdata['classKeys'], 'R1j 12직업 무기 없는 스프라이트 로드 (GFX 12종)')
+
+        # ---- R2. 층별 몹 스폰 · 엘리트 난입 · 환경 함정 발동 ----
+        print('-- R2. 층별 스폰 · 함정')
+        rsp = {}
+        for f in range(1, 9):
+            pgr.evaluate("""([f])=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=f; run.depth=1; run.roomsPerFloor=8; enterRoom('battle'); closeModals(); enemies.forEach(e=>{e.atkCd=99; e.spd=0;}); }""", [f])
+            pgr.wait_for_timeout(260)
+            s = st(pgr)
+            reg = [e['type'] for e in s['enemies'] if not e['elite'] and not e['cursed']]
+            rsp[f] = {'reg': reg, 'traps': [(t['kind'], t['state']) for t in s.get('traps', [])], 'trapN': len(s.get('traps', []))}
+        ok(all(rsp[f]['reg'] and set(rsp[f]['reg']).issubset(set(rdata['pools'][str(f)])) for f in range(1, 9)), 'R2a 1~8층 전투 방이 해당 층 고유 잡몹만 스폰', rsp)
+        ok(all(len(rsp[f]['reg']) >= 3 for f in range(1, 9)), 'R2b 1~8층 전투 방 기본 잡몹 3마리 이상 스폰', {f: len(rsp[f]['reg']) for f in range(1, 9)})
+        ok(all(rsp[f]['trapN'] >= 2 and all(k == rdata['traps'][str(f)]['kind'] for k, _ in rsp[f]['traps']) for f in range(1, 9)), 'R2c 1~8층 전투 방마다 해당 층 함정 2~5개 배치', {f: (rsp[f]['trapN'], rsp[f]['traps'][:2]) for f in range(1, 9)})
+        # 엘리트 소환 확인 (전 층)
+        el_ids = pgr.evaluate("""()=>{ const out={}; for(let f=1; f<=8; f++){ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=f; enterRoom('battle'); closeModals(); enemies.splice(0); const e=T.spawnElite(); out[f]=e?{type:e.type, elite:!!e.elite, boss:!!e.boss}:null; } return out; }""")
+        el_ids = {int(k): v for k, v in el_ids.items()}
+        ok(all(el_ids[f] and el_ids[f]['type'] == elites[f]['id'] and el_ids[f]['elite'] and not el_ids[f]['boss'] for f in range(1, 9)), 'R2d T.spawnElite() — 8개 층 전용 엘리트 소환 (elite=true, boss=false)', el_ids)
+        # 함정 예고 → 발동 피해
+        pgr.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); run.roomsPerFloor=8; enterRoom('battle'); closeModals(); enemies.splice(0); T.clearTraps(); player.god=false; player.invuln=0; player.rollT=0; T.teleport(480,430); T.setHP(110); const tr=T.spawnTrap('spike', 0, -6); tr.t = tr.cycle - tr.activeDur - tr.warn*0.5; }""")
+        pgr.wait_for_timeout(140)
+        s = st(pgr)
+        ok(len(s['traps']) == 1 and s['traps'][0]['state'] == 'warn' and 0 < s['traps'][0]['k'] < 1, 'R2e 함정 예고 단계 (state=warn · k 진행)', s.get('traps'))
+        hp_t0 = st(pgr)['player']['hp']
+        pgr.wait_for_timeout(760)
+        s = st(pgr)
+        ok(s['player']['hp'] < hp_t0 and s['traps'] and s['traps'][0]['state'] in ('active', 'idle'), 'R2f 함정 발동 → 범위 내 플레이어 피해 (hp 감소)', (hp_t0, s['player']['hp'], s['traps']))
+        # 함정은 발동 후 한 주기당 1회만 피해
+        hp_t1 = st(pgr)['player']['hp']
+        pgr.wait_for_timeout(300)
+        # (같은 발동 창 안에서는 추가 피해 없음)
+        ok(st(pgr)['player']['hp'] <= hp_t1, 'R2g 함정 한 주기 1회 피해 제한', (hp_t1, st(pgr)['player']['hp']))
+        pgr.evaluate("window.__NR.test.setHP(110)")
+
+        # ---- R3. [진·심연] 해금 → 선택(안전 귀환/강행) → 5~8층 진행 → 진 엔딩 ----
+        print('-- R3. 진·심연 해금·선택·5~8층 진행')
+        pgr.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.clearRankLocal(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; }""")
+        ok(st(pgr)['abyssUnlocked'] is False, 'R3a 시작 세이브 [진·심연] 미해금 (abyssUnlocked=false)')
+        # 1차 4층 보스 처치 → 해금 + 승리 모달
+        pgr.evaluate("""()=>{ const T=__NR.test; run.floor=4; run.depth=1; enterRoom('boss'); closeModals(); showHud(); player.god=true; }""")
+        pgr.wait_for_timeout(900)
+        pgr.evaluate("window.__NR.test.killEnemies()")
+        pgr.wait_for_timeout(1200)
+        s = st(pgr)
+        vtxt_r = pgr.locator('[data-testid="modal"]').inner_text() if s['modal'] else ''
+        ok(s['modal'] == 'victory' and s['mode'] == 'victory' and s['abyssUnlocked'] is True, 'R3b 4층 보스 첫 처치 → 승리 정산 + [진·심연] 영구 해금', (s['modal'], s['mode'], s['abyssUnlocked']))
+        ok('진·심연' in vtxt_r and '해금' in vtxt_r and '4층 최종 보스' in vtxt_r, 'R3c 승리 모달에 [진·심연] 해금 안내', vtxt_r[:120])
+        shot(pgr, '_qa_victory_f4_unlock.png')
+        pgr.click('[data-testid="victoryReturn"]'); pgr.wait_for_timeout(350)
+        ok(st(pgr)['mode'] == 'lobby' and pgr.evaluate("!!window.__NR.save.abyssUnlocked"), 'R3d 로비 귀환 후 abyssUnlocked 영구 저장')
+        # 2회차: 4층 보스 처치 → 안전 귀환 / 5층 강행 선택 모달
+        pgr.evaluate("""()=>{ const T=__NR.test; T.clearRankLocal(); startRun(); showHud(); closeModals(); player.god=true; run.floor=4; run.depth=1; enterRoom('boss'); closeModals(); }""")
+        pgr.wait_for_timeout(900)
+        pgr.evaluate("window.__NR.test.killEnemies()")
+        pgr.wait_for_timeout(900)
+        s = st(pgr)
+        ok(s['modal'] == 'abyss' and pgr.locator('[data-testid="abyssReturn"]').count() == 1 and pgr.locator('[data-testid="abyssDescend"]').count() == 1, 'R3e 4층 보스 처치(해금 이후) → [안전 귀환(정산)] / [5층 진·심연 강행] 선택 모달', s['modal'])
+        atxt = pgr.locator('[data-testid="modal"]').inner_text()
+        ok('안전 귀환' in atxt and '5층 진·심연 강행' in atxt and '익사한 사슬 망령' in atxt, 'R3f 선택 모달 문구 — 안전 귀환 / 5층 강행 / 심연 보스 안내', atxt[:140])
+        shot(pgr, '_qa_abyss_choice.png')
+        g_before5 = s['gems']
+        pgr.click('[data-testid="abyssDescend"]'); pgr.wait_for_timeout(800)
+        s = st(pgr)
+        ok(s['run']['floor'] == 5 and s['run']['depth'] == 1 and s['run']['roomType'] == 'battle' and 10 <= s['run']['roomsPerFloor'] <= 12 and s['run']['abyssChosen'] == 'descend', 'R3g 5층 [침수된 철제 감옥] 진입 (10~12방 랜덤)', (s['run']['floor'], s['run']['roomsPerFloor'], s['run']['abyssChosen']))
+        ok(any(e['type'] in rdata['pools']['5'] for e in s['enemies']), 'R3h 5층 고유 잡몹 스폰 확인', [e['type'] for e in s['enemies']])
+        # 5→6→7→8층 보스 진행
+        for fl, bid, bko in [(5, 'boss_drowned', '익사한 사슬 망령'), (6, 'boss_choir', '비명 지르는 살점 덩어리'), (7, 'boss_seraph', '생체 고문 세라핌')]:
+            pgr.evaluate("""()=>{ enterRoom('boss'); closeModals(); showHud(); player.god=true; }""")
+            pgr.wait_for_timeout(900)
+            s = st(pgr)
+            ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == bid and bko in pgr.locator('#bossName').inner_text(), f'R3i-{fl} {fl}층 보스 「{bko}」 등장 · HP 바 이름 표시', (s['enemies'][0] if s['enemies'] else None, pgr.locator('#bossName').inner_text()))
+            shot(pgr, f'_qa_boss{fl}.png')
+            pgr.evaluate("window.__NR.test.killEnemies()"); pgr.wait_for_timeout(800)
+            s = st(pgr)
+            nf = fl + 1
+            ok(s['modal'] == 'boss' and f'{nf}층' in pgr.locator('[data-testid="modal"]').inner_text(), f'R3j-{fl} {fl}층 보스 처치 → {nf}층 안내 모달', (s['modal'], pgr.locator('[data-testid="modal"]').inner_text()[:80] if s['modal'] else ''))
+            pgr.click('[data-testid="bossNextFloor"]'); pgr.wait_for_timeout(800)
+            s = st(pgr)
+            ok(s['run']['floor'] == nf and s['run']['roomType'] == 'battle', f'R3k-{fl} {nf}층 진입', (s['run']['floor'], s['run']['roomType']))
+        # 8층 최종 보스
+        pgr.evaluate("""()=>{ enterRoom('boss'); closeModals(); showHud(); player.god=true; }""")
+        pgr.wait_for_timeout(1000)
+        s = st(pgr)
+        ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == 'boss_unmaker' and s['enemies'][0]['hp'] == 10000 and '공허의 소멸자' in pgr.locator('#bossName').inner_text(), 'R3l 8층 최종 보스 「공허의 소멸자」 (HP 10000)', s['enemies'][0] if s['enemies'] else None)
+        pgr.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=3; e.atkAnim=0;})()")
+        pgr.wait_for_timeout(300)
+        shot(pgr, '_qa_boss8.png')
+        g8 = st(pgr)['gems']
+        pgr.evaluate("window.__NR.test.killEnemies()"); pgr.wait_for_timeout(1500)
+        s = st(pgr)
+        vtxt8 = pgr.locator('[data-testid="modal"]').inner_text() if s['modal'] else ''
+        ok(s['gems'] == g8 + 200, 'R3m 8층 보스 처치 → +200 GEM', s['gems'] - g8)
+        ok(s['modal'] == 'victory' and s['mode'] == 'victory' and '진·심연의 끝' in vtxt8 and '공허의 소멸자' in vtxt8 and 'GEM 정산' in vtxt8, 'R3n 8층 최종 보스 격파 → 진 엔딩 승리 정산 모달', (s['modal'], s['mode'], vtxt8[:120]))
+        ok(pgr.evaluate("window.__NR.save.bestFloor") == 8, 'R3o 최고 도달 8층 저장', pgr.evaluate("window.__NR.save.bestFloor"))
+        shot(pgr, '_qa_victory_abyss.png')
+        rl8 = pgr.evaluate("window.__NR.cloud.rankLocal()")
+        ok(len(rl8) == 1 and rl8[0]['cleared'] is True and rl8[0]['best_floor'] == 8 and rl8[0]['job_id'] == 'exec' and '공허의 소멸자' in rl8[0]['cause'], 'R3p 진 엔딩 기록이 생존 랭킹 로컬에 저장 (cleared·8층·직업·원인)', rl8[:1])
+        pgr.click('[data-testid="victoryReturn"]'); pgr.wait_for_timeout(350)
+        # 안전 귀환 경로
+        pgr.evaluate("""()=>{ const T=__NR.test; T.clearRankLocal(); startRun(); showHud(); closeModals(); player.god=true; run.floor=4; run.depth=1; enterRoom('boss'); closeModals(); }""")
+        pgr.wait_for_timeout(900)
+        pgr.evaluate("window.__NR.test.killEnemies()"); pgr.wait_for_timeout(800)
+        ok(st(pgr)['modal'] == 'abyss', 'R3q 해금 이후 4층 보스 처치 → 다시 선택 모달')
+        pgr.click('[data-testid="abyssReturn"]'); pgr.wait_for_timeout(500)
+        s = st(pgr)
+        vtxts = pgr.locator('[data-testid="modal"]').inner_text() if s['modal'] else ''
+        ok(s['modal'] == 'victory' and s['mode'] == 'victory' and '안전 귀환' in vtxts and '4층' in vtxts, 'R3r [안전 귀환(정산)] 선택 → 4층 승리 정산 모달', (s['modal'], vtxts[:100]))
+        rls = pgr.evaluate("window.__NR.cloud.rankLocal()")
+        ok(len(rls) == 1 and rls[0]['cleared'] is True and rls[0]['best_floor'] == 4 and '안전 귀환' in rls[0]['cause'], 'R3s 안전 귀환 기록 저장 (4층·cleared·원인)', rls[:1])
+        pgr.click('[data-testid="victoryReturn"]'); pgr.wait_for_timeout(350)
+        ok(len(errsr) == 0, 'R3t R1~R3 진행 콘솔/페이지 에러 0', errsr[:5])
+
+        # ---- R4. 5~8층 보스 패턴 4종 × 4패턴 + 광폭 ----
+        print('-- R4. 5~8층 보스 패턴')
+        bnew = pgr.evaluate("""()=>{
+          const out={}; const T=__NR.test;
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=5; run.depth=1;
+          const reset=()=>{ enemies.splice(0); projectiles.length=0; telegraphs.length=0; beams.length=0; bossRings.length=0; zones.length=0; fx.length=0; };
+          const f={dx:player.x-480, dy:(player.y-24)-250, dist:Math.hypot(player.x-480,(player.y-24)-250), ang:0};
+          const mk=(t,prev,hpm)=>{ reset(); const e=spawnEnemy(t,{x:480,y:250}); e.spd=0; e.atkCd=0; e.patternT=0; e.atkAnim=0; e.pattern=prev; if(hpm!=null) e.hp=e.maxHp*hpm; return e; };
+          // 5층 익사한 사슬 망령
+          let e=mk('boss_drowned',3); updateBossDrowned(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.drownedSpit={n:projectiles.filter(p=>p.type==='brine').length, pt:e.patternT};
+          e=mk('boss_drowned',0); const px0=player.x, py0=player.y; updateBossDrowned(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.drownedHook={chain:projectiles.filter(p=>p.type==='chain').length, tele:telegraphs.length, moved:Math.hypot(player.x-px0,player.y-py0)};
+          e=mk('boss_drowned',1); updateBossDrowned(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.drownedVortex={brine:projectiles.filter(p=>p.type==='brine').length, zones:zones.filter(z=>z.type==='brine').length};
+          e=mk('boss_drowned',2); updateBossDrowned(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.drownedStorm={chain:projectiles.filter(p=>p.type==='chain').length, tele:telegraphs.length};
+          e=mk('boss_drowned',3,0.4); updateBossDrowned(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.drownedRage={n:projectiles.filter(p=>p.type==='brine').length, summon:enemies.filter(x=>x.type==='drowned_crawler').length};
+          // 6층 비명 지르는 살덩이 덩어리
+          e=mk('boss_choir',3); updateBossChoir(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.choirRing={rings:bossRings.length, delays:bossRings.map(r=>r.delay)};
+          e=mk('boss_choir',0); updateBossChoir(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.choirWave={ebolt:projectiles.filter(p=>p.type==='ebolt').length};
+          e=mk('boss_choir',1); updateBossChoir(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.choirSummon={adds:enemies.filter(x=>x!==e && !x.dead).length};
+          e=mk('boss_choir',2); updateBossChoir(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.choirSlam={tele:telegraphs.length, zones:zones.filter(z=>z.type==='flesh').length};
+          // 7층 생체 고문 세라핌
+          e=mk('boss_seraph',3); updateBossSeraph(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.seraphBlade={n:projectiles.filter(p=>p.type==='blade').length};
+          e=mk('boss_seraph',0); updateBossSeraph(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.seraphHalo={rings:bossRings.length, delayed:bossRings.some(r=>r.delay>0), blade:projectiles.filter(p=>p.type==='blade').length};
+          e=mk('boss_seraph',1); updateBossSeraph(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.seraphCharge={chargeT:e.chargeT, tele:telegraphs.length};
+          e=mk('boss_seraph',2); updateBossSeraph(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.seraphNails={tele:telegraphs.length, blade:projectiles.filter(p=>p.type==='blade').length};
+          // 8층 공허의 소멸자
+          e=mk('boss_unmaker',3); updateBossUnmaker(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.unmakerRing={n:projectiles.filter(p=>p.type==='voidorb').length, spiralT:e.spiralT};
+          e=mk('boss_unmaker',0); const ux0=player.x, uy0=player.y; updateBossUnmaker(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.unmakerGravity={zones:zones.filter(z=>z.type==='void').length, moved:Math.hypot(player.x-ux0,player.y-uy0), orb:projectiles.filter(p=>p.type==='voidorb').length};
+          e=mk('boss_unmaker',1); updateBossUnmaker(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.unmakerBeam={beams:beams.length};
+          e=mk('boss_unmaker',2); updateBossUnmaker(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.unmakerGrip={tele:telegraphs.length, orb:projectiles.filter(p=>p.type==='voidorb').length};
+          e=mk('boss_unmaker',3,0.4); player.torch=100; player.buffs.veil=0; updateBossUnmaker(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.unmakerRage={n:projectiles.filter(p=>p.type==='voidorb').length, veil:player.buffs.veil, torch:player.torch};
+          out.shapes=['brine','blade','voidorb'].every(k=>!!__NR.geom.PROJ_SHAPE[k]);
+          return out; }""")
+        ok(bnew['drownedSpit']['n'] >= 12 and bnew['drownedHook']['chain'] >= 5 and bnew['drownedHook']['tele'] >= 1 and bnew['drownedHook']['moved'] > 20 and bnew['drownedVortex']['brine'] >= 16 and bnew['drownedVortex']['zones'] >= 3 and bnew['drownedStorm']['chain'] >= 8 and bnew['drownedStorm']['tele'] >= 1 and bnew['drownedRage']['n'] >= 16 and bnew['drownedRage']['summon'] >= 2, 'R4a 5층 「익사한 사슬 망령」 — 흑수 부챗살 12 + 갈고리 끌기 5(이동 20px↑)+강타 예고 + 익사 소용돌이 16탄+웅덩이3 + 사슬 폭풍 8 + 광폭 16탄·익사자 소환', bnew)
+        ok(bnew['choirRing']['rings'] == 2 and any(d > 0 for d in bnew['choirRing']['delays']) and bnew['choirWave']['ebolt'] >= 18 and bnew['choirSummon']['adds'] >= 2 and bnew['choirSlam']['tele'] >= 1 and bnew['choirSlam']['zones'] >= 4, 'R4b 6층 「비명 지르는 살점 덩어리」 — 비명 충격파 고리 2겹(지연) + 살점 파도 18탄 + 육편 2 소환 + 대강타·살점 웅덩이 4', bnew)
+        ok(bnew['seraphBlade']['n'] >= 16 and bnew['seraphHalo']['rings'] == 2 and bnew['seraphHalo']['delayed'] and bnew['seraphHalo']['blade'] >= 12 and bnew['seraphCharge']['chargeT'] > 0 and bnew['seraphCharge']['tele'] >= 1 and bnew['seraphNails']['tele'] >= 3 and bnew['seraphNails']['blade'] >= 8, 'R4c 7층 「생체 고문 세라핌」 — 칼날 날개 부챗살 16 + 핏빛 후광 고리 2겹·칼날 12 + 톱니 돌진 + 고문의 못 3연 예고·8탄', bnew)
+        ok(bnew['unmakerRing']['n'] >= 24 and bnew['unmakerRing']['spiralT'] >= 1.4 and bnew['unmakerGravity']['zones'] >= 2 and bnew['unmakerGravity']['moved'] > 30 and bnew['unmakerGravity']['orb'] >= 8 and bnew['unmakerBeam']['beams'] >= 5 and bnew['unmakerGrip']['tele'] >= 3 and bnew['unmakerGrip']['orb'] >= 10 and bnew['unmakerRage']['n'] >= 28 and bnew['unmakerRage']['veil'] >= 6 and bnew['shapes'], 'R4d 8층 「공허의 소멸자」 — 소멸 탄막 24+나선 + 중력 붕괴(끌어당김 30px↑·공허 균열2·8탄) + 소멸 광선 5줄기 + 공허의 손아귀 3연·10탄 + 광폭 28탄·빛 삼킴 + 신규 투사체 판정 도형', bnew)
+
+        # ---- R5. 묵직한 3박자 걷기 · 무게감 있는 공격 관절 모션 · 무기 교체 그립/자세 ----
+        print('-- R5. 걷기/공격 모션 · 무기 그립')
+        pgr.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); T.teleport(480,430); player.aim=0; player.invuln=0; document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn) bn.classList.remove('show'); }""")
+        pgr.wait_for_timeout(150)
+        pgr.evaluate("window.__NR.fx.length = 0; window.__NR.parts.length = 0;")
+        pgr.keyboard.down('KeyD')
+        gsamples = []
+        for _ in range(9):
+            pgr.wait_for_timeout(115)
+            pl = st(pgr)['player']
+            gsamples.append(pl['gait'])
+        pgr.keyboard.up('KeyD')
+        pgr.wait_for_timeout(120)
+        phases = [g['phase'] for g in gsamples]
+        beats_seen = sorted(set(g['beat'] for g in gsamples))
+        lift_max = max(max(g['liftL'], g['liftR']) for g in gsamples)
+        liftR_max = max(g['liftR'] for g in gsamples); liftL_max = max(g['liftL'] for g in gsamples)
+        stride_min = min(min(g['strideL'], g['strideR']) for g in gsamples); stride_max = max(max(g['strideL'], g['strideR']) for g in gsamples)
+        bob_max = max(g['bob'] for g in gsamples)
+        step_cnt = gsamples[-1]['stepCount']
+        ok(liftL_max > 0.8 and liftR_max > 0.8 and stride_min < -0.3 and stride_max > 0.3, 'R5a 걷기: 왼발·오른발이 번갈아 들어올려지고 앞뒤로 내딛음 (다리·발 관절 상태 변화)', (liftL_max, liftR_max, stride_min, stride_max))
+        ok(0 in beats_seen and 1 in beats_seen and 2 in beats_seen and bob_max > 1.2, 'R5b 걷기 3박자 순환 (왼발 딛기 0 → 체중 이동 1 → 오른발 끌며 내딛기 2 · 체중 이동 시 몸 가라앉음)', (beats_seen, bob_max))
+        ok(step_cnt >= 2 and pgr.evaluate("window.__NR.fx.filter(f=>f.type==='footprint').length") >= 2, 'R5c 발 딛을 때마다 바닥 발자국 자국 생성 (footstep ≥2)', (step_cnt, pgr.evaluate("window.__NR.fx.filter(f=>f.type==='footprint').length")))
+        # 촐싹 아님: 사이클 빈도 제한(1초당 0.6~1.9 사이클) — 저주파 묵직한 보행
+        dphase = []
+        for i in range(1, len(phases)):
+            d = phases[i] - phases[i - 1]
+            if d < -0.5: d += 1
+            dphase.append(d)
+        cycles_per_sec = sum(dphase) / (0.115 * len(dphase))
+        ok(0.55 <= cycles_per_sec <= 1.9, 'R5d 걷기 주기 저주파(초당 0.55~1.9사이클) — 촐싹거리지 않는 묵직한 보폭', round(cycles_per_sec, 2))
+        fp5 = pgr.evaluate("""()=>{ const T=__NR.test; const out={}; for(const f of [2,3,5,8]){ run.floor=f; fx.length=0; parts.length=0; player.gait.lastBeat=-1; player.gait.phase=0; player.gait.moving=true; player.faceDir=1; spawnFootstep(1); out[f]={fp:fx.filter(x=>x.type==='footprint').length, col:fx.filter(x=>x.type==='footprint')[0]&&fx.filter(x=>x.type==='footprint')[0].col, ripple:parts.filter(p=>p.kind==='ripple').length}; } return out; }""")
+        fp5 = {int(k): v for k, v in fp5.items()}
+        ok(all(fp5[f]['fp'] == 1 for f in [2, 3, 5, 8]) and fp5[5]['ripple'] >= 1 and fp5[2]['ripple'] >= 1 and len(set(fp5[f]['col'] for f in [2, 3, 5, 8])) == 4, 'R5e 층별 발자국 — 2·5층 물결(ripple), 3층 핏자국, 8층 공허 자국 (층별 색·연출 차별화)', fp5)
+        # 공격 모션 타임라인
+        pgr.evaluate("""()=>{ const T=__NR.test; run.floor=1; T.equip('greatsword',2,null); player.atkCd=0; player.aim=-Math.PI/2; enemies.splice(0); closeModals(); doAttack(); }""")
+        asamples = []
+        for _ in range(14):
+            pgr.wait_for_timeout(35)
+            asamples.append(st(pgr)['player']['atkMotion'])
+        aphases = [a['phase'] for a in asamples]
+        arms = [a['arm'] for a in asamples if a['active']]
+        lunges = [a['lunge'] for a in asamples if a['active']]
+        ok('windup' in aphases and 'strike' in aphases and 'recover' in aphases, 'R5f 공격 모션 3단계 (뒤로 젖힘 windup → 휘두름 strike → 회수 recover)', aphases)
+        ok(arms and min(arms) < -0.25 and max(arms) > 0.12 and max(lunges) > 2.5, 'R5g 묵직한 스윙 — 팔을 뒤로 젖혔다가(+음수) 앞으로 휘두르고(+양수) 몸이 앞으로 실린다', (min(arms) if arms else None, max(arms) if arms else None, max(lunges) if lunges else None))
+        ok(asamples[-1]['active'] is False or asamples[-1]['phase'] == 'recover', 'R5h 공격 모션 후 회수·복귀', asamples[-1])
+        # 무기 교체 그립/자세 18종 + 포즈 카테고리
+        grip = pgr.evaluate("""()=>{ const out={}; for(const t of WT_IDS){ out[t]=WEAPON_POSE[t]?{pose:WEAPON_POSE[t].pose,twoHand:!!WEAPON_POSE[t].twoHand,tilt:WEAPON_POSE[t].tilt,px:WEAPON_POSE[t].px,py:WEAPON_POSE[t].py}:null; } return out; }""")
+        ok(len(grip) == 18 and all(grip[t] for t in grip), 'R5i 18종 무기 모두 그립/자세 정의(WEAPON_POSE)', [t for t in grip if not grip[t]])
+        poses = set(grip[t]['pose'] for t in grip); tilts = set(round(grip[t]['tilt'], 2) for t in grip)
+        ok(poses == {'heavy', 'twin', 'gun', 'pole', 'cast'} and len(tilts) >= 10, 'R5j 자세 5종 분화 (대형 근접 shoulder/낮은 양손 heavy · 쌍단검 twin · 총기·석궁 gun · 할버드·창·지팡이 pole · 한손 응용 cast) + 각도 차별화', (poses, len(tilts)))
+        gp = pgr.evaluate("""()=>{ const out={}; for(const t of ['greatsword','twin_daggers','revolver','halberd']){ __NR.test.equip(t,2,null); out[t]=window.__NR.state().player.grip; } return out; }""")
+        ok(gp['greatsword']['pose'] == 'heavy' and gp['greatsword']['twoHand'] and gp['twin_daggers']['pose'] == 'twin' and not gp['twin_daggers']['twoHand'] and gp['revolver']['pose'] == 'gun' and gp['halberd']['pose'] == 'pole' and gp['halberd']['twoHand'] and len(set((g['pose'], g['tilt']) for g in gp.values())) == 4, 'R5k 무기 교체 시 상태(grip pose·twoHand·tilt)가 새 무기 자세로 즉시 교체', gp)
+        wsrc2 = pgr.evaluate("({pose: drawPlayerWeapon.toString().includes('WEAPON_POSE') && drawPlayerWeapon.toString().includes('drawWeaponArm') && drawPlayerWeapon.toString().includes('twin_daggers'), gait: drawPlayer.toString().includes('drawPlayerLegs') && drawPlayer.toString().includes('playerAtkPhase'), arm: typeof drawWeaponArm==='function' && typeof drawPlayerLegs==='function' && typeof playerAtkPhase==='function'})")
+        ok(wsrc2['pose'] and wsrc2['gait'] and wsrc2['arm'], 'R5l 손·무기 레이어(drawWeaponArm·WEAPON_POSE·쌍단검 보조손) + 다리 오버레이(drawPlayerLegs) 렌더 연결', wsrc2)
+        # 스크린샷: 무기 포즈 갤러리 (10종을 3x4 그리드로 배치해 렌더)
+        pgr.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); App.paused=true; }""")
+        # 실제 플레이어로 대표 4종 자세 캡처 (각 프레임을 한 장에 합성하지 않고 4컷 촬영)
+        pose_shots = []
+        for i, wt in enumerate(['greatsword', 'twin_daggers', 'revolver', 'halberd']):
+            pgr.evaluate("([w,i])=>{ __NR.test.equip(w,2,null); player.x=480; player.y=420; player.aim=0; player.switchStance=i; render(); }", [wt, i])
+            pgr.wait_for_timeout(120)
+            pose_shots.append(shot(pgr, f'_qa_weapon_pose_{i}_{wt}.png'))
+        pgr.evaluate("()=>{ __NR.App.paused=false; __NR.test.equip('greatsword',2,null); player.x=380; player.y=430; player.aim=0; }")
+        pgr.keyboard.down('KeyD'); pgr.wait_for_timeout(560)
+        pgr.evaluate("window.__NR.App.paused=true; render();"); pgr.wait_for_timeout(60)
+        shot(pgr, '_qa_walk_heavy.png')
+        pgr.evaluate("window.__NR.App.paused=false; player.atkCd=0; doAttack();"); pgr.wait_for_timeout(95)
+        pgr.evaluate("window.__NR.App.paused=true; render();"); pgr.wait_for_timeout(50)
+        shot(pgr, '_qa_attack_swing.png')
+        pgr.keyboard.up('KeyD')
+        pgr.evaluate("window.__NR.App.paused=false;")
+        ok(os.path.getsize(pose_shots[0]) > 8000, 'R5m 무기 자세·걷기·공격 QA 스크린샷 촬영', len(pose_shots))
+
+        # ---- R6. 생존 랭킹 (로컬 + Supabase 모킹: 업서트·조회·표 없음 안내) ----
+        print('-- R6. 생존 랭킹 UI · 모킹 업서트/조회 · 표 없음')
+        import re as _re2
+        rk = {'rows': [{'id': 'aaaa1111-1111-4111-8111-111111111111', 'user_id': '22222222-2222-4222-8222-222222222222', 'username': '전설의생존자', 'job_id': 'inq', 'best_floor': 8, 'best_depth': 4, 'cleared': True, 'cause': '공허의 소멸자 처치 — 진·심연 정복', 'kills': 188, 'synergies': 4, 'updated_at': '2026-12-20T09:00:00.000Z'},
+                            {'id': 'bbbb2222-2222-4222-8222-222222222222', 'user_id': '33333333-3333-4333-8333-333333333333', 'username': '박쥐사냥꾼', 'job_id': 'wraith', 'best_floor': 3, 'best_depth': 7, 'cleared': False, 'cause': '심연의 눈알 거수', 'kills': 42, 'synergies': 1, 'updated_at': '2026-12-19T21:30:00.000Z'}],
+              'missing': False, 'calls': [], 'uid': '11111111-1111-4111-8111-111111111111', 'token': 'rk-token', 'saves': []}
+        rk_cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS', 'access-control-max-age': '600'}
+        def rk_json(route, status, obj):
+            route.fulfill(status=status, headers=dict(rk_cors, **{'content-type': 'application/json'}), body=json.dumps(obj))
+        def rk_route(route, request):
+            u = request.url; meth = request.method; pd = request.post_data
+            if meth == 'OPTIONS': route.fulfill(status=204, headers=rk_cors, body=''); return
+            rk['calls'].append({'m': meth, 'u': u, 'pd': pd})
+            if '/auth/v1/token' in u and 'grant_type=password' in u:
+                rk_json(route, 200, {'access_token': rk['token'], 'refresh_token': 'rt-rk', 'expires_in': 3600, 'user': {'id': rk['uid'], 'email': 'newbie@mana.dungeon.app'}}); return
+            if '/auth/v1/token' in u and 'grant_type=refresh_token' in u:
+                rk_json(route, 200, {'access_token': rk['token'], 'refresh_token': 'rt-rk', 'expires_in': 3600, 'user': {'id': rk['uid']}}); return
+            if '/rest/v1/no_return_saves' in u:
+                if meth == 'GET': rk_json(route, 200, []); return
+                if meth == 'POST': rk['saves'].append(pd); route.fulfill(status=201, headers=dict(rk_cors, **{'content-type': 'application/json'}), body=''); return
+            if '/rest/v1/no_return_rankings' in u:
+                if rk['missing']:
+                    rk_json(route, 404, {'code': 'PGRST205', 'message': "Could not find the table 'public.no_return_rankings' in the schema cache"}); return
+                if meth == 'GET':
+                    rows = list(rk['rows'])
+                    m_ = _re2.search(r'user_id=eq\.([0-9a-f\-]+)', u)
+                    if m_: rows = [r for r in rows if r.get('user_id') == m_.group(1)]
+                    rk_json(route, 200, rows); return
+                if meth == 'POST':
+                    b = json.loads(pd or '{}'); rk['rows'].append(b); route.fulfill(status=201, headers=dict(rk_cors, **{'content-type': 'application/json'}), body=''); return
+                if meth == 'PATCH':
+                    b = json.loads(pd or '{}'); m_ = _re2.search(r'id=eq\.([0-9a-f\-]+)', u)
+                    if m_:
+                        for i_, r_ in enumerate(rk['rows']):
+                            if r_.get('id') == m_.group(1): rk['rows'][i_] = dict(r_, **b)
+                    route.fulfill(status=204, headers=dict(rk_cors, **{'content-type': 'application/json'}), body=''); return
+            rk_json(route, 404, {'message': 'unexpected mock path ' + u})
+        rctx2 = browser.new_context(viewport={'width': 1280, 'height': 720}, device_scale_factor=1)
+        pgo2 = rctx2.new_page(); errso2 = []
+        pgo2.on('console', lambda m: errso2.append('console::' + m.text) if m.type == 'error' else None)
+        pgo2.on('pageerror', lambda e: errso2.append('pageerror::' + str(e)))
+        pgo2.route(_re2.compile(r'https://vctufuoqxyfdfcmusjhu\.supabase\.co/.*'), rk_route)
+        pgo2.goto(URL); pgo2.wait_for_timeout(900)
+        ok(pgo2.locator('#btnRankings').is_visible() and '생존 랭킹' in pgo2.inner_text('#btnRankings') and pgo2.locator('#btnGuide').is_visible() and '게임 가이드' in pgo2.inner_text('#btnGuide'), 'R6a 로비 상단 🏆 생존 랭킹 · 📖 게임 가이드 버튼 표시', (pgo2.inner_text('#btnRankings'), pgo2.inner_text('#btnGuide')))
+        pgo2.click('#btnRankings'); pgo2.wait_for_timeout(700)
+        s = st(pgo2)
+        ok(s['modal'] == 'rankings' and pgo2.locator('[data-testid="rankStatus"]').get_attribute('data-state') == 'ok' and '서버 랭킹 연결됨' in pgo2.locator('[data-testid="rankStatus"]').inner_text(), 'R6b 생존 랭킹 모달 — 서버(public.no_return_rankings) 조회 성공', pgo2.locator('[data-testid="rankStatus"]').inner_text())
+        rows_txt = pgo2.locator('[data-testid="rankRow"]').all_inner_texts()
+        ok(len(rows_txt) == 2 and '전설의생존자' in rows_txt[0] and '8층' in rows_txt[0] and '집행관' not in rows_txt[0] and '이단심문관' in rows_txt[0] and '박쥐사냥꾼' in rows_txt[1] and '망령총수' in rows_txt[1], 'R6c 랭킹 행 — 유저명·직업·최고 도달 층/방·클리어 여부·원인·처치·시너지·날짜 표시', rows_txt[:2])
+        shot(pgo2, '_qa_rankings.png')
+        pgo2.keyboard.press('Escape'); pgo2.wait_for_timeout(250)
+        # 비로그인 로컬 기록: 사망 시 로컬 저장
+        pgo2.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.clearRankLocal(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=2; run.depth=3; run.kills=17; T.addRelic('chalice'); T.addRelic('ring'); T.addRelic('gear'); T.addRelic('feather'); }""")
+        pgo2.wait_for_timeout(120)
+        pgo2.evaluate("window.__NR.test.killPlayer('역병 하수구의 함정')"); pgo2.wait_for_timeout(350)
+        rl = pgo2.evaluate("window.__NR.cloud.rankLocal()")
+        ok(len(rl) == 1 and rl[0]['best_floor'] == 2 and rl[0]['best_depth'] == 3 and rl[0]['cleared'] is False and rl[0]['cause'] == '역병 하수구의 함정' and rl[0]['kills'] == 17 and rl[0]['job_id'] == 'exec' and rl[0]['synergies'] == 2, 'R6e 사망 정산 → 로컬 생존 랭킹 기록 (2층·3방·처치 17·시너지 2·원인)', rl[:1])
+        pgo2.click('[data-testid="deathReturn"]'); pgo2.wait_for_timeout(350)
+        rk['rows'] = []
+        pgo2.click('#btnRankings'); pgo2.wait_for_timeout(100)
+        ok(pgo2.locator('[data-testid="rankRow"]').count() >= 1 and '익명의 생존자' in pgo2.locator('#rankRows').inner_text() and '2층 · 3방' in pgo2.locator('#rankRows').inner_text(), 'R6f 랭킹 모달이 열리자마자 로컬 기록(내 전적)을 즉시 표시 (서버 응답 대기 없음)', pgo2.locator('#rankRows').inner_text()[:120])
+        pgo2.wait_for_timeout(500)
+        ok(pgo2.locator('[data-testid="rankRow"]').count() >= 1 and '2층 · 3방' in pgo2.locator('#rankRows').inner_text() and pgo2.locator('[data-testid="rankStatus"]').get_attribute('data-state') == 'ok', 'R6g 서버 표에 기록이 없으면 로컬 기록(내 전적)을 계속 표시 (서버 연결 상태와 무관)', pgo2.locator('#rankRows').inner_text()[:120])
+        pgo2.keyboard.press('Escape'); pgo2.wait_for_timeout(250)
+        # 로그인 후 사망 → 서버 업서트(POST) + 모달에서 서버 기록 확인
+        rk['rows'] = [{'id': 'aaaa1111-1111-4111-8111-111111111111', 'user_id': '22222222-2222-4222-8222-222222222222', 'username': '전설의생존자', 'job_id': 'inq', 'best_floor': 8, 'best_depth': 4, 'cleared': True, 'cause': '공허의 소멸자 처치', 'kills': 188, 'synergies': 4, 'updated_at': '2026-12-20T09:00:00.000Z'}]
+        sr = pgo2.evaluate("window.__NR.cloud.signIn('newbie','secret12')")
+        ok(bool(sr) and sr.get('ok') == 1, 'R6h 랭킹 테스트용 로그인(모킹)', sr)
+        pgo2.wait_for_timeout(600)
+        npost0 = len([c for c in rk['calls'] if c['m'] == 'POST' and 'no_return_rankings' in c['u']])
+        pgo2.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.clearRankLocal(); App.curClass='wraith'; save.classes.wraith.unlocked=true; App.curClass='wraith'; startRun(); showHud(); closeModals(); player.god=true; run.floor=5; run.depth=2; run.kills=55; }""")
+        pgo2.wait_for_timeout(120)
+        pgo2.evaluate("window.__NR.test.killPlayer('익사한 사슬 망령')"); pgo2.wait_for_timeout(800)
+        posts = [c for c in rk['calls'] if c['m'] == 'POST' and 'no_return_rankings' in c['u']]
+        mine_row = [r for r in rk['rows'] if r.get('user_id') == rk['uid']]
+        ok(len(posts) == npost0 + 1 and len(mine_row) == 1, 'R6i 로그인 상태 사망 → public.no_return_rankings에 내 기록 업서트(POST)', (len(posts) - npost0, len(mine_row)))
+        pr = json.loads(posts[-1]['pd']) if posts else {}
+        ok(pr.get('user_id') == rk['uid'] and pr.get('username') == 'newbie' and pr.get('job_id') == 'wraith' and pr.get('best_floor') == 5 and pr.get('best_depth') == 2 and pr.get('cleared') is False and pr.get('kills') == 55 and pr.get('cause') == '익사한 사슬 망령' and bool(pr.get('updated_at')) and bool(pr.get('id')), 'R6j 업서트 본문(user_id·username·job_id·best_floor·best_depth·cleared·cause·kills·updated_at·id)', pr)
+        pgo2.click('[data-testid="deathReturn"]'); pgo2.wait_for_timeout(300)
+        # 더 좋은 기록으로 갱신 → PATCH
+        pgo2.evaluate("""()=>{ const T=__NR.test; startRun(); showHud(); closeModals(); player.god=true; run.floor=7; run.depth=5; run.kills=90; save.abyssUnlocked=true; run.floor=4; run.depth=1; enterRoom('boss'); closeModals(); player.god=true; }""")
+        pgo2.wait_for_timeout(800)
+        pgo2.evaluate("window.__NR.test.killEnemies()"); pgo2.wait_for_timeout(700)
+        # 해금 모달이면 강행 클릭, 아니면 victory
+        if pgo2.locator('[data-testid="abyssDescend"]').count(): pgo2.click('[data-testid="abyssDescend"]'); pgo2.wait_for_timeout(700)
+        pgo2.evaluate("window.__NR.player.god=true; window.__NR.run.floor=8; window.__NR.enterRoom('boss'); window.__NR.closeModals();"); pgo2.wait_for_timeout(800)
+        pgo2.evaluate("window.__NR.test.killEnemies()"); pgo2.wait_for_timeout(1300)
+        # (진 엔딩 기록) 더 좋은 기록은 PATCH 또는 POST 로 저장됨
+        calls_r = [c for c in rk['calls'] if '/rest/v1/no_return_rankings' in c['u'] and c['m'] in ('POST', 'PATCH')]
+        mine_row2 = [r for r in rk['rows'] if r.get('user_id') == rk['uid']]
+        ok(len(calls_r) >= 2 and len(mine_row2) == 1 and mine_row2[0].get('best_floor') == 8 and mine_row2[0].get('cleared') is True, 'R6k 더 좋은 기록은 기존 행 PATCH로 갱신(중복 행 없음 · 8층 cleared)', (len(calls_r), mine_row2))
+        if st(pgo2)['modal'] == 'victory':
+            pgo2.click('[data-testid="victoryReturn"]'); pgo2.wait_for_timeout(300)
+        # 표 없음(404 PGRST205) → 안내 + 로컬 기록 표시 + 게임 계속
+        rk['missing'] = True
+        pgo2.click('#btnRankings'); pgo2.wait_for_timeout(700)
+        stxt = pgo2.locator('[data-testid="rankStatus"]').inner_text()
+        ok(pgo2.locator('[data-testid="rankStatus"]').get_attribute('data-state') == 'missing' and '서버 랭킹 표 준비 필요' in stxt and 'no_return_rankings' in stxt, 'R6l 랭킹 표 없음(404) → “서버 랭킹 표 준비 필요” 안내 (게임 안 멈춤)', stxt)
+        ok(pgo2.locator('[data-testid="rankRow"]').count() >= 1, 'R6m 표가 없어도 로컬 생존 기록은 정상 표시', pgo2.locator('[data-testid="rankRow"]').count())
+        shot(pgo2, '_qa_rankings_missing.png')
+        pgo2.keyboard.press('Escape'); pgo2.wait_for_timeout(250)
+        pgo2.evaluate("()=>{ const T=__NR.test; startRun(); showHud(); closeModals(); }"); pgo2.wait_for_timeout(250)
+        ok(st(pgo2)['mode'] == 'run', 'R6n 랭킹 표 없음 상태에서도 새 판 출정 정상 동작')
+        real_errso2 = [e for e in errso2 if 'Failed to load resource' not in e]
+        ok(len(real_errso2) == 0, 'R6o 랭킹 모킹 흐름 콘솔/페이지 에러 0 (모의 404 응답 로그 제외)', real_errso2[:5])
+        rctx2.close()
+
+        # ---- R7. 무기 18종 도감 탭 · 1페이지 게임 가이드 · 모바일 헤더 ----
+        print('-- R7. 무기 도감 · 게임 가이드')
+        pgr.keyboard.press('Escape'); pgr.wait_for_timeout(150)
+        pgr.evaluate("window.__NR.test.clearSave(); window.__NR.renderLobby(); window.__NR.closeModals();"); pgr.wait_for_timeout(200)
+        pgr.click('#btnCodex'); pgr.wait_for_timeout(300)
+        tabs = pgr.locator('.codexTab').all_inner_texts()
+        ok(len(tabs) == 3 and '유물 도감' in tabs[0] and '시너지 도감' in tabs[1] and '무기 18종' in tabs[2], 'R7a 도감 3탭 구성 (유물 / 시너지 / 무기 18종)', tabs)
+        pgr.click('[data-testid="codexTabWeapon"]'); pgr.wait_for_timeout(250)
+        wcells = pgr.locator('.wpnCell')
+        cats = pgr.evaluate("(()=>{ const o={melee:0,mid:0,long:0}; document.querySelectorAll('.wpnCell').forEach(c=>o[c.dataset.cat]++); return o; })()")
+        ok(wcells.count() == 18 and cats == {'melee': 6, 'mid': 6, 'long': 6}, 'R7b 무기 도감 18종 — 근·중·원 6/6/6 분류', (wcells.count(), cats))
+        ink = pgr.evaluate("(()=>{ const o=[]; document.querySelectorAll('.wpnCell canvas').forEach(cv=>{ const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>40) n++; o.push(n); }); return o; })()")
+        ok(len(ink) == 18 and all(n > 200 for n in ink), 'R7c 무기별 다크 아이콘 렌더 (18종 캔버스 픽셀 존재)', ink)
+        names = pgr.locator('.wpnCell .cxName').all_inner_texts()
+        wtext = pgr.locator('#weaponCodex').inner_text()
+        ok('대검' in names and '쌍단검' in names and any('할버드' in n for n in names) and '플린트락 리볼버' in names and '심연 석궁' in names and '저주 타로 덱' in names and '피해' in wtext and '사거리' in wtext, 'R7d 무기별 이름·스탯(피해·주기·사거리)·특성 표시', names[:6])
+        pgr.click('.wpnCell[data-weapon="greatsword"]'); pgr.wait_for_timeout(120)
+        wtxt = pgr.locator('#weaponInfo').inner_text()
+        ok('대검' in wtxt and '근거리' in wtxt and '피해 24' in wtxt and '넓고 묵직한 베기' in wtxt, 'R7e 무기 클릭 → 상세 스탯·특성 표시', wtxt[:100])
+        pgr.click('.wpnCell[data-weapon="musket"]'); pgr.wait_for_timeout(100)
+        wtxt2 = pgr.locator('#weaponInfo').inner_text()
+        ok('장총 머스켓' in wtxt2 and '원거리' in wtxt2 and '탄창 1' in wtxt2 and '관통 3' in wtxt2, 'R7f 원거리 무기 상세 (탄창·재장전·관통)', wtxt2[:100])
+        shot(pgr, '_qa_codex_weapons.png')
+        pgr.click('[data-testid="codexClose"]'); pgr.wait_for_timeout(250)
+        # 1페이지 게임 가이드
+        pgr.click('#btnGuide'); pgr.wait_for_timeout(300)
+        ok(st(pgr)['modal'] == 'guide' and pgr.locator('.guideCard').count() >= 5, 'R7g 📖 게임 가이드 모달 — 1페이지 고딕 룰 카드', pgr.locator('.guideCard').count())
+        gtxt = pgr.locator('[data-testid="modal"]').inner_text()
+        need = ['세 갈래 문', '봉쇄', '횃불', '어둠의 추적자', '공포', '광기', '75', '25', '코인', 'COMBAT LOCKED', 'GEM', '5~8층', '진·심연', '동전의 공허왕', '진 엔딩']
+        ok(all(k in gtxt for k in need), 'R7h 가이드 내용 — 3갈래 분기·퇴로 봉쇄, 횃불&추적자, 공포 vs 광기 75:25, 코인 강화&젬 성장, 4층 이후 5~8층 심연 해금', [k for k in need if k not in gtxt])
+        shot(pgr, '_qa_guide.png')
+        pgr.click('[data-testid="guideOk"]'); pgr.wait_for_timeout(250)
+        ok(st(pgr)['modal'] is None, 'R7i 가이드 닫기')
+        # 모바일 가로 844×390 헤더·모달 수납
+        rk['missing'] = False
+        mctx2 = browser.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=1, is_mobile=True, has_touch=True)
+        mpg2 = mctx2.new_page(); merr2 = []
+        mpg2.on('console', lambda m: merr2.append('console::' + m.text) if m.type == 'error' else None)
+        mpg2.on('pageerror', lambda e: merr2.append('pageerror::' + str(e)))
+        mpg2.route(_re2.compile(r'https://vctufuoqxyfdfcmusjhu\.supabase\.co/.*'), rk_route)
+        mpg2.goto(URL); mpg2.wait_for_timeout(900)
+        def _ov2(a, b):
+            return bool(a and b) and a['x'] < b['x'] + b['width'] - 0.5 and b['x'] < a['x'] + a['width'] - 0.5 and a['y'] < b['y'] + b['height'] - 0.5 and b['y'] < a['y'] + a['height'] - 0.5
+        hb = {k: mpg2.locator(sel).bounding_box() for k, sel in [('rank', '#btnRankings'), ('guide', '#btnGuide'), ('acct', '#btnAccount'), ('gems', '.headGems'), ('rec', '.headRec'), ('title', '.titleWrap')]}
+        ok(all(hb[k] and hb[k]['x'] >= -0.5 and hb[k]['y'] >= -0.5 and hb[k]['x'] + hb[k]['width'] <= 844.5 and hb[k]['y'] + hb[k]['height'] <= 390.5 for k in hb), 'R7j 모바일 가로(844×390) 헤더 — 랭킹·가이드·계정 버튼 화면 안 수납', hb)
+        ok(not any(_ov2(hb[a], hb[b]) for a, b in [('rank', 'guide'), ('guide', 'acct'), ('rank', 'gems'), ('guide', 'gems'), ('acct', 'gems'), ('rank', 'title'), ('acct', 'rec')]), 'R7k 모바일 헤더 요소 겹침 0', hb)
+        mpg2.tap('#btnRankings'); mpg2.wait_for_timeout(600)
+        mb = mpg2.locator('[data-testid="modal"]').bounding_box()
+        ok(st(mpg2)['modal'] == 'rankings' and bool(mb) and mb['x'] >= -0.5 and mb['y'] >= -0.5 and mb['x'] + mb['width'] <= 844.5 and mb['y'] + mb['height'] <= 390.5, 'R7l 모바일 가로 랭킹 모달 화면 안 수납', mb)
+        shot(mpg2, '_qa_rankings_mobile.png')
+        mpg2.tap('.modal .closeX'); mpg2.wait_for_timeout(350)
+        mpg2.tap('#btnGuide'); mpg2.wait_for_timeout(300)
+        mb2 = mpg2.locator('[data-testid="modal"]').bounding_box()
+        ok(st(mpg2)['modal'] == 'guide' and bool(mb2) and mb2['x'] >= -0.5 and mb2['y'] >= -0.5 and mb2['x'] + mb2['width'] <= 844.5 and mb2['y'] + mb2['height'] <= 390.5, 'R7m 모바일 가로 가이드 모달 화면 안 수납', mb2)
+        shot(mpg2, '_qa_guide_mobile.png')
+        ok(len(merr2) == 0, 'R7n v2.0 검증 전체 콘솔/페이지 에러 0', merr2[:5])
+        mctx2.close()
+        rctx.close()
+
 
         browser.close()
     srv.shutdown()

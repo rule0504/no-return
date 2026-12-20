@@ -5,7 +5,7 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(BASE, 'art_src')
 out = {}
 total = 0
-files = sorted(glob.glob(os.path.join(SRC, '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v4', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v5', '*.webp')))
+files = sorted(glob.glob(os.path.join(SRC, '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v4', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v5', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v6', '*.webp')))
 for p in files:
     k = os.path.splitext(os.path.basename(p))[0]
     b = open(p, 'rb').read()

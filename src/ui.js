@@ -116,7 +116,7 @@ function onClassTileClick(id) {
    MODAL SYSTEM
    ============================================================ */
 /* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
-const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1 };
+const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1, rankings: 1 };
 let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
 function openModal(html, cls) {
   const root = EL.modalRoot;
@@ -213,8 +213,8 @@ function openCodex() {
   const synKnown = save.synergies.length;
   const m = openModal(`
     <button class="closeX" data-testid="codexClose">✕</button>
-    <h3>도감</h3><div class="mSub">CODEX · 유물 ${save.codex.length}/${RELICS.length} · 시너지 ${synKnown}/${SYNERGIES.length}</div>
-    <div class="codexTabs"><button class="codexTab on" data-testid="codexTabRelic">유물 도감</button><button class="codexTab" data-testid="codexTabSyn">시너지 도감 ${synKnown}/${SYNERGIES.length}</button></div>
+    <h3>도감</h3><div class="mSub">CODEX · 유물 ${save.codex.length}/${RELICS.length} · 시너지 ${synKnown}/${SYNERGIES.length} · 무기 ${WT_IDS.length}종</div>
+    <div class="codexTabs"><button class="codexTab on" data-testid="codexTabRelic">유물 도감</button><button class="codexTab" data-testid="codexTabSyn">시너지 도감 ${synKnown}/${SYNERGIES.length}</button><button class="codexTab" data-testid="codexTabWeapon">무기 18종</button></div>
     <div id="codexPaneRelic">
       <p style="text-align:center;font-size:12.5px;color:#a48c6f">한 번도 먹어보지 않은 유물은 <b>???</b> 실루엣으로 남는다. 먹어야만 이름과 효과가 기록된다.</p>
       <div id="codexGrid"></div><div class="codexInfo" id="codexInfo">유물을 눌러 설명을 확인하라.</div>
@@ -222,6 +222,10 @@ function openCodex() {
     <div id="codexPaneSyn" class="hidden">
       <p style="text-align:center;font-size:12.5px;color:#a48c6f">특정 유물 <b>2종</b>을 함께 갖으면 자동으로 발동하는 시너지. 한 번이라도 발동하면 영구히 기록된다.</p>
       <div id="synGrid"></div><div class="codexInfo" id="synInfo">시너지를 눌러 조합과 효과를 확인하라.</div>
+    </div>
+    <div id="codexPaneWeapon" class="hidden">
+      <p style="text-align:center;font-size:12.5px;color:#a48c6f">근거리 · 중거리 · 원거리 3분류 <b>18종 무기</b>. 다크 아이콘과 스탯·특성을 확인하라.</p>
+      <div id="weaponCodex"></div><div class="codexInfo" id="weaponInfo">무기를 눌러 스탯과 특성을 확인하라.</div>
     </div>`);
   const grid = m.querySelector('#codexGrid');
   RELICS.forEach(r => {
@@ -250,10 +254,44 @@ function openCodex() {
     });
     sgrid.appendChild(cell);
   });
-  const tabR = m.querySelector('[data-testid="codexTabRelic"]'), tabS = m.querySelector('[data-testid="codexTabSyn"]');
-  const paneR = m.querySelector('#codexPaneRelic'), paneS = m.querySelector('#codexPaneSyn');
-  tabR.addEventListener('click', () => { tabR.classList.add('on'); tabS.classList.remove('on'); paneR.classList.remove('hidden'); paneS.classList.add('hidden'); });
-  tabS.addEventListener('click', () => { tabS.classList.add('on'); tabR.classList.remove('on'); paneS.classList.remove('hidden'); paneR.classList.add('hidden'); });
+  /* v2.0 무기 도감 18종 — 근·중·원 3분류, 다크 아이콘·스탯·특성 표시 */
+  const wgrid = m.querySelector('#weaponCodex');
+  ['melee', 'mid', 'long'].forEach(cat => {
+    const list = WT_IDS.filter(t => WTYPES[t].cat === cat);
+    const head = document.createElement('div'); head.className = 'wpnCatHead'; head.dataset.cat = cat; head.textContent = `${CAT_KO[cat]} · ${list.length}종`;
+    wgrid.appendChild(head);
+    const row = document.createElement('div'); row.className = 'wpnCatRow'; wgrid.appendChild(row);
+    list.forEach(t => {
+      const W = WTYPES[t];
+      const cell = document.createElement('div'); cell.className = 'codexCell wpnCell'; cell.dataset.weapon = t; cell.dataset.cat = cat;
+      cell.innerHTML = `<canvas width="92" height="92"></canvas><div class="cxName">${W.ko}</div><div class="cxDesc">${W.en}</div><div class="cxDesc wpnStats">피해 ${W.dmg} · 주기 ${W.cd}s · 사거리 ${W.range}</div>`;
+      paintWeaponIcon(cell.querySelector('canvas'), mkWeapon(t, 0, null));
+      cell.addEventListener('click', () => {
+        const extra = [];
+        if (W.mag != null) extra.push(`탄창 ${W.mag} · 재장전 ${W.reload}s`);
+        if (W.pellets) extra.push(`산탄 ${W.pellets}발`);
+        if (W.bolts) extra.push(`탄 ${W.bolts}발`);
+        if (W.pierce) extra.push(`관통 ${W.pierce}`);
+        if (W.homing) extra.push('유도탄');
+        if (W.bounce) extra.push(`튕김 ${W.bounce}회`);
+        if (W.pull) extra.push('끌어당김');
+        m.querySelector('#weaponInfo').innerHTML = `<b>${W.ko}</b> <small style="color:#b69ed6">${CAT_KO[W.cat]} · ${W.en}</small><br>피해 <b>${W.dmg}</b> · 공격주기 <b>${W.cd}s</b> · 사거리 <b>${W.range}</b>${extra.length ? ' · ' + extra.join(' · ') : ''}<br>${W.desc}`;
+      });
+      row.appendChild(cell);
+    });
+  });
+  const tabR = m.querySelector('[data-testid="codexTabRelic"]'), tabS = m.querySelector('[data-testid="codexTabSyn"]'), tabW = m.querySelector('[data-testid="codexTabWeapon"]');
+  const paneR = m.querySelector('#codexPaneRelic'), paneS = m.querySelector('#codexPaneSyn'), paneW = m.querySelector('#codexPaneWeapon');
+  const showTab = (which) => {
+    [tabR, tabS, tabW].forEach(t => t.classList.remove('on'));
+    [paneR, paneS, paneW].forEach(p => p.classList.add('hidden'));
+    if (which === 'weapon') { tabW.classList.add('on'); paneW.classList.remove('hidden'); }
+    else if (which === 'syn') { tabS.classList.add('on'); paneS.classList.remove('hidden'); }
+    else { tabR.classList.add('on'); paneR.classList.remove('hidden'); }
+  };
+  tabR.addEventListener('click', () => showTab('relic'));
+  tabS.addEventListener('click', () => showTab('syn'));
+  tabW.addEventListener('click', () => showTab('weapon'));
   m.querySelector('[data-testid="codexClose"]').addEventListener('click', () => { requestCloseModal(); });
   modalOpen('codex');
 }
@@ -583,25 +621,127 @@ function openDeathModal(s) {
   modalOpen('death');
   playDeathCss();
 }
-function openVictoryModal() {
+function openVictoryModal(opts) {
+  opts = opts || {};
+  const tt = $('toast'); if (tt) tt.innerHTML = '';
   if (!run || App.mode === 'dead' || App.mode === 'lobby') return;
-  if (!run.summary && App.mode !== 'run') return;
-  const sum = { victory: true, floor: 4, depth: run.depth, roomType: 'boss', cause: '동전의 공허왕 처치', gems: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), coins: run.coins, coinGems: 0, kills: run.kills, roomsCleared: run.roomsCleared, newCodex: run.newCodex.slice(), remains: 0, hadRemains: false, time: Math.round(App.time - run.startTime), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), totalGems: save.gems };
+  if (!run.summary && App.mode !== 'run' && App.mode !== 'victory') return;
+  const fl = run.floor;
+  const isAbyss = !!opts.abyss || fl >= 8;
+  const safeReturn = !!opts.safeReturn;
+  const sum = { victory: true, floor: isAbyss ? 8 : 4, depth: run.depth, roomType: 'boss',
+    cause: isAbyss ? '공허의 소멸자 처치 — 진·심연 정복' : (safeReturn ? '안전 귀환 — 4층 공허의 왕좌 정산' : '동전의 공허왕 처치'),
+    gems: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), coins: run.coins, coinGems: 0, kills: run.kills, roomsCleared: run.roomsCleared,
+    newCodex: run.newCodex.slice(), remains: 0, hadRemains: false, time: Math.round(App.time - run.startTime),
+    fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), totalGems: save.gems,
+    cls: player ? player.cls : 'exec', synergies: typeof activeSynergies === 'function' ? activeSynergies().length : 0, cleared: true };
+  run.summary = sum;
+  if (!run.rankRecorded) { run.rankRecorded = true; if (typeof recordRunResult === 'function') recordRunResult(sum); }
   App.mode = 'victory';
-  const m = openModal(`
-    <h3>돌이킬 수 없는 길의 끝</h3><div class="mSub">NO RETURN CLEARED · 4층 최종 보스 「동전의 공허왕」 격파</div>
+  const head = isAbyss
+    ? `<h3>진·심연의 끝</h3><div class="mSub">TRUE ENDING · 8층 최종 보스 「공허의 소멸자」 격파</div>`
+    : `<h3>돌이킬 수 없는 길의 끝</h3><div class="mSub">NO RETURN CLEARED · 4층 최종 보스 「동전의 공허왕」 격파</div>`;
+  const body = isAbyss
+    ? `<p style="text-align:center;color:#d9c2ff">공허의 왕좌 아래 — 침수된 감옥, 피부 벗겨진 카타콤, 철의 고문 제단, 그리고 공허의 밑바닥.<br>공허의 소멸자가 산산이 무너지고, 진·심연의 길이 마침내 닫혔다.</p>`
+    : `<p style="text-align:center;color:#ffe6a8">잊힌 납골당을 지나 공허의 왕좌까지 —<br>동전의 공허왕이 무너지고, 돌아올 수 없는 길이 마침내 끝났다.${safeReturn ? '<br><small>안전 귀환 — 인런 기록을 정산했다.</small>' : (opts.abyssUnlocked ? '<br><small style="color:#c59bff">🕳️ [진·심연] 해금 — 다음 판부터 4층 보스 처치 후 5층 강행을 선택할 수 있다.</small>' : '')}</p>`;
+  const m = openModal(`${head}
     <div class="bloodRule"></div>
-    <p style="text-align:center;color:#ffe6a8">심연의 전당을 지나 황금의 나락까지 —<br>동전의 공허왕이 무너지고, 돌아올 수 없는 길이 마침내 끝났다.</p>
+    ${body}
     ${summaryHtml(sum)}
-    <div class="mBtns"><button class="ironBtn blood" data-testid="victoryReturn"><span class="btnMain">로비로 귀환</span><span class="btnSub">최종 승리 기록 저장</span></button></div>`, 'death victory');
+    <div class="mBtns"><button class="ironBtn blood" data-testid="victoryReturn"><span class="btnMain">로비로 귀환</span><span class="btnSub">${isAbyss ? '진·심연 정복 기록 저장' : '최종 승리 기록 저장'}</span></button></div>`, 'death victory');
   m.querySelector('[data-testid="victoryReturn"]').addEventListener('click', () => returnToLobby());
   modalOpen('victory');
+}
+/* v2.0 4층 보스 처치(이미 [진·심연] 해금된 이후 판) — 안전 귀환 정산 vs 5층 강행 선택 */
+function openAbyssChoiceModal() {
+  const tt = $('toast'); if (tt) tt.innerHTML = '';
+  const b = BOSSES[4];
+  const m = openModal(`
+    <h3>공허의 왕좌 정복</h3><div class="mSub">VOID THRONE CONQUERED · +${b.gem} GEM</div>
+    <div class="bloodRule"></div>
+    <p style="text-align:center">4층 「공허의 왕좌」의 주인 <b>동전의 공허왕</b>이 무너졌다.<br>
+    <b style="color:#ffd76b">[안전 귀환]</b>으로 지금까지의 기록을 정산하거나,<br><b style="color:#c59bff">[5층 진·심연 강행]</b>으로 아래 네 겹의 심연에 뛰어들 수 있다.<br>
+    <small style="color:#b9a58a">5층 ${FLOORS[5].ko} · ${BOSSES[5].ko} → 6층 ${FLOORS[6].ko} · ${BOSSES[6].ko}<br>→ 7층 ${FLOORS[7].ko} · ${BOSSES[7].ko} → 8층 ${FLOORS[8].ko} · ${BOSSES[8].ko}</small></p>
+    <div class="mBtns">
+      <button class="ironBtn" data-testid="abyssReturn"><span class="btnMain">안전 귀환 (정산)</span><span class="btnSub">SAFE RETURN · 기록 정산</span></button>
+      <button class="ironBtn purple" data-testid="abyssDescend"><span class="btnMain">5층 진·심연 강행</span><span class="btnSub">DESCEND · ${FLOORS[5].ko}</span></button>
+    </div>`, 'abyss');
+  m.querySelector('[data-testid="abyssReturn"]').addEventListener('click', () => {
+    run.abyssChosen = 'return'; run.victory = true; save.bestFloor = Math.max(save.bestFloor || 0, 4);
+    persist(); if (typeof cloudEvent === 'function') cloudEvent('abyss_return');
+    openVictoryModal({ safeReturn: true });
+  });
+  m.querySelector('[data-testid="abyssDescend"]').addEventListener('click', () => {
+    run.abyssChosen = 'descend'; closeModals(); App.modal = null;
+    nextFloor();   // 4 → 5층 [진·심연]
+  });
+  modalOpen('abyss');
+}
+/* v2.0 생존 랭킹 모달 — 로컬 기록 즉시 표시 + 서버 랭킹(public.no_return_rankings) 조회. 표가 없어도 게임은 계속 */
+function openRankingsModal() {
+  const m = openModal(`
+    <button class="closeX" data-testid="rankingsClose">✕</button>
+    <h3>🏆 생존 랭킹</h3><div class="mSub">SURVIVAL RECORD BOARD · 최고 도달 1~8층</div>
+    <div class="rankStatus" id="rankStatus" data-testid="rankStatus" data-state="idle">로컬 기록 불러오는 중…</div>
+    <div class="rankHead"><span>순위</span><span>유저명</span><span>직업</span><span>최고 도달</span><span>결과 · 원인</span><span>처치</span><span>시너지</span><span>날짜</span></div>
+    <div id="rankRows" class="rankRows" data-testid="rankRows"></div>
+    <div class="mBtns">
+      <button class="ironBtn small" data-testid="rankRefresh"><span class="btnMain">새로고침</span><span class="btnSub">REFRESH</span></button>
+      <button class="ironBtn small purple" data-testid="rankLogin"><span class="btnMain">계정 랭킹 등록</span><span class="btnSub">로그인하고 서버에 기록</span></button>
+    </div>
+    <p class="acctFoot">로컬 기록은 항상 기기에 저장된다. 로그인하면 내 최고 기록이 서버 랭킹에 올라간다.</p>`, 'rankings');
+  const renderRows = () => {
+    const stEl = m.querySelector('#rankStatus'), box = m.querySelector('#rankRows');
+    if (!stEl || !box) return;
+    const local = rankLocalRead();
+    const useServer = (sbRankState === 'ok');
+    const rows = useServer ? (sbRankRows.length ? sbRankRows : local) : local;
+    if (sbRankState === 'ok') stEl.innerHTML = `🟢 서버 랭킹 연결됨 — 서버 기록 ${sbRankRows.length}건 · 내 로컬 기록 ${local.length}건`;
+    else if (sbRankState === 'missing') stEl.innerHTML = `⚠️ 서버 랭킹 표 준비 필요 — Supabase SQL Editor에서 <b>no_return_rankings</b> 표를 생성하라. (지금은 로컬 기록만 표시)`;
+    else if (sbRankState === 'err') stEl.innerHTML = `⚠️ 서버 랭킹에 연결할 수 없어 로컬 기록만 표시한다.`;
+    else stEl.innerHTML = `⏳ 서버 랭킹 불러오는 중… (로컬 기록 ${local.length}건)`;
+    stEl.dataset.state = sbRankState;
+    if (!rows.length) { box.innerHTML = `<div class="rankEmpty" data-testid="rankEmpty">아직 기록이 없다. 던전에 출정해 생존 기록을 남겨라.</div>`; return; }
+    const sorted = rows.slice().sort((a, b) => ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)) || ((b.kills || 0) - (a.kills || 0)));
+    box.innerHTML = sorted.slice(0, 50).map((r, i) => {
+      const cl = CLASS_MAP[r.job_id] || CLASS_MAP.exec;
+      const dt = r.updated_at ? String(r.updated_at).slice(0, 16).replace('T', ' ') : '—';
+      const cause = sbEsc(r.cause || (r.cleared ? '클리어' : '사망'));
+      return `<div class="rankRow${i < 3 ? ' top' : ''}" data-testid="rankRow"><span class="rkNo">${i + 1}</span><span class="rkName">${sbEsc(r.username || '익명의 생존자')}</span><span class="rkJob">${cl.ko}</span><span class="rkFloor">${r.best_floor || 1}층 · ${r.best_depth || 1}방</span><span class="rkCause ${r.cleared ? 'clear' : 'dead'}">${r.cleared ? '✔ 클리어 · ' : '☠ '}${cause}</span><span class="rkKills">${r.kills || 0}</span><span class="rkSyn">${r.synergies != null ? r.synergies : '—'}</span><span class="rkDate">${dt}</span></div>`;
+    }).join('');
+  };
+  window.__rankRerender = renderRows;
+  renderRows();
+  m.querySelector('[data-testid="rankRefresh"]').addEventListener('click', async () => { sbRankState = 'idle'; renderRows(); await sbRankFetch(); renderRows(); });
+  m.querySelector('[data-testid="rankLogin"]').addEventListener('click', () => { closeModals(); if (typeof openAccountModal === 'function') openAccountModal(); });
+  m.querySelector('[data-testid="rankingsClose"]').addEventListener('click', () => requestCloseModal());
+  modalOpen('rankings');
+  // 비동기 서버 조회 — 표가 없어도(404/401) 로컬 기록은 그대로 표시되고 게임은 절대 멈추지 않는다
+  sbRankFetch().then(() => { if (App.modal && App.modal.type === 'rankings' && typeof window.__rankRerender === 'function') window.__rankRerender(); }).catch(() => { });
+}
+/* v2.0 1페이지 고딕 룰 요약 — 처음 하는 친구도 10초 만에 이해 */
+function openGameGuideModal() {
+  const m = openModal(`
+    <button class="closeX" data-testid="guideClose">✕</button>
+    <h3>📖 게임 가이드</h3><div class="mSub">NO RETURN · 1페이지 생존 규칙</div>
+    <div class="guideGrid">
+      <section class="guideCard"><h4>① 세 갈래 문 · 퇴로 봉쇄</h4><p>방을 정리하면 <b>전투 / 보물·무기 / 캠프 / 고해소 / 제단 / 균열</b> 중 세 갈래 문이 열린다. 문 앞에서 <b>E</b>로 안내를 확인하고 넘어가면 <b>뒤쪽 문은 영원히 봉쇄</b>된다 — 돌아올 수 없다.</p></section>
+      <section class="guideCard"><h4>② 횃불 & 어둠의 추적자</h4><p>횃불은 시간이 지나며 줄어들고, <b>광원 밖에서는 몬스터가 어둠에 묻혀 붉은 눈빛만</b> 보인다. 횃불이 30% 미만이거나 공포가 55%를 넘으면 <b>어둠의 추적자</b>가 다가온다.</p></section>
+      <section class="guideCard"><h4>③ 공포 vs 광기 — 75 : 25</h4><p><b>공포 100%</b> → 75% <b>공황</b> / 25% <b>극복</b>(정신 스탯·휘장으로 확률↑, 코인 40으로 억누르기 가능). <b>광기 100%</b> → 75% <b>광폭</b> / 25% <b>무너짐</b>. 임계 발동 즉시 0%로 초기화되고 지속 중엔 다시 쌓이지 않는다.</p></section>
+      <section class="guideCard"><h4>④ 코인 강화 & 젬 영구 성장</h4><p>전투 중에는 강화 불가(<b>COMBAT LOCKED</b>). 방을 정리한 뒤 <b>코인</b>으로 그 판 한정 <b>5축 스탯</b>을 단련하고, 층 보스·균열·제단에서 얻는 <b>GEM</b>은 판이 끝나도 남아 <b>직업 레벨업·해금</b>에 쓰인다.</p></section>
+      <section class="guideCard wide"><h4>⑤ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
+      <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/Tab</b> 무기 교체. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
+    </div>
+    <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
+  m.querySelector('[data-testid="guideOk"]').addEventListener('click', () => requestCloseModal());
+  m.querySelector('[data-testid="guideClose"]').addEventListener('click', () => requestCloseModal());
+  modalOpen('guide');
 }
 function playDeathCss() {
   document.body.animate([{ filter: 'brightness(1.6) saturate(0.4)' }, { filter: 'none' }], { duration: 500 });
 }
 function returnToLobby() {
-  run = null; player = null; enemies = []; pickups = []; fx = []; projectiles = []; zones = []; objects = []; texts = []; telegraphs = []; hounds = []; mines = []; parts = []; beams = []; bossRings = [];
+  run = null; player = null; enemies = []; pickups = []; fx = []; projectiles = []; zones = []; objects = []; texts = []; telegraphs = []; hounds = []; mines = []; parts = []; beams = []; bossRings = []; traps = [];
   App.mode = 'lobby'; closeModals();
   EL.hud.classList.add('hidden'); EL.lobby.classList.remove('hidden');
   renderLobby();
@@ -1157,7 +1297,7 @@ function boot() {
   ['pointerdown', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => SFX.resume(), { passive: true }));
   // cache elements
   ['lobby', 'hud', 'cv', 'game', 'classGrid', 'statRows', 'heroCv', 'heroKo', 'heroEn', 'heroSkillName', 'heroSkillDesc', 'heroLvNum',
-    'btnLevelUp', 'lvCost', 'btnEnter', 'btnReset', 'btnCodex', 'codexCount', 'lobbyGems', 'bestRec', 'freePtsNum', 'statHint',
+    'btnLevelUp', 'lvCost', 'btnEnter', 'btnReset', 'btnCodex', 'codexCount', 'lobbyGems', 'bestRec', 'freePtsNum', 'statHint', 'btnRankings', 'btnGuide',
     'hpFill', 'hpText', 'torchFill', 'torchText', 'fearFill', 'fearText', 'madFill', 'madText', 'coinText', 'gemText', 'hudFloor', 'buffRow',
     'relicRow', 'synRow', 'btnCoinUp', 'coinUpLbl', 'slot1', 'slot2', 'btnSkill', 'btnRoll', 'skillCdMask', 'rollCdMask', 'skullCv', 'miniCv',
     'modalRoot', 'toast', 'joy', 'joyKnob', 'tAttack', 'tRoll', 'tSkill', 'tSwap', 'btnInstall', 'btnFullscreen', 'btnFullscreenHud',
@@ -1196,6 +1336,8 @@ function boot() {
   window.addEventListener('resize', resize);
   if (window.matchMedia) { const mqO = window.matchMedia('(orientation: portrait)'); if (mqO.addEventListener) mqO.addEventListener('change', resize); }
   bindInput();
+  if (EL.btnRankings) EL.btnRankings.addEventListener('click', () => openRankingsModal());
+  if (EL.btnGuide) EL.btnGuide.addEventListener('click', () => openGameGuideModal());
   renderLobby();
   // load keyed high-quality sprites, then repaint whatever needs them
   loadGfx(() => {
@@ -1251,22 +1393,26 @@ window.__NR = {
   get save() { return save; }, get run() { return run; }, get player() { return player; },
   get enemies() { return enemies; }, get pickups() { return pickups; }, get objects() { return objects; },
   get fx() { return fx; }, get projectiles() { return projectiles; }, get zones() { return zones; }, get parts() { return parts; }, get beams() { return beams; }, get bossRings() { return bossRings; }, get telegraphs() { return telegraphs; }, get mines() { return mines; }, get hounds() { return hounds; },
-  get texts() { return texts; },
+  get texts() { return texts; }, get traps() { return traps; }, get FLOOR_TRAPS() { return FLOOR_TRAPS; }, get FLOOR_AMB() { return FLOOR_AMB; }, get FLOOR_ELITES() { return FLOOR_ELITES; }, get FLOOR_ENEMY_POOLS() { return FLOOR_ENEMY_POOLS; }, get ABYSS_CFG() { return ABYSS_CFG; }, get WEAPON_POSE() { return WEAPON_POSE; },
   get gfxReady() { return GFX_READY; }, get gfxCount() { return Object.keys(GFX).length; },
   get MAD_CFG() { return MAD_CFG; }, get HEAL_CFG() { return HEAL_CFG; }, get CURSED_CFG() { return CURSED_CFG; }, get CURSED_PREFIX() { return CURSED_PREFIX; }, get SYNERGIES() { return SYNERGIES; }, get SYNERGY_MAP() { return SYNERGY_MAP; }, get SFX() { return SFX; },
   App,
   state() {
-    const snap = { mode: App.mode, modal: App.modal ? App.modal.type : null, gems: save ? save.gems : 0, curClass: App.curClass, time: App.time };
+    const snap = { mode: App.mode, modal: App.modal ? App.modal.type : null, gems: save ? save.gems : 0, curClass: App.curClass, time: App.time, abyssUnlocked: save ? !!save.abyssUnlocked : false };
     if (run && player) {
       snap.run = { floor: run.floor, depth: run.depth, roomsPerFloor: run.roomsPerFloor, roomType: run.room ? run.room.type : null, cleared: run.room ? run.room.cleared : false,
         coins: run.coins, gemsEarned: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), kills: run.kills, upg: Object.assign({}, run.upg), path: run.path.slice(), prevSealed: run.prevSealed,
-        doors: run.doors ? run.doors.map(d => d.type) : null, doorX: run.doors ? run.doors.map(d => d.x) : null, newCodex: run.newCodex.slice(), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), victory: run.victory, summary: run.summary || null };
+        doors: run.doors ? run.doors.map(d => d.type) : null, doorX: run.doors ? run.doors.map(d => d.x) : null, newCodex: run.newCodex.slice(), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), victory: run.victory, summary: run.summary || null, abyssChosen: run.abyssChosen || null, clearedCause: run.clearedCause || null, rankRecorded: !!run.rankRecorded };
       snap.player = { cls: player.cls, x: Math.round(player.x), y: Math.round(player.y), hp: player.hp, maxHp: player.maxHp, fear: +player.fear.toFixed(2), madness: +player.madness.toFixed(2), torch: +player.torch.toFixed(2),
         coins: run.coins, slot: player.slot, skillCd: +player.skillCd.toFixed(2), rollCd: +player.rollCd.toFixed(2), rollT: +player.rollT.toFixed(2), invuln: +player.invuln.toFixed(2),
         weapons: player.weapons.map(w => w ? { type: w.type, rarity: w.rarity, curse: w.curse } : null), relics: player.relics.slice(), ammo: player.ammo, reloadT: +player.reloadT.toFixed(2),
-        buffs: Object.assign({}, player.buffs), madGrace: +(player.madGrace || 0).toFixed(2), madLock: !!player.madLock, fearLock: !!player.fearLock, swingDir: player.swingDir || 1, rune: player.rune ? player.rune.hp : 0, stats: Object.assign({}, player.stats), alloc: save.classes[player.cls] ? Object.assign({}, save.classes[player.cls].alloc) : null, guillotineMark: player.guillotineMark || 0, ghosts: (player.ghosts || []).length, recoilT: +player.recoilT.toFixed(2), rollCdMax: +rollCdMax().toFixed(2) };
+        buffs: Object.assign({}, player.buffs), madGrace: +(player.madGrace || 0).toFixed(2), madLock: !!player.madLock, fearLock: !!player.fearLock, swingDir: player.swingDir || 1, rune: player.rune ? player.rune.hp : 0, stats: Object.assign({}, player.stats), alloc: save.classes[player.cls] ? Object.assign({}, save.classes[player.cls].alloc) : null, guillotineMark: player.guillotineMark || 0, ghosts: (player.ghosts || []).length, recoilT: +player.recoilT.toFixed(2), rollCdMax: +rollCdMax().toFixed(2),
+        gait: player.gait ? { phase: +player.gait.phase.toFixed(3), beat: player.gait.beat, moving: player.gait.moving, stepCount: player.gait.stepCount, liftL: +player.gait.liftL.toFixed(2), liftR: +player.gait.liftR.toFixed(2), strideL: +player.gait.strideL.toFixed(2), strideR: +player.gait.strideR.toFixed(2), bob: +player.gait.bob.toFixed(2), sway: +player.gait.sway.toFixed(2) } : null,
+        atkMotion: player.atkAnim ? (() => { const ap = playerAtkPhase(player); return { active: true, phase: ap.phase, k: +ap.k.toFixed(3), arm: +ap.arm.toFixed(3), lean: +ap.lean.toFixed(3), lunge: +ap.lunge.toFixed(2), pose: ap.pose, dur: +player.atkAnim.dur.toFixed(3) }; })() : { active: false, phase: 'idle', k: 0, arm: 0, lean: 0, lunge: 0, pose: null },
+        grip: (() => { const w = player.weapons[player.slot]; const WP = (w && typeof WEAPON_POSE !== 'undefined') ? WEAPON_POSE[w.type] : null; return { type: w ? w.type : null, pose: WP ? WP.pose : null, twoHand: WP ? !!WP.twoHand : false, tilt: WP ? WP.tilt : 0 }; })(), faceDir: player.faceDir || 1 };
       snap.light = +lightRadius().toFixed(1);
       snap.beams = beams ? beams.length : 0;
+      snap.traps = (traps || []).map(t => ({ id: t.id, kind: t.kind, ko: t.ko, x: Math.round(t.x), y: Math.round(t.y), r: t.r, state: t.state, k: +t.k.toFixed(2), dmg: t.dmg }));
       snap.bossRings = bossRings ? bossRings.length : 0;
       snap.enemies = enemies.filter(e => !e.dead).map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, boss: e.boss, elite: e.elite, cursed: !!e.cursed, name: e.name || '', prefix: e.prefix || '', r: e.r, dmg: e.dmg, kind: e.cursedKind || '', pattern: e.pattern }));
       snap.pickups = pickups.map(p => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y), weapon: p.weapon ? { type: p.weapon.type, rarity: p.weapon.rarity, curse: p.weapon.curse } : undefined, id: p.id }));
@@ -1284,12 +1430,13 @@ window.__NR = {
     return snap;
   },
   startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
-  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal,
+  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssChoiceModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, spawnTraps, recordRunResult,
   cloud: {
     get session() { return sbRead(); }, get name() { return sbName(); }, get status() { return sbStatus; }, get dbg() { return sbDbg; }, get meta() { return sbMetaRead(); },
     get pending() { return !!sbTimer; },
     merge: sbMergeSaves, norm: sbNormSave, sync: cloudSync, flush: cloudFlush, touch: cloudTouch, event: cloudEvent, logout: cloudLogout,
-    signIn: sbSignIn, signUp: sbSignUp, open: openAccountModal, refresh: sbRefresh, idOf: sbIdOf, pageLeave: cloudPageLeave
+    signIn: sbSignIn, signUp: sbSignUp, open: openAccountModal, refresh: sbRefresh, idOf: sbIdOf, pageLeave: cloudPageLeave,
+    rankFetch: sbRankFetch, rankPush: sbRankPush, rankLocal: rankLocalRead, rankRows: () => sbRankRows, get rankState() { return sbRankState; }, get rankErr() { return sbRankErr; }
   },
   nearestDoor, doorHitTest, doorPanelRect, nearestInteractable, nearestInteractTarget, openRelicQuickModal, renderRelicTip, updateMuteBtns, candleMul, cursedChanceForFloor, activeSynergies, hasSynergy, syncSynergies, sfx,
   geom: {
@@ -1329,7 +1476,13 @@ window.__NR = {
     setInstallInstalled(v) { App.installed = !!v; updateInstallBtn(); },
     equip(type, rarity, curse) { const w = mkWeapon(type || 'greatsword', rarity == null ? 0 : rarity, curse === undefined ? null : curse); player.weapons[0] = w; player.slot = 0; player.ammo = wMag(w); player.atkCd = 0; player.reloadT = 0; player.swingT = 0; refreshHudWeapons(true); updateHud(); return w; },
     wMag, mkWeapon,
-    resolveFear, resolveMadness, grantGems, nextFloor, rollWeapon, wStats, wFullName, RELICS, WTYPES, CLASSES, FLOORS, BOSSES, ENEMIES
+    resolveFear, resolveMadness, grantGems, nextFloor, rollWeapon, wStats, wFullName, RELICS, WTYPES, CLASSES, FLOORS, BOSSES, ENEMIES,
+    setFloor(f) { run.floor = f; run.depth = 1; run.roomsPerFloor = randRoomsForFloor(f); },
+    spawnElite() { const id = FLOOR_ELITES[run.floor]; return id ? spawnEnemy(id, spawnPosAway(220), { elite: true }) : null; },
+    spawnTrap(kind, dx, dy) { const cfg = FLOOR_TRAPS[run.floor]; if (!cfg) return null; const tr = { id: ++uid, kind: kind || cfg.kind, ko: cfg.ko, x: clamp(player.x + (dx == null ? 60 : dx), ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + (dy == null ? -20 : dy), ROOM.F.y1 + 60, ROOM.F.y2 - 30), r: cfg.r, dmg: cfg.dmg, col: cfg.col, floor: run.floor, cycle: cfg.cycle, warn: cfg.warn, activeDur: cfg.active, fear: cfg.fear || 0, pull: cfg.pull || 0, t: cfg.cycle - cfg.warn - cfg.active, state: 'idle', k: 0, hitDone: false, seed: 1 }; traps.push(tr); return tr; },
+    clearTraps() { traps.length = 0; },
+    addRankLocal(e) { const list = rankLocalRead(); list.unshift(e); rankLocalWrite(list); },
+    clearRankLocal() { rankLocalWrite([]); }
   }
 };
 

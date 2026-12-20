@@ -2,15 +2,21 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '1.0.0' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.0.0' };
 
-/* ---------------- 4 floors ---------------- */
+/* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
-  1: { ko: '사슬의 회랑', en: 'HALL OF CHAINS', rooms: [6, 7], tag: '#f2e2c2' },
-  2: { ko: '역병의 수몰고', en: 'PLAGUE CISTERN', rooms: [6, 7], tag: '#c8e0a0' },
-  3: { ko: '심연의 전당', en: 'ABYSSAL HALL', rooms: [8, 10], tag: '#c9b0ff' },
-  4: { ko: '황금의 나락', en: 'GOLDEN ABYSS', rooms: [10, 12], tag: '#ffd76b' }
+  1: { ko: '잊힌 납골당', en: 'FORGOTTEN OSSUARY', rooms: [6, 7], tag: '#f2e2c2' },
+  2: { ko: '역병 하수구', en: 'PLAGUE SEWER', rooms: [6, 7], tag: '#c8e0a0' },
+  3: { ko: '피의 광신전', en: 'BLOOD TEMPLE', rooms: [8, 10], tag: '#ff9a8a' },
+  4: { ko: '공허의 왕좌', en: 'VOID THRONE', rooms: [10, 12], tag: '#ffd76b' },
+  5: { ko: '침수된 철제 감옥', en: 'DROWNED IRON VAULT', rooms: [10, 12], tag: '#6fd6c8' },
+  6: { ko: '피부 벗겨진 카타콤', en: 'FLAYED CATACOMBS', rooms: [10, 12], tag: '#e0503a' },
+  7: { ko: '철의 고문 제단', en: 'IRON TORTURE CHANCEL', rooms: [11, 13], tag: '#d99a4a' },
+  8: { ko: '공허의 밑바닥', en: 'THE VOID ABYSSUM', rooms: [11, 13], tag: '#b48bff' }
 };
+/* v2.0 [진·심연] 해금 구조 — 4층 보스를 1회 이상 처치하면 영구 해금 */
+const ABYSS_CFG = { unlockFloor: 4, floors: [5, 6, 7, 8], firstFloor: 5 };
 const SAVE_KEY = 'no-return-save-v1';
 
 const ST = ['STR', 'SPD', 'VIT', 'GREED', 'SANITY'];
@@ -183,7 +189,11 @@ const BOSSES = {
   1: { id: 'boss_chain', ko: '사슬 집행자', en: 'CHAIN EXECUTIONER', gem: 10 },
   2: { id: 'boss_flesh', ko: '역병 살덩이 군주', en: 'PLAGUE FLESH LORD', gem: 20 },
   3: { id: 'boss_eye', ko: '심연의 눈알 거수', en: 'ABYSSAL EYE COLOSSUS', gem: 35 },
-  4: { id: 'boss_void', ko: '동전의 공허왕', en: 'VOID KING OF COINS', gem: 60 }
+  4: { id: 'boss_void', ko: '동전의 공허왕', en: 'VOID KING OF COINS', gem: 60 },
+  5: { id: 'boss_drowned', ko: '익사한 사슬 망령', en: 'DROWNED CHAIN WRAITH', gem: 80 },
+  6: { id: 'boss_choir', ko: '비명 지르는 살점 덩어리', en: 'SHRIEKING FLESH AMALGAM', gem: 110 },
+  7: { id: 'boss_seraph', ko: '생체 고문 세라핌', en: 'BIOMECHANICAL TORTURE SERAPH', gem: 150 },
+  8: { id: 'boss_unmaker', ko: '공허의 소멸자', en: 'THE HOLLOW UNMAKER', gem: 200 }
 };
 const ROOM_DOOR_POOL = ['battle', 'battle', 'battle', 'treasure', 'treasure', 'camp', 'confession', 'altar', 'rift'];
 /* 층별 특화 방 풀 — 3층은 심연 의식(고해소·제단·균열), 4층은 탐욕(보물·제단·균열) 비중↑ */
@@ -191,26 +201,98 @@ const FLOOR_ROOM_POOLS = {
   1: ROOM_DOOR_POOL,
   2: ['battle', 'battle', 'battle', 'treasure', 'treasure', 'camp', 'confession', 'altar', 'rift', 'rift'],
   3: ['battle', 'battle', 'battle', 'treasure', 'camp', 'confession', 'confession', 'altar', 'rift', 'rift'],
-  4: ['battle', 'battle', 'battle', 'treasure', 'treasure', 'treasure', 'camp', 'altar', 'altar', 'rift', 'rift']
+  4: ['battle', 'battle', 'battle', 'treasure', 'treasure', 'treasure', 'camp', 'altar', 'altar', 'rift', 'rift'],
+  5: ['battle', 'battle', 'battle', 'treasure', 'treasure', 'camp', 'confession', 'altar', 'rift', 'rift'],
+  6: ['battle', 'battle', 'battle', 'treasure', 'camp', 'confession', 'confession', 'altar', 'rift', 'rift'],
+  7: ['battle', 'battle', 'battle', 'treasure', 'treasure', 'camp', 'altar', 'altar', 'rift', 'rift'],
+  8: ['battle', 'battle', 'battle', 'battle', 'treasure', 'camp', 'confession', 'altar', 'rift', 'rift']
 };
+/* v2.0 층별 고유 잡몹 2종 (1~8층) */
 const FLOOR_ENEMY_POOLS = {
-  1: [['skeleton', 0.45], ['ghoul', 0.30], ['cultist', 0.25]],
-  2: [['skeleton', 0.26], ['ghoul', 0.28], ['cultist', 0.24], ['brute', 0.22]],
-  3: [['ghoul', 0.22], ['cultist', 0.30], ['brute', 0.26], ['stalker', 0.22]],
-  4: [['cultist', 0.20], ['brute', 0.38], ['ghoul', 0.14], ['stalker', 0.28]]
+  1: [['skeleton', 0.55], ['grave_wraith', 0.45]],
+  2: [['ghoul', 0.50], ['maggot', 0.50]],
+  3: [['cultist', 0.50], ['zealot', 0.50]],
+  4: [['brute', 0.50], ['coin_specter', 0.50]],
+  5: [['drowned_crawler', 0.55], ['barnacle_leech', 0.45]],
+  6: [['blood_leech', 0.50], ['flayed_torso', 0.50]],
+  7: [['iron_penitent', 0.50], ['saw_puppet', 0.50]],
+  8: [['void_shade', 0.50], ['rift_stalker', 0.50]]
+};
+/* v2.0 층 전용 엘리트 1종 + 난입 확률 */
+const FLOOR_ELITES = {
+  1: 'coffin_bearer', 2: 'pus_abomination', 3: 'flesh_hound', 4: 'gold_exec',
+  5: 'abyss_diver', 6: 'meat_choir', 7: 'iron_maiden', 8: 'bell_herald'
+};
+const ELITE_CFG = { baseChance: 0.30, perFloor: 0.0, maxChance: 0.42, riftChance: 0.70 };
+/* v2.0 층별 환경 함정 (예고 → 발동 주기) */
+const FLOOR_TRAPS = {
+  1: { kind: 'spike', ko: '바닥 가시 함정', count: [2, 3], r: 52, dmg: 12, cycle: 2.8, warn: 0.75, active: 0.35, col: '#c9c2b0' },
+  2: { kind: 'acid', ko: '산성 독웅덩이', count: [2, 4], r: 62, dmg: 9, cycle: 3.2, warn: 0.85, active: 1.15, col: '#9bdc4a', fear: 3 },
+  3: { kind: 'rune', ko: '저주 핏빛 룬', count: [2, 4], r: 58, dmg: 14, cycle: 3.0, warn: 0.8, active: 0.4, col: '#c2282f', fear: 6 },
+  4: { kind: 'voidrift', ko: '공허 균열', count: [2, 4], r: 56, dmg: 15, cycle: 2.7, warn: 0.72, active: 0.42, col: '#b48bff', pull: 95 },
+  5: { kind: 'cage', ko: '물속 가시 철창', count: [3, 4], r: 56, dmg: 17, cycle: 2.5, warn: 0.68, active: 0.4, col: '#6fd6c8' },
+  6: { kind: 'pendulum', ko: '진자 도끼·피구덩이', count: [3, 4], r: 60, dmg: 18, cycle: 2.4, warn: 0.66, active: 0.42, col: '#e0503a', pull: 110, fear: 4 },
+  7: { kind: 'sawfloor', ko: '고문 가시·톱니 바닥', count: [3, 5], r: 58, dmg: 20, cycle: 2.3, warn: 0.62, active: 0.45, col: '#d99a4a' },
+  8: { kind: 'vortex', ko: '심연 소용돌이 중력 균열', count: [3, 5], r: 64, dmg: 22, cycle: 2.2, warn: 0.6, active: 0.48, col: '#b48bff', pull: 160, fear: 5 }
+};
+/* v2.0 층별 환경 연출 (독안개·핏빛 재 등 앰비언트 파티클 + 발자국 바닥 질감) */
+const FLOOR_AMB = {
+  1: { kind: 'dust', col: '#8a7a68', col2: '#2c2420', rate: 0.10, foot: '#4a3f38' },
+  2: { kind: 'fog', col: '#7fae5a', col2: '#1e3a1c', rate: 0.13, foot: '#3e6a34' },
+  3: { kind: 'ash', col: '#c2282f', col2: '#4a0c12', rate: 0.13, foot: '#6a121a' },
+  4: { kind: 'ash', col: '#d9a53a', col2: '#5a3e12', rate: 0.09, foot: '#5a4318' },
+  5: { kind: 'water', col: '#6fd6c8', col2: '#1a3e44', rate: 0.12, foot: '#2a6a70' },
+  6: { kind: 'ash', col: '#e0503a', col2: '#4a0c12', rate: 0.12, foot: '#7a1a18' },
+  7: { kind: 'ember', col: '#ffb14a', col2: '#fff2c4', rate: 0.14, foot: '#3a3028' },
+  8: { kind: 'void', col: '#b48bff', col2: '#24103e', rate: 0.12, foot: '#3a2460' }
 };
 
-/* ---------------- enemy templates (v1.2 하드코어 밸런스: 대폭 상향) ---------------- */
+/* ---------------- enemy templates (v2.0: 1~8층 층별 고유 몹·엘리트·보스) ---------------- */
 const ENEMIES = {
-  skeleton: { ko: '뼈 병사', hp: 62, spd: 82, dmg: 12, r: 16, atkCd: 1.05, windup: 0.34, reach: 48, coins: [4, 7], kind: 'melee' },
-  ghoul:    { ko: '시체 흡혈귀', hp: 44, spd: 138, dmg: 11, r: 15, atkCd: 0.85, windup: 0.24, reach: 44, coins: [4, 7], kind: 'melee' },
-  cultist:  { ko: '핏빛 광신도', hp: 46, spd: 64, dmg: 12, r: 15, atkCd: 1.65, windup: 0.42, reach: 280, coins: [5, 9], kind: 'ranged', bspd: 265 },
-  brute:    { ko: '사슬 거인', hp: 180, spd: 60, dmg: 24, r: 23, atkCd: 1.35, windup: 0.5, reach: 64, coins: [14, 22], kind: 'melee', elite: true },
+  /* 1층 [잊힌 납골당] */
+  skeleton:     { ko: '뼈 병사', hp: 62, spd: 82, dmg: 12, r: 16, atkCd: 1.05, windup: 0.34, reach: 48, coins: [4, 7], kind: 'melee' },
+  grave_wraith: { ko: '묘지 망령', hp: 44, spd: 126, dmg: 11, r: 15, atkCd: 0.95, windup: 0.28, reach: 46, coins: [4, 7], kind: 'melee' },
+  coffin_bearer: { ko: '저주받은 관지기', hp: 220, spd: 58, dmg: 22, r: 24, atkCd: 1.35, windup: 0.5, reach: 62, coins: [20, 30], kind: 'melee', elite: true },
+  /* 2층 [역병 하수구] */
+  ghoul:        { ko: '구울', hp: 44, spd: 138, dmg: 11, r: 15, atkCd: 0.85, windup: 0.24, reach: 44, coins: [4, 7], kind: 'melee' },
+  maggot:       { ko: '산성 구더기', hp: 56, spd: 66, dmg: 11, r: 16, atkCd: 1.75, windup: 0.46, reach: 250, coins: [6, 10], kind: 'ranged', bspd: 240, proj: 'acid' },
+  pus_abomination: { ko: '역병 종기 괴수', hp: 280, spd: 52, dmg: 24, r: 26, atkCd: 1.5, windup: 0.55, reach: 70, coins: [24, 34], kind: 'melee', elite: true },
+  /* 3층 [피의 광신전] */
+  cultist:      { ko: '피의 광신도', hp: 46, spd: 64, dmg: 12, r: 15, atkCd: 1.65, windup: 0.42, reach: 280, coins: [5, 9], kind: 'ranged', bspd: 265 },
+  zealot:       { ko: '촛대 광신자', hp: 68, spd: 84, dmg: 15, r: 16, atkCd: 1.25, windup: 0.36, reach: 56, coins: [7, 11], kind: 'melee' },
+  flesh_hound:  { ko: '살점폭발 사냥개', hp: 240, spd: 124, dmg: 22, r: 22, atkCd: 1.05, windup: 0.28, reach: 56, coins: [24, 34], kind: 'melee', elite: true },
+  /* 4층 [공허의 왕좌] */
+  brute:        { ko: '살덩이 거인', hp: 180, spd: 60, dmg: 24, r: 23, atkCd: 1.35, windup: 0.5, reach: 64, coins: [14, 22], kind: 'melee' },
+  coin_specter: { ko: '저주 동전망령', hp: 78, spd: 80, dmg: 15, r: 16, atkCd: 1.5, windup: 0.42, reach: 265, coins: [12, 18], kind: 'ranged', bspd: 255, proj: 'gold' },
+  gold_exec:    { ko: '황금 가시 집행자', hp: 340, spd: 62, dmg: 26, r: 25, atkCd: 1.3, windup: 0.5, reach: 78, coins: [30, 42], kind: 'melee', elite: true },
+  /* 5층 [침수된 철제 감옥] */
+  drowned_crawler: { ko: '익사한 사슬 기괴체', hp: 96, spd: 86, dmg: 17, r: 17, atkCd: 1.15, windup: 0.36, reach: 54, coins: [10, 15], kind: 'melee' },
+  barnacle_leech:  { ko: '창백한 따개비 거머리', hp: 84, spd: 74, dmg: 15, r: 17, atkCd: 1.6, windup: 0.46, reach: 220, coins: [10, 15], kind: 'ranged', bspd: 240, proj: 'brine' },
+  abyss_diver:     { ko: '닻 박힌 심해 잠수부', hp: 480, spd: 56, dmg: 28, r: 27, atkCd: 1.45, windup: 0.55, reach: 80, coins: [34, 46], kind: 'melee', elite: true },
+  /* 6층 [피부 벗겨진 카타콤] */
+  blood_leech:   { ko: '혈거머리', hp: 108, spd: 98, dmg: 19, r: 17, atkCd: 1.1, windup: 0.32, reach: 52, coins: [12, 17], kind: 'melee' },
+  flayed_torso:  { ko: '피부 벗겨진 상체 기괴체', hp: 120, spd: 90, dmg: 20, r: 18, atkCd: 1.2, windup: 0.36, reach: 56, coins: [12, 18], kind: 'melee' },
+  meat_choir:    { ko: '매달린 살점 합창단', hp: 520, spd: 48, dmg: 30, r: 28, atkCd: 1.55, windup: 0.55, reach: 240, coins: [38, 50], kind: 'ranged', bspd: 230, proj: 'ebolt', fan: 3, elite: true },
+  /* 7층 [철의 고문 제단] */
+  iron_penitent: { ko: '철가시 고행자', hp: 126, spd: 92, dmg: 21, r: 17, atkCd: 1.1, windup: 0.34, reach: 58, coins: [13, 19], kind: 'melee' },
+  saw_puppet:    { ko: '녹슨 톱니 인형', hp: 112, spd: 100, dmg: 20, r: 17, atkCd: 0.95, windup: 0.28, reach: 54, coins: [13, 19], kind: 'melee' },
+  iron_maiden:   { ko: '비명 지르는 아이언 메이든 바퀴', hp: 580, spd: 70, dmg: 32, r: 28, atkCd: 1.35, windup: 0.5, reach: 84, coins: [42, 56], kind: 'melee', elite: true },
+  /* 8층 [공허의 밑바닥] */
+  void_shade:   { ko: '공허의 망령', hp: 136, spd: 112, dmg: 23, r: 17, atkCd: 1.0, windup: 0.3, reach: 54, coins: [15, 21], kind: 'melee' },
+  rift_stalker: { ko: '얼굴 없는 균열 추적자', hp: 150, spd: 108, dmg: 25, r: 18, atkCd: 0.95, windup: 0.28, reach: 56, coins: [15, 22], kind: 'melee' },
+  bell_herald:  { ko: '심연의 종 선구자', hp: 660, spd: 54, dmg: 34, r: 28, atkCd: 1.5, windup: 0.55, reach: 260, coins: [48, 64], kind: 'ranged', bspd: 235, proj: 'voidorb', fan: 5, elite: true },
+  /* 어둠의 추적자 */
   stalker:  { ko: '추적자', hp: 120, spd: 104, dmg: 17, r: 17, atkCd: 1.05, windup: 0.3, reach: 48, coins: [10, 17], kind: 'stalker' },
+  /* 보스 1~4층 */
   boss_chain: { ko: '사슬 집행자', hp: 1100, spd: 68, dmg: 26, r: 36, atkCd: 1.25, windup: 0.5, reach: 98, coins: [60, 85], kind: 'boss', boss: 1 },
   boss_flesh: { ko: '역병 살덩이 군주', hp: 1900, spd: 46, dmg: 28, r: 44, atkCd: 1.35, windup: 0.55, reach: 118, coins: [85, 120], kind: 'boss', boss: 2 },
   boss_eye:   { ko: '심연의 눈알 거수', hp: 3200, spd: 52, dmg: 34, r: 52, atkCd: 1.25, windup: 0.55, reach: 112, coins: [120, 160], kind: 'boss', boss: 3 },
-  boss_void:  { ko: '동전의 공허왕', hp: 4600, spd: 58, dmg: 40, r: 50, atkCd: 1.2, windup: 0.5, reach: 118, coins: [150, 200], kind: 'boss', boss: 4 }
+  boss_void:  { ko: '동전의 공허왕', hp: 4600, spd: 58, dmg: 40, r: 50, atkCd: 1.2, windup: 0.5, reach: 118, coins: [150, 200], kind: 'boss', boss: 4 },
+  /* 보스 5~8층 [진·심연] */
+  boss_drowned: { ko: '익사한 사슬 망령', hp: 6000, spd: 54, dmg: 42, r: 46, atkCd: 1.2, windup: 0.5, reach: 120, coins: [200, 260], kind: 'boss', boss: 5 },
+  boss_choir:   { ko: '비명 지르는 살점 덩어리', hp: 7200, spd: 44, dmg: 46, r: 52, atkCd: 1.3, windup: 0.55, reach: 130, coins: [240, 300], kind: 'boss', boss: 6 },
+  boss_seraph:  { ko: '생체 고문 세라핌', hp: 8600, spd: 58, dmg: 50, r: 50, atkCd: 1.2, windup: 0.5, reach: 130, coins: [280, 350], kind: 'boss', boss: 7 },
+  boss_unmaker: { ko: '공허의 소멸자', hp: 10000, spd: 52, dmg: 54, r: 54, atkCd: 1.15, windup: 0.5, reach: 140, coins: [320, 420], kind: 'boss', boss: 8 }
 };
 
 /* ---------------- weapon attack identity (v1.2 — 종류별 이펙트 완전 분리) ----------------
@@ -255,7 +337,34 @@ const PROJ_SHAPE = {
   chain:         { k: 'box', fwd: 14.2, back: 22.5, hw: 14 },
   eye:           { k: 'circle', r: 12.5 },
   gold:          { k: 'circle', r: 11.5 },
-  acid:          { k: 'circle', r: 12.5 }
+  acid:          { k: 'circle', r: 12.5 },
+  /* v2.0 심연 보스·몹 투사체 */
+  brine:         { k: 'circle', r: 12 },
+  blade:         { k: 'box', fwd: 15, back: 18, hw: 7.5 },
+  voidorb:       { k: 'circle', r: 13 }
+};
+
+/* ---------------- v2.0 무기 유형별 장착 그립/자세 (무기 교체 시 손·자세 반영) ----------------
+   pose: heavy(어깨걸침/낮은 양손) · twin(쌍수 낮은 자세) · gun(조준 사격) · pole(긴 자루 대각선 파지) · cast(한 손 원거리 응용) */
+const WEAPON_POSE = {
+  greatsword:    { pose: 'heavy', twoHand: true,  tilt: -0.86, px: 8,  py: -46, sc: 1.02, lean: 0.02 },
+  cleaver:       { pose: 'heavy', twoHand: true,  tilt: -0.62, px: 8,  py: -42, sc: 0.94, lean: 0.02 },
+  axe:           { pose: 'heavy', twoHand: true,  tilt: -0.74, px: 8,  py: -44, sc: 0.98, lean: 0.02 },
+  mace:          { pose: 'heavy', twoHand: true,  tilt: -0.5,  px: 9,  py: -38, sc: 0.94, lean: 0.03 },
+  twin_daggers:  { pose: 'twin',  twoHand: false, tilt: -0.18, px: 10, py: -30, sc: 0.72, lean: 0.06, crouch: 4 },
+  rapier:        { pose: 'pole',  twoHand: false, tilt: -0.16, px: 12, py: -38, sc: 0.9,  lean: 0.02 },
+  halberd:       { pose: 'pole',  twoHand: true,  tilt: -0.52, px: 10, py: -38, sc: 1.0,  lean: 0.02 },
+  harpoon:       { pose: 'pole',  twoHand: true,  tilt: -0.34, px: 10, py: -38, sc: 0.94, lean: 0.02 },
+  whip:          { pose: 'pole',  twoHand: false, tilt: -0.22, px: 11, py: -35, sc: 0.86, lean: 0.03 },
+  bone_staff:    { pose: 'pole',  twoHand: false, tilt: -0.66, px: 11, py: -36, sc: 0.94, lean: 0.02 },
+  shotgun:       { pose: 'gun',   twoHand: true,  tilt: 0.0,   px: 11, py: -40, sc: 0.92, lean: 0.0 },
+  musket:        { pose: 'gun',   twoHand: true,  tilt: -0.02, px: 10, py: -41, sc: 0.98, lean: 0.0 },
+  revolver:      { pose: 'gun',   twoHand: false, tilt: 0.0,   px: 12, py: -40, sc: 0.8,  lean: 0.0 },
+  crossbow:      { pose: 'gun',   twoHand: true,  tilt: -0.02, px: 10, py: -39, sc: 0.86, lean: 0.0 },
+  flamer:        { pose: 'gun',   twoHand: true,  tilt: 0.02,  px: 11, py: -38, sc: 0.9,  lean: 0.0 },
+  throwing_axes: { pose: 'cast',  twoHand: false, tilt: -0.72, px: 12, py: -42, sc: 0.78, lean: 0.02 },
+  grimoire:      { pose: 'cast',  twoHand: false, tilt: -0.36, px: 13, py: -34, sc: 0.84, lean: 0.03 },
+  tarot:         { pose: 'cast',  twoHand: false, tilt: -0.3,  px: 13, py: -34, sc: 0.82, lean: 0.03 }
 };
 
 /* 보스 단발 피해 상한(최대 HP 대비) — 풀강화 한 방으로 보스 체력이 뭉텅이로 날아가지 않게 */

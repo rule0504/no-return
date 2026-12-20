@@ -741,9 +741,15 @@ function drawBossFlesh(ctx, t, o) {
   if (o.atk) { ctx.save(); _glow(ctx, '#a0e04a', 24); ctx.strokeStyle = '#c2f05a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -52, 74, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
 }
 
-const SPR_H = { skeleton: 68, ghoul: 62, cultist: 74, stalker: 88, brute: 96, boss_chain: 188, boss_flesh: 168, boss_eye: 236, boss_void: 248 };
-function enemySprKey(e) { return e.type === 'brute' ? 'skeleton' : e.type; }
-function enemySprH(e) { const h = SPR_H[e.type] || 68; return e.cursed ? h * 1.35 : (e.elite && e.type !== 'brute' ? h * 1.13 : h); }
+const SPR_H = { skeleton: 68, ghoul: 62, cultist: 74, stalker: 88, brute: 96, boss_chain: 188, boss_flesh: 168, boss_eye: 236, boss_void: 248,
+  /* v2.0 1~8층 층별 몹·엘리트·심연 보스 */
+  grave_wraith: 70, coffin_bearer: 104, maggot: 66, pus_abomination: 104, zealot: 74, flesh_hound: 92, coin_specter: 78, gold_exec: 106,
+  drowned_crawler: 70, barnacle_leech: 74, abyss_diver: 108, boss_drowned: 190,
+  blood_leech: 68, flayed_torso: 68, meat_choir: 106, boss_choir: 204,
+  iron_penitent: 76, saw_puppet: 78, iron_maiden: 106, boss_seraph: 232,
+  void_shade: 74, rift_stalker: 76, bell_herald: 110, boss_unmaker: 244 };
+function enemySprKey(e) { if (e.type === 'brute') return GFX['flesh_giant'] ? 'flesh_giant' : 'skeleton'; return e.type; }
+function enemySprH(e) { const h = SPR_H[e.type] || 68; return e.cursed ? h * 1.35 : (e.elite && !e.boss && e.type !== 'brute' ? h * 1.13 : h); }
 
 function drawEnemy(ctx, e, t) {
   const dir = (e.face || 1) < 0 ? -1 : 1;
@@ -773,7 +779,8 @@ function drawEnemy(ctx, e, t) {
     // elite / boss aura ring
     if (e.elite || e.boss) {
       ctx.save(); ctx.translate(e.x, e.y);
-      const col = e.cursed ? '#ff3a8a' : (e.type === 'boss_flesh' ? '#b6e04a' : e.type === 'boss_eye' ? '#9a5cff' : e.type === 'boss_void' ? '#ffcf4a' : e.boss ? '#ff3a2a' : '#ff7a3a');
+      const col = e.cursed ? '#ff3a8a' : (e.type === 'boss_flesh' ? '#b6e04a' : e.type === 'boss_eye' ? '#9a5cff' : e.type === 'boss_void' ? '#ffcf4a'
+        : e.type === 'boss_drowned' ? '#5ad6e0' : e.type === 'boss_choir' ? '#e0503a' : e.type === 'boss_seraph' ? '#ffcf5a' : e.type === 'boss_unmaker' ? '#b48bff' : e.boss ? '#ff3a2a' : '#ff7a3a');
       ctx.globalAlpha = 0.26 + Math.sin(t * 4 + e.uid) * 0.07;
       const g = ctx.createRadialGradient(0, -h * 0.46, h * 0.1, 0, -h * 0.46, h * 0.7);
       g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1077,8 +1084,22 @@ function paintRoomBg(cv, floor, seed) {
     if (ia > fa) { sh = imgFloor.height; sw = sh * fa; sx0 = (imgFloor.width - sw) / 2; sy0 = 0; }
     else { sw = imgFloor.width; sh = sw / fa; sx0 = 0; sy0 = (imgFloor.height - sh) / 2; }
     c.drawImage(imgFloor, sx0, sy0, sw, sh, F.x1, F.y1, FW, FH);
-    c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = floor === 1 ? '#f0dac4' : '#9cbfa4'; c.fillRect(F.x1, F.y1, FW, FH); c.restore();
+    c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = floor === 1 ? '#f0dac4' : (floor === 2 ? '#9cbfa4' : floor === 3 ? '#c4a0a0' : floor === 4 ? '#c8b48a' : floor === 5 ? '#7fb8b8' : floor === 6 ? '#c88a82' : floor === 7 ? '#c8a880' : '#8c7ab8'); c.fillRect(F.x1, F.y1, FW, FH); c.restore();
     if (floor === 2) { c.fillStyle = 'rgba(40,86,50,0.20)'; c.fillRect(F.x1, F.y1, FW, FH); }
+    if (floor === 5) { c.fillStyle = 'rgba(20,66,74,0.30)'; c.fillRect(F.x1, F.y1, FW, FH); }
+    if (floor === 6) { c.fillStyle = 'rgba(84,20,18,0.24)'; c.fillRect(F.x1, F.y1, FW, FH); }
+    if (floor === 7) { c.fillStyle = 'rgba(74,48,14,0.20)'; c.fillRect(F.x1, F.y1, FW, FH); }
+    if (floor === 8) { c.fillStyle = 'rgba(34,18,64,0.34)'; c.fillRect(F.x1, F.y1, FW, FH); }
+    /* v2.0 층별 환경 바닥 연출 — 5층 얕은 물결, 6층 핏줄, 7층 쇠재·톱니 자국, 8층 공허 부식 */
+    if (floor === 5) {
+      for (let i = 0; i < 12; i++) { const wx = F.x1 + rnd() * FW, wy = F.y1 + rnd() * FH; c.strokeStyle = 'rgba(140,220,225,0.16)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(wx, wy, 24 + rnd() * 36, 7 + rnd() * 8, 0, 0, 6.28); c.stroke(); }
+    } else if (floor === 6) {
+      for (let i = 0; i < 8; i++) { const vx = F.x1 + rnd() * FW, vy = F.y1 + rnd() * FH; c.strokeStyle = 'rgba(150,24,26,0.34)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(vx, vy); c.quadraticCurveTo(vx + 30, vy + (rnd() - .5) * 40, vx + 70, vy + (rnd() - .5) * 20); c.stroke(); }
+    } else if (floor === 7) {
+      for (let i = 0; i < 10; i++) { const sx = F.x1 + rnd() * FW, sy = F.y1 + rnd() * FH; c.fillStyle = 'rgba(40,28,12,0.35)'; c.beginPath(); c.ellipse(sx, sy, 18 + rnd() * 22, 5, rnd(), 0, 6.28); c.fill(); }
+    } else if (floor === 8) {
+      for (let i = 0; i < 10; i++) { const vx = F.x1 + rnd() * FW, vy = F.y1 + rnd() * FH; c.strokeStyle = 'rgba(150,110,255,0.22)'; c.lineWidth = 1.8; c.beginPath(); c.ellipse(vx, vy, 14 + rnd() * 30, 6 + rnd() * 10, rnd() * 3, 0, 6.28); c.stroke(); }
+    }
     // 방마다 다른 어둠·횃불빛 얼룩으로 단조로움을 없앤다
     for (let i = 0; i < 6; i++) {
       const x = F.x1 + rnd() * FW, y = F.y1 + rnd() * FH, r = 110 + rnd() * 170;
@@ -1382,17 +1403,96 @@ function paintRoomBg(cv, floor, seed) {
     c.filter = 'none';
     c.setTransform(SC, 0, 0, SC, 0, 0);
   } catch (e) { /* filter unsupported fallback below still darkens */ }
-  // 층별 어두운 톤 (1층 암갈·흑회, 2층 독흑녹, 3층 흑보라, 4층 흑금색)
+  // 층별 어두운 톤 (1층 암갈·흑회, 2층 독흑녹, 3층 피흑, 4층 흑금, 5층 심해 청록, 6층 검붉은 크림슨, 7층 녹슨 쇠·호박, 8층 칠흑·자줏빛)
   const tone = floor === 1 ? { ov: 'rgba(16,13,13,0.30)', mul: '#948a86' }
     : floor === 2 ? { ov: 'rgba(7,17,13,0.38)', mul: '#7c9086' }
-    : floor === 3 ? { ov: 'rgba(8,7,20,0.44)', mul: '#7a7794' }
-    : { ov: 'rgba(18,13,6,0.38)', mul: '#92846a' };
+    : floor === 3 ? { ov: 'rgba(20,5,8,0.42)', mul: '#8a6a70' }
+    : floor === 4 ? { ov: 'rgba(18,13,6,0.38)', mul: '#92846a' }
+    : floor === 5 ? { ov: 'rgba(4,18,22,0.46)', mul: '#6a8a96' }
+    : floor === 6 ? { ov: 'rgba(24,4,6,0.44)', mul: '#8a5a58' }
+    : floor === 7 ? { ov: 'rgba(20,13,4,0.40)', mul: '#8a7658' }
+    : { ov: 'rgba(10,5,22,0.50)', mul: '#6e5c96' };
+  const toneF = FLOORS[floor] || FLOORS[4];
   c.save(); c.fillStyle = tone.ov; c.fillRect(0, 0, W, H); c.restore();
   c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = tone.mul; c.fillRect(0, 0, W, H); c.restore();
   // 방 외곽으로 갈수록 짙어지는 암전 (칠흑의 구석)
   const edgeG = c.createRadialGradient(W * 0.5, H * 0.56, 120, W * 0.5, H * 0.56, 620);
   edgeG.addColorStop(0, 'rgba(0,0,0,0)'); edgeG.addColorStop(0.55, 'rgba(0,0,0,0.22)'); edgeG.addColorStop(1, 'rgba(0,0,0,0.72)');
   c.fillStyle = edgeG; c.fillRect(0, 0, W, H);
+}
+
+/* ============================================================
+   v2.0 층별 환경 함정 (바닥 가시 · 산성 웅덩이 · 저주 룬 · 공허 균열 · 철창 · 진자 도끼 · 톱니 · 중력 소용돌이)
+   ============================================================ */
+function drawTrap(c, tr, t) {
+  const r = tr.r, k = tr.k || 0, stt = tr.state || 'idle';
+  c.save(); c.translate(tr.x, tr.y);
+  const active = stt === 'active', warn = stt === 'warn';
+  const pulse = active ? 1 : (warn ? (0.35 + k * 0.65) : 0.12);
+  const col = tr.col || '#c2282f';
+  // 바닥 홈 · 베이스 원 (잉크 외곽)
+  c.save(); c.scale(1, 0.64);
+  c.globalAlpha = 0.5 + pulse * 0.35;
+  c.fillStyle = '#08060a'; c.beginPath(); c.arc(0, 0, r * 0.98, 0, TAU); c.fill();
+  c.fillStyle = 'rgba(20,16,20,0.9)'; c.beginPath(); c.arc(0, 0, r * 0.84, 0, TAU); c.fill();
+  c.lineWidth = 4.5; c.strokeStyle = '#0a0709'; c.beginPath(); c.arc(0, 0, r * 0.98, 0, TAU); c.stroke();
+  c.lineWidth = 2.4; c.globalAlpha = 0.35 + pulse * 0.65; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, r * (0.64 + pulse * 0.26), 0, TAU); c.stroke();
+  c.restore();
+  if (warn || active) { c.save(); _glow(c, col, active ? 22 : 10); c.globalAlpha = active ? 0.85 : (0.4 + k * 0.4); c.strokeStyle = col; c.lineWidth = 2.6; c.beginPath(); c.ellipse(0, 0, r * (0.45 + k * 0.55), r * (0.45 + k * 0.55) * 0.62, 0, 0, TAU); c.stroke(); c.restore(); }
+  if (tr.kind === 'spike') {
+    // 1층 · 바닥 가시 함정 — 철판과 솟아오르는 가시
+    c.save(); c.scale(1, 0.72); c.fillStyle = '#2e2c30'; c.strokeStyle = '#0a0709'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, r * 0.72, 0, TAU); c.fill(); c.stroke();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.2; c.fillStyle = '#4a4748'; c.beginPath(); c.arc(Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, 3.4, 0, TAU); c.fill(); }
+    c.restore();
+    const h = active ? 26 : (warn ? 4 + k * 8 : 0);
+    for (let i = 0; i < 5; i++) { const a = i * 1.26, bx = Math.cos(a) * r * 0.42, by = Math.sin(a) * r * 0.42 * 0.64;
+      _poly(c, [bx - 4, by, bx, by - h, bx + 4, by], '#c9c2b0', 2.2); _poly(c, [bx - 1.4, by, bx, by - h * 0.86, bx + 1.2, by], '#fff0d8', 0); }
+  } else if (tr.kind === 'acid') {
+    // 2층 · 산성 독웅덩이 — 끓는 녹색 웅덩이
+    c.save(); c.globalAlpha = 0.72 + pulse * 0.2; const g = c.createRadialGradient(0, 0, 4, 0, 0, r); g.addColorStop(0, '#d2ff8a'); g.addColorStop(.55, '#7bc03a'); g.addColorStop(1, '#2a4a16'); c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, r * 0.86, r * 0.56, 0, 0, TAU); c.fill(); c.restore();
+    for (let i = 0; i < 5; i++) { const a = i * 1.5 + t * 0.8, bx = Math.cos(a) * r * 0.46, by = Math.sin(a) * r * 0.3 - (active ? 6 + (i % 3) * 5 : 0); const bs = (active ? 9 : 5) + (i % 2) * 3 + Math.sin(t * 5 + i) * 2; _circ(c, bx, by, bs, '#a8e04a', 2.4); _circ(c, bx - bs * .3, by - bs * .3, bs * .3, '#e6ffb8', 0); }
+  } else if (tr.kind === 'rune') {
+    // 3층 · 저주 핏빛 룬
+    if (GFX.fx_rune_blood) { const D = r * 2 / 0.99; c.save(); c.scale(1, 0.64); c.rotate(t * 0.4); c.globalAlpha = 0.35 + pulse * 0.6; c.drawImage(GFX.fx_rune_blood, -D / 2, -D / 2, D, D); c.restore(); }
+    if (active) { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; const bx = Math.cos(a) * r * 0.5, by = Math.sin(a) * r * 0.3; _poly(c, [bx - 4, by, bx + Math.sin(t * 20 + i) * 3, by - 34 - (i % 2) * 10, bx + 4, by], '#c2282f', 2.2); } }
+  } else if (tr.kind === 'voidrift') {
+    // 4층 · 공허 균열
+    if (GFX.fx_crack) { const D = r * 2 / 1.112; c.save(); c.scale(1, 0.7); c.globalAlpha = 0.4 + pulse * 0.55; c.drawImage(GFX.fx_crack, -D / 2, -D / 2, D, D); c.restore(); }
+    c.save(); c.scale(1, 0.62); const vg = c.createRadialGradient(0, 0, 2, 0, 0, r * (warn ? 0.25 + k * 0.45 : (active ? 0.72 : 0.2))); vg.addColorStop(0, '#1a0c30'); vg.addColorStop(.7, '#7a4ad8'); vg.addColorStop(1, '#b48bff00'); c.fillStyle = vg; c.globalAlpha = 0.55 + pulse * 0.4; c.beginPath(); c.arc(0, 0, r * (warn ? 0.3 + k * 0.5 : (active ? 0.78 : 0.2)), 0, TAU); c.fill(); c.restore();
+    if (warn || active) { for (let i = 0; i < 4; i++) { const a = i * 1.57 + t * 2; _poly(c, [Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.44, Math.cos(a + .2) * (r + 6), Math.sin(a + .2) * (r + 6) * 0.62, Math.cos(a - .08) * r * 0.72, Math.sin(a - .08) * r * 0.46], '#b48bff', 1.6); } }
+  } else if (tr.kind === 'cage') {
+    // 5층 · 물속 가시 철창 — 물결 위로 솟는 쇠창살
+    c.save(); c.globalAlpha = 0.6; c.strokeStyle = '#7fd6d0'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 2, r * 0.8, r * 0.46, 0, 0, TAU); c.stroke(); c.restore();
+    const h = active ? 40 : (warn ? 6 + k * 14 : 6);
+    c.save(); _glow(c, '#6fd6c8', active ? 16 : 4);
+    for (let i = -2; i <= 2; i++) { const bx = i * r * 0.26; c.strokeStyle = '#0a0709'; c.lineWidth = 7; c.beginPath(); c.moveTo(bx, 4); c.lineTo(bx, -h); c.stroke(); c.strokeStyle = '#8aa4a8'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(bx, 4); c.lineTo(bx, -h + 2); c.stroke(); _poly(c, [bx - 4, -h + 4, bx, -h - 10, bx + 4, -h + 4], '#b9d8dc', 1.8); }
+    c.strokeStyle = '#8aa4a8'; c.lineWidth = 4; c.beginPath(); c.moveTo(-r * 0.62, -h * 0.5); c.lineTo(r * 0.62, -h * 0.5); c.stroke(); c.restore();
+  } else if (tr.kind === 'pendulum') {
+    // 6층 · 진자 도끼 & 잡아끄는 피구덩이
+    c.save(); c.globalAlpha = 0.65 + pulse * 0.25; const pg = c.createRadialGradient(0, 0, 3, 0, 0, r); pg.addColorStop(0, '#a41c26'); pg.addColorStop(.7, '#4a0a10'); pg.addColorStop(1, '#14050700'); c.fillStyle = pg; c.beginPath(); c.ellipse(0, 0, r * 0.85, r * 0.54, 0, 0, TAU); c.fill(); c.restore();
+    for (let i = 0; i < 3; i++) { const a = i * 1.3 + t * 0.5, bx = Math.cos(a) * r * 0.34, by = Math.sin(a) * r * 0.2; c.strokeStyle = 'rgba(210,60,50,0.6)'; c.lineWidth = 2; c.beginPath(); c.ellipse(bx, by, 8 + (i % 2) * 6, 3, 0, 0, TAU); c.stroke(); }
+    // 진자 도끼: 위 매달린 쇠사슬과 반원 궤도
+    const sw = active ? (k - 0.5) * 2.2 : (-0.9 + k * 1.8) * (warn ? 0.6 : 0.25);
+    const ax = Math.sin(sw) * r * 0.9, ay = -Math.cos(sw) * r * 1.55;
+    c.strokeStyle = '#0a0709'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, -r * 1.7); c.lineTo(ax, ay - r * 0.3); c.stroke(); c.strokeStyle = '#8a8f96'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(0, -r * 1.7); c.lineTo(ax, ay - r * 0.3); c.stroke();
+    c.save(); c.translate(ax, ay); c.rotate(sw * 1.4 + 1.2); _poly(c, [-16, -3, 12, -14, 20, 0, 12, 14, -16, 3], '#8f929c', 2.6); _poly(c, [-4, -3, 10, -10, 14, 0, 10, 10, -4, 3], '#c2282f', 0); c.restore();
+  } else if (tr.kind === 'sawfloor') {
+    // 7층 · 고문 가시 & 톱니 바닥
+    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + t * (active ? 2.6 : 0.4); const bx = Math.cos(a) * r * 0.34, by = Math.sin(a) * r * 0.34 * 0.64; c.save(); c.translate(bx, by); c.scale(1, 0.72); c.rotate(a * 2); c.fillStyle = '#6a6258'; c.strokeStyle = '#0a0709'; c.lineWidth = 2.2; c.beginPath(); for (let s = 0; s < 12; s++) { const sa = s / 12 * TAU, rr = s % 2 ? 0.72 : 1; c.lineTo(Math.cos(sa) * r * 0.24 * rr, Math.sin(sa) * r * 0.24 * rr); } c.closePath(); c.fill(); c.stroke(); _circ(c, 0, 0, r * 0.07, '#2a2420', 1.4); c.restore(); }
+    const h = active ? 20 : (warn ? 4 + k * 9 : 0);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3, bx = Math.cos(a) * r * 0.72, by = Math.sin(a) * r * 0.72 * 0.64; _poly(c, [bx - 3.5, by, bx, by - h, bx + 3.5, by], '#d99a4a', 2); }
+  } else if (tr.kind === 'vortex') {
+    // 8층 · 심연 소용돌이 중력 균열
+    for (let ring = 0; ring < 3; ring++) {
+      const rr = r * (0.3 + ring * 0.24) * (1 + (active ? 0.12 * Math.sin(t * 9 + ring) : 0));
+      c.save(); c.scale(1, 0.62); c.rotate(t * (1.6 + ring * 0.5) * (active ? 2.2 : 0.7));
+      c.strokeStyle = '#0a0709'; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, rr, 0, 2.2); c.stroke();
+      c.strokeStyle = ring === 1 ? '#d9c2ff' : '#b48bff'; c.lineWidth = 2.8; c.beginPath(); c.arc(0, 0, rr, 0, 2.2); c.stroke(); c.restore();
+    }
+    c.save(); c.scale(1, 0.62); _glow(c, '#9a6bff', active ? 26 : 10); _circ(c, 0, 0, r * (active ? 0.24 : 0.14), '#12081f', 3); _circ(c, 0, 0, r * 0.07, '#e0ceff', 0); c.restore();
+  }
+  if (active) { c.save(); c.globalAlpha = 0.45; c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.ellipse(0, 0, r, r * 0.64, 0, 0, TAU); c.stroke(); c.restore(); }
+  c.restore();
 }
 
 /* animated wall torch flames — called in the above-dark pass */

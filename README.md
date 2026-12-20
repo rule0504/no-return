@@ -1,11 +1,65 @@
-# 🕯️ 돌이킬 수 없는 길 (NO RETURN) — v1.3 하드코어 밸런스 · 시너지 에디션
+# 🕯️ 돌이킬 수 없는 길 (NO RETURN) — v2.0 대확장 (5~8층 [진·심연] · 층별 몹/함정 · 관절 모션 · 생존 랭킹 · 무기 도감)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
-> 12직업 · 1~4층 던전 · 보스 4종 · 유물 31종 · 오프라인 PWA
+> 12직업 · 1~8층 던전(+[진·심연]) · 보스 8종 · 층별 몹 24종/엘리트 8종 · 유물 31종 · 무기 18종 도감 · 오프라인 PWA
 
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 65종 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장, 약 4.8MB).
+
+## v2.0 대확장 (5~8층 [진·심연] · 층별 몹·함정 · 무거운 관절 모션 · 생존 랭킹 · 무기 18종 도감 · 1페이지 가이드)
+
+### 1) 1~4층 리뉴얼 + 5~8층 [진·심연] 수직 하강
+- **층 구성 (8층)**
+  | 층 | 이름 | 잡몹 2종 | 전용 엘리트 | 환경/함정 | 보스 |
+  |---|---|---|---|---|---|
+  | 1 | 잊힌 납골당 | 뼈 병사 · 묘지 망령 | 저주받은 관지기 | 바닥 가시 함정 | 사슬 집행자 |
+  | 2 | 역병 하수구 | 구울 · 산성 구더기 | 역병 종기 괴수 | 독안개 파티클 · 산성 독웅덩이 | 역병 살덩이 군주 |
+  | 3 | 피의 광신전 | 피의 광신도 · 촛대 광신자 | 살점폭발 사냥개 | 핏빛 재 · 저주 핏빛 룬 | 심연의 눈알 거수 |
+  | 4 | 공허의 왕좌 | 살덩이 거인 · 저주 동전망령 | 황금 가시 집행자 | 공허 균열 | 동전의 공허왕 |
+  | 5 | 침수된 철제 감옥 | 익사한 사슬 기괴체 · 창백한 따개비 거머리 | 닻 박힌 심해 잠수부 | 물속 가시 철창 | 익사한 사슬 망령 |
+  | 6 | 피부 벗겨진 카타콤 | 혈거머리 · 피부 벗겨진 상체 기괴체 | 매달린 살점 합창단 | 진자 도끼·피구덩이 | 비명 지르는 살점 덩어리 |
+  | 7 | 철의 고문 제단 | 철가시 고행자 · 녹슨 톱니 인형 | 비명 지르는 아이언 메이든 바퀴 | 고문 가시·톱니 바닥 | 생체 고문 세라핌 |
+  | 8 | 공허의 밑바닥 | 공허의 망령 · 얼굴 없는 균열 추적자 | 심연의 종 선구자 | 심연 소용돌이 중력 균열 | 공허의 소멸자 |
+- **해금 구조**: 4층 「동전의 공허왕」 첫 처치 시 `save.abyssUnlocked = true`로 **[진·심연] 영구 해금**. 이후 판부터 4층 보스 처치 시 **[안전 귀환(정산)] / [5층 진·심연 강행]** 선택 모달. 8층 최종 보스 「공허의 소멸자」 격파 시 **진 엔딩**.
+- **층별 환경 함정**: 방마다 2~5개, `잠김 → 예고(warn) → 발동(active, 1회 피해·공포·끌어당김)` 주기. 8종 고유 연출(가시·산성 웅덩이·핏빛 룬·공허 균열·가시 철창·진자 도끼·톱니 바닥·중력 소용돌이) + 층별 앰비언트 파티클(독안개·핏빛 재·금빛 재·물결·불티·공허 안개) + 바닥 톤(심해 청록·크림슨·녹슨 호박·칠흑 자줏빛).
+- **신규 아트 25종** (`images` CLI 먹선+셀음영 → 크로마키 → WebP data URI): 1~4층 신규 몹·엘리트 9종 + 5~8층 몹 8·엘리트 4·보스 4종. 5~8층 보스 패턴: 익사한 사슬 망령(흑수 부챗살·갈고리 끌기·익사 소용돌이·사슬 폭풍·광폭 소환) / 비명 지르는 살점 덩어리(비명 충격파 고리 2겹·살점 파도·육편 소환·대강타+살점 웅덩이) / 생체 고문 세라핌(칼날 날개 부챗살·핏빛 후광·톱니 돌진·고문의 못 3연) / 공허의 소멸자(소멸 탄막 24+나선·중력 붕괴·소멸 광선 5줄기·공허의 손아귀·광폭 빛 삼킴).
+
+### 2) 캐릭터 묵직한 3박자 걷기 & 무게감 있는 무기 관절 모션 (촐싹 금지)
+- **걷기**: 왼발 딛기(beat 0) → 체중 이동(beat 1, 몸이 가라앉음) → 오른발 끌며 내딛기(beat 2) 3박자 저주파 보행(기본 속도에서 1사이클 ≈ 1.0초). 다리·발 오버레이(`drawPlayerLegs`)가 번갈아 들어올려지고 앞뒤로 내딛으며, 발 딛을 때마다 **층별 발자국 자국**(1층 먼지·2/5층 물결·3/6층 핏자국·4층 금빛 재·7층 쇠재·8층 공허 자국)이 바닥에 남는다.
+- **공격**: `playerAtkPhase` 3단계 타임라인 — **뒤로 젖힘(windup) → 휘두름(strike, 몸 실림+전진) → 회수(recover)**. 무기 쥔 팔·손 관절 레이어(`drawWeaponArm`)가 어깨→팔꿈치→손목을 잇고, 궤적 잔상이 무게를 받친다.
+- **무기 교체 그립/자세 (18종)**: 12직업 스프라이트를 **무기 없는 버전**으로 다시 뽑아(hand/무기 레이어 분리) 교체한 무기가 항상 새 모양·새 자세로 보인다. `WEAPON_POSE` — 대검·도살도·도끼·철퇴 **어깨걸침/낮은 양손(heavy)**, 쌍단검 **낮은 쌍수(twin, 보조손 역수 단검)**, 리볼버·샷건·머스켓·석궁·화염방사기 **조준 사격(gun)**, 할버드·작살창·채찍·지팡이·레이피어 **긴 자루 대각선 파지(pole)**, 투척도끼·마도서·타로 **한 손 응용(cast)**.
+
+### 3) 🏆 생존 랭킹 (로컬 + Supabase `public.no_return_rankings`)
+- 로비 상단 **`🏆 생존 랭킹`** 모달: 순위·유저명·직업·최고 도달 층/방·결과/원인·처치·시너지·날짜. 사망·승리·안전 귀환 시 로컬(`localStorage['no-return-rankings-v1']`)에 즉시 저장하고, 로그인 상태면 서버에 업서트(내 최고 기록보다 좋을 때만 POST/PATCH).
+- 서버 표가 없거나(404/401) 권한이 없어도 **로컬 기록은 항상 표시**되고 상단에 `⚠️ 서버 랭킹 표 준비 필요` 안내만 뜬다 — 게임은 절대 멈추지 않는다.
+- Supabase SQL Editor에서 실행할 SQL:
+```sql
+create table if not exists public.no_return_rankings (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  username text,
+  job_id text,
+  best_floor int not null default 1,
+  best_depth int not null default 1,
+  cleared boolean not null default false,
+  cause text,
+  kills int not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.no_return_rankings enable row level security;
+create policy "nr rankings public read" on public.no_return_rankings for select using (true);
+create policy "nr rankings self insert" on public.no_return_rankings for insert with check (auth.uid() = user_id);
+create policy "nr rankings self update" on public.no_return_rankings for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+grant select on public.no_return_rankings to anon, authenticated;
+grant insert, update on public.no_return_rankings to authenticated;
+notify pgrst, 'reload schema';
+```
+
+### 4) 📖 게임 가이드 + 무기 18종 도감
+- 로비 헤더 **`📖 게임 가이드`** — 1페이지 고딕 룰 카드(3갈래 문·퇴로 봉쇄 / 횃불 & 어둠의 추적자 / 공포 vs 광기 75:25 / 비전투 코인 강화 & 젬 영구 성장 / 4층 정복 → 5~8층 [진·심연] 해금 / 조작).
+- 도감 3탭: **유물 / 시너지 / 무기 18종** — 무기 탭은 근·중·원 6/6/6 분류, 다크 아이콘·피해/주기/사거리/탄창·관통·유도 등 스탯·특성 표시.
+- PWA 서비스 워커 캐시 `no-return-v2.0.0`으로 갱신.
 
 ## v1.3 업데이트 (실플레이 피드백 · 밸런스 · 시너지 10종)
 
@@ -130,7 +184,7 @@
 - 저장은 전용 표 **`public.no_return_saves`**(`user_id uuid PK`, `username`, `save jsonb`, `updated_at`)만 사용 — 마나 던전 `player_saves`는 건드리지 않는다.
 - 로그인·저장 시 **안전 병합**: 젬·총젬·`runs`/`kills`/`bestFloor`/`bestDepth`는 max(합산 충돌 없음), 해금 직업·유물 도감(`codex`)은 합집합, 직업 레벨은 max(배분은 레벨 높은 쪽, 동률이면 최신 `updated_at`), 유해는 층별 최대 코인. 빈/0 세이브가 로컬을 덮어쓰지 않는다.
 - 자동 저장: 로비 스탯·해금·레벨업 변경(디바운스), 1-1 출정·방 이동·보스 처치·사망/승리 정산(즉시), `visibilitychange(hidden)`/`pagehide` 시 keepalive 백업. 로그아웃해도 로컬 플레이·기존 세이브는 그대로.
-- Supabase 표 준비 SQL(사용자 실행):
+- Supabase 표 준비 SQL(사용자 실행 — 클라우드 세이브용 `no_return_saves`, 랭킹용 `no_return_rankings`는 위 v2.0 섹션 참고):
 ```sql
 create table if not exists public.no_return_saves (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -159,6 +213,8 @@ notify pgrst, 'reload schema';
 | ![다크 무기 비교](shots/_qa_weapon_compare_dark.png) **v1.2 다크 무기 비교 모달** | ![앱 설치 안내](shots/_qa_install_guide.png) **앱 설치 안내 모달 (PWA)** |
 | ![모달 스크롤 가로](shots/_qa_scroll_modal_landscape.png) **모바일 가로 모달 스와이프 스크롤** | ![모달 스크롤 회전](shots/_qa_scroll_modal_portrait.png) **세로 90도 회전 모달 스와이프 스크롤** |
 
+추가(v2.0): `_qa_boss5.png`(익사한 사슬 망령), `_qa_boss8.png`(공허의 소멸자), `_qa_abyss_choice.png`([진·심연] 선택 모달), `_qa_victory_abyss.png`(진 엔딩), `_qa_rankings.png`(생존 랭킹), `_qa_codex_weapons.png`(무기 18종 도감), `_qa_guide.png`(게임 가이드), `_qa_walk_heavy.png`·`_qa_attack_swing.png`·`_qa_weapon_pose_*.png`(3박자 걷기·공격 스윙·무기 자세), `_qa_rankings_mobile.png`·`_qa_guide_mobile.png`.
+
 추가: `_qa_sword_swing_fx.png`(v1.3 대검 스윙 초승달 검기 호 — 실제 전투), `_qa_cursed_elite.png`(저주받은 엘리트 오라·접두어 표식), `_qa_relic_quick.png`(인런 보유 유물·활성 시너지 모달), `_qa_codex_synergy.png`(시너지 도감 블라인드), `_qa_boss3_veil.png`(암흑 장막), `_qa_boss3_laser.png`(레이저 빔), `_qa_boss4_ring.png`(황금 가시 충격파), `_qa_victory.png`(최종 엔딩 정산), `_qa_slash_fx.png`, `_qa_roll_ghost.png`, `_qa_scroll_lobby_panel.png`, `_qa_login_portrait.png`, 모바일·모달 스샷 다수.
 
 ## 개발 · 검증
@@ -173,6 +229,6 @@ python3 tools/gen_v5.py <name...>     # images CLI + PIL 크로마키 → art_sr
 python3 tools/pack_assets.py          # art_src/**/*.webp → src/assets.js (data URI)
 ```
 
-- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **571 체크 PASS · 콘솔/페이지 에러 0** — 로비·스탯·레벨업·해금 / 출정·전투·무기·유물·룬·심장 / 방 클리어·3갈래 문·문 앞 패널·경고·캠프·제단·보물·균열·고해소 / **보스 4종(1~4층)과 3층 눈알 거수의 눈알 탄막·암흑 장막·레이저 빔, 4층 공허왕의 코인 탄막·코인 흡수·황금 가시 충격파, 최종 승리 모달** / 공포·광기 분기·사망 정산·유해 / **12직업 전수 스탯 5pt·고유 무기·고유 Q 스킬 차별화** / **유물 31종 도감·신규 유물 효과 수치** / 모바일 844×390·세로 90도 회전 / UI 프레임·모달 닫기·상호작용 버튼·쿨타임 / **모션 톤다운·구버전 이펙트 제거·먹선 스프라이트 단일화·어둠 픽셀 휘도·바닥 그레이딩·HUD 혈흔/가시 CSS** / **PWA manifest·sw.js·서비스 워커 등록** / **v1.2: 모바일 가로·세로 90도 회전 터치/휠 스크롤 실측 이동량, 근접 8종·화염방사기·투사체 15종·Q 스킬 12종 이펙트↔판정 1:1 픽셀·경계 검증, 18종 무기 이펙트 시그니처 중복 0, 다크 무기 픽셀 휘도/핏자국 비율, 몹·보스 스탯·패턴 밀도, 스탯/스킬 계수·보스 단발 7% 상한, beforeinstallprompt 설치 버튼·안내 모달·fullscreen 버튼** / **v1.3: 광기·공포 임계 즉시 0% 초기화·지속 중 축적 차단·안정 유예·상승량 하향, 스윙 검기 초승달 호 방향 스윕(±dir)·교대 스윙·둔기 충격파 유지, 물약 15%·캠프 12% 등 회복 하향, Web Audio 효과음 20종 호출·AudioContext resume·🔊/🔇 음소거 토글·localStorage, 저주받은 엘리트 확률·스탯·오라·표식·특수 패턴(돌진·5갈래 탄막)·보상, 시너지 10종 발동·효과 수치·시너지 도감 영구 기록·클라우드 synergies 합집합·인런 유물 확인 모달/호버 패널/도감 효과 표시** / localStorage 지속성.
+- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **659 체크 PASS · 콘솔/페이지 에러 0** — 로비·스탯·레벨업·해금 / 출정·전투·무기·유물·룬·심장 / 방 클리어·3갈래 문·문 앞 패널·경고·캠프·제단·보물·균열·고해소 / **보스 4종(1~4층)과 3층 눈알 거수의 눈알 탄막·암흑 장막·레이저 빔, 4층 공허왕의 코인 탄막·코인 흡수·황금 가시 충격파, 최종 승리 모달** / 공포·광기 분기·사망 정산·유해 / **12직업 전수 스탯 5pt·고유 무기·고유 Q 스킬 차별화** / **유물 31종 도감·신규 유물 효과 수치** / 모바일 844×390·세로 90도 회전 / UI 프레임·모달 닫기·상호작용 버튼·쿨타임 / **모션 톤다운·구버전 이펙트 제거·먹선 스프라이트 단일화·어둠 픽셀 휘도·바닥 그레이딩·HUD 혈흔/가시 CSS** / **PWA manifest·sw.js·서비스 워커 등록** / **v1.2: 모바일 가로·세로 90도 회전 터치/휠 스크롤 실측 이동량, 근접 8종·화염방사기·투사체 15종·Q 스킬 12종 이펙트↔판정 1:1 픽셀·경계 검증, 18종 무기 이펙트 시그니처 중복 0, 다크 무기 픽셀 휘도/핏자국 비율, 몹·보스 스탯·패턴 밀도, 스탯/스킬 계수·보스 단발 7% 상한, beforeinstallprompt 설치 버튼·안내 모달·fullscreen 버튼** / **v1.3: 광기·공포 임계 즉시 0% 초기화·지속 중 축적 차단·안정 유예·상승량 하향, 스윙 검기 초승달 호 방향 스윕(±dir)·교대 스윙·둔기 충격파 유지, 물약 15%·캠프 12% 등 회복 하향, Web Audio 효과음 20종 호출·AudioContext resume·🔊/🔇 음소거 토글·localStorage, 저주받은 엘리트 확률·스탯·오라·표식·특수 패턴(돌진·5갈래 탄막)·보상, 시너지 10종 발동·효과 수치·시너지 도감 영구 기록·클라우드 synergies 합집합·인런 유물 확인 모달/호버 패널/도감 효과 표시** / localStorage 지속성.
 - 실행: `./run_qa.sh qa.py` (이 워크스페이스의 로컬 Chromium 라이브러리 경로를 잡아 주는 래퍼), 로그 `qa_last.log`.
 - GitHub Pages: `rule0504/no-return` `main` 브랜치 루트(`/`)에서 배포.

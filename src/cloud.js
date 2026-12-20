@@ -620,3 +620,88 @@ function cloudInit() {
   // 저장된 세션이 있으면 부팅 직후 조용히 병합·동기화 (오프라인이어도 로컬 플레이는 그대로)
   if (sbRead()) setTimeout(() => { if (sbRead()) cloudSync({}); }, 250);
 }
+
+/* ============================================================
+   v2.0 생존 기록판 · 랭킹 (public.no_return_rankings)
+   - 로컬 기록은 항상 저장/표시 · 서버 표가 없거나(404/401) 권한이 없어도 게임은 절대 멈추지 않는다
+   - 서버 랭킹 표: id uuid PK, user_id uuid, username text, job_id text, best_floor int,
+     best_depth int, cleared boolean, cause text, kills int, updated_at timestamptz
+   ============================================================ */
+const SB_RANK_TABLE = '/rest/v1/no_return_rankings';
+const RANK_LS = 'no-return-rankings-v1';
+let sbRankState = 'idle', sbRankRows = [], sbRankErr = '';
+function rankLocalRead() { try { const a = JSON.parse(localStorage.getItem(RANK_LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function rankLocalWrite(a) { try { localStorage.setItem(RANK_LS, JSON.stringify((a || []).slice(0, 30))); } catch (e) { } }
+function rankBetter(a, b) {
+  if (!b) return true;
+  if ((a.cleared ? 1 : 0) !== (b.cleared ? 1 : 0)) return !!a.cleared;
+  if ((a.best_floor || 0) !== (b.best_floor || 0)) return (a.best_floor || 0) > (b.best_floor || 0);
+  if ((a.best_depth || 0) !== (b.best_depth || 0)) return (a.best_depth || 0) > (b.best_depth || 0);
+  return (a.kills || 0) >= (b.kills || 0);
+}
+function rankEntryOf(sum) {
+  const s = sbRead();
+  return {
+    id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('r' + Date.now() + Math.floor(Math.random() * 1e6)),
+    user_id: (s && s.user && s.user.id) || null,
+    username: sbName() || '익명의 생존자',
+    job_id: (sum && sum.cls) || (typeof player !== 'undefined' && player ? player.cls : 'exec'),
+    best_floor: (sum && sum.floor) || 1,
+    best_depth: (sum && sum.depth) || 1,
+    cleared: !!(sum && sum.cleared),
+    cause: (sum && sum.cause) || '어둠',
+    kills: (sum && sum.kills) || 0,
+    synergies: (sum && sum.synergies) || 0,
+    updated_at: new Date().toISOString()
+  };
+}
+/* 런 종료(사망/승리/안전 귀환) 시 로컬 기록 + 로그인 상태면 서버 업서트(실패해도 조용히 무시) */
+function recordRunResult(sum) {
+  try {
+    if (!sum) return null;
+    const e = rankEntryOf(sum);
+    const list = rankLocalRead();
+    list.unshift(e);
+    list.sort((a, b) => ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || (b.best_floor - a.best_floor) || (b.best_depth - a.best_depth) || (b.kills - a.kills));
+    rankLocalWrite(list);
+    if (sbRead()) { try { sbRankPush(e).catch(() => { }); } catch (err) { } }
+    return e;
+  } catch (err) { return null; }
+}
+function sbIsNoRankTable(r) {
+  if (!r) return false;
+  const d = r.d || {};
+  const code = String(d.code || ''), msg = String(d.message || d.error_description || d.error || '');
+  return !!(r.status === 404 || r.status === 401 || r.status === 403 || code === 'PGRST205' || code === '42P01' || code === '42501' || /no_return_rankings|permission denied|does not exist/i.test(msg));
+}
+async function sbRankPush(entry) {
+  const s = sbRead(); if (!s || !s.user) return { ok: false, status: 401 };
+  const e = Object.assign({}, entry, { user_id: s.user.id, username: sbName() || entry.username });
+  try {
+    const gr = await sbRest(SB_RANK_TABLE + '?user_id=eq.' + encodeURIComponent(s.user.id) + '&select=*&limit=50', { method: 'GET' });
+    if (!gr.ok) { const miss = sbIsNoRankTable(gr); sbRankState = miss ? 'missing' : 'err'; sbRankErr = sbErr(gr); return { ok: false, status: gr.status, missing: miss }; }
+    const mine = (Array.isArray(gr.d) ? gr.d : []).sort((a, b) => ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)))[0];
+    if (mine && mine.id && !rankBetter(e, mine)) { sbRankState = 'ok'; sbRankErr = ''; return { ok: true, kept: true }; }
+    let wr;
+    if (mine && mine.id) {
+      const patch = { username: e.username, job_id: e.job_id, best_floor: e.best_floor, best_depth: e.best_depth, cleared: e.cleared, cause: e.cause, kills: e.kills, updated_at: e.updated_at };
+      wr = await sbRest(SB_RANK_TABLE + '?id=eq.' + encodeURIComponent(mine.id), { method: 'PATCH', body: patch, headers: { Prefer: 'return=minimal' } });
+    } else {
+      // 서버 표 스펙 컬럼만 전송 (id·user_id·username·job_id·best_floor·best_depth·cleared·cause·kills·updated_at)
+      const row = { id: e.id, user_id: e.user_id, username: e.username, job_id: e.job_id, best_floor: e.best_floor, best_depth: e.best_depth, cleared: e.cleared, cause: e.cause, kills: e.kills, updated_at: e.updated_at };
+      wr = await sbRest(SB_RANK_TABLE, { method: 'POST', body: row, headers: { Prefer: 'return=minimal' } });
+    }
+    if (!wr.ok) { const miss = sbIsNoRankTable(wr); sbRankState = miss ? 'missing' : 'err'; sbRankErr = sbErr(wr); return { ok: false, status: wr.status, missing: miss }; }
+    sbRankState = 'ok'; sbRankErr = ''; return { ok: true };
+  } catch (err) { sbRankState = 'err'; return { ok: false, status: 0 }; }
+}
+async function sbRankFetch() {
+  // 공개 랭킹 읽기 — 로그인 없이도 apikey(anon) 로 조회 (RLS select using true + anon grant)
+  try {
+    const r = await sbHttp(SB_RANK_TABLE + '?select=*&order=best_floor.desc,best_depth.desc,kills.desc&limit=50', { method: 'GET' });
+    if (!r.ok) { const miss = sbIsNoRankTable(r); sbRankState = miss ? 'missing' : 'err'; sbRankErr = sbErr(r); return { ok: false, missing: miss, status: r.status }; }
+    sbRankRows = Array.isArray(r.d) ? r.d : [];
+    sbRankState = 'ok'; sbRankErr = '';
+    return { ok: true, rows: sbRankRows };
+  } catch (err) { sbRankState = 'err'; return { ok: false, status: 0 }; }
+}

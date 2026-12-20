@@ -445,3 +445,54 @@ body.compact .codexCell .cxDesc{font-size:7px}
 body.compact .codexCell .synIco{width:30px;height:30px;font-size:15px}
 #synGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:8px}
 body.compact #synGrid{gap:4px;margin-top:4px}
+
+/* ================= v2.0.0: 생존 랭킹 · 게임 가이드 · 무기 도감 ================= */
+.headRank{color:#ffe6b8;border-image:none;border:2px solid #c9a25c;background:linear-gradient(180deg,#3a2c20,#1a1310);box-shadow:0 0 12px #ffb64833,0 4px 10px #000a}
+.headGuide{color:#d9e6f2;border-image:none;border:2px solid #8fa3b8;background:linear-gradient(180deg,#28323c,#12181e);box-shadow:0 0 12px #7fa0c033,0 4px 10px #000a}
+body.compact .headRank .acctLbl, body.compact .headGuide .acctLbl{display:none}
+body.compact .headRank, body.compact .headGuide{padding:1px 6px}
+
+.modal.rankings{width:min(860px,96vw)}
+.rankStatus{font-family:var(--serif);font-size:12px;font-weight:700;text-align:center;padding:5px 10px;margin:6px 0;border:1.5px solid #4a3a44;border-radius:3px;background:#140e11;color:#d9c8a8}
+.rankStatus[data-state="ok"]{border-color:#4f7a52;color:#b9e6a8;background:#0f1a10}
+.rankStatus[data-state="missing"],.rankStatus[data-state="err"]{border-color:#8a5a2a;color:#ffc68a;background:#1e140c}
+.rankHead,.rankRow{display:grid;grid-template-columns:34px 1.15fr .8fr .9fr 1.6fr .55fr .55fr 1fr;gap:5px;align-items:center;padding:4px 7px;font-family:var(--serif);font-size:11.5px}
+.rankHead{color:#a48c6f;border-bottom:1.5px solid #4a3a44;font-size:10.5px;letter-spacing:.5px}
+.rankRows{max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:3px;margin-top:4px;touch-action:pan-y}
+.rankRow{background:linear-gradient(90deg,#1b1316eb,#120d10d8);border:1px solid #352a30;border-radius:3px;color:#d9c8a8}
+.rankRow.top{border-color:#c9a25c;color:#ffe6b8;background:linear-gradient(90deg,#33261a,#17110d)}
+.rankRow .rkNo{font-family:var(--title);text-align:center;color:#ffd76b}
+.rankRow .rkName{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rankRow .rkJob{color:#b69ed6}
+.rankRow .rkFloor{color:#ffe08a;font-weight:700}
+.rankRow .rkCause.dead{color:#ff8a80}
+.rankRow .rkCause.clear{color:#b9e6a8}
+.rankRow .rkKills,.rankRow .rkSyn{text-align:center}
+.rankRow .rkDate{font-size:9.5px;color:#9a8870;text-align:right;white-space:nowrap}
+.rankEmpty{font-family:var(--serif);text-align:center;padding:18px 10px;color:#8f8272;border:1px dashed #4a3a44;border-radius:3px}
+body.compact .rankHead,body.compact .rankRow{grid-template-columns:22px 1fr .7fr .8fr 1.3fr .45fr .45fr .85fr;font-size:8.5px;padding:2px 4px;gap:3px}
+body.compact .rankRows{max-height:38vh}
+body.compact .rankStatus{font-size:9.5px;padding:3px 6px;margin:3px 0}
+
+.modal.guide.rules, .modal.rules{width:min(820px,96vw)}
+.guideGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:6px}
+.guideCard{border:1.5px solid #4a3a44;border-radius:3px;background:linear-gradient(180deg,#191216f0,#0f0b0dea);padding:8px 10px}
+.guideCard.wide{grid-column:1 / -1}
+.guideCard h4{font-family:var(--title);font-size:14px;color:#ffd76b;margin:0 0 4px;letter-spacing:.4px;text-shadow:0 2px 3px #000}
+.guideCard p{font-family:var(--serif);font-size:12px;line-height:1.55;color:#d6c7b0;margin:0}
+.guideCard b{color:#ffe6b8}
+body.compact .guideGrid{gap:4px;margin-top:3px}
+body.compact .guideCard{padding:4px 6px;border-width:3px}
+body.compact .guideCard h4{font-size:10.5px;margin-bottom:2px}
+body.compact .guideCard p{font-size:8.5px;line-height:1.35}
+
+#weaponCodex{margin-top:5px}
+.wpnCatHead{font-family:var(--title);font-size:13px;color:#ffd76b;margin:6px 0 3px;padding-left:4px;border-left:3px solid #8a2a2e;letter-spacing:.5px}
+.wpnCatRow{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.wpnCell{cursor:pointer}
+.wpnCell canvas{width:64px;height:64px}
+.wpnCell .wpnStats{color:#c9a25c;font-size:8.5px}
+body.compact .wpnCatHead{font-size:9.5px;margin:3px 0 2px}
+body.compact .wpnCatRow{gap:3px}
+body.compact .wpnCell canvas{width:30px;height:30px}
+body.compact .wpnCell .wpnStats{display:none}
