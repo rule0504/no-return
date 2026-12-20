@@ -1496,44 +1496,160 @@ function drawTrap(c, tr, t) {
 }
 
 /* animated wall torch flames — called in the above-dark pass */
+/* v2.1 보스 방 벽 등불 — 보스전 중에는 소등(0), 보스 격파 순간 점화(0→1, 약 0.9초) 후 점등 유지 */
+function torchLitK() {
+  if (typeof App === 'undefined' || App.mode !== 'run' || typeof run === 'undefined' || !run || !run.room) return 1;
+  if (run.room.type !== 'boss') return 1;
+  if (!run.room.cleared) return 0;
+  return Math.max(0, Math.min(1, run.room.igniteT == null ? 1 : run.room.igniteT));
+}
+let _torchDarkCv = null;
+function torchDarkSprite() {
+  if (_torchDarkCv) return _torchDarkCv;
+  if (!GFX.torch) return null;
+  const cv = document.createElement('canvas'); cv.width = GFX.torch.width; cv.height = GFX.torch.height;
+  const x = cv.getContext('2d'); x.drawImage(GFX.torch, 0, 0);
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(7,5,9,0.88)'; x.fillRect(0, 0, cv.width, cv.height);
+  return (_torchDarkCv = cv);
+}
 function drawWallTorches(c, t) {
+  const lit = torchLitK();
   for (const tx of TORCH_X) {
-    const fl = Math.sin(t * 11 + tx * 0.7) * 0.5 + Math.sin(t * 17 + tx) * 0.5;
+    if (lit <= 0.001) {
+      // 소등 상태 — 불꽃·빛무리 없이 그을린 쇠등잔 실루엣만 조용히 남는다
+      const dm = torchDarkSprite();
+      if (dm) {
+        const h = 68, w = h * dm.width / dm.height;
+        c.save(); c.translate(tx, 106); c.shadowColor = 'rgba(0,0,0,0.85)'; c.shadowBlur = 6; c.shadowOffsetX = 2; c.shadowOffsetY = 3;
+        c.drawImage(dm, -w / 2, -h, w, h); c.restore();
+      }
+      continue;
+    }
+    const ig = Math.min(1, lit * 1.5);   // 점화 초반 빠르게 번지는 불
+    // v2.1 벽 횃불 안정화 — 빠른 고주파 흔들림 제거, 아주 미세하고 느린 숨쉬기만
+    const fl = Math.sin(t * 1.2 + tx * 0.7) * 0.5 + Math.sin(t * 1.9 + tx) * 0.5;
     c.save();
     c.globalCompositeOperation = 'lighter';
-    const g = c.createRadialGradient(tx, 74, 2, tx, 74, 46 + fl * 5);
-    g.addColorStop(0, 'rgba(255,150,60,0.34)'); g.addColorStop(0.4, 'rgba(220,100,36,0.12)'); g.addColorStop(1, 'rgba(180,80,26,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(tx, 74, 48 + fl * 5, 0, TAU); c.fill();
+    const gr = (46 + fl * 1.2) * (0.84 + 0.16 * ig);
+    const g = c.createRadialGradient(tx, 74, 2, tx, 74, gr);
+    g.addColorStop(0, `rgba(255,150,60,${(0.34 * ig).toFixed(3)})`); g.addColorStop(0.4, `rgba(220,100,36,${(0.12 * ig).toFixed(3)})`); g.addColorStop(1, 'rgba(180,80,26,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(tx, 74, gr + 2, 0, TAU); c.fill();
     c.restore();
+    const hh = (68 + fl * 0.7) * (0.88 + 0.12 * ig);
     if (GFX.torch) {
-      // 손그림 철제 횃불 스프라이트 (불길이 흔들리도록 미세 회전·스케일)
-      const h = 68 + fl * 3.2, w = h * GFX.torch.width / GFX.torch.height;
-      c.save(); c.translate(tx, 106); c.rotate(Math.sin(t * 12 + tx) * 0.05); c.scale(1 + fl * 0.02, 1 + fl * 0.03);
+      // 손그림 철제 횃불 스프라이트 (미세한 느린 회전·스케일만 — 좌표·크기 흔들림 최소화)
+      const h = hh, w = h * GFX.torch.width / GFX.torch.height;
+      c.save(); c.translate(tx, 106); c.rotate(Math.sin(t * 1.4 + tx) * 0.011); c.scale(1 + fl * 0.005, 1 + fl * 0.008);
+      c.globalAlpha = Math.min(1, 0.4 + ig * 0.6);
       c.shadowColor = 'rgba(0,0,0,0.85)'; c.shadowBlur = 6; c.shadowOffsetX = 2; c.shadowOffsetY = 3;
       c.drawImage(GFX.torch, -w / 2, -h, w, h); c.restore();
     } else {
       c.save();
       c.translate(tx, 0);
-      const h = 26 + fl * 5;
+      const h = (26 + fl * 1.4) * (0.7 + 0.3 * ig);
       _glow(c, '#ff8a2a', 14);
       c.fillStyle = '#e2461c';
-      c.beginPath(); c.moveTo(-8, 80); c.quadraticCurveTo(-11, 80 - h * 0.55, Math.sin(t * 9 + tx) * 3, 80 - h);
+      c.beginPath(); c.moveTo(-8, 80); c.quadraticCurveTo(-11, 80 - h * 0.55, Math.sin(t * 1.6 + tx) * 1.1, 80 - h);
       c.quadraticCurveTo(11, 80 - h * 0.55, 8, 80); c.closePath(); c.fill();
       c.fillStyle = '#ff9a2e';
-      c.beginPath(); c.moveTo(-5, 80); c.quadraticCurveTo(-7, 80 - h * 0.45, Math.sin(t * 12 + tx) * 2, 80 - h * 0.72);
+      c.beginPath(); c.moveTo(-5, 80); c.quadraticCurveTo(-7, 80 - h * 0.45, Math.sin(t * 2.0 + tx) * 0.8, 80 - h * 0.72);
       c.quadraticCurveTo(7, 80 - h * 0.45, 5, 80); c.closePath(); c.fill();
       c.fillStyle = '#ffe9a8';
-      c.beginPath(); c.ellipse(0, 78 - h * 0.16, 3.2, 5.5 + fl, 0, 0, TAU); c.fill();
+      c.beginPath(); c.ellipse(0, 78 - h * 0.16, 3.2, 5.5 + fl * 0.5, 0, 0, TAU); c.fill();
       _noGlow(c);
       c.restore();
     }
-    // floating embers
+    // 점화 순간 사방으로 튀는 불티 (igniteT 0 → 0.8 구간)
+    if (lit < 0.8) {
+      const ik = lit / 0.8;
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2 + tx;
+        const rr = 6 + ik * (26 + (i % 3) * 7);
+        c.fillStyle = `rgba(255,${170 + (i % 3) * 20},90,${(0.9 * (1 - ik)).toFixed(3)})`;
+        c.beginPath(); c.arc(tx + Math.cos(a) * rr, 74 + Math.sin(a) * rr * 0.8 - ik * 18, 2.2 * (1 - ik * 0.5), 0, TAU); c.fill();
+      }
+      c.restore();
+    }
+    // floating embers — 천천히 가볍게 떠오르는 불티
     for (let i = 0; i < 3; i++) {
-      const k = ((t * (0.35 + i * 0.12) + i * 0.37 + tx * 0.01) % 1);
-      c.fillStyle = `rgba(255,${150 + i * 30},60,${(1 - k) * 0.8})`;
-      c.beginPath(); c.arc(tx + Math.sin(t * 3 + i * 2 + tx) * 8 * k, 72 - k * 42, 1.6 * (1 - k * 0.5), 0, TAU); c.fill();
+      const k = ((t * (0.28 + i * 0.09) + i * 0.37 + tx * 0.01) % 1);
+      c.fillStyle = `rgba(255,${150 + i * 30},60,${(1 - k) * 0.7 * ig})`;
+      c.beginPath(); c.arc(tx + Math.sin(t * 1.0 + i * 2 + tx) * 4 * k, 72 - k * 38, 1.4 * (1 - k * 0.5), 0, TAU); c.fill();
     }
   }
+}
+
+/* v2.1 보스 방 클리어 후 열리는 둥근 룬 나선형 돌계단 — 생성 시안 스프라이트(굵은 먹선·셀 음영) + 개방/소환 연출 */
+function drawStairs(ctx, t, o) {
+  const ab = o && o.mode === 'abyss';
+  const key = ab ? 'stairs_abyss' : 'stairs';
+  const openT = o && o.t != null ? clamp01(o.t / 0.55) : 1;
+  const e = openT < 1 ? 1 - Math.pow(1 - openT, 3) : 1;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 1.5);
+  const H = 178 * (0.7 + 0.3 * e);   // 원형 계단 지름 ≈ 178px
+  const rgb = ab ? '180,120,255' : '255,176,84';
+  ctx.save();
+  ctx.globalAlpha = e;
+  // 바닥에 번지는 빛무리 (열려 있음을 알린다)
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gr = ctx.createRadialGradient(0, 0, 8, 0, 0, 128 + pulse * 8);
+  gr.addColorStop(0, `rgba(${rgb},${(0.34 + pulse * 0.1).toFixed(3)})`);
+  gr.addColorStop(0.55, `rgba(${rgb},${(0.13 + pulse * 0.05).toFixed(3)})`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 138, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // 시안 스프라이트 — 계단 구멍 중심을 오브젝트 좌표에 맞춘다
+  const img = GFX[key];
+  if (img) {
+    const w = H * img.width / img.height;
+    ctx.drawImage(img, -w / 2, -H / 2, w, H);
+  } else {
+    _glow(ctx, ab ? '#b08cff' : '#ffb14a', 16); ctx.strokeStyle = ab ? '#d9c2ff' : '#ffd98a'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(0, 0, 74, 62, 0, 0, Math.PI * 2); ctx.stroke(); _noGlow(ctx);
+  }
+  // 회전하며 떠오르는 룬 불티 (개방 순간 밝게, 이후 잔잔히)
+  for (let i = 0; i < 7; i++) {
+    const k = ((t * (0.22 + i * 0.03) + i / 7) % 1);
+    const a = i / 7 * Math.PI * 2 + t * 0.25;
+    const rr = 62 + i * 5;
+    const px = Math.cos(a) * rr, py = Math.sin(a) * rr * 0.78 - k * 32;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(${rgb},${((1 - k) * (0.34 + e * 0.42)).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(px, py, 1.6 + (1 - k) * 1.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* v2.1 4층 [진·심연] 해금 이후 — 안전 귀환용 고딕 출구 (성역 빛이 새어 나오는 철창 아치) */
+function drawExitGate(ctx, t, o) {
+  const openT = o && o.t != null ? clamp01(o.t / 0.55) : 1;
+  const e = openT < 1 ? 1 - Math.pow(1 - openT, 3) : 1;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 1.4);
+  const H = 166 * (0.72 + 0.28 * e);
+  ctx.save();
+  ctx.globalAlpha = e;
+  // 따뜻한 성역 빛
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gr = ctx.createRadialGradient(0, -86, 6, 0, -86, 108 + pulse * 8);
+  gr.addColorStop(0, `rgba(255,216,144,${(0.30 + pulse * 0.1).toFixed(3)})`);
+  gr.addColorStop(0.55, `rgba(226,170,90,${(0.11 + pulse * 0.04).toFixed(3)})`);
+  gr.addColorStop(1, 'rgba(180,120,60,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, -86, 116, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  if (!drawSprite(ctx, 'exit_gate', 0, 4, H, 1)) {
+    _glow(ctx, '#ffd98a', 14); ctx.strokeStyle = '#ffe6a8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -70, 52, Math.PI, 0); ctx.stroke(); _noGlow(ctx);
+  }
+  // 문틈에서 떠오르는 촛불 불티
+  for (let i = 0; i < 5; i++) {
+    const k = ((t * (0.2 + i * 0.04) + i * 0.21) % 1);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(255,226,160,${((1 - k) * (0.3 + e * 0.4)).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(Math.sin(t * 0.8 + i * 1.9) * 24, -40 - k * 88, 1.5 + (1 - k) * 1.3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 /* door in north wall */

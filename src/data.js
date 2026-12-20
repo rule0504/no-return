@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.0.0' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.1.0' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -28,55 +28,64 @@ const ST_DESC = {
   GREED: '치명 +3% · 코인 +6%',
   SANITY: '공포·광기 저항 +6% · 극복 +2%'
 };
-const STAT_MAX = 7;
-const LV_COST = [40, 80, 140, 220, 320, 450, 600];
+/* v2.1 스탯·레벨업 체계 — 최대 스탯 칸 10, 로비 기본 자유 포인트 2, 최대 Lv.10 (레벨업 젬 비용 완화) */
+const STAT_MAX = 10;
+const LV_COST = [30, 50, 80, 120, 170, 230, 300, 380, 470];   // Lv.1→10 (기존 40→600보다 각 구간 부담 완화)
+const MAX_LEVEL = LV_COST.length + 1;                         // 10
+const FREE_PTS_BASE = 2;                                      // 로비 기본 자유 배분 포인트 (기존 3 → 2)
 const CLASS_COST = 200;
 const UPG_KEYS = ['STR', 'SPD', 'VIT', 'GREED', 'SANITY'];
-const UPG_COST = [30, 55, 90, 140, 200, 280, 380];
-const UPG_MAX = 7;
+const UPG_COST = [30, 55, 90, 140, 200, 280, 380, 500, 650, 830];
+const UPG_MAX = 10;
+/* v2.1 인런 코인 강화 효율 1/3 → 1/2 (로비 스탯의 절반) */
 const UPG_DESC = {
-  STR: '피해 +2%', SPD: '공격속도 +1.5% · 이동 +0.8%', VIT: '최대 HP +3',
-  GREED: '치명 +1% · 코인 +2.5%', SANITY: '공포·광기 저항 +2%'
+  STR: '피해 +3%', SPD: '공격속도 +2.5% · 이동 +1%', VIT: '최대 HP +5',
+  GREED: '치명 +1.5% · 코인 +3%', SANITY: '공포·광기 저항 +3%'
 };
+/* v2.1 레벨업 고유 스킬(Q) 성장 — 레벨당 피해 계수 +7% · 쿨타임 -3.5% (최소 60%) */
+const SKILL_LV_CFG = { dmgPer: 0.07, cdPer: 0.035, cdMin: 0.60 };
+/* v2.1 보호막(실드) — 최대치 90, 성물(소모품) 1개당 충전량 10 */
+const SHIELD_MAX = 90;
+const SHIELD_CHARGE = 10;
 const UPG_KO = { STR: '근력 단련', SPD: '속도 수련', VIT: '생명 연마', GREED: '탐욕 각성', SANITY: '정신 집중' };
 
 /* ---------------- 12 classes (all unlockable at 200 GEM) ---------------- */
 const CLASSES = [
-  { id: 'exec', ko: '집행관', en: 'EXECUTIONER', base: { STR: 2, SPD: 1, VIT: 1, GREED: 0, SANITY: 1 }, weapon: 'greatsword',
-    skill: { name: '단두대 처형', desc: '전방에 거대한 도끼를 내려찍는다. 처치 시 HP 2 회복, 광기 +2.', cd: 9 },
+  { id: 'exec', ko: '집행관', en: 'EXECUTIONER', base: { STR: 3, SPD: 1, VIT: 2, GREED: 0, SANITY: 2 }, weapon: 'greatsword',
+    skill: { name: '단두대 처형', short: '단두대', desc: '전방에 거대한 도끼를 내려찍는다. 처치 시 HP 2 회복, 광기 +2.', cd: 9 },
     pal: { cloak: '#3a2c33', cloak2: '#1d1418', hood: '#2a1e24', trim: '#8a2a2e', glow: '#ffd9a0', eye: '#ffe7b0' }, head: 'hood' },
-  { id: 'powder', ko: '화약공', en: 'POWDER-SMITH', base: { STR: 1, SPD: 0, VIT: 1, GREED: 2, SANITY: 1 }, weapon: 'shotgun',
-    skill: { name: '유황 지뢰', desc: '폭발 지뢰 3개를 심는다. 폭발이 어둠을 잠시 밝힌다.', cd: 10 },
+  { id: 'powder', ko: '화약공', en: 'POWDER-SMITH', base: { STR: 1, SPD: 1, VIT: 1, GREED: 3, SANITY: 2 }, weapon: 'shotgun',
+    skill: { name: '유황 지뢰', short: '지뢰', desc: '폭발 지뢰 3개를 심는다. 폭발이 어둠을 잠시 밝힌다.', cd: 10 },
     pal: { cloak: '#4a3a26', cloak2: '#261b10', hood: '#3a2a1a', trim: '#d98a2a', glow: '#ffb44a', eye: '#ffd27a' }, head: 'goggles' },
-  { id: 'flag', ko: '고행자', en: 'FLAGELLANT', base: { STR: 2, SPD: 0, VIT: 2, GREED: 0, SANITY: 1 }, weapon: 'whip',
-    skill: { name: '속죄의 가시', desc: 'HP 5%를 자해하고 주위를 휘두른다. 2명 이상 적중 시 잃은 HP를 흡수하고 공포 -5.', cd: 8 },
+  { id: 'flag', ko: '고행자', en: 'FLAGELLANT', base: { STR: 2, SPD: 1, VIT: 3, GREED: 0, SANITY: 2 }, weapon: 'whip',
+    skill: { name: '속죄의 가시', short: '속죄가시', desc: 'HP 5%를 자해하고 주위를 휘두른다. 2명 이상 적중 시 잃은 HP를 흡수하고 공포 -5.', cd: 8 },
     pal: { cloak: '#5a4a44', cloak2: '#2c211e', hood: '#6b564c', trim: '#a41c26', glow: '#ff7a70', eye: '#ffd9d0' }, head: 'bandage' },
-  { id: 'plague', ko: '역병의사', en: 'PLAGUE DOCTOR', base: { STR: 1, SPD: 1, VIT: 1, GREED: 0, SANITY: 2 }, weapon: 'throwing_axes',
-    skill: { name: '역병 플라스크', desc: '광역 독안개를 뿌린다. 적을 중독시키고 이동을 크게 둔화시킨다.', cd: 8 },
+  { id: 'plague', ko: '역병의사', en: 'PLAGUE DOCTOR', base: { STR: 1, SPD: 2, VIT: 1, GREED: 1, SANITY: 3 }, weapon: 'throwing_axes',
+    skill: { name: '역병 플라스크', short: '플라스크', desc: '광역 독안개를 뿌린다. 적을 중독시키고 이동을 크게 둔화시킨다.', cd: 8 },
     pal: { cloak: '#243430', cloak2: '#101a18', hood: '#1c2a27', trim: '#6fae6a', glow: '#9be27a', eye: '#d4ffb0' }, head: 'beak' },
-  { id: 'abyss', ko: '심연술사', en: 'ABYSSALIST', base: { STR: 0, SPD: 1, VIT: 1, GREED: 1, SANITY: 2 }, weapon: 'bone_staff',
-    skill: { name: '공허 촉수', desc: '바닥 촉수가 적을 속박한다. 내 공포가 높을수록 피해가 커진다.', cd: 11 },
+  { id: 'abyss', ko: '심연술사', en: 'ABYSSALIST', base: { STR: 1, SPD: 1, VIT: 2, GREED: 1, SANITY: 3 }, weapon: 'bone_staff',
+    skill: { name: '공허 촉수', short: '공허촉수', desc: '바닥 촉수가 적을 속박한다. 내 공포가 높을수록 피해가 커진다.', cd: 11 },
     pal: { cloak: '#2e2248', cloak2: '#150e26', hood: '#241a3c', trim: '#9a6bff', glow: '#b48bff', eye: '#d9c2ff' }, head: 'tentacle' },
-  { id: 'grave', ko: '도굴꾼', en: 'GRAVEROBBER', base: { STR: 1, SPD: 3, VIT: 0, GREED: 1, SANITY: 0 }, weapon: 'twin_daggers',
-    skill: { name: '연막 도약', desc: '무적 상태로 도약한다. 적중한 적을 표식해 코인을 더 떨어뜨린다.', cd: 7 },
+  { id: 'grave', ko: '도굴꾼', en: 'GRAVEROBBER', base: { STR: 1, SPD: 4, VIT: 0, GREED: 2, SANITY: 1 }, weapon: 'twin_daggers',
+    skill: { name: '연막 도약', short: '연막도약', desc: '무적 상태로 도약한다. 적중한 적을 표식해 코인을 더 떨어뜨린다.', cd: 7 },
     pal: { cloak: '#2e3a30', cloak2: '#141c16', hood: '#243026', trim: '#c9a45c', glow: '#ffe08a', eye: '#fff0b8' }, head: 'bandana' },
-  { id: 'wraith', ko: '망령총수', en: 'WRAITH GUNSLINGER', base: { STR: 2, SPD: 2, VIT: 0, GREED: 1, SANITY: 0 }, weapon: 'revolver',
-    skill: { name: '팬 해머', desc: '부채꼴로 6연발 관통 사격. 치명타 시 탄창이 즉시 재장전된다.', cd: 9 },
+  { id: 'wraith', ko: '망령총수', en: 'WRAITH GUNSLINGER', base: { STR: 2, SPD: 3, VIT: 1, GREED: 1, SANITY: 1 }, weapon: 'revolver',
+    skill: { name: '팬 해머', short: '팬해머', desc: '부채꼴로 6연발 관통 사격. 치명타 시 탄창이 즉시 재장전된다.', cd: 9 },
     pal: { cloak: '#2c2a38', cloak2: '#15141d', hood: '#22202e', trim: '#8a8fb0', glow: '#bfe0ff', eye: '#e6f4ff' }, head: 'hat' },
-  { id: 'inq', ko: '이단심문관', en: 'INQUISITOR', base: { STR: 2, SPD: 0, VIT: 1, GREED: 0, SANITY: 2 }, weapon: 'halberd',
-    skill: { name: '심판의 성화', desc: '성스러운 불기둥으로 강타한다. 횃불 광휘 +25% 회복, 어둠의 적 노출.', cd: 12 },
+  { id: 'inq', ko: '이단심문관', en: 'INQUISITOR', base: { STR: 3, SPD: 0, VIT: 2, GREED: 0, SANITY: 3 }, weapon: 'halberd',
+    skill: { name: '심판의 성화', short: '심판성화', desc: '성스러운 불기둥으로 강타한다. 횃불 광휘 +25% 회복, 어둠의 적 노출.', cd: 12 },
     pal: { cloak: '#4a3830', cloak2: '#231a16', hood: '#3a2c26', trim: '#e0b44a', glow: '#ffe08a', eye: '#fff2c4' }, head: 'crown' },
-  { id: 'iron', ko: '철가면', en: 'IRON MASK', base: { STR: 1, SPD: 0, VIT: 2, GREED: 1, SANITY: 1 }, weapon: 'axe',
-    skill: { name: '쇠사슬 돌진', desc: '전방으로 돌진해 적을 쓸어낸다. 3초간 받는 피해 -60%.', cd: 8 },
+  { id: 'iron', ko: '철가면', en: 'IRON MASK', base: { STR: 2, SPD: 0, VIT: 3, GREED: 1, SANITY: 2 }, weapon: 'axe',
+    skill: { name: '쇠사슬 돌진', short: '쇠사슬', desc: '전방으로 돌진해 적을 쓸어낸다. 3초간 받는 피해 -60%.', cd: 8 },
     pal: { cloak: '#38383c', cloak2: '#1a1a1d', hood: '#2c2c30', trim: '#8c8f96', glow: '#d6dae0', eye: '#f0f3f7' }, head: 'mask' },
-  { id: 'fortune', ko: '점술사', en: 'FORTUNE TELLER', base: { STR: 0, SPD: 1, VIT: 1, GREED: 1, SANITY: 2 }, weapon: 'tarot',
-    skill: { name: '피의 타로', desc: '저주 카드 3장을 던진다. 출혈·공포·약화 중 하나가 무작위로 폭발한다.', cd: 8 },
+  { id: 'fortune', ko: '점술사', en: 'FORTUNE TELLER', base: { STR: 0, SPD: 1, VIT: 2, GREED: 2, SANITY: 3 }, weapon: 'tarot',
+    skill: { name: '피의 타로', short: '피의타로', desc: '저주 카드 3장을 던진다. 출혈·공포·약화 중 하나가 무작위로 폭발한다.', cd: 8 },
     pal: { cloak: '#3c2842', cloak2: '#1c1220', hood: '#2c1c32', trim: '#c95a8a', glow: '#ff8ac0', eye: '#ffd0e6' }, head: 'veil' },
-  { id: 'hound', ko: '사냥개', en: 'HOUNDMASTER', base: { STR: 1, SPD: 2, VIT: 1, GREED: 0, SANITY: 1 }, weapon: 'harpoon',
-    skill: { name: '광견 돌격', desc: '핏빛 사냥개 2마리를 소환한다. 어둠 속 적을 추적하며 출혈을 입힌다.', cd: 12 },
+  { id: 'hound', ko: '사냥개', en: 'HOUNDMASTER', base: { STR: 2, SPD: 3, VIT: 1, GREED: 0, SANITY: 2 }, weapon: 'harpoon',
+    skill: { name: '광견 돌격', short: '광견돌격', desc: '핏빛 사냥개 2마리를 소환한다. 어둠 속 적을 추적하며 출혈을 입힌다.', cd: 12 },
     pal: { cloak: '#3e2e22', cloak2: '#1e1610', hood: '#30241a', trim: '#b04a2a', glow: '#ff9a5a', eye: '#ffd2a8' }, head: 'fur' },
-  { id: 'bank', ko: '파산자', en: 'BANKRUPT', base: { STR: 1, SPD: 1, VIT: 0, GREED: 3, SANITY: 0 }, weapon: 'mace',
-    skill: { name: '코인 산탄', desc: '보유 코인 일부를 흩뿌려 폭딜한다. 코인이 많을수록 강해진다.', cd: 8 },
+  { id: 'bank', ko: '파산자', en: 'BANKRUPT', base: { STR: 1, SPD: 1, VIT: 1, GREED: 4, SANITY: 1 }, weapon: 'mace',
+    skill: { name: '코인 산탄', short: '코인산탄', desc: '보유 코인 일부를 흩뿌려 폭딜한다. 코인이 많을수록 강해진다.', cd: 8 },
     pal: { cloak: '#4a3e2a', cloak2: '#231c10', hood: '#3a2f1e', trim: '#e0b44a', glow: '#ffd76b', eye: '#fff0b0' }, head: 'tophat' }
 ];
 const CLASS_MAP = {};
@@ -98,26 +107,26 @@ const CURSES = {
 /* ---------------- 18 weapon types ---------------- */
 const WTYPES = {
   /* melee */
-  greatsword: { ko: '대검', en: 'GREATSWORD', cat: 'melee', dmg: 24, cd: 0.52, range: 108, arc: 1.75, kb: 100, desc: '넓고 묵직한 베기' },
-  cleaver: { ko: '도살도', en: 'HEAVY CLEAVER', cat: 'melee', dmg: 21, cd: 0.42, range: 90, arc: 1.5, kb: 60, desc: '빠른 도살 참격' },
-  twin_daggers: { ko: '쌍단검', en: 'TWIN DAGGERS', cat: 'melee', dmg: 10, cd: 0.19, range: 70, arc: 1.15, kb: 24, desc: '초근접 연속 베기' },
-  mace: { ko: '가시 철퇴', en: 'SPIKED MACE', cat: 'melee', dmg: 28, cd: 0.62, range: 96, arc: 1.25, kb: 220, desc: '강한 넉백과 기절' },
-  axe: { ko: '처형인 도끼', en: 'EXECUTIONER AXE', cat: 'melee', dmg: 26, cd: 0.55, range: 100, arc: 1.55, kb: 90, desc: '처형용 큰 도끼' },
-  rapier: { ko: '핏빛 레이피어', en: 'BLOOD RAPIER', cat: 'melee', dmg: 17, cd: 0.28, range: 126, arc: 0.5, kb: 30, desc: '길고 빠른 찌르기' },
+  greatsword: { ko: '대검', en: 'GREATSWORD', cat: 'melee', dmg: 36, cd: 0.78, range: 108, arc: 1.75, kb: 130, desc: '넓고 묵직한 베기' },
+  cleaver: { ko: '도살도', en: 'HEAVY CLEAVER', cat: 'melee', dmg: 32, cd: 0.62, range: 90, arc: 1.5, kb: 80, desc: '무거운 도살 참격' },
+  twin_daggers: { ko: '쌍단검', en: 'TWIN DAGGERS', cat: 'melee', dmg: 16, cd: 0.30, range: 70, arc: 1.15, kb: 32, desc: '초근접 연속 베기' },
+  mace: { ko: '가시 철퇴', en: 'SPIKED MACE', cat: 'melee', dmg: 40, cd: 0.82, range: 96, arc: 1.25, kb: 260, desc: '강한 넉백과 기절' },
+  axe: { ko: '처형인 도끼', en: 'EXECUTIONER AXE', cat: 'melee', dmg: 40, cd: 0.75, range: 100, arc: 1.55, kb: 125, desc: '처형용 큰 도끼' },
+  rapier: { ko: '핏빛 레이피어', en: 'BLOOD RAPIER', cat: 'melee', dmg: 20, cd: 0.42, range: 104, arc: 0.42, kb: 38, desc: '길고 빠른 찌르기' },
   /* mid */
-  shotgun: { ko: '더블배럴 샷건', en: 'DOUBLE-BARREL SHOTGUN', cat: 'mid', dmg: 8, cd: 0.62, mag: 2, reload: 1.1, pellets: 5, spread: 0.5, range: 300, pspd: 900, life: 0.34, kb: 50, desc: '탄창 2발 근중거리 산탄' },
-  whip: { ko: '철제 사슬채찍', en: 'IRON CHAIN WHIP', cat: 'mid', dmg: 13, cd: 0.36, range: 176, arc: 0.42, kb: 70, desc: '긴 사거리 채찍' },
-  harpoon: { ko: '작살창', en: 'HARPOON SPEAR', cat: 'mid', dmg: 20, cd: 0.7, range: 290, arc: 0.12, pull: 150, pspd: 760, life: 0.55, kb: 40, desc: '적을 끌어당기는 작살' },
-  halberd: { ko: '톱니 할버드', en: 'SERRATED HALBERD', cat: 'mid', dmg: 20, cd: 0.48, range: 134, arc: 1.9, kb: 120, desc: '넓은 중거리 휘두르기' },
-  flamer: { ko: '유황 화염방사기', en: 'BRIMSTONE FLAMER', cat: 'mid', dmg: 5, cd: 0.09, mag: 12, reload: 1.4, range: 190, arc: 0.7, desc: '탄창 12발 화염 분사' },
-  throwing_axes: { ko: '투척 도끼', en: 'THROWING AXES', cat: 'mid', dmg: 16, cd: 0.4, mag: 4, reload: 0.9, range: 350, pspd: 780, life: 0.6, kb: 30, desc: '탄창 4개 회전 투척' },
+  shotgun: { ko: '더블배럴 샷건', en: 'DOUBLE-BARREL SHOTGUN', cat: 'mid', dmg: 9, cd: 0.58, mag: 3, reload: 1.15, pellets: 6, spread: 0.42, range: 320, pspd: 900, life: 0.34, kb: 50, desc: '탄창 3발 근중거리 산탄' },
+  whip: { ko: '철제 사슬채찍', en: 'IRON CHAIN WHIP', cat: 'mid', dmg: 24, cd: 0.5, range: 185, arc: 0.5, kb: 95, desc: '긴 사거리 채찍' },
+  harpoon: { ko: '작살창', en: 'HARPOON SPEAR', cat: 'mid', dmg: 26, cd: 0.62, range: 300, arc: 0.12, pull: 170, pspd: 760, life: 0.55, kb: 40, desc: '적을 끌어당기는 작살' },
+  halberd: { ko: '톱니 할버드', en: 'SERRATED HALBERD', cat: 'mid', dmg: 32, cd: 0.68, range: 134, arc: 1.95, kb: 150, desc: '넓은 중거리 휘두르기' },
+  flamer: { ko: '유황 화염방사기', en: 'BRIMSTONE FLAMER', cat: 'mid', dmg: 5, cd: 0.18, mag: 12, reload: 1.7, range: 180, arc: 0.66, desc: '탄창 12발 화염 분사' },
+  throwing_axes: { ko: '투척 도끼', en: 'THROWING AXES', cat: 'mid', dmg: 19, cd: 0.36, mag: 5, reload: 0.85, range: 350, pspd: 780, life: 0.6, kb: 30, desc: '탄창 5개 회전 투척' },
   /* long */
   revolver: { ko: '플린트락 리볼버', en: 'FLINTLOCK REVOLVER', cat: 'long', dmg: 14, cd: 0.26, mag: 6, reload: 1.0, range: 430, pspd: 880, life: 0.62, kb: 24, desc: '탄창 6발 연사 권총' },
-  musket: { ko: '장총 머스켓', en: 'LONG MUSKET', cat: 'long', dmg: 40, cd: 0.95, mag: 1, reload: 1.3, range: 620, pspd: 1350, life: 0.7, pierce: 3, kb: 110, desc: '탄창 1발 관통 저격' },
-  bone_staff: { ko: '해골 지팡이', en: 'BONE STAFF', cat: 'long', dmg: 12, cd: 0.38, range: 390, pspd: 520, life: 1.3, homing: 3.4, desc: '유도 해골탄' },
-  grimoire: { ko: '피의 마도서', en: 'BLOOD GRIMOIRE', cat: 'long', dmg: 9, cd: 0.5, range: 360, bolts: 3, spread: 0.32, pspd: 700, life: 0.62, desc: '3갈래 핏빛 탄' },
-  crossbow: { ko: '심연 석궁', en: 'ABYSSAL CROSSBOW', cat: 'long', dmg: 22, cd: 0.55, mag: 3, reload: 1.15, range: 480, pspd: 1050, life: 0.6, pierce: 2, kb: 60, desc: '탄창 3발 관통 볼트' },
-  tarot: { ko: '저주 타로 덱', en: 'CURSED TAROT DECK', cat: 'long', dmg: 13, cd: 0.45, range: 320, pspd: 620, life: 0.9, bounce: 2, desc: '적 사이를 튕기는 카드' }
+  musket: { ko: '장총 머스켓', en: 'LONG MUSKET', cat: 'long', dmg: 52, cd: 0.8, mag: 1, reload: 1.1, range: 620, pspd: 1350, life: 0.7, pierce: 3, kb: 110, desc: '탄창 1발 관통 저격' },
+  bone_staff: { ko: '해골 지팡이', en: 'BONE STAFF', cat: 'long', dmg: 14, cd: 0.34, range: 400, pspd: 520, life: 1.3, homing: 3.8, desc: '유도 해골탄' },
+  grimoire: { ko: '피의 마도서', en: 'BLOOD GRIMOIRE', cat: 'long', dmg: 11, cd: 0.44, range: 360, bolts: 3, spread: 0.3, pspd: 700, life: 0.62, desc: '3갈래 핏빛 탄' },
+  crossbow: { ko: '심연 석궁', en: 'ABYSSAL CROSSBOW', cat: 'long', dmg: 27, cd: 0.48, mag: 4, reload: 1.0, range: 480, pspd: 1050, life: 0.6, pierce: 2, kb: 60, desc: '탄창 4발 관통 볼트' },
+  tarot: { ko: '저주 타로 덱', en: 'CURSED TAROT DECK', cat: 'long', dmg: 17, cd: 0.38, range: 340, pspd: 620, life: 0.9, bounce: 3, desc: '적 사이를 튕기는 카드' }
 };
 const WT_IDS = Object.keys(WTYPES);
 const CAT_KO = { melee: '근거리', mid: '중거리', long: '원거리' };
@@ -366,6 +375,20 @@ const WEAPON_POSE = {
   grimoire:      { pose: 'cast',  twoHand: false, tilt: -0.36, px: 13, py: -34, sc: 0.84, lean: 0.03 },
   tarot:         { pose: 'cast',  twoHand: false, tilt: -0.3,  px: 13, py: -34, sc: 0.82, lean: 0.03 }
 };
+
+/* ---------------- v2.1 근접 스윙 투사체 상쇄 (⚔️ A안) ----------------
+   한 번 휘두르기로 베어낼 수 있는 적 탄의 상한(max)과 탄 내구도 소모량(power).
+   무거운 무기 = 최대 3발 · 내구도 2씩(강력한 패링) / 중거리 근접 = 최대 2발 / 빠른 무기 = 최대 1발.
+   보스 탄막·광선(beam)·보스 거대 탄은 parryable=false 로 상쇄 불가. */
+const PARRY_CFG = {
+  heavy: { max: 3, power: 2, types: ['greatsword', 'cleaver', 'axe', 'mace'] },
+  mid:   { max: 2, power: 1, types: ['halberd', 'whip'] },
+  fast:  { max: 1, power: 1, types: ['twin_daggers', 'rapier'] }
+};
+function parryProfile(wtype) {
+  for (const k in PARRY_CFG) { if (PARRY_CFG[k].types.indexOf(wtype) >= 0) return { kind: k, max: PARRY_CFG[k].max, power: PARRY_CFG[k].power }; }
+  return null;
+}
 
 /* 보스 단발 피해 상한(최대 HP 대비) — 풀강화 한 방으로 보스 체력이 뭉텅이로 날아가지 않게 */
 const BOSS_HIT_CAP = 0.07;

@@ -212,12 +212,12 @@ function sbNormSave(raw) {
     let rec = s.classes[c.id];
     if (!rec || typeof rec !== 'object') rec = sbClone(def);
     rec.unlocked = !!rec.unlocked;
-    rec.level = Math.max(1, Math.min(8, parseInt(rec.level, 10) || 1));
+    rec.level = Math.max(1, Math.min(MAX_LEVEL, parseInt(rec.level, 10) || 1));
     const srcAlloc = (rec.alloc && typeof rec.alloc === 'object') ? rec.alloc : {};
     const alloc = {};
-    ST.forEach(k => { alloc[k] = Math.max(0, parseInt(srcAlloc[k], 10) || 0); });
-    // 자유 포인트 예산(3 + 레벨-1)을 넘는 비정상 alloc 은 초과분만 덜어낸다
-    let cap = 3 + (rec.level - 1), used = ST.reduce((a, k) => a + alloc[k], 0), over = used - cap;
+    // v2.1: 스탯 상한 10 (직업 기본값 포함) · 자유 포인트 예산 2 + 레벨-1
+    ST.forEach(k => { alloc[k] = Math.max(0, Math.min(STAT_MAX - c.base[k], parseInt(srcAlloc[k], 10) || 0)); });
+    let cap = FREE_PTS_BASE + (rec.level - 1), used = ST.reduce((a, k) => a + alloc[k], 0), over = used - cap;
     for (let i = ST.length - 1; i >= 0 && over > 0; i--) { const k = ST[i], cut = Math.min(alloc[k], over); alloc[k] -= cut; over -= cut; }
     rec.alloc = alloc;
     s.classes[c.id] = rec;
@@ -284,8 +284,8 @@ function sbMergeSaves(localRaw, cloudRaw, localTime, cloudTime) {
     const rec = sbClone(base);
     rec.unlocked = unlocked; rec.level = level;
     const alloc = {};
-    ST.forEach(k => { alloc[k] = Math.max(0, parseInt(base.alloc && base.alloc[k], 10) || 0); });
-    let cap = 3 + (level - 1), used = ST.reduce((x, k) => x + alloc[k], 0), over = used - cap;
+    ST.forEach(k => { alloc[k] = Math.max(0, Math.min(STAT_MAX - c.base[k], parseInt(base.alloc && base.alloc[k], 10) || 0)); });
+    let cap = FREE_PTS_BASE + (level - 1), used = ST.reduce((x, k) => x + alloc[k], 0), over = used - cap;
     for (let i = ST.length - 1; i >= 0 && over > 0; i--) { const k = ST[i], cut = Math.min(alloc[k], over); alloc[k] -= cut; over -= cut; }
     rec.alloc = alloc;
     classes[c.id] = rec;
@@ -630,8 +630,33 @@ function cloudInit() {
 const SB_RANK_TABLE = '/rest/v1/no_return_rankings';
 const RANK_LS = 'no-return-rankings-v1';
 let sbRankState = 'idle', sbRankRows = [], sbRankErr = '';
-function rankLocalRead() { try { const a = JSON.parse(localStorage.getItem(RANK_LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-function rankLocalWrite(a) { try { localStorage.setItem(RANK_LS, JSON.stringify((a || []).slice(0, 30))); } catch (e) { } }
+/* v2.1 생존 랭킹 — 유저명/계정별 최고 기록 1건만 유지·표시 */
+function rankUserKey(e) {
+  if (!e) return 'n:익명의 생존자';
+  if (e.user_id) return 'u:' + e.user_id;
+  return 'n:' + String(e.username || '익명의 생존자').trim().toLowerCase();
+}
+function rankSort(a, b) {
+  return ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)) || ((b.kills || 0) - (a.kills || 0)) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+}
+/* 같은 유저(계정 user_id 또는 유저명)의 기록은 가장 좋은 1건만 남긴다 */
+function rankDedupe(list) {
+  const sorted = (Array.isArray(list) ? list : []).filter(r => r && typeof r === 'object').slice().sort(rankSort);
+  const seen = {}, out = [];
+  for (const r of sorted) { const k = rankUserKey(r); if (seen[k]) continue; seen[k] = 1; out.push(r); }
+  return out;
+}
+function rankLocalRead() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RANK_LS) || '[]');
+    const list = Array.isArray(raw) ? raw : [];
+    const clean = rankDedupe(list);
+    // 기존 로컬 저장에 중복 기록이 있으면 최고 기록 1건만 남기도록 정리
+    if (clean.length !== list.length) { try { localStorage.setItem(RANK_LS, JSON.stringify(clean.slice(0, 30))); } catch (e) { } }
+    return clean;
+  } catch (e) { return []; }
+}
+function rankLocalWrite(a) { try { localStorage.setItem(RANK_LS, JSON.stringify(rankDedupe(a).slice(0, 30))); } catch (e) { } }
 function rankBetter(a, b) {
   if (!b) return true;
   if ((a.cleared ? 1 : 0) !== (b.cleared ? 1 : 0)) return !!a.cleared;
@@ -661,8 +686,11 @@ function recordRunResult(sum) {
     if (!sum) return null;
     const e = rankEntryOf(sum);
     const list = rankLocalRead();
-    list.unshift(e);
-    list.sort((a, b) => ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || (b.best_floor - a.best_floor) || (b.best_depth - a.best_depth) || (b.kills - a.kills));
+    const key = rankUserKey(e);
+    const idx = list.findIndex(r => rankUserKey(r) === key);
+    if (idx < 0) list.push(e);
+    else if (rankBetter(e, list[idx])) list[idx] = e;   // 같은 유저는 최고 기록 1건만 유지 (더 나쁜 기록은 버림)
+    list.sort(rankSort);
     rankLocalWrite(list);
     if (sbRead()) { try { sbRankPush(e).catch(() => { }); } catch (err) { } }
     return e;
@@ -680,7 +708,8 @@ async function sbRankPush(entry) {
   try {
     const gr = await sbRest(SB_RANK_TABLE + '?user_id=eq.' + encodeURIComponent(s.user.id) + '&select=*&limit=50', { method: 'GET' });
     if (!gr.ok) { const miss = sbIsNoRankTable(gr); sbRankState = miss ? 'missing' : 'err'; sbRankErr = sbErr(gr); return { ok: false, status: gr.status, missing: miss }; }
-    const mine = (Array.isArray(gr.d) ? gr.d : []).sort((a, b) => ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)))[0];
+    // 서버에 같은 유저 행이 여러 개 있어도 가장 좋은 1건만 갱신 대상으로 삼는다 (중복 행 추가 금지)
+    const mine = rankDedupe(Array.isArray(gr.d) ? gr.d : [])[0];
     if (mine && mine.id && !rankBetter(e, mine)) { sbRankState = 'ok'; sbRankErr = ''; return { ok: true, kept: true }; }
     let wr;
     if (mine && mine.id) {
@@ -700,7 +729,8 @@ async function sbRankFetch() {
   try {
     const r = await sbHttp(SB_RANK_TABLE + '?select=*&order=best_floor.desc,best_depth.desc,kills.desc&limit=50', { method: 'GET' });
     if (!r.ok) { const miss = sbIsNoRankTable(r); sbRankState = miss ? 'missing' : 'err'; sbRankErr = sbErr(r); return { ok: false, missing: miss, status: r.status }; }
-    sbRankRows = Array.isArray(r.d) ? r.d : [];
+    // 동일 유저(계정/유저명) 기록은 최고 1건만 표시
+    sbRankRows = rankDedupe(Array.isArray(r.d) ? r.d : []);
     sbRankState = 'ok'; sbRankErr = '';
     return { ok: true, rows: sbRankRows };
   } catch (err) { sbRankState = 'err'; return { ok: false, status: 0 }; }

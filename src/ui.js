@@ -59,25 +59,43 @@ function renderLobby() {
       EL.statRows.appendChild(row);
     });
   }
-  // class tiles
+  // class tiles — v2.1 잠긴 직업도 클릭하면 미리보기 선택 상태가 된다
   CLASSES.forEach(c => {
     const cs = save.classes[c.id];
     const tile = grid.querySelector(`[data-cls="${c.id}"]`);
+    const sel = App.curClass === c.id;
     tile.classList.toggle('locked', !cs.unlocked);
     tile.classList.toggle('unlocked', !!cs.unlocked);
-    tile.classList.toggle('selected', App.curClass === c.id);
+    tile.classList.toggle('selected', sel);
+    tile.classList.toggle('preview', sel && !cs.unlocked);
     const lo = tile.querySelector('.lockOverlay');
-    if (lo) lo.style.display = cs.unlocked ? 'none' : '';
+    if (lo) lo.style.display = (cs.unlocked || sel) ? 'none' : '';
     paintClassSprite(tile.querySelector('canvas'), c, 'tile');
   });
   const cur = CLASS_MAP[App.curClass], cs = save.classes[App.curClass];
+  const locked = !cs.unlocked;
   EL.heroKo.textContent = cur.ko; EL.heroEn.textContent = cur.en;
   EL.heroSkillName.textContent = `Q · ${cur.skill.name}`;
   EL.heroSkillDesc.textContent = cur.skill.desc;
+  paintSkillIcon($('heroSkillCv'), cur);
   EL.heroLvNum.textContent = cs.level;
   paintClassSprite(EL.heroCv, cur, 'hero');
+  // v2.1 기본 능력치 8pt 배분 + 레벨업 스킬 성장 수치 미리보기
+  const baseTxt = ST.map(k => `${ST_KO[k]} ${cur.base[k]}`).join(' · ');
+  if (EL.heroBase) EL.heroBase.innerHTML = `기본 능력치 <b>${ST.reduce((a, k) => a + cur.base[k], 0)}pt</b> — ${baseTxt}`;
+  const lvShow = cs.level;
+  if (EL.heroSkillScale) EL.heroSkillScale.textContent = `Lv.${lvShow} 스킬 성장 — 피해·효과 ×${skillDmgMul(lvShow).toFixed(2)} · 쿨 ${skillCdMax(cur.id, lvShow)}s (Lv.1 ${cur.skill.cd}s)${locked ? ' · 해금 후 레벨업' : ''}`;
+  if (EL.heroLocked) EL.heroLocked.classList.toggle('hidden', !locked);
+  if (EL.heroStageLock) EL.heroStageLock.classList.toggle('hidden', !locked);
+  if (EL.btnUnlock) {
+    EL.btnUnlock.classList.toggle('hidden', !locked);
+    if (locked && EL.unlockSub) EL.unlockSub.textContent = `UNLOCK SURVIVOR · 보유 ${save.gems} / ${CLASS_COST} GEM`;
+    if (EL.btnUnlock.querySelector('.btnMain')) EL.btnUnlock.querySelector('.btnMain').textContent = `${CLASS_COST} GEM 해금`;
+  }
+  if (EL.btnEnter) EL.btnEnter.classList.toggle('hidden', locked);
   const cost = levelCost(cs.level);
-  if (cost == null) { EL.btnLevelUp.classList.add('disabled'); EL.lvCost.textContent = 'MAX LEVEL'; }
+  if (locked) { EL.btnLevelUp.classList.add('disabled'); EL.btnLevelUp.classList.remove('pulse'); EL.lvCost.textContent = 'LOCKED — 해금 후 레벨업'; }
+  else if (cost == null) { EL.btnLevelUp.classList.add('disabled'); EL.btnLevelUp.classList.remove('pulse'); EL.lvCost.textContent = 'MAX LEVEL'; }
   else {
     EL.btnLevelUp.classList.toggle('disabled', save.gems < cost);
     EL.lvCost.textContent = `${cost} GEMS`;
@@ -85,38 +103,35 @@ function renderLobby() {
   }
   // free points & stat rows
   const fp = freePoints(App.curClass);
-  EL.freePtsNum.textContent = fp;
+  EL.freePtsNum.textContent = locked ? '—' : fp;
   ST.forEach(k => {
     const row = EL.statRows.querySelector(`[data-stat="${k}"]`);
     const pips = row.querySelectorAll('.pip');
     const base = cur.base[k], alloc = cs.alloc[k] || 0;
     pips.forEach((p, i) => { p.className = 'pip' + (i < base ? ' base' : i < base + alloc ? ' on' : ''); });
-    row.querySelector('.plus').disabled = fp <= 0 || base + alloc >= STAT_MAX;
-    row.querySelector('.minus').disabled = alloc <= 0;
+    row.querySelector('.plus').disabled = locked || fp <= 0 || base + alloc >= STAT_MAX;
+    row.querySelector('.minus').disabled = locked || alloc <= 0;
   });
-  EL.statHint.textContent = `근력 피해 +6% · 공속 +5%/+2% · 생명 HP +10 · 탐욕 치명 +3%·코인 +6% · 정신 저항 +6%`;
+  EL.statHint.textContent = locked
+    ? `🔒 잠긴 생존자 미리보기 — ${CLASS_COST} GEM을 내고 해금하면 스탯을 배분할 수 있다.`
+    : `근력 피해 +6% · 공속 +5%/+2% · 생명 HP +10 · 탐욕 치명 +3%·코인 +6% · 정신 저항 +6%`;
   EL.lobbyGems.textContent = save.gems;
   EL.bestRec.textContent = save.bestFloor ? `${save.bestFloor}층` : '—';
   EL.codexCount.textContent = `${save.codex.length}/${RELICS.length}`;
-  EL.btnEnter.classList.toggle('pulse', true);
+  EL.btnEnter.classList.toggle('pulse', !locked);
   if (typeof cloudRenderBadge === 'function') cloudRenderBadge();
 }
+/* v2.1 잠긴 직업도 선택/미리보기 — 해금 전에는 출격 버튼 대신 [200 GEM 해금] 버튼으로 구매 */
 function onClassTileClick(id) {
-  const cs = save.classes[id];
-  if (cs.unlocked) { App.curClass = id; renderLobby(); return; }
-  if (save.gems >= CLASS_COST) { openUnlockModal(id); }
-  else {
-    const tile = EL.classGrid.querySelector(`[data-cls="${id}"]`);
-    tile.classList.remove('shake'); void tile.offsetWidth; tile.classList.add('shake');
-    toast(`잠긴 직업 — ${CLASS_COST} GEM 필요`, 'red');
-  }
+  App.curClass = id;
+  renderLobby();
 }
 
 /* ============================================================
    MODAL SYSTEM
    ============================================================ */
 /* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
-const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1, rankings: 1 };
+const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1, rankings: 1, stairs: 1, abyss: 1 };
 let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
 function openModal(html, cls) {
   const root = EL.modalRoot;
@@ -403,7 +418,8 @@ function openWeaponModal(p) {
   const finish = (idx) => {
     if (idx != null) {
       player.weapons[idx] = fw;
-      if (player.slot === idx) { player.reloadT = 0; player.ammo = wMag(fw); player.swingT = 0; }
+      if (player.slotState) player.slotState[idx] = { ammo: wMag(fw), reloadT: 0, reloadMax: 0 };
+      if (player.slot === idx) { player.swingT = 0; }
       removePickup(p);
       sfx('relic');
       toast(`${wFullName(fw)} 장착 (${idx + 1}번 슬롯)${fw.rarity >= 2 ? ' — 외형이 진화했다!' : ''}`, 'gold');
@@ -442,7 +458,7 @@ function openCoinUpModal(backToCamp) {
     const rows = UPG_KEYS.map(k => {
       const lv = run.upg[k], maxed = lv >= UPG_MAX, cost = maxed ? null : upgCost(lv);
       return `<div class="upgRow" data-testid="upg-${k}">
-        <div><div class="uName">${UPG_KO[k]} <small>${k} · <span class="uLv">Lv.${lv}/${UPG_MAX}</span></small></div><div class="uDesc">${UPG_DESC[k]} (로비의 약 1/3~1/2 효율)</div></div>
+        <div><div class="uName">${UPG_KO[k]} <small>${k} · <span class="uLv">Lv.${lv}/${UPG_MAX}</span></small></div><div class="uDesc">${UPG_DESC[k]} (로비의 1/2 효율)</div></div>
         <button class="ironBtn" data-testid="buy-${k}" ${maxed || run.coins < cost ? 'disabled' : ''}><span class="btnMain">${maxed ? 'MAX' : cost + ' 코인'}</span><span class="btnSub">${maxed ? '완료' : 'COIN UPGRADE'}</span></button>
       </div>`;
     }).join('');
@@ -555,32 +571,27 @@ function openAltarModal() {
   modalOpen('altar');
 }
 
-/* ---- fear threshold ---- */
-function openFearModal() {
-  const m = openModal(`
-    <h3>공포가 임계점에 달했다</h3><div class="mSub">FEAR 100% · 75% 공황 / 25% 극복</div>
-    <div class="bloodRule"></div>
-    <p style="text-align:center">지금 넘어가면 <b style="color:#c3a8ff">75% [공황]</b> — 시야 축소·이동/공격 저하.<br>
-    <b style="color:#ffe08a">25% [극복]</b> — 공포를 삼키고 모든 힘이 강해진다.</p>
-    <p style="text-align:center;font-size:12.5px;color:#a48c6f">정신(SANITY) 스탯이 높을수록 극복 확률이 오른다 (현재 극복 ${Math.min(65, Math.round((0.25 + player.stats.SANITY * 0.02) * 100))}%).</p>
-    <p style="text-align:center;font-size:13px;color:#ffd76b">코인 40개로 지금 긴급 억누르기 가능 (보유 ${run.coins})</p>
-    <div class="mBtns"><button class="ironBtn purple" data-testid="fearSuppress"><span class="btnMain">코인 40으로 억누르기</span><span class="btnSub">공포 -55%</span></button>
-    <button class="ironBtn blood" data-testid="fearEndure"><span class="btnMain">견딘다 — 운명을 건다</span><span class="btnSub">공황 / 극복 분기</span></button></div>`, 'fear');
-  m.querySelector('[data-testid="fearSuppress"]').addEventListener('click', () => { closeModals(); resolveFear(true); });
-  m.querySelector('[data-testid="fearEndure"]').addEventListener('click', () => { closeModals(); resolveFear(false); });
-  modalOpen('fear');
-}
+/* ---- fear threshold ---- v2.1: 공포 100%는 광기처럼 골드 해결 불가로 자동 발동 (모달 폐지) */
 
-/* ---- boss clear (1~3층 → 다음 층) ---- */
-function openBossClearModal(b) {
+/* ---- v2.1 계단 상호작용 모달 — 보스 방의 돌계단 앞에서 E → 다음 층으로 내려간다 (보상 챙길 시간을 준다) ---- */
+function openStairsModal(o) {
+  const _tt = $('toast'); if (_tt) _tt.innerHTML = '';
   const fl = run.floor, nf = FLOORS[fl + 1] || FLOORS[4], nb = BOSSES[fl + 1] || BOSSES[4];
   const m = openModal(`
-    <h3>${b.ko} 처치</h3><div class="mSub">${b.en} SLAIN · +${b.gem} GEM</div>
+    <button class="closeX" data-testid="stairsClose">✕</button>
+    <h3>아래층으로 내려가는 돌계단</h3><div class="mSub">DESCENDING STAIRS · DEPTH ${fl + 1}</div>
     <div class="bloodRule"></div>
-    <p style="text-align:center"><b>${fl}층 · ${FLOORS[fl] ? FLOORS[fl].ko : ''}</b>의 주인이 무너졌다. <b style="color:#d9c2ff">+${b.gem} GEM</b>을 얻었다.<br>더 깊은 <b>${fl + 1}층 · ${nf.ko}</b>의 문이 열린다.<br><small style="color:#b9a58a">다음 주인 — ${nb.ko} (${nb.en})</small></p>
-    <div class="mBtns"><button class="ironBtn blood" data-testid="bossNextFloor"><span class="btnMain">${fl + 1}층으로 내려간다</span><span class="btnSub">DEPTH ${fl + 1} · ${nb.ko}</span></button></div>`, 'boss');
+    <p style="text-align:center"><b>${fl}층 · ${FLOORS[fl] ? FLOORS[fl].ko : ''}</b>의 주인이 무너졌다. 이제 더 깊은 <b>${fl + 1}층 · ${nf.ko}</b>으로 내려갈 수 있다.<br>
+    <small style="color:#b9a58a">아직 방에 남은 보상(코인·무기·유물)을 다 챙겼는지 확인하라.<br>내려가면 이 방으로 돌아올 수 없다.</small><br>
+    <small style="color:#b9a58a">다음 주인 — ${nb.ko} (${nb.en})</small></p>
+    <div class="mBtns">
+      <button class="ironBtn blood" data-testid="bossNextFloor"><span class="btnMain">${fl + 1}층으로 내려간다</span><span class="btnSub">DEPTH ${fl + 1} · ${nb.ko}</span></button>
+      <button class="ironBtn" data-testid="stairsLater"><span class="btnMain">나중에 — 보상부터 챙긴다</span><span class="btnSub">STAY</span></button>
+    </div>`, 'stairs');
   m.querySelector('[data-testid="bossNextFloor"]').addEventListener('click', () => nextFloor());
-  modalOpen('boss');
+  m.querySelector('[data-testid="stairsLater"]').addEventListener('click', () => closeModals());
+  m.querySelector('[data-testid="stairsClose"]').addEventListener('click', () => closeModals());
+  modalOpen('stairs');
 }
 
 /* ---- death summary ---- */
@@ -652,29 +663,49 @@ function openVictoryModal(opts) {
   m.querySelector('[data-testid="victoryReturn"]').addEventListener('click', () => returnToLobby());
   modalOpen('victory');
 }
-/* v2.0 4층 보스 처치(이미 [진·심연] 해금된 이후 판) — 안전 귀환 정산 vs 5층 강행 선택 */
-function openAbyssChoiceModal() {
-  const tt = $('toast'); if (tt) tt.innerHTML = '';
+/* v2.1 4층 보스 처치(심연 해금 이후 판) — 방 안에 열린 [안전 귀환 출구] / [5층 진·심연 하강 계단]을 각각 걸어가 상호작용 */
+function openAbyssStairsModal() {
+  const _tt = $('toast'); if (_tt) _tt.innerHTML = '';
   const b = BOSSES[4];
   const m = openModal(`
-    <h3>공허의 왕좌 정복</h3><div class="mSub">VOID THRONE CONQUERED · +${b.gem} GEM</div>
+    <button class="closeX" data-testid="stairsClose">✕</button>
+    <h3>5층 진·심연 하강 계단</h3><div class="mSub">ABYSS DESCENT · DEPTH 5</div>
     <div class="bloodRule"></div>
     <p style="text-align:center">4층 「공허의 왕좌」의 주인 <b>동전의 공허왕</b>이 무너졌다.<br>
-    <b style="color:#ffd76b">[안전 귀환]</b>으로 지금까지의 기록을 정산하거나,<br><b style="color:#c59bff">[5층 진·심연 강행]</b>으로 아래 네 겹의 심연에 뛰어들 수 있다.<br>
-    <small style="color:#b9a58a">5층 ${FLOORS[5].ko} · ${BOSSES[5].ko} → 6층 ${FLOORS[6].ko} · ${BOSSES[6].ko}<br>→ 7층 ${FLOORS[7].ko} · ${BOSSES[7].ko} → 8층 ${FLOORS[8].ko} · ${BOSSES[8].ko}</small></p>
+    <b style="color:#c59bff">[5층 진·심연 강행]</b> — 아래 네 겹의 심연으로 뛰어든다.<br>
+    <small style="color:#b9a58a">5층 ${FLOORS[5].ko} · ${BOSSES[5].ko} → 6층 ${FLOORS[6].ko} · ${BOSSES[6].ko}<br>→ 7층 ${FLOORS[7].ko} · ${BOSSES[7].ko} → 8층 ${FLOORS[8].ko} · ${BOSSES[8].ko}<br>내려가면 이 방으로 돌아올 수 없다. 안전 귀환은 왼쪽 출구에서.</small></p>
+    <div class="mBtns">
+      <button class="ironBtn purple" data-testid="abyssDescend"><span class="btnMain">5층 진·심연 강행</span><span class="btnSub">DESCEND · ${FLOORS[5].ko}</span></button>
+      <button class="ironBtn" data-testid="stairsLater"><span class="btnMain">나중에 — 보상부터 챙긴다</span><span class="btnSub">STAY</span></button>
+    </div>`, 'abyss');
+  m.querySelector('[data-testid="abyssDescend"]').addEventListener('click', () => {
+    run.abyssChosen = 'descend'; closeModals(); App.modal = null;
+    nextFloor();   // 4 → 5층 [진·심연]
+  });
+  m.querySelector('[data-testid="stairsLater"]').addEventListener('click', () => closeModals());
+  m.querySelector('[data-testid="stairsClose"]').addEventListener('click', () => closeModals());
+  modalOpen('abyss');
+}
+function openExitGateModal() {
+  const _tt = $('toast'); if (_tt) _tt.innerHTML = '';
+  const b = BOSSES[4];
+  const m = openModal(`
+    <button class="closeX" data-testid="exitClose">✕</button>
+    <h3>안전 귀환 출구</h3><div class="mSub">SAFE RETURN GATE · +${b.gem} GEM</div>
+    <div class="bloodRule"></div>
+    <p style="text-align:center">성역의 빛이 새어 나오는 고딕 출구다.<br>지금까지의 기록(4층 정복 · 모은 GEM · 처치 수)을 <b style="color:#ffd76b">[안전 귀환]</b>으로 정산하고 로비로 돌아간다.<br>
+    <small style="color:#b9a58a">아직 보상이 남았다면 나중에 다시 와도 된다. 더 깊이 내려가려면 오른쪽 심연의 계단으로.</small></p>
     <div class="mBtns">
       <button class="ironBtn" data-testid="abyssReturn"><span class="btnMain">안전 귀환 (정산)</span><span class="btnSub">SAFE RETURN · 기록 정산</span></button>
-      <button class="ironBtn purple" data-testid="abyssDescend"><span class="btnMain">5층 진·심연 강행</span><span class="btnSub">DESCEND · ${FLOORS[5].ko}</span></button>
+      <button class="ironBtn" data-testid="exitLater"><span class="btnMain">나중에 — 보상부터 챙긴다</span><span class="btnSub">STAY</span></button>
     </div>`, 'abyss');
   m.querySelector('[data-testid="abyssReturn"]').addEventListener('click', () => {
     run.abyssChosen = 'return'; run.victory = true; save.bestFloor = Math.max(save.bestFloor || 0, 4);
     persist(); if (typeof cloudEvent === 'function') cloudEvent('abyss_return');
     openVictoryModal({ safeReturn: true });
   });
-  m.querySelector('[data-testid="abyssDescend"]').addEventListener('click', () => {
-    run.abyssChosen = 'descend'; closeModals(); App.modal = null;
-    nextFloor();   // 4 → 5층 [진·심연]
-  });
+  m.querySelector('[data-testid="exitLater"]').addEventListener('click', () => closeModals());
+  m.querySelector('[data-testid="exitClose"]').addEventListener('click', () => closeModals());
   modalOpen('abyss');
 }
 /* v2.0 생존 랭킹 모달 — 로컬 기록 즉시 표시 + 서버 랭킹(public.no_return_rankings) 조회. 표가 없어도 게임은 계속 */
@@ -689,20 +720,22 @@ function openRankingsModal() {
       <button class="ironBtn small" data-testid="rankRefresh"><span class="btnMain">새로고침</span><span class="btnSub">REFRESH</span></button>
       <button class="ironBtn small purple" data-testid="rankLogin"><span class="btnMain">계정 랭킹 등록</span><span class="btnSub">로그인하고 서버에 기록</span></button>
     </div>
-    <p class="acctFoot">로컬 기록은 항상 기기에 저장된다. 로그인하면 내 최고 기록이 서버 랭킹에 올라간다.</p>`, 'rankings');
+    <p class="acctFoot">로컬 기록은 항상 기기에 저장된다. 로그인하면 내 최고 기록이 서버 랭킹에 올라간다. 같은 유저의 기록은 <b>최고 기록 1건</b>만 표시된다.</p>`, 'rankings');
   const renderRows = () => {
     const stEl = m.querySelector('#rankStatus'), box = m.querySelector('#rankRows');
     if (!stEl || !box) return;
     const local = rankLocalRead();
     const useServer = (sbRankState === 'ok');
-    const rows = useServer ? (sbRankRows.length ? sbRankRows : local) : local;
+    const rawRows = useServer ? (sbRankRows.length ? sbRankRows : local) : local;
+    // v2.1 유저당 최고 기록 1건만 표시
+    const rows = (typeof rankDedupe === 'function') ? rankDedupe(rawRows) : rawRows;
     if (sbRankState === 'ok') stEl.innerHTML = `🟢 서버 랭킹 연결됨 — 서버 기록 ${sbRankRows.length}건 · 내 로컬 기록 ${local.length}건`;
     else if (sbRankState === 'missing') stEl.innerHTML = `⚠️ 서버 랭킹 표 준비 필요 — Supabase SQL Editor에서 <b>no_return_rankings</b> 표를 생성하라. (지금은 로컬 기록만 표시)`;
     else if (sbRankState === 'err') stEl.innerHTML = `⚠️ 서버 랭킹에 연결할 수 없어 로컬 기록만 표시한다.`;
     else stEl.innerHTML = `⏳ 서버 랭킹 불러오는 중… (로컬 기록 ${local.length}건)`;
     stEl.dataset.state = sbRankState;
     if (!rows.length) { box.innerHTML = `<div class="rankEmpty" data-testid="rankEmpty">아직 기록이 없다. 던전에 출정해 생존 기록을 남겨라.</div>`; return; }
-    const sorted = rows.slice().sort((a, b) => ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)) || ((b.kills || 0) - (a.kills || 0)));
+    const sorted = rows.slice().sort((a, b) => (typeof rankSort === 'function') ? rankSort(a, b) : (((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)) || ((b.kills || 0) - (a.kills || 0))));
     box.innerHTML = sorted.slice(0, 50).map((r, i) => {
       const cl = CLASS_MAP[r.job_id] || CLASS_MAP.exec;
       const dt = r.updated_at ? String(r.updated_at).slice(0, 16).replace('T', ' ') : '—';
@@ -725,12 +758,13 @@ function openGameGuideModal() {
     <button class="closeX" data-testid="guideClose">✕</button>
     <h3>📖 게임 가이드</h3><div class="mSub">NO RETURN · 1페이지 생존 규칙</div>
     <div class="guideGrid">
-      <section class="guideCard"><h4>① 세 갈래 문 · 퇴로 봉쇄</h4><p>방을 정리하면 <b>전투 / 보물·무기 / 캠프 / 고해소 / 제단 / 균열</b> 중 세 갈래 문이 열린다. 문 앞에서 <b>E</b>로 안내를 확인하고 넘어가면 <b>뒤쪽 문은 영원히 봉쇄</b>된다 — 돌아올 수 없다.</p></section>
+      <section class="guideCard"><h4>① 세 갈래 문 · 퇴로 봉쇄 · 하강 계단</h4><p>방을 정리하면 <b>전투 / 보물·무기 / 캠프 / 고해소 / 제단 / 균열</b> 중 세 갈래 문이 열린다. 문 앞에서 <b>E</b>로 안내를 확인하고 넘어가면 <b>뒤쪽 문은 영원히 봉쇄</b>된다 — 돌아올 수 없다. 보스를 쓰러뜨리면 방 위쪽 중앙에 <b>룬 나선형 돌계단</b>이 열리고 꺼져 있던 벽 등불이 점화된다 — 보상을 다 챙긴 뒤 계단 앞에서 <b>E(상호작용)</b>로 내려가라.</p></section>
       <section class="guideCard"><h4>② 횃불 & 어둠의 추적자</h4><p>횃불은 시간이 지나며 줄어들고, <b>광원 밖에서는 몬스터가 어둠에 묻혀 붉은 눈빛만</b> 보인다. 횃불이 30% 미만이거나 공포가 55%를 넘으면 <b>어둠의 추적자</b>가 다가온다.</p></section>
-      <section class="guideCard"><h4>③ 공포 vs 광기 — 75 : 25</h4><p><b>공포 100%</b> → 75% <b>공황</b> / 25% <b>극복</b>(정신 스탯·휘장으로 확률↑, 코인 40으로 억누르기 가능). <b>광기 100%</b> → 75% <b>광폭</b> / 25% <b>무너짐</b>. 임계 발동 즉시 0%로 초기화되고 지속 중엔 다시 쌓이지 않는다.</p></section>
-      <section class="guideCard"><h4>④ 코인 강화 & 젬 영구 성장</h4><p>전투 중에는 강화 불가(<b>COMBAT LOCKED</b>). 방을 정리한 뒤 <b>코인</b>으로 그 판 한정 <b>5축 스탯</b>을 단련하고, 층 보스·균열·제단에서 얻는 <b>GEM</b>은 판이 끝나도 남아 <b>직업 레벨업·해금</b>에 쓰인다.</p></section>
-      <section class="guideCard wide"><h4>⑤ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
-      <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/Tab</b> 무기 교체. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
+      <section class="guideCard"><h4>③ 공포 vs 광기 — 75 : 25 · 50 : 50</h4><p><b>공포 100%</b> → 75% <b>공황</b> / 25% <b>극복</b>(정신 스탯·휘장으로 확률↑). <b>광기 100%</b> → <b>50% 광폭</b> / <b>50% 무너짐</b>(정신 스탯이 높을수록 무너짐 확률↓). 둘 다 <b>골드로는 해결할 수 없고</b> 100% 도달 순간 <b>자동 발동</b>한다. 임계 발동 즉시 0%로 초기화되고 지속 중엔 다시 쌓이지 않는다.</p></section>
+      <section class="guideCard"><h4>④ 코인 강화 & 젬 영구 성장</h4><p>전투 중에는 강화 불가(<b>COMBAT LOCKED</b>). 방을 정리한 뒤 <b>코인</b>으로 그 판 한정 <b>5축 스탯</b>을 단련하고(로비 스탯의 <b>1/2 효율</b>, 최대 10칸), 층 보스·균열·제단에서 얻는 <b>GEM</b>은 판이 끝나도 남아 <b>직업 해금·레벨업(최대 Lv.10)</b>에 쓰인다. 레벨이 오르면 <b>고유 스킬(Q) 피해·효과 +7%</b>·<b>쿨다운 -3.5%</b>씩 강해진다.</p></section>
+      <section class="guideCard"><h4>⑤ 보호막 & 근접 탄 상쇄</h4><p><b>보호막 성물</b>(푸른 룬)을 밟으면 즉시 <b>보호막 +10</b> 충전(최대 <b>90</b>). 근접 무기 스윙은 적 탄을 <b>베어낼 수 있다</b> — 무거운 무기(대검·도살도·도끼·철퇴) 1스윙 <b>3발</b>·내구도 2씩, 할버드·채찍 <b>2발</b>, 쌍단검·레이피어 <b>1발</b>. 잡몹 탄 1~2타, 엘리트 탄 2~3타, <b>보스 탄막·광선은 상쇄 불가</b>(구르기 회피).</p></section>
+      <section class="guideCard wide"><h4>⑥ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
+      <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/Tab</b> 무기 교체. 무기 슬롯 1·2는 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
   m.querySelector('[data-testid="guideOk"]').addEventListener('click', () => requestCloseModal());
@@ -751,12 +785,17 @@ function returnToLobby() {
    HUD
    ============================================================ */
 function showHud() { EL.hud.classList.remove('hidden'); EL.lobby.classList.add('hidden'); }
+function slotStateOf(i) {
+  if (!player) return { ammo: 0, reloadT: 0, reloadMax: 0 };
+  return (player.slotState && player.slotState[i]) || { ammo: 0, reloadT: 0, reloadMax: 0 };
+}
 function updateSlotIcons(rerender) {
   if (!run || !player) return;
   [0, 1].forEach(i => {
-    const el = EL['slot' + (i + 1)], w = player.weapons[i];
+    const el = EL['slot' + (i + 1)], w = player.weapons[i], st = slotStateOf(i);
     el.classList.toggle('active', player.slot === i);
     el.classList.toggle('empty', !w);
+    el.classList.toggle('reloading', !!(w && st.reloadT > 0));
     el.classList.remove('r0', 'r1', 'r2', 'r3');
     if (w) {
       el.classList.add(RARITY[w.rarity].tag);
@@ -772,14 +811,21 @@ function updateSlotIcons(rerender) {
 function updateSlotText() {
   if (!run || !player) return;
   [0, 1].forEach(i => {
-    const el = EL['slot' + (i + 1)], w = player.weapons[i];
+    const el = EL['slot' + (i + 1)], w = player.weapons[i], st = slotStateOf(i);
     const nm = el.querySelector('.slotName');
-    if (!w) { nm.textContent = '빈 슬롯'; return; }
+    const rl = el.querySelector('.slotReload'), rlb = rl ? rl.querySelector('b') : null;
+    if (!w) { nm.textContent = '빈 슬롯'; if (rl) rl.classList.remove('on'); return; }
     const mag = wMag(w);
     if (mag > 0) {
-      if (player.slot === i && player.reloadT > 0) nm.textContent = `${WTYPES[w.type].ko} 재장전…`;
-      else nm.textContent = `${WTYPES[w.type].ko} ${player.slot === i ? player.ammo : mag}/${mag}`;
-    } else nm.textContent = WTYPES[w.type].ko;
+      // v2.1 슬롯별 독립 탄창·장전 — 비활성 슬롯도 남은 장전 시간과 진행 바가 보인다
+      if (st.reloadT > 0) {
+        nm.textContent = `${player.slot === i ? '재장전' : '뒤에서 장전'} ${st.reloadT.toFixed(1)}s`;
+        if (rl) { rl.classList.add('on'); rl.classList.toggle('bg', player.slot !== i); if (rlb) rlb.style.width = clamp(st.reloadT / (st.reloadMax || 1), 0, 1) * 100 + '%'; }
+      } else {
+        nm.textContent = `${WTYPES[w.type].ko} ${st.ammo}/${mag}`;
+        if (rl) rl.classList.remove('on');
+      }
+    } else { nm.textContent = WTYPES[w.type].ko; if (rl) rl.classList.remove('on'); }
   });
 }
 let hudAcc = 0;
@@ -809,7 +855,7 @@ function updateHud() {
   if (p.buffs.collapse > 0) chips.push(`<span class="buffChip collapse">무너짐 ${Math.ceil(p.buffs.collapse)}s</span>`);
   if (p.buffs.dr > 0) chips.push(`<span class="buffChip buff">쇠사슬 방어 ${Math.ceil(p.buffs.dr)}s</span>`);
   if (p.buffs.dmgUp > 0) chips.push(`<span class="buffChip buff">피해 +15% ${Math.ceil(p.buffs.dmgUp)}s</span>`);
-  if (p.rune) chips.push(`<span class="buffChip rune">룬 방어막 ${Math.ceil(p.rune.hp)}</span>`);
+  if (p.rune) chips.push(`<span class="buffChip rune" data-testid="shieldChip">보호막 ${Math.ceil(p.rune.hp)}/${SHIELD_MAX}</span>`);
   if (p.buffs.lightT > 0) chips.push(`<span class="buffChip buff">광휘 ${Math.ceil(p.buffs.lightT)}s</span>`);
   if (p.buffs.veil > 0) chips.push(`<span class="buffChip panic">암흑 장막 ${Math.ceil(p.buffs.veil)}s</span>`);
   if ((p.madGrace || 0) > 0) chips.push(`<span class="buffChip buff">광기 안정 ${Math.ceil(p.madGrace)}s</span>`);
@@ -834,8 +880,10 @@ function updateHud() {
   }
   // skill / roll cd — PC 하단 슬롯 + 모바일 터치 버튼 모두 쿨타임 숫자·마스크 표시
   const cls = CLASS_MAP[p.cls];
-  applyCd(EL.btnSkill, EL.skillCdMask, EL.skillCdTxt, p.skillCd, cls.skill.cd);
-  applyCd(EL.tSkill, EL.tSkillMask, EL.tSkillCdTxt, p.skillCd, cls.skill.cd);
+  syncSkillSkin(cls);
+  const skMax = skillCdMax(p.cls, p.level);
+  applyCd(EL.btnSkill, EL.skillCdMask, EL.skillCdTxt, p.skillCd, skMax);
+  applyCd(EL.tSkill, EL.tSkillMask, EL.tSkillCdTxt, p.skillCd, skMax);
   const rcm = (typeof rollCdMax === 'function') ? rollCdMax() : 1.05;
   applyCd(EL.btnRoll, EL.rollCdMask, EL.rollCdTxt, p.rollCd, rcm);
   applyCd(EL.tRoll, EL.tRollMask, EL.tRollCdTxt, p.rollCd, rcm);
@@ -857,13 +905,34 @@ function updateHud() {
     if (it) {
       hint = it.kind === 'chest' ? '상자 열기' : it.kind === 'weapon' ? `[${wFullName(it.ref.weapon)}] 비교하기` : it.kind === 'relic' ? '정체불명의 유물 확인' : it.kind === 'remains' ? '유해 회수'
         : it.kind === 'campfire' ? '캠프 모닥불 — 불가에서 쉰다' : it.kind === 'confession' ? '피의 고해소 — 광기를 다룬다' : it.kind === 'altar' ? '젬 추출 제단 — 300 코인 → 10 GEM'
-        : it.kind === 'door' ? `${ROOMS[it.ref.type].ko} 문으로 진입` : '상호작용';
+        : it.kind === 'door' ? `${ROOMS[it.ref.type].ko} 문으로 진입`
+        : it.kind === 'stairs' ? (it.ref && it.ref.mode === 'abyss' ? '5층 진·심연 하강 계단 · 되돌아갈 수 없음' : '다음 층으로 내려가기 · 되돌아갈 수 없음')
+        : it.kind === 'exit_gate' ? '안전 귀환 출구 · 지금까지의 기록을 정산하고 돌아간다' : '상호작용';
     }
   }
   if (hint) { EL.interactHint.innerHTML = `<span class="key">${hintKey}</span> ${hint}`; EL.interactHint.classList.remove('hidden'); }
   else EL.interactHint.classList.add('hidden');
   updateSlotText();
   updateSlotIcons();
+}
+
+/* v2.1 HUD Q 스킬 버튼 — 직업별 고유 스킬 아이콘 + 짧은 스킬 이름 (PC 슬롯·모바일 터치 공용) */
+function syncSkillSkin(cls) {
+  if (!cls) return;
+  if (EL.btnSkill && EL.btnSkill.dataset.cls !== cls.id) {
+    EL.btnSkill.dataset.cls = cls.id;
+    const cv = $('skillCv'); if (cv) paintSkillIcon(cv, cls);
+    if (EL.skillLbl) EL.skillLbl.textContent = cls.skill.short || cls.skill.name;
+    EL.btnSkill.title = `Q · ${cls.skill.name} — ${cls.skill.desc}`;
+    EL.btnSkill.setAttribute('aria-label', `Q ${cls.skill.name}`);
+  }
+  if (EL.tSkill && EL.tSkill.dataset.cls !== cls.id) {
+    EL.tSkill.dataset.cls = cls.id;
+    const cv = $('tSkillCv'); if (cv) paintSkillIcon(cv, cls);
+    if (EL.tSkillLbl) EL.tSkillLbl.textContent = cls.skill.short || cls.skill.name;
+    EL.tSkill.title = `Q · ${cls.skill.name}`;
+    EL.tSkill.setAttribute('aria-label', `Q ${cls.skill.name}`);
+  }
 }
 
 /* 쿨타임 오버레이 + 남은 초 숫자 (PC HUD 슬롯 · 모바일 터치 버튼 공용) */
@@ -1218,10 +1287,17 @@ function bindInput() {
   EL.btnFullscreen.addEventListener('click', toggleFullscreen);
   EL.btnFullscreenHud.addEventListener('click', toggleFullscreen);
   // ---- lobby buttons ----
-  EL.btnEnter.addEventListener('click', () => { startRun(); showHud(); });
+  EL.btnEnter.addEventListener('click', () => { if (save.classes[App.curClass] && !save.classes[App.curClass].unlocked) return; startRun(); showHud(); });
+  EL.btnUnlock.addEventListener('click', () => {
+    const id = App.curClass, c = CLASS_MAP[id];
+    if (save.classes[id].unlocked) return;
+    if (unlockClass(id)) { sfx('relic'); toast(`${c.ko} 해금 완료! 이제 출정할 수 있다`, 'violet'); renderLobby(); }
+    else { const tile = EL.classGrid.querySelector(`[data-cls="${id}"]`); if (tile) { tile.classList.remove('shake'); void tile.offsetWidth; tile.classList.add('shake'); } }
+  });
   EL.btnReset.addEventListener('click', () => { resetStats(App.curClass); toast('스탯을 초기화했다 (무료)', 'gold'); renderLobby(); });
   EL.btnCodex.addEventListener('click', () => openCodex());
   EL.btnLevelUp.addEventListener('click', () => {
+    if (!save.classes[App.curClass].unlocked) { toast('잠긴 생존자 — 먼저 해금하라', 'red'); return; }
     const c = levelCost(save.classes[App.curClass].level);
     if (c != null && doLevelUp(App.curClass)) { sfx('gem'); toast(`LV.${save.classes[App.curClass].level} 달성 — 자유 포인트 +1`, 'violet'); renderLobby(); }
     else if (c == null) toast('이미 최대 레벨이다', 'red'); else toast('GEM이 부족하다', 'red');
@@ -1296,8 +1372,8 @@ function boot() {
   // v1.3 첫 사용자 제스처에서 Web Audio 자동 resume (모바일/크롬 오토플레이 정책)
   ['pointerdown', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => SFX.resume(), { passive: true }));
   // cache elements
-  ['lobby', 'hud', 'cv', 'game', 'classGrid', 'statRows', 'heroCv', 'heroKo', 'heroEn', 'heroSkillName', 'heroSkillDesc', 'heroLvNum',
-    'btnLevelUp', 'lvCost', 'btnEnter', 'btnReset', 'btnCodex', 'codexCount', 'lobbyGems', 'bestRec', 'freePtsNum', 'statHint', 'btnRankings', 'btnGuide',
+  ['lobby', 'hud', 'cv', 'game', 'classGrid', 'statRows', 'heroCv', 'heroKo', 'heroEn', 'heroSkillName', 'heroSkillDesc', 'heroLvNum', 'heroSkillCv', 'heroSkillScale', 'heroBase', 'heroLocked', 'heroStageLock',
+    'btnLevelUp', 'lvCost', 'btnEnter', 'btnUnlock', 'unlockSub', 'btnReset', 'btnCodex', 'codexCount', 'lobbyGems', 'bestRec', 'freePtsNum', 'statHint', 'btnRankings', 'btnGuide', 'skillLbl', 'tSkillCv', 'tSkillLbl',
     'hpFill', 'hpText', 'torchFill', 'torchText', 'fearFill', 'fearText', 'madFill', 'madText', 'coinText', 'gemText', 'hudFloor', 'buffRow',
     'relicRow', 'synRow', 'btnCoinUp', 'coinUpLbl', 'slot1', 'slot2', 'btnSkill', 'btnRoll', 'skillCdMask', 'rollCdMask', 'skullCv', 'miniCv',
     'modalRoot', 'toast', 'joy', 'joyKnob', 'tAttack', 'tRoll', 'tSkill', 'tSwap', 'btnInstall', 'btnFullscreen', 'btnFullscreenHud',
@@ -1395,6 +1471,7 @@ window.__NR = {
   get fx() { return fx; }, get projectiles() { return projectiles; }, get zones() { return zones; }, get parts() { return parts; }, get beams() { return beams; }, get bossRings() { return bossRings; }, get telegraphs() { return telegraphs; }, get mines() { return mines; }, get hounds() { return hounds; },
   get texts() { return texts; }, get traps() { return traps; }, get FLOOR_TRAPS() { return FLOOR_TRAPS; }, get FLOOR_AMB() { return FLOOR_AMB; }, get FLOOR_ELITES() { return FLOOR_ELITES; }, get FLOOR_ENEMY_POOLS() { return FLOOR_ENEMY_POOLS; }, get ABYSS_CFG() { return ABYSS_CFG; }, get WEAPON_POSE() { return WEAPON_POSE; },
   get gfxReady() { return GFX_READY; }, get gfxCount() { return Object.keys(GFX).length; },
+  get SHIELD_MAX() { return SHIELD_MAX; }, get SHIELD_CHARGE() { return SHIELD_CHARGE; }, get STAT_MAX() { return STAT_MAX; }, get MAX_LEVEL() { return MAX_LEVEL; }, get LV_COST() { return LV_COST; }, get UPG_MAX() { return UPG_MAX; }, get UPG_DESC() { return UPG_DESC; }, get SKILL_LV_CFG() { return SKILL_LV_CFG; }, get FREE_PTS_BASE() { return FREE_PTS_BASE; },
   get MAD_CFG() { return MAD_CFG; }, get HEAL_CFG() { return HEAL_CFG; }, get CURSED_CFG() { return CURSED_CFG; }, get CURSED_PREFIX() { return CURSED_PREFIX; }, get SYNERGIES() { return SYNERGIES; }, get SYNERGY_MAP() { return SYNERGY_MAP; }, get SFX() { return SFX; },
   App,
   state() {
@@ -1403,9 +1480,10 @@ window.__NR = {
       snap.run = { floor: run.floor, depth: run.depth, roomsPerFloor: run.roomsPerFloor, roomType: run.room ? run.room.type : null, cleared: run.room ? run.room.cleared : false,
         coins: run.coins, gemsEarned: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), kills: run.kills, upg: Object.assign({}, run.upg), path: run.path.slice(), prevSealed: run.prevSealed,
         doors: run.doors ? run.doors.map(d => d.type) : null, doorX: run.doors ? run.doors.map(d => d.x) : null, newCodex: run.newCodex.slice(), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), victory: run.victory, summary: run.summary || null, abyssChosen: run.abyssChosen || null, clearedCause: run.clearedCause || null, rankRecorded: !!run.rankRecorded };
-      snap.player = { cls: player.cls, x: Math.round(player.x), y: Math.round(player.y), hp: player.hp, maxHp: player.maxHp, fear: +player.fear.toFixed(2), madness: +player.madness.toFixed(2), torch: +player.torch.toFixed(2),
+      snap.player = { cls: player.cls, level: player.level, x: Math.round(player.x), y: Math.round(player.y), hp: player.hp, maxHp: player.maxHp, fear: +player.fear.toFixed(2), madness: +player.madness.toFixed(2), torch: +player.torch.toFixed(2), skillCdMax: skillCdMax(player.cls, player.level), shieldMax: SHIELD_MAX,
         coins: run.coins, slot: player.slot, skillCd: +player.skillCd.toFixed(2), rollCd: +player.rollCd.toFixed(2), rollT: +player.rollT.toFixed(2), invuln: +player.invuln.toFixed(2),
         weapons: player.weapons.map(w => w ? { type: w.type, rarity: w.rarity, curse: w.curse } : null), relics: player.relics.slice(), ammo: player.ammo, reloadT: +player.reloadT.toFixed(2),
+        slotStates: (player.slotState || []).map(s => ({ ammo: s.ammo, reloadT: +s.reloadT.toFixed(2), reloadMax: +(s.reloadMax || 0).toFixed(2) })),
         buffs: Object.assign({}, player.buffs), madGrace: +(player.madGrace || 0).toFixed(2), madLock: !!player.madLock, fearLock: !!player.fearLock, swingDir: player.swingDir || 1, rune: player.rune ? player.rune.hp : 0, stats: Object.assign({}, player.stats), alloc: save.classes[player.cls] ? Object.assign({}, save.classes[player.cls].alloc) : null, guillotineMark: player.guillotineMark || 0, ghosts: (player.ghosts || []).length, recoilT: +player.recoilT.toFixed(2), rollCdMax: +rollCdMax().toFixed(2),
         gait: player.gait ? { phase: +player.gait.phase.toFixed(3), beat: player.gait.beat, moving: player.gait.moving, stepCount: player.gait.stepCount, liftL: +player.gait.liftL.toFixed(2), liftR: +player.gait.liftR.toFixed(2), strideL: +player.gait.strideL.toFixed(2), strideR: +player.gait.strideR.toFixed(2), bob: +player.gait.bob.toFixed(2), sway: +player.gait.sway.toFixed(2) } : null,
         atkMotion: player.atkAnim ? (() => { const ap = playerAtkPhase(player); return { active: true, phase: ap.phase, k: +ap.k.toFixed(3), arm: +ap.arm.toFixed(3), lean: +ap.lean.toFixed(3), lunge: +ap.lunge.toFixed(2), pose: ap.pose, dur: +player.atkAnim.dur.toFixed(3) }; })() : { active: false, phase: 'idle', k: 0, arm: 0, lean: 0, lunge: 0, pose: null },
@@ -1429,8 +1507,8 @@ window.__NR = {
       tSkillCooling: EL.tSkill ? EL.tSkill.classList.contains('cooling') : false, tSkillReady: EL.tSkill ? EL.tSkill.classList.contains('ready') : false, tRollCooling: EL.tRoll ? EL.tRoll.classList.contains('cooling') : false, tRollReady: EL.tRoll ? EL.tRoll.classList.contains('ready') : false };
     return snap;
   },
-  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
-  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssChoiceModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, spawnTraps, recordRunResult,
+  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
+  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, updateSlotIcons, updateSlotText, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssStairsModal, openExitGateModal, openStairsModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, spawnTraps, recordRunResult,
   cloud: {
     get session() { return sbRead(); }, get name() { return sbName(); }, get status() { return sbStatus; }, get dbg() { return sbDbg; }, get meta() { return sbMetaRead(); },
     get pending() { return !!sbTimer; },
@@ -1445,6 +1523,7 @@ window.__NR = {
     measureFx: measureFxPixels, measureProjectile: measureProjectilePixels,
     get PROJ_SHAPE() { return PROJ_SHAPE; }, get WEAPON_FX() { return WEAPON_FX; }, get BOSS_HIT_CAP() { return BOSS_HIT_CAP; }, get SLASH_STYLE() { return SLASH_STYLE; }
   },
+  parryProfile, get PARRY_CFG() { return PARRY_CFG; },
   install: { get hasPrompt() { return !!App.installEvt; }, update: updateInstallBtn, click: onInstallClick, get guide() { return openInstallGuide; } },
   fs: { toggle: toggleFullscreen, get active() { return !!(document.fullscreenElement || document.webkitFullscreenElement); } },
   test: {
@@ -1474,7 +1553,7 @@ window.__NR = {
     clearSave() { localStorage.removeItem(SAVE_KEY); save = defaultSave(); run = null; player = null; App.mode = 'lobby'; closeModals(); EL.hud.classList.add('hidden'); EL.lobby.classList.remove('hidden'); renderLobby(); },
     setStandalone(v) { App.forceStandalone = !!v; updateInstallBtn(); },
     setInstallInstalled(v) { App.installed = !!v; updateInstallBtn(); },
-    equip(type, rarity, curse) { const w = mkWeapon(type || 'greatsword', rarity == null ? 0 : rarity, curse === undefined ? null : curse); player.weapons[0] = w; player.slot = 0; player.ammo = wMag(w); player.atkCd = 0; player.reloadT = 0; player.swingT = 0; refreshHudWeapons(true); updateHud(); return w; },
+    equip(type, rarity, curse) { const w = mkWeapon(type || 'greatsword', rarity == null ? 0 : rarity, curse === undefined ? null : curse); player.weapons[0] = w; player.slot = 0; if (player.slotState) { player.slotState[0] = { ammo: wMag(w), reloadT: 0, reloadMax: 0 }; } else { player.ammo = wMag(w); player.reloadT = 0; } player.atkCd = 0; player.swingT = 0; refreshHudWeapons(true); updateHud(); return w; },
     wMag, mkWeapon,
     resolveFear, resolveMadness, grantGems, nextFloor, rollWeapon, wStats, wFullName, RELICS, WTYPES, CLASSES, FLOORS, BOSSES, ENEMIES,
     setFloor(f) { run.floor = f; run.depth = 1; run.roomsPerFloor = randRoomsForFloor(f); },

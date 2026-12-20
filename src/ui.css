@@ -125,6 +125,12 @@ body.compact .heroTorch:after{width:4px;height:14px;bottom:-10px}
 body.compact #heroCv{max-height:none;height:100%}
 body.compact #heroSkill{padding:2px 6px;font-size:9px;line-height:1.26;border-width:3px;border-image-width:3px}
 body.compact #heroSkill b{font-size:10.5px}
+body.compact #heroSkill #heroSkillCv{width:24px;height:24px}
+body.compact #heroSkill .hsScale{font-size:7.5px;margin-top:1px!important}
+body.compact #heroBase{font-size:8px;padding:0 0 2px}
+body.compact .heroLockBadge{font-size:7.5px;padding:0 5px}
+body.compact .heroStageLock{font-size:14px;padding:3px 8px}
+body.compact .heroStageLock span{font-size:8px}
 body.compact #heroLv{font-size:9.5px;letter-spacing:1px}
 body.compact #heroLv b{font-size:13px}
 body.compact #panelHero{gap:3px}
@@ -140,8 +146,8 @@ body.compact #statRows{gap:2px}
 body.compact .statRow{grid-template-columns:46px 1fr auto;gap:3px}
 body.compact .statRow .stName{font-size:10.5px;letter-spacing:0}
 body.compact .statRow .stName small{font-size:7.5px}
-body.compact .statRow .pips{gap:2px}
-body.compact .statRow .pip{width:8px;height:9px;border-width:1px}
+body.compact .statRow .pips{gap:1.5px}
+body.compact .statRow .pip{width:7px;height:9px;border-width:1px}
 body.compact .statRow .stBtns{gap:3px}
 body.compact .statRow .stBtn{width:22px;height:22px;font-size:13px;border-width:3px;border-image-width:3px}
 body.compact .ironBtn.small{min-height:26px;font-size:10px;gap:5px;padding:2px 8px;letter-spacing:0;border-width:4px;border-image-width:4px}
@@ -172,15 +178,16 @@ body.compact #miniWrap{padding:8px 10px 7px;transform:none}
 body.compact #miniTitle{font-size:6px;letter-spacing:1.5px}
 body.compact #miniCv{width:108px;height:68px}
 body.compact #hudBL{left:5px;bottom:5px;gap:4px}
-body.compact .slot{width:54px;height:62px;border-width:4px;border-image-width:4px}
-body.compact .slot canvas{left:4px;top:1px;width:40px;height:40px}
-body.compact .slot .slotKey{font-size:7.5px;padding:0 3px;left:2px;top:2px}
-body.compact .slot .slotName{font-size:7.5px;bottom:9px}
-body.compact .slot .slotRar{font-size:6px;letter-spacing:.5px;padding:0}
-body.compact .hudBtn{width:52px;height:62px;border-width:4px;border-image-width:4px}
-body.compact .hudBtn canvas{left:4px;top:2px;width:38px;height:38px}
+body.compact .slot{width:70px;height:80px;border-width:4px;border-image-width:4px}
+body.compact .slot canvas{left:6px;top:3px;width:54px;height:54px}
+body.compact .slot .slotKey{font-size:9px;padding:0 4px;left:3px;top:2px}
+body.compact .slot .slotName{font-size:8px;bottom:11px;padding:0 2px}
+body.compact .slot .slotRar{font-size:6.5px;letter-spacing:.5px;padding:1px 0}
+body.compact .slot .slotReload{bottom:11px;height:3px;left:2px;right:2px}
+body.compact .hudBtn{width:54px;height:68px;border-width:4px;border-image-width:4px}
+body.compact .hudBtn canvas{left:4px;top:2px;width:42px;height:42px}
 body.compact .hudBtn .hbKey{font-size:6.5px;padding:0 3px;left:2px;top:2px}
-body.compact .hudBtn .hbLbl{font-size:8px;bottom:1px}
+body.compact .hudBtn .hbLbl{font-size:7.5px;bottom:1px;letter-spacing:-.3px}
 body.compact #hudBR{right:5px;bottom:5px;gap:4px}
 body.compact #btnCoinUp{min-width:104px;min-height:30px;font-size:10px;padding:2px 8px;border-width:4px;border-image-width:4px}
 body.compact #relicRow{max-width:150px;gap:3px}
@@ -193,8 +200,10 @@ body.compact #joyKnob{width:44px;height:44px;margin:-22px 0 0 -22px}
 body.compact #touchBtns{right:8px;bottom:8px;width:176px;height:158px}
 body.compact .tBtn.big{width:82px;height:82px;font-size:15px}
 body.compact .tBtn#tRoll{right:88px;bottom:6px;width:56px;height:56px;font-size:11px}
-body.compact .tBtn#tSkill{right:86px;bottom:68px;width:56px;height:56px;font-size:14px}
-body.compact .tBtn.small{right:4px;bottom:88px;width:46px;height:46px;font-size:9px}
+body.compact .tBtn#tSkill{right:86px;bottom:68px;width:60px;height:60px;font-size:14px}
+body.compact .tBtn canvas{width:34px;height:34px;top:4px}
+body.compact .tBtn#tSkill .tLbl{font-size:7.5px;bottom:4px}
+body.compact .tBtn.small{right:4px;bottom:96px;width:58px;height:58px;font-size:10px}
 body.compact #interactHint{bottom:16px;padding:4px 12px;font-size:11px;min-height:0}
 body.compact #bossBar{top:4px;width:52%}
 body.compact #bossBar .bName{font-size:12px;letter-spacing:1px}

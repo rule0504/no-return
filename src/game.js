@@ -76,7 +76,8 @@ const SFX = (() => {
     frenzy() { tone('sawtooth', 110, 55, 0.5, 0.28); tone('sine', 220, 110, 0.4, 0.24, 0.02); noise(0.35, 0.28, 900, 300, 1.2); },
     collapse() { tone('sine', 140, 52, 0.8, 0.3); noise(0.6, 0.24, 260, 90, 0.8, 0.05, 'lowpass'); },
     bell() { [98, 147, 196, 294].forEach((f, i) => { tone('sine', f, f * 0.995, 2.2 - i * 0.35, 0.28 / (1 + i * 0.5), i * 0.01); tone('triangle', f * 2.02, f * 2, 1.1, 0.045); }); noise(0.4, 0.15, 180, 60, 0.8, 0, 'lowpass'); },
-    elite() { tone('sawtooth', 82, 58, 0.5, 0.22); tone('sine', 124, 92, 0.45, 0.24, 0.05); noise(0.3, 0.18, 300, 120, 0.9, 0, 'lowpass'); }
+    elite() { tone('sawtooth', 82, 58, 0.5, 0.22); tone('sine', 124, 92, 0.45, 0.24, 0.05); noise(0.3, 0.18, 300, 120, 0.9, 0, 'lowpass'); },
+    parry() { tone('triangle', 1500, 920, 0.09, 0.2); tone('square', 2200, 1600, 0.05, 0.09, 0.01); noise(0.06, 0.18, 4200, 2600, 2.4); }
   };
   function sfx(name, opt) {
     if (!enabled) return;
@@ -114,6 +115,16 @@ function defaultSave() {
   CLASSES.forEach(c => classes[c.id] = { unlocked: c.id === 'exec', level: 1, alloc: { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 0 } });
   return { v: 1, gems: 0, totalGems: 0, classes, codex: [], synergies: [], bestFloor: 0, bestDepth: 0, runs: 0, kills: 0, remains: [], abyssUnlocked: false };
 }
+/* v2.1 저장값 호환 — 직업 레벨(MAX 10)과 자유 포인트 예산(2 + 레벨-1), 스탯 상한 10에 맞게 정리 */
+function normClassState(clsId, cs) {
+  const c = CLASS_MAP[clsId];
+  if (!cs) return;
+  cs.level = clamp(parseInt(cs.level, 10) || 1, 1, MAX_LEVEL);
+  if (!cs.alloc || typeof cs.alloc !== 'object') cs.alloc = { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 0 };
+  ST.forEach(k => { cs.alloc[k] = Math.max(0, Math.min(STAT_MAX - c.base[k], parseInt(cs.alloc[k], 10) || 0)); });
+  let cap = FREE_PTS_BASE + (cs.level - 1), used = ST.reduce((a, k) => a + cs.alloc[k], 0), over = used - cap;
+  for (let i = ST.length - 1; i >= 0 && over > 0; i--) { const k = ST[i], cut = Math.min(cs.alloc[k], over); cs.alloc[k] -= cut; over -= cut; }
+}
 function loadSave() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -123,7 +134,8 @@ function loadSave() {
         const d = defaultSave();
         s.classes = Object.assign(d.classes, s.classes || {});
         CLASSES.forEach(c => { if (!s.classes[c.id]) s.classes[c.id] = { unlocked: c.id === 'exec', level: 1, alloc: { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 0 } };
-          if (!s.classes[c.id].alloc) s.classes[c.id].alloc = { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 0 }; });
+          if (!s.classes[c.id].alloc) s.classes[c.id].alloc = { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 0 };
+          normClassState(c.id, s.classes[c.id]); });
         s.codex = Array.isArray(s.codex) ? s.codex : [];
         s.synergies = Array.isArray(s.synergies) ? s.synergies : [];
         s.remains = Array.isArray(s.remains) ? s.remains : [];
@@ -149,9 +161,13 @@ function classStats(clsId) {
 function freePoints(clsId) {
   const cs = save.classes[clsId];
   const used = ST.reduce((a, k) => a + (cs.alloc[k] || 0), 0);
-  return 3 + (cs.level - 1) - used;
+  return FREE_PTS_BASE + (cs.level - 1) - used;
 }
-function levelCost(level) { return level >= 8 ? null : LV_COST[level - 1]; }
+function levelCost(level) { return level >= MAX_LEVEL ? null : LV_COST[level - 1]; }
+/* v2.1 레벨업 고유 스킬(Q) 성장 — 피해 계수 상승 · 쿨타임 감소 */
+function skillDmgMul(level) { return 1 + (clamp(parseInt(level, 10) || 1, 1, MAX_LEVEL) - 1) * SKILL_LV_CFG.dmgPer; }
+function skillCdMul(level) { return Math.max(SKILL_LV_CFG.cdMin, 1 - (clamp(parseInt(level, 10) || 1, 1, MAX_LEVEL) - 1) * SKILL_LV_CFG.cdPer); }
+function skillCdMax(clsId, level) { const c = CLASS_MAP[clsId] || CLASS_MAP.exec; const lv = level != null ? level : ((save && save.classes[clsId]) ? save.classes[clsId].level : 1); return +(c.skill.cd * skillCdMul(lv)).toFixed(2); }
 function canLevelUp(clsId) { const cs = save.classes[clsId]; const c = levelCost(cs.level); return c != null && save.gems >= c; }
 function doLevelUp(clsId) {
   const cs = save.classes[clsId]; const c = levelCost(cs.level);
@@ -224,13 +240,20 @@ function startRun() {
     weapons: [startW, null], relics: [], atkCd: 0, skillCd: 0, rollCd: 0, rollT: 0, rollDir: { x: 0, y: -1 },
     invuln: 0, swingT: 0, swingDur: 0.16, swingAim: 0, swingArc: 0, swingDir: -1, swingCol: '#fff', hitFlash: 0, moving: false, rune: null,
     buffs: { panic: 0, overcome: 0, frenzy: 0, collapse: 0, dr: 0, dmgUp: 0, dmgUpMul: 1, lightT: 0, veil: 0, gearBoost: 0 },
-    killStreak: 0, killStreakT: 0, killsSinceHeal: 0, reloadT: 0, reloadMax: 0, ammo: wMag(startW), shroudUsed: false,
+    killStreak: 0, killStreakT: 0, killsSinceHeal: 0, slotState: [{ ammo: wMag(startW), reloadT: 0, reloadMax: 0 }, { ammo: 0, reloadT: 0, reloadMax: 0 }], shroudUsed: false,
     attackCount: 0, fearLock: false, madLock: false, madGrace: 0, synKills: 0, synShroudFloor: 0, houndCd: 0, hitsTaken: 0, noHitT: 0, skillUses: 0, swaps: 0,
     ghosts: [], ghostAcc: 0, stepT: 0, recoilT: 0, recoilDur: 0.16, rollStart: null,
     /* v2.0 묵직한 3박자 보행 + 무게감 있는 관절 공격 모션 상태 */
     gait: { phase: 0, beat: 0, moving: false, stepCount: 0, liftL: 0, liftR: 0, strideL: 0, strideR: 0, bob: 0, sway: 0, lastBeat: -1 },
     atkAnim: null, faceDir: 1
   };
+  /* v2.1 무기 스왑 뒤에서 이어 장전 — 슬롯 1·2가 각자 독립된 탄창/장전 상태를 갖는다.
+     player.ammo / reloadT / reloadMax 는 현재 슬롯의 상태를 가리키는 접근자(기존 로직·QA 호환). */
+  Object.defineProperties(player, {
+    ammo: { get() { return this.slotState[this.slot].ammo; }, set(v) { this.slotState[this.slot].ammo = v; }, enumerable: true, configurable: true },
+    reloadT: { get() { return this.slotState[this.slot].reloadT; }, set(v) { this.slotState[this.slot].reloadT = v; }, enumerable: true, configurable: true },
+    reloadMax: { get() { return this.slotState[this.slot].reloadMax; }, set(v) { this.slotState[this.slot].reloadMax = v; }, enumerable: true, configurable: true }
+  });
   App.mode = 'run'; App.paused = false; App.modal = null; App.modalStack = [];
   enterRoom('battle');
 }
@@ -251,7 +274,7 @@ function spawnPosAway(minDist) {
   return { x: 480, y: 260 };
 }
 function enterRoom(type) {
-  const rm = run.room = { type, cleared: false, resolved: false, seed: (Math.random() * 1e9) | 0, depth: run.depth, floor: run.floor, looted: false };
+  const rm = run.room = { type, cleared: false, resolved: false, seed: (Math.random() * 1e9) | 0, depth: run.depth, floor: run.floor, looted: false, igniteT: 0 };
   run.doors = null; run.prevSealed = true;
   enemies.length = 0; projectiles.length = 0; pickups.length = 0; fx.length = 0; zones.length = 0; objects.length = 0; texts.length = 0; hounds.length = 0; mines.length = 0; telegraphs.length = 0; parts.length = 0; beams.length = 0; bossRings.length = 0; traps.length = 0;
   player.x = 480; player.y = 505; player.invuln = 0.8; player.rollT = 0; player.swingT = 0; player.buffs.lightT = 0;
@@ -467,10 +490,9 @@ function addMadness(v) {
   if (player.madness < 70) player.madLock = false;
 }
 function triggerFearThreshold() {
+  /* v2.1 공포 100% — 광기와 똑같이 골드로 해결 불가, 도달 순간 즉시 0% 초기화 + 75% 공황 / 25% 극복 자동 발동 */
   if (player.fearLock) return;
-  player.fearLock = true;
-  if (run.coins >= 40 && !App.autoEndure) { openFearModal(); }
-  else resolveFear();
+  resolveFear();
 }
 function endFearState(kind) {
   // 공황/극복 종료 — 공포 0% 유지 + 잠금 해제
@@ -484,13 +506,8 @@ function endMadnessState(kind) {
   toast(kind === 'frenzy' ? '광폭이 가라앉았다 — 광기 0% · 안정' : '무너짐에서 벗어났다 — 광기 0% · 안정', kind === 'frenzy' ? 'red' : 'violet');
   updateHud();
 }
-function resolveFear(suppress) {
+function resolveFear() {
   player.fearLock = true;
-  if (suppress) {
-    run.coins -= 40; player.fear = Math.max(0, player.fear - 55);
-    toast('코인 40을 태워 공포를 억눌렀다', 'violet'); fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.5, r0: 20, r1: 120, col: '#c3a8ff' });
-    updateHud(); return;
-  }
   const overcomeChance = Math.min(0.85, 0.25 + player.stats.SANITY * 0.02 + (hasRelic('emblem') ? 0.15 : 0));
   const roll = Math.random();
   player.fear = 0; // 임계점 발동 순간 즉시 0% 초기화
@@ -511,7 +528,8 @@ function resolveMadness() {
   player.madLock = true;
   player.madness = 0; // 임계점(100%) 발동 순간 즉시 0% 초기화
   sfx('madness');
-  const collapseChance = Math.max(0.1, 0.25 - player.stats.SANITY * 0.015);
+  /* v2.1 광기 임계점 기본 확률 50:50 (광폭 50% / 무너짐 50%) — 정신(SANITY) 스탯이 높을수록 무너짐 확률이 내려간다 */
+  const collapseChance = Math.max(0.1, 0.50 - player.stats.SANITY * 0.015);
   if (Math.random() < collapseChance) {
     player.buffs.collapse = MAD_CFG.collapseDur;
     sfx('collapse');
@@ -922,7 +940,7 @@ function slashInkExtent(style, arc) {
 }
 
 function calcDamage(base) {
-  let m = 1 + player.stats.STR * 0.06 + run.upg.STR * 0.02;
+  let m = 1 + player.stats.STR * 0.06 + run.upg.STR * 0.03;   // v2.1 인런 코인 강화 = 로비의 1/2 효율
   if (player.buffs.frenzy > 0) m *= 1.5;
   if (player.buffs.overcome > 0) m *= 1.3;
   if (player.buffs.panic > 0) m *= 0.8;
@@ -935,9 +953,9 @@ function calcDamage(base) {
   if (hasRelic('wick') && player.torch <= 20) m *= 1.25;
   return base * m;
 }
-function critChance() { return Math.min(0.65, 0.05 + player.stats.GREED * 0.03 + run.upg.GREED * 0.01 + (player.cls === 'fortune' ? 0.08 : 0) + ((hasRelic('bloodmoon') && player.madness >= 60) ? 0.12 : 0)); }
+function critChance() { return Math.min(0.65, 0.05 + player.stats.GREED * 0.03 + run.upg.GREED * 0.015 + (player.cls === 'fortune' ? 0.08 : 0) + ((hasRelic('bloodmoon') && player.madness >= 60) ? 0.12 : 0)); }
 function moveSpeed() {
-  let s = 205 * (1 + player.stats.SPD * 0.02 + run.upg.SPD * 0.008);
+  let s = 205 * (1 + player.stats.SPD * 0.02 + run.upg.SPD * 0.01);
   if (player.buffs.panic > 0) s *= 0.75;
   if (player.buffs.collapse > 0) s *= 0.85;
   if (player.buffs.frenzy > 0) s *= 1.15;
@@ -947,7 +965,7 @@ function moveSpeed() {
   return s;
 }
 function atkInterval(W) {
-  let mul = 1 + player.stats.SPD * 0.05 + run.upg.SPD * 0.015;
+  let mul = 1 + player.stats.SPD * 0.05 + run.upg.SPD * 0.025;
   if (hasRelic('gear')) mul *= 1.12;
   if (hasSynergy('mad_vow')) mul *= 1.15;
   if (player.buffs.gearBoost > 0) mul *= 1.25;
@@ -955,14 +973,14 @@ function atkInterval(W) {
   if (player.buffs.overcome > 0) mul *= 1.25;
   if (player.buffs.collapse > 0) mul *= 0.65;
   if (player.buffs.panic > 0) mul *= 0.9;
-  return W.cd / mul;
+  return Math.max(0.16, W.cd / mul);   // v2.1 공속 하한선 — 스탯·버프를 모두 쌓아도 무한 연타가 나오지 않게
 }
 function torchDrainRate() {
   let r = 0.52 + (run.floor - 1) * 0.12 + (run.depth - 1) * 0.015;
   if (hasRelic('lantern')) r *= 0.8;
   if (hasSynergy('dark_lantern')) r *= 1.1;
   if (activeCurse() === 'torch') r *= 2;
-  r *= 1 - Math.min(0.45, player.stats.SANITY * 0.06 + run.upg.SANITY * 0.02);
+  r *= 1 - Math.min(0.55, player.stats.SANITY * 0.06 + run.upg.SANITY * 0.03);
   return r;
 }
 function lightRadius() {
@@ -1010,7 +1028,7 @@ function doAttack() {
   {
     const wp = (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[w.type]) || { pose: 'heavy', twoHand: true };
     player.atkAnim = { t: 0, dur: clamp(W.cd * 0.95, 0.34, 0.48), wtype: w.type, pose: wp.pose, twoHand: !!wp.twoHand, dir: player.swingDir || 1, arc: W.arc || 0, aim };
-    if (wp.pose === 'heavy' && player.gait) { player.gait.bob = Math.min(player.gait.bob + 2.4, 5); }
+    if (wp.pose === 'heavy' && player.gait) { player.gait.bob = Math.min(player.gait.bob + 1.1, 2.6); }
   }
   if (W.mag != null) player.ammo--;
   if (w.curse === 'madness') { addMadness(MAD_CFG.curseAttack); }
@@ -1051,6 +1069,39 @@ function doAttack() {
       App.hitstop = Math.max(App.hitstop, crit ? 0.06 : (heavy ? 0.038 : 0.02));
       App.shake = Math.max(App.shake, crit ? 7 : (heavy ? 5 : 2.5));
       if (w.type === 'mace') { const tg0 = hitList[0]; if (tg0) { sparks(tg0.x, tg0.y - tg0.r * .6, 6, '#ffe6a8', aim, 1.2, 1.0); dustPuff(tg0.x, tg0.y - 6, 2, { ang: aim, power: 0.6, size: 7 }); } }
+    }
+    /* v2.1 A안 — 근접 스윙이 적 원거리 투사체를 베어낸다.
+       스윙 판정 섹터 안의 상쇄 가능 탄을 가까운 순으로 최대 pp.max 발까지: 무거운 무기 3발·내구도 2씩, 중거리 2발, 빠른 무기 1발.
+       보스 탄막·광선(beam)·보스 거대 탄은 parryable=false 라 상쇄되지 않는다 (구르기 회피 필수). */
+    const pp = (typeof parryProfile === 'function') ? parryProfile(w.type) : null;
+    if (pp && pp.max > 0) {
+      const cands = [];
+      for (const pj of projectiles) {
+        if (pj.team !== 'e' || pj.parryable === false) continue;
+        if (sectorHitsCircle(pc.x, pc.y, aim, W.range, W.arc, pj.x, pj.y, pj.r || 9)) cands.push(pj);
+      }
+      cands.sort((a, b) => Math.hypot(a.x - pc.x, a.y - pc.y) - Math.hypot(b.x - pc.x, b.y - pc.y));
+      let parried = 0;
+      for (const pj of cands) {
+        if (parried >= pp.max) break;
+        parried++;
+        const before = pj.durability != null ? pj.durability : 1;
+        const after = before - pp.power;
+        sparks(pj.x, pj.y, 7, '#fff2c4', aim, 1.25, 1.15);
+        sparks(pj.x, pj.y, 4, '#ffd76b', null, 0, 0.9);
+        fx.push({ type: 'ring', x: pj.x, y: pj.y, t: 0, dur: 0.22, r0: 6, r1: 26, col: '#ffe6a8' });
+        sfx('parry');
+        if (after <= 0) {
+          const pi = projectiles.indexOf(pj); if (pi >= 0) projectiles.splice(pi, 1);
+          fx.push({ type: 'hit', x: pj.x, y: pj.y, t: 0, dur: 0.2, col: '#ffe6a8', s: 0.95, k: 'slash' });
+          smokePuff(pj.x, pj.y, 1, '#5a4c40', 7);
+          addText(pj.x, pj.y - 18, 'PARRY!', '#ffe6a8', true);
+        } else {
+          pj.durability = after; pj.cracked = true;
+          addText(pj.x, pj.y - 16, '상쇄', '#ffe6a8', false);
+        }
+      }
+      if (parried > 0) { App.hitstop = Math.max(App.hitstop, 0.02); App.shake = Math.max(App.shake, 2.6); }
     }
     if (w.curse === 'madness' && player.attackCount % 3 === 0) {
       // 세 번째 공격마다 추가 참격 — 대상 위치에 같은 판정 섹터(참격 반경 78·각 2.4)로 적중
@@ -1095,7 +1146,7 @@ function doAttack() {
     const barrel = { revolver: 22, musket: 34, crossbow: 24, harpoon: 12, throwing_axes: 10, bone_staff: 24, grimoire: 18, tarot: 18 }[w.type] || 20;
     const mk = (a, extra) => {
       const bx = pc.x + Math.cos(a) * barrel, by = pc.y + Math.sin(a) * barrel;
-      shoot(Object.assign({ x: bx, y: by, ang: a, spd: W.pspd, dmg: dmgBase, type: w.type, range: W.range, crit, kb: W.kb || 20, col, homing: W.homing || 0, bounce: W.bounce || 0, pull: W.pull || 0, rarity: w.rarity, pierce: W.pierce || 1 }, extra || {}));
+      shoot(Object.assign({ x: bx, y: by, ang: a, spd: W.pspd, dmg: dmgBase, type: w.type, range: W.range, crit, kb: W.kb || 20, col, homing: W.homing || 0, bounce: W.bounce || 0, pull: W.pull || 0, rarity: w.rarity, curse: w.curse || null, pierce: W.pierce || 1 }, extra || {}));
     };
     if (w.type === 'grimoire') {
       for (let i = 0; i < W.bolts; i++) { const a = aim + (i - 1) * W.spread; mk(a); }
@@ -1156,12 +1207,17 @@ function shoot(o) {
   const tipLen = sh ? (sh.k === 'box' ? sh.fwd : sh.r) : (o.r || 7);
   const life = Math.max(0.01, range - tipLen) / spd;
   const rr = sh ? (sh.k === 'circle' ? sh.r : (sh.fwd + sh.back) / 2) : (o.r || 7);
-  projectiles.push({ uid: ++uid, x: o.x, y: o.y, ox: o.x, oy: o.y, vx: Math.cos(o.ang) * spd, vy: Math.sin(o.ang) * spd, ang: o.ang, r: rr, range: range, dmg: o.dmg, team: o.team || 'p', type: o.type || 'bolt', life: life, maxLife: life, pierce: o.pierce || 1, crit: !!o.crit, kb: o.kb || 0, kbA: o.ang, col: o.col || '#ffe0a0', homing: o.homing || 0, bounce: o.bounce || 0, pull: o.pull || 0, rarity: o.rarity || 0, spin: 0, hitIds: [], seed: rand(0, 9), cardEffect: o.cardEffect || null });
+  projectiles.push({ uid: ++uid, x: o.x, y: o.y, ox: o.x, oy: o.y, vx: Math.cos(o.ang) * spd, vy: Math.sin(o.ang) * spd, ang: o.ang, r: rr, range: range, dmg: o.dmg, team: o.team || 'p', type: o.type || 'bolt', life: life, maxLife: life, pierce: o.pierce || 1, crit: !!o.crit, kb: o.kb || 0, kbA: o.ang, col: o.col || '#ffe0a0', homing: o.homing || 0, bounce: o.bounce || 0, pull: o.pull || 0, rarity: o.rarity || 0, curse: o.curse || null, spin: 0, hitIds: [], seed: rand(0, 9), cardEffect: o.cardEffect || null });
 }
 function shootEnemy(e, ang, spd, dmg, type, r) {
   const rr = r || 9;
   const col = type === 'acid' ? '#a0e04a' : type === 'gold' ? '#ffd76b' : type === 'brine' ? '#5ad6e0' : type === 'blade' ? '#ff5a4a' : type === 'voidorb' ? '#b48bff' : '#ff5a8a';
-  projectiles.push({ uid: ++uid, x: e.x, y: e.y - e.r - 6, ox: e.x, oy: e.y - e.r - 6, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, ang, r: rr, range: spd * 3.4, dmg, team: 'e', type: type || 'ebolt', life: 3.4, maxLife: 3.4, pierce: 1, crit: false, kb: 0, col, hitIds: [], from: e.uid, seed: rand(0, 9) });
+  /* v2.1 A안 탄 내구도 — 잡몹 일반 탄 1~2타(기본 1타, 저주 동전 2타), 엘리트·저주받은 자 탄 2~3타, 보스 탄막은 상쇄 불가 */
+  let parryable = true, durability = 1;
+  if (e && e.boss) { parryable = false; durability = 0; }
+  else if (e && (e.elite || e.cursed)) { durability = (type === 'voidorb' || type === 'chain') ? 3 : (type === 'acid' || type === 'brine' ? 2 : 3); }
+  else { durability = (type === 'gold') ? 2 : 1; }
+  projectiles.push({ uid: ++uid, x: e.x, y: e.y - e.r - 6, ox: e.x, oy: e.y - e.r - 6, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, ang, r: rr, range: spd * 3.4, dmg, team: 'e', type: type || 'ebolt', life: 3.4, maxLife: 3.4, pierce: 1, crit: false, kb: 0, col, hitIds: [], from: e.uid, seed: rand(0, 9), parryable, durability, maxDurability: durability });
 }
 function nearestEnemy(x, y, maxD) {
   let best = null, bd = maxD || 1e9;
@@ -1227,7 +1283,7 @@ function killEnemy(e) {
   const def = e.def;
   // coin drop
   let coins = Math.round(rand(def.coins[0], def.coins[1]) *
-    (1 + player.stats.GREED * 0.06 + run.upg.GREED * 0.025) *
+    (1 + player.stats.GREED * 0.06 + run.upg.GREED * 0.03) *
     (hasRelic('dice') ? 1.25 : 1) * (hasRelic('coin') ? 1.15 : 1) * (activeCurse() === 'greed' ? 1.3 : 1) * (e.marked > 0 ? 1.5 : 1) * (hasSynergy('dead_gold') ? 1.15 : 1));
   if (e.cursed) coins = Math.round(coins * CURSED_CFG.coinMul);
   dropCoins(e.x, e.y, coins);
@@ -1299,7 +1355,7 @@ function hurtPlayer(amount, source) {
   if (player.rune && player.rune.hp > 0) {
     const absorbed = Math.min(player.rune.hp, dmg); player.rune.hp -= absorbed; dmg -= absorbed;
     fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.35, r0: 34, r1: 64, col: '#5ad1e8' });
-    if (player.rune.hp <= 0) { player.rune = null; toast('룬 방어막이 부서졌다', 'violet'); }
+    if (player.rune.hp <= 0) { player.rune = null; toast('보호막이 부서졌다', 'violet'); }
     if (dmg <= 0) { player.invuln = 0.3; addText(player.x, player.y - 70, '방어!', '#5ad1e8', false); updateHud(); return; }
   }
   player.hp -= dmg; player.invuln = 0.55; player.hitFlash = 0.25; App.shake = Math.max(App.shake, 8); player.hitsTaken++;
@@ -1350,9 +1406,11 @@ function useSkill() {
   if (App.mode !== 'run' || App.modal || !player) return;
   if (player.skillCd > 0) return;
   const cls = CLASS_MAP[player.cls];
-  player.skillCd = cls.skill.cd; player.skillUses++;
+  /* v2.1 레벨업 고유 스킬(Q) 성장 — 레벨에 따라 쿨타임 감소(레벨당 -3.5%) · 피해/효과 계수 상승(레벨당 +7%) */
+  const lv = player.level || (save.classes[player.cls] ? save.classes[player.cls].level : 1);
+  player.skillCd = skillCdMax(player.cls, lv); player.skillUses++;
   const aim = player.aim, pc = { x: player.x, y: player.y - 28 };
-  const W = player.weapons[player.slot]; const dmgV = W ? wStats(W).dmg : 20;
+  const W = player.weapons[player.slot]; const dmgV = (W ? wStats(W).dmg : 20) * skillDmgMul(lv);
   const C = {
     exec() {
       // 단두대 처형 — 판정: (tx,ty) 중심 반지름 150 원. 모든 이펙트는 이 원 안으로 클립된다.
@@ -1517,9 +1575,10 @@ function swapWeapon(idx) {
   if (idx == null) idx = player.slot === 0 ? 1 : 0;
   if (!player.weapons[idx]) { toast('빈 슬롯이다', 'red'); return; }
   if (idx === player.slot) return;
-  player.slot = idx; player.swaps++; player.reloadT = 0; player.atkCd = Math.max(player.atkCd, 0.12);
+  /* v2.1 스왑해도 원래 무기의 장전이 계속 진행된다 — player.ammo/reloadT 는 slotState[idx] 를 그대로 가리킨다 */
+  player.slot = idx; player.swaps++; player.atkCd = Math.max(player.atkCd, 0.12);
   player.swingT = 0;
-  const w = player.weapons[idx]; player.ammo = wMag(w);
+  const w = player.weapons[idx];
   refreshHudWeapons(true); updateHud();
   addText(player.x, player.y - 80, WTYPES[w.type].ko, RARITY[w.rarity].col, false);
 }
@@ -1546,6 +1605,14 @@ function nearestInteractTarget() {
   const it = nearestInteractable();
   if (it) return it;
   const px = player.x, py = player.y - 20;
+  let best = null, bd = 1e9;
+  for (const o of objects) {
+    if (o.kind === 'stairs' || o.kind === 'exit_gate') {
+      const d = Math.hypot(o.x - px, o.y - py);
+      if (d < 108 && d < bd) { bd = d; best = { kind: o.kind, ref: o, label: o.kind === 'exit_gate' ? '안전 귀환 출구' : (o.mode === 'abyss' ? '5층 진·심연 하강 계단' : '다음 층으로 내려가기') }; }
+    }
+  }
+  if (best) return best;
   for (const o of objects) {
     if ((o.kind === 'campfire' || o.kind === 'confession' || o.kind === 'altar') && !o.used) {
       const d = Math.hypot(o.x - px, o.y - py);
@@ -1564,6 +1631,12 @@ function interact() {
   if (it.kind === 'campfire') { openCampModal(); return; }
   if (it.kind === 'confession') { openConfessionModal(); return; }
   if (it.kind === 'altar') { openAltarModal(); return; }
+  if (it.kind === 'stairs') {
+    if (it.ref && it.ref.mode === 'abyss') openAbyssStairsModal();
+    else openStairsModal(it.ref);
+    return;
+  }
+  if (it.kind === 'exit_gate') { openExitGateModal(); return; }
   if (it.kind === 'chest') openChest(it.ref);
   else if (it.kind === 'weapon') openWeaponModal(it.ref);
   else if (it.kind === 'relic') openRelicModal(it.ref);
@@ -1623,7 +1696,7 @@ function buyUpgrade(key) {
   const cost = upgCost(lv);
   if (run.coins < cost) { toast('코인이 부족하다', 'red'); return false; }
   run.coins -= cost; run.upg[key]++;
-  if (key === 'VIT') { player.maxHp += 3; player.hp += 3; }
+  if (key === 'VIT') { player.maxHp += 5; player.hp += 5; }
   sfx('coin');
   persist(); updateHud(); return true;
 }
@@ -1724,6 +1797,30 @@ function nextFloor() {
   run.floor++; run.depth = 1; run.roomsPerFloor = randRoomsForFloor(run.floor);
   enterRoom('battle');
 }
+/* v2.1 보스 방 클리어 — 바로 다음 층으로 넘기지 않고, 방 안에 아래로 내려가는 돌계단을 연다.
+   플레이어가 보상을 다 챙긴 뒤 계단 앞에서 E(상호작용)로 내려간다. mode: 'next' | 'abyss'(4층 선택지) */
+function spawnStairs(mode) {
+  const ab = mode === 'abyss';
+  objects = objects.filter(o => o.kind !== 'stairs' && o.kind !== 'exit_gate');
+  run.room.igniteT = 0;   // 벽 등불 점화 시작 (보스 방 소등 → 점화)
+  // 점화 불티 + 계단 개방 충격파
+  sfx('flame');
+  for (const tx of TORCH_X) { sparks(tx, 74, 12, '#ffb14a', -Math.PI / 2, 1.4, 1.6); fx.push({ type: 'ring', x: tx, y: 74, t: 0, dur: 0.6, r0: 6, r1: 62, col: '#ffcf7a' }); }
+  if (ab) {
+    // 4층 [공허의 왕좌] 심연 해금 이후 — [안전 귀환 출구](왼쪽) 와 [5층 진·심연 하강 계단](오른쪽) 2개가 열린다
+    objects.push({ kind: 'exit_gate', x: 296, y: 262, r: 46, opened: true, t: 0 });
+    objects.push({ kind: 'stairs', x: 664, y: 246, r: 46, opened: true, mode: 'abyss', t: 0 });
+    fx.push({ type: 'ring', x: 296, y: 240, t: 0, dur: 0.9, r0: 18, r1: 150, col: '#ffe6a8' });
+    fx.push({ type: 'ring', x: 664, y: 246, t: 0, dur: 0.9, r0: 18, r1: 160, col: '#c59bff' });
+    addText(480, 196, '안전 귀환 출구와 심연의 계단이 열렸다', '#ffe6a8', true);
+    toast('출구와 계단이 열렸다 — 보상을 챙긴 뒤 직접 걸어가 E(상호작용)로 선택하라', 'gold');
+  } else {
+    objects.push({ kind: 'stairs', x: 480, y: 246, r: 46, opened: true, mode: 'next', t: 0 });
+    fx.push({ type: 'ring', x: 480, y: 246, t: 0, dur: 0.9, r0: 18, r1: 170, col: '#ffd76b' });
+    addText(480, 200, '아래층으로 내려가는 계단이 열렸다', '#ffe6a8', true);
+    toast('벽 등불이 켜지고 계단이 열렸다 — 보상을 챙긴 뒤 계단 앞에서 E(상호작용)로 내려가라', 'gold');
+  }
+}
 /* v2.0 4층 보스 첫 처치 이후: [안전 귀환(정산)] 또는 [5층 진·심연 강행] */
 function onBossKilled(e) {
   const fl = run.floor; const b = BOSSES[fl];
@@ -1737,7 +1834,7 @@ function onBossKilled(e) {
   if (fl < 4) {
     run.doors = null; save.bestFloor = Math.max(save.bestFloor || 0, fl + 1); persist(); renderMini();
     if (typeof cloudEvent === 'function') cloudEvent('boss');   // 보스 처치 즉시 저장
-    openBossClearModal(b);
+    spawnStairs('next');
   } else if (fl === 4) {
     // 4층 [공허의 왕좌] — 첫 처치 시 [진·심연] 영구 해금. 이미 해금된 이후 판부터는 선택지 제시
     const wasUnlocked = !!save.abyssUnlocked;
@@ -1752,12 +1849,12 @@ function onBossKilled(e) {
     } else {
       persist(); renderMini();
       if (typeof cloudEvent === 'function') cloudEvent('boss');
-      openAbyssChoiceModal();
+      spawnStairs('abyss');
     }
   } else if (fl < 8) {
     run.doors = null; save.bestFloor = Math.max(save.bestFloor || 0, fl + 1); persist(); renderMini();
     if (typeof cloudEvent === 'function') cloudEvent('boss');
-    openBossClearModal(b);
+    spawnStairs('next');
   } else {
     // 8층 [공허의 밑바닥] 최종 보스 — 진 엔딩
     run.victory = true; run.clearedCause = '공허의 소멸자 처치 — 진·심연 정복';
@@ -1786,11 +1883,16 @@ function updatePickups(dt) {
         pickups.splice(i, 1); continue;
       }
     } else if (p.kind === 'rune') {
+      /* v2.1 보호막 성물(소모품) — 1개당 보호막 +10 충전, 최대 90 (SHIELD_MAX / SHIELD_CHARGE) */
       const d = Math.hypot(pc.x - p.x, pc.y - p.y);
       if (d < 32) {
-        player.rune = { hp: 45, max: 45, t: 12 };
+        const before = player.rune ? player.rune.hp : 0;
+        const after = Math.min(SHIELD_MAX, before + SHIELD_CHARGE);
+        player.rune = { hp: after, max: SHIELD_MAX, t: 0 };
         fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.5, r0: 14, r1: 100, col: '#5ad1e8' });
-        toast('룬 방어막이 즉시 발동했다! (일회성)', 'violet'); addText(player.x, player.y - 88, '룬 방어막', '#5ad1e8', true);
+        const full = after >= SHIELD_MAX;
+        toast(`보호막 +${after - before} 충전 (${after}/${SHIELD_MAX})${full ? ' — 최대!' : ''}`, 'violet');
+        addText(player.x, player.y - 88, `보호막 +${after - before} (${after}/${SHIELD_MAX})`, '#5ad1e8', true);
         sfx('relic');
         pickups.splice(i, 1); continue;
       }
@@ -1829,10 +1931,28 @@ function updateRun(dt) {
   if (player.buffs.veil > 0) player.buffs.veil = Math.max(0, player.buffs.veil - dt);
   if (player.buffs.gearBoost > 0) player.buffs.gearBoost = Math.max(0, player.buffs.gearBoost - dt);
   if (player.killStreakT > 0) { player.killStreakT -= dt; if (player.killStreakT <= 0) player.killStreak = 0; }
-  if (player.rune) { player.rune.t -= dt; if (player.rune.t <= 0 || player.rune.hp <= 0) player.rune = null; }
+  if (player.rune && player.rune.hp <= 0) player.rune = null;
 
-  // reload
-  if (player.reloadT > 0) { player.reloadT -= dt; if (player.reloadT <= 0) { const w = player.weapons[player.slot]; player.reloadT = 0; player.ammo = w ? wMag(w) : 0; updateSlotAmmo(); } }
+  // v2.1 보스 방 벽 등불 — 보스 격파 순간 점화(0→1, 약 0.9초) + 계단·출구 등장 연출 나이
+  if (run.room && run.room.type === 'boss' && run.room.cleared && (run.room.igniteT || 0) < 1) {
+    run.room.igniteT = Math.min(1, (run.room.igniteT || 0) + dt / 0.9);
+    if (run.room.igniteT >= 1) run.room.igniteT = 1;
+  }
+  for (const o of objects) if (o.kind === 'stairs' || o.kind === 'exit_gate') o.t = (o.t || 0) + dt;
+
+  // v2.1 장전 — 슬롯 1·2 각자 독립적으로 진행. 스왑해도 비활성 슬롯의 장전은 백그라운드에서 계속된다 (스왑 캔슬 불가)
+  for (let si = 0; si < player.slotState.length; si++) {
+    const st = player.slotState[si];
+    if (!st || st.reloadT <= 0) continue;
+    st.reloadT = Math.max(0, st.reloadT - dt);
+    if (st.reloadT <= 0) {
+      st.reloadT = 0;
+      const w = player.weapons[si];
+      st.ammo = w ? wMag(w) : 0;
+      if (si === player.slot) updateSlotAmmo();
+      else updateSlotText();
+    }
+  }
 
   // torch drain & fear decay
   player.torch = Math.max(0, player.torch - torchDrainRate() * dt);
@@ -1944,23 +2064,23 @@ function updatePlayerGait(dt, mv, spd) {
   if (!moving) { g.phase = 0; g.beat = 0; g.lastBeat = -1; g.moving = false; g.liftL = g.liftR = g.strideL = g.strideR = g.bob = g.sway = 0; return; }
   g.moving = true;
   if (mv.x) player.faceDir = mv.x >= 0 ? 1 : -1;
-  // 기본 속도에서 1사이클 ≈ 1.0초(3박자 → 한 박자 ≈ 0.33초). 느리고 묵직한 보폭
-  g.phase += dt * (spd / 150) / 1.0;
+  // v2.1 걷기 톤다운 — 기본 속도에서 1사이클 ≈ 1.08초. 낮고 절제된 보폭 + 미세한 상체 흔들림(경박함 제거)
+  g.phase += dt * (spd / 150) / 1.08;
   if (g.phase >= 1) g.phase -= Math.floor(g.phase);
   const beat = Math.min(2, Math.floor(g.phase * 3));
   let liftL = 0, liftR = 0, strideL = 0, strideR = 0, bob = 0, sway = 0;
   if (g.phase < 1 / 3) {
     const k = g.phase * 3;
-    liftL = Math.sin(k * Math.PI) * 5.2; strideL = lerp(-1.0, 1.0, k); strideR = lerp(1.0, -0.55, k);
-    bob = lerp(-2.2, 1.0, k); sway = lerp(-2.0, 0.4, k);
+    liftL = Math.sin(k * Math.PI) * 2.1; strideL = lerp(-0.55, 0.55, k); strideR = lerp(0.55, -0.3, k);
+    bob = lerp(-1.4, 0.3, k); sway = lerp(-0.9, 0.15, k);
   } else if (g.phase < 2 / 3) {
     const k = (g.phase - 1 / 3) * 3;
-    liftL = 0; liftR = 0; strideL = lerp(1.0, 0.55, k); strideR = lerp(-0.55, 0.15, k);
-    bob = lerp(1.0, 3.6, k); sway = lerp(0.4, 0.0, k);
+    liftL = 0; liftR = 0; strideL = lerp(0.55, 0.3, k); strideR = lerp(-0.3, 0.08, k);
+    bob = lerp(0.3, 2.0, k); sway = lerp(0.15, 0.0, k);
   } else {
     const k = (g.phase - 2 / 3) * 3;
-    liftR = Math.sin(k * Math.PI) * 4.2; strideL = lerp(0.55, -1.0, k); strideR = lerp(0.15, 1.0, k);
-    bob = lerp(3.6, -2.2, k); sway = lerp(0.0, -2.0, k);
+    liftR = Math.sin(k * Math.PI) * 1.7; strideL = lerp(0.3, -0.55, k); strideR = lerp(0.08, 0.55, k);
+    bob = lerp(2.0, -1.4, k); sway = lerp(0.0, -0.9, k);
   }
   g.beat = beat; g.liftL = liftL; g.liftR = liftR; g.strideL = strideL; g.strideR = strideR; g.bob = bob; g.sway = sway;
   if (beat !== g.lastBeat) {
@@ -2712,12 +2832,14 @@ function render() {
   // ---- objects & pickups ----
   for (const o of objects) {
     c.save(); c.translate(o.x, o.y);
-    _ell(c, 0, 2, o.kind === 'chest' ? 32 : 40, 11, '#00000099', 0);
+    _ell(c, 0, 2, o.kind === 'chest' ? 32 : (o.kind === 'stairs' ? 46 : (o.kind === 'exit_gate' ? 38 : 40)), 11, '#00000099', 0);
     if (o.kind === 'chest') drawChest(c, App.time, o.opened);
     else if (o.kind === 'campfire') drawCampfire(c, App.time);
     else if (o.kind === 'confession') drawConfessional(c, App.time);
     else if (o.kind === 'altar') drawAltar(c, App.time);
     else if (o.kind === 'rift') drawRift(c, App.time);
+    else if (o.kind === 'stairs') drawStairs(c, App.time, o);
+    else if (o.kind === 'exit_gate') drawExitGate(c, App.time, o);
     c.restore();
   }
   for (const p of pickups) {
@@ -2935,6 +3057,9 @@ function drawProjectile(c, p) {
   const sh = PROJ_SHAPE[p.type] || { k: 'circle', r: p.r || 7 };
   c.save(); c.translate(p.x, p.y); c.rotate(p.ang);
   if (p.team === 'e') {
+    // v2.1 A안 피격 피드백 — 내구도가 깎인 탄은 작아지고 금이 간다
+    const damaged = !!(p.maxDurability && p.durability < p.maxDurability);
+    if (damaged) { const k = p.durability <= 1 ? 0.74 : 0.87; c.scale(k, k); c.globalAlpha = 0.93; }
     if (p.type === 'acid') {
       const R = sh.r;
       _glow(c, '#a0e04a', 14);
@@ -2976,6 +3101,12 @@ function drawProjectile(c, p) {
       _poly(c, [F * 0.1, -HW * 0.74, F * 0.55, -HW * 0.9, F * 0.35, -HW * 0.44], '#5a0c16', 2);
       _poly(c, [F * 0.1, HW * 0.74, F * 0.55, HW * 0.9, F * 0.35, HW * 0.44], '#5a0c16', 2);
     }
+    if (damaged) {
+      c.globalAlpha = 0.95; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.strokeStyle = '#fff2c4'; c.lineWidth = 1.7;
+      c.beginPath(); c.moveTo(-5, -5); c.lineTo(-1.5, -1); c.lineTo(-3.5, 2.5); c.lineTo(1.5, 5); c.stroke();
+      c.strokeStyle = '#0a0709'; c.lineWidth = 0.7; c.stroke();
+    }
     c.restore(); return;
   }
   // ---- player projectiles — 실루엣 외곽 = PROJ_SHAPE 판정 도형 ----
@@ -2989,13 +3120,19 @@ function drawProjectile(c, p) {
       break;
     }
     case 'throwing_axes': {
-      const k = sh.r / 25.2;
-      c.save(); c.rotate(p.spin * 1.6); c.scale(k, k);
-      _rr(c, -17, -2.2, 30, 4.4, 2, '#5a4030', 2.6);
-      c.beginPath(); c.moveTo(2, -4); c.quadraticCurveTo(12, -15, 21, -11); c.quadraticCurveTo(15, -3, 19, 2); c.quadraticCurveTo(11, 11, 2, 4); c.closePath();
-      c.fillStyle = '#8a8f96'; c.fill(); _ink(c, 3); c.stroke();
-      _poly(c, [-2, -4, 1, -11, 5, -4], '#6b7078', 2);
-      _circ(c, 0, 0, 2, '#d9cdb2', 1.4);
+      /* v2.1 투척 도끼 — 현재 장착한 투척 도끼의 등급(진화 외형·색·초월 문양)과 저주 오라를 그대로 안고 회전하며 날아간다 */
+      const k = 0.46;
+      c.save(); c.rotate(p.spin * 1.6);
+      const csCfg = (p.curse && typeof CURSES !== 'undefined') ? CURSES[p.curse] : null;
+      if (csCfg) {
+        c.save(); _glow(c, csCfg.col, 14);
+        c.fillStyle = csCfg.col + '2e'; c.beginPath(); c.arc(0, 0, 17, 0, TAU); c.fill();
+        c.globalAlpha = 0.85; c.strokeStyle = csCfg.col; c.lineWidth = 1.6; c.setLineDash([4, 4]);
+        c.beginPath(); c.arc(0, 0, 16.4, p.spin * 2.2, p.spin * 2.2 + TAU); c.stroke();
+        c.restore();
+      }
+      c.translate(-10 * k, 0); c.scale(k, k);
+      drawWeaponShape(c, 'throwing_axes', rar, p.spin * 0.5);
       c.restore();
       break;
     }
@@ -3268,8 +3405,8 @@ function drawPlayerLegs(c, p, cls, dir, g) {
   const pal = (cls && cls.pal) || { cloak: '#3a2c33', cloak2: '#1d1418', trim: '#8a2a2e' };
   const legs = [{ side: -1, s: g.strideL || 0, l: g.liftL || 0 }, { side: 1, s: g.strideR || 0, l: g.liftR || 0 }];
   for (const L of legs) {
-    const lx = p.x + (L.side * 5.6 + L.s * 7.2) * dir;
-    const ly = p.y + 1 - (L.l || 0) * 0.85 + (g.bob || 0) * 0.25;
+    const lx = p.x + (L.side * 5.6 + L.s * 5.8) * dir;
+    const ly = p.y + 1 - (L.l || 0) * 0.7 + (g.bob || 0) * 0.12;
     c.save(); c.translate(lx, ly); c.scale(dir, 1);
     // 잉크 외곽 장화 실루엣 + 셀 음영 + 발끝 하이라이트
     c.fillStyle = '#0f0b0d'; c.beginPath(); c.ellipse(2.2, 0.4, 7.4, 4.1, 0, 0, TAU); c.fill();
@@ -3356,11 +3493,11 @@ function drawPlayer(c) {
     let kick = 0;
     if (p.recoilT > 0 && curW) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (curW.type === 'musket' ? 4.2 : curW.type === 'shotgun' ? 3.4 : 2.0) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
     // v2.0 묵직한 3박자 보행: 체중 이동 박자에서 몸이 가라앉고 좌우로 쏠린다 (촐싹거리지 않는 저주파)
-    const walkBob = (p.moving && g.moving) ? (g.bob || 0) * 0.72 : Math.sin(App.time * 2.2) * 0.5;
-    const lean = (p.moving && g.moving && !rolling) ? (g.sway || 0) * 0.011 : 0;
+    const walkBob = (p.moving && g.moving) ? (g.bob || 0) * 0.5 : Math.sin(App.time * 1.6) * 0.25;
+    const lean = (p.moving && g.moving && !rolling) ? (g.sway || 0) * 0.007 : 0;
     const atkLean = (!rolling && p.atkAnim) ? ap.lean : 0;
     const crouch = (!rolling && WP.crouch) ? WP.crouch * (0.7 + 0.3 * Math.sin(g.phase * TAU)) : 0;
-    const squash = (p.moving && g.moving && !rolling) ? 1 - Math.min(0.05, Math.max(0, g.bob || 0) * 0.009) : 1;
+    const squash = (p.moving && g.moving && !rolling) ? 1 - Math.min(0.02, Math.max(0, g.bob || 0) * 0.0035) : 1;
     c.save();
     c.translate(p.x + Math.cos(p.aim) * (lunge - kick), p.y + Math.sin(p.aim) * (lunge - kick) + crouch * 0.5);
     if (rolling) {
@@ -3415,8 +3552,8 @@ function drawPlayerWeapon(c, p, dir) {
   const g = p.gait || {};
   const ap = p.atkAnim ? playerAtkPhase(p) : { phase: 'idle', arm: 0, lean: 0, lunge: 0, dir: 1, arc: 0 };
   const moving = !!(p.moving && g.moving);
-  const sway = moving ? Math.sin((g.phase || 0) * TAU) * (WP.pose === 'heavy' ? 0.085 : 0.05) : Math.sin(App.time * 1.8) * 0.02;
-  const walkBob = moving ? (g.bob || 0) * 0.25 : 0;
+  const sway = moving ? Math.sin((g.phase || 0) * TAU) * (WP.pose === 'heavy' ? 0.032 : 0.018) : Math.sin(App.time * 1.5) * 0.007;
+  const walkBob = moving ? (g.bob || 0) * 0.14 : 0;
   const bx = p.x + Math.cos(p.aim) * (p.atkAnim ? ap.lunge : 0);
   const by = p.y + Math.sin(p.aim) * (p.atkAnim ? ap.lunge : 0) - walkBob;
   // ---- 자세별 무기 각도 ----
@@ -3436,7 +3573,7 @@ function drawPlayerWeapon(c, p, dir) {
   }
   // ---- 파지점(무기 중심) ----
   let hx = bx + dir * WP.px + Math.cos(p.aim) * 2;
-  let hy = by + WP.py + walkBob * 0.6;
+  let hy = by + WP.py + walkBob * 0.3;
   if (p.atkAnim) { hx += Math.cos(p.atkAnim.aim) * (ap.phase === 'windup' ? -4 * (ap.arm < 0 ? 1 : 0) : 3); hy += Math.sin(p.atkAnim.aim) * 2; }
   let kick = 0;
   if (p.recoilT > 0) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (w.type === 'musket' ? 5.5 : w.type === 'shotgun' ? 4.5 : w.type === 'revolver' ? 3.2 : 2.2) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
@@ -3522,33 +3659,36 @@ function drawDarkness(c, W, H, Z, camX, camY, shX, shY) {
     g.addColorStop(0, `rgba(0,0,0,${str})`); g.addColorStop(0.42, `rgba(0,0,0,${str * 0.86})`); g.addColorStop(0.78, `rgba(0,0,0,${str * 0.3})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     d.fillStyle = g; d.beginPath(); d.arc(s.x, s.y, r, 0, TAU); d.fill();
   };
-  // player torch
+  // player torch — v2.1: 시야 원은 고정 반경, 흔들림 없이 은은한 밝기 호흡만 (어둠 경계가 춤추지 않게)
   const lr = lightRadius();
   hole(player.x, player.y - 20, lr, 0.99);
   if (player.buffs.lightT > 0) hole(player.x, player.y - 20, lr * 1.45, 0.7);
-  // wall torches (작고 옅게)
-  for (const tx of TORCH_X) hole(tx, 96, 64 + Math.sin(App.time * 9 + tx) * 4, 0.55);
+  // wall torches (작고 옅게) — 보스 방은 보스 격파 순간 점화(torchLitK 0→1)까지 소등, 이후 미세·저주파 숨쉬기만
+  const tlit = (typeof torchLitK === 'function') ? torchLitK() : 1;
+  if (tlit > 0.02) for (const tx of TORCH_X) hole(tx, 96, (64 + Math.sin(App.time * 1.1 + tx) * 1.2) * (0.45 + 0.55 * tlit), 0.55 * Math.min(1, tlit * 1.4));
   // 보스는 어둠 속에서도 윤곽이 겨우 드러난다 (추격 압박)
   for (const e of enemies) {
     if (e.dead || !e.boss) continue;
     const bh = enemySprH(e);
-    hole(e.x, e.y - bh * 0.42, 200 + Math.sin(App.time * 2.2) * 8, 0.62);
+    hole(e.x, e.y - bh * 0.42, 200 + Math.sin(App.time * 0.6) * 1.5, 0.62);
   }
   // 저주받은 엘리트는 어둠 속에서도 붉은 보랏빛 오라로 드러난다
   for (const e of enemies) {
     if (e.dead || !e.cursed) continue;
     const ch = enemySprH(e);
-    hole(e.x, e.y - ch * 0.45, 98 + Math.sin(App.time * 3.1 + e.uid) * 6, 0.5);
+    hole(e.x, e.y - ch * 0.45, 98 + Math.sin(App.time * 0.8 + e.uid) * 1.2, 0.5);
   }
   // doors glow
   if (run.doors && run.room.cleared) for (const dr of run.doors) hole(dr.x, 88, 74, 0.6);
   // objects glow
   for (const o of objects) {
-    if (o.kind === 'campfire') hole(o.x, o.y - 24, 165 + Math.sin(App.time * 8) * 8, 0.95);
+    if (o.kind === 'campfire') hole(o.x, o.y - 24, 165 + Math.sin(App.time * 0.9) * 1.5, 0.95);
     else if (o.kind === 'altar') hole(o.x, o.y - 56, 105, 0.72);
     else if (o.kind === 'confession') hole(o.x, o.y - 40, 100, 0.72);
     else if (o.kind === 'rift') hole(o.x, o.y - 44, 118, 0.78);
     else if (o.kind === 'chest' && !o.opened) hole(o.x, o.y - 20, 66, 0.48);
+    else if (o.kind === 'stairs') hole(o.x, o.y, 124 + Math.sin(App.time * 0.9 + 1.3) * 1.5, 0.82);
+    else if (o.kind === 'exit_gate') hole(o.x, o.y - 64, 116 + Math.sin(App.time * 0.9) * 1.2, 0.8);
   }
   for (const p of pickups) {
     if (p.kind === 'weapon' || p.kind === 'relic' || p.kind === 'remains' || p.kind === 'rune' || p.kind === 'heart') hole(p.x, p.y - 8, p.kind === 'weapon' ? 58 : 42, 0.58);
@@ -3576,7 +3716,8 @@ function drawDarkness(c, W, H, Z, camX, camY, shX, shY) {
   const px = ps.x / sx, py = ps.y / sy, pr = lightRadius() * Z * 1.02;
   c.save(); c.globalCompositeOperation = 'lighter';
   const wg = c.createRadialGradient(px, py, pr * 0.04, px, py, pr);
-  wg.addColorStop(0, 'rgba(255,172,92,0.34)'); wg.addColorStop(0.42, 'rgba(226,122,50,0.14)'); wg.addColorStop(1, 'rgba(180,90,30,0)');
+  const breath = 0.02 * Math.sin(App.time * 0.9);
+  wg.addColorStop(0, `rgba(255,172,92,${(0.34 + breath).toFixed(3)})`); wg.addColorStop(0.42, `rgba(226,122,50,${(0.14 + breath * 0.5).toFixed(3)})`); wg.addColorStop(1, 'rgba(180,90,30,0)');
   c.fillStyle = wg; c.fillRect(0, 0, W, H);
   c.restore();
 }
