@@ -16,11 +16,11 @@ const SAVE_KEY = 'no-return-save-v1';
 const ST = ['STR', 'SPD', 'VIT', 'GREED', 'SANITY'];
 const ST_KO = { STR: '근력', SPD: '공속', VIT: '생명', GREED: '탐욕', SANITY: '정신' };
 const ST_DESC = {
-  STR: '피해 +8%',
-  SPD: '공격속도 +6% · 이동 +3%',
+  STR: '피해 +6%',
+  SPD: '공격속도 +5% · 이동 +2%',
   VIT: '최대 HP +10',
-  GREED: '치명 +4% · 코인 +8%',
-  SANITY: '공포·광기 저항 +8% · 극복 +2.5%'
+  GREED: '치명 +3% · 코인 +6%',
+  SANITY: '공포·광기 저항 +6% · 극복 +2%'
 };
 const STAT_MAX = 7;
 const LV_COST = [40, 80, 140, 220, 320, 450, 600];
@@ -29,8 +29,8 @@ const UPG_KEYS = ['STR', 'SPD', 'VIT', 'GREED', 'SANITY'];
 const UPG_COST = [30, 55, 90, 140, 200, 280, 380];
 const UPG_MAX = 7;
 const UPG_DESC = {
-  STR: '피해 +3%', SPD: '공격속도 +2% · 이동 +1%', VIT: '최대 HP +3',
-  GREED: '치명 +1.5% · 코인 +3%', SANITY: '공포·광기 저항 +3%'
+  STR: '피해 +2%', SPD: '공격속도 +1.5% · 이동 +0.8%', VIT: '최대 HP +3',
+  GREED: '치명 +1% · 코인 +2.5%', SANITY: '공포·광기 저항 +2%'
 };
 const UPG_KO = { STR: '근력 단련', SPD: '속도 수련', VIT: '생명 연마', GREED: '탐욕 각성', SANITY: '정신 집중' };
 
@@ -184,15 +184,63 @@ const FLOOR_ENEMY_POOLS = {
   4: [['cultist', 0.20], ['brute', 0.38], ['ghoul', 0.14], ['stalker', 0.28]]
 };
 
-/* ---------------- enemy templates ---------------- */
+/* ---------------- enemy templates (v1.2 하드코어 밸런스: 대폭 상향) ---------------- */
 const ENEMIES = {
-  skeleton: { ko: '뼈 병사', hp: 34, spd: 74, dmg: 9, r: 16, atkCd: 1.25, windup: 0.38, reach: 46, coins: [3, 6], kind: 'melee' },
-  ghoul:    { ko: '시체 흡혈귀', hp: 26, spd: 122, dmg: 8, r: 15, atkCd: 1.0, windup: 0.28, reach: 42, coins: [3, 6], kind: 'melee' },
-  cultist:  { ko: '핏빛 광신도', hp: 28, spd: 58, dmg: 8, r: 15, atkCd: 2.1, windup: 0.5, reach: 250, coins: [4, 8], kind: 'ranged', bspd: 230 },
-  brute:    { ko: '사슬 거인', hp: 96, spd: 52, dmg: 16, r: 23, atkCd: 1.7, windup: 0.55, reach: 60, coins: [10, 16], kind: 'melee', elite: true },
-  stalker:  { ko: '추적자', hp: 70, spd: 88, dmg: 12, r: 17, atkCd: 1.3, windup: 0.35, reach: 46, coins: [8, 14], kind: 'stalker' },
-  boss_chain: { ko: '사슬 집행자', hp: 520, spd: 62, dmg: 18, r: 36, atkCd: 1.6, windup: 0.55, reach: 92, coins: [40, 60], kind: 'boss', boss: 1 },
-  boss_flesh: { ko: '역병 살덩이 군주', hp: 920, spd: 40, dmg: 20, r: 44, atkCd: 1.8, windup: 0.6, reach: 110, coins: [60, 90], kind: 'boss', boss: 2 },
-  boss_eye:   { ko: '심연의 눈알 거수', hp: 1550, spd: 46, dmg: 24, r: 52, atkCd: 1.6, windup: 0.6, reach: 110, coins: [80, 110], kind: 'boss', boss: 3 },
-  boss_void:  { ko: '동전의 공허왕', hp: 2300, spd: 52, dmg: 28, r: 50, atkCd: 1.5, windup: 0.55, reach: 115, coins: [100, 140], kind: 'boss', boss: 4 }
+  skeleton: { ko: '뼈 병사', hp: 62, spd: 82, dmg: 12, r: 16, atkCd: 1.05, windup: 0.34, reach: 48, coins: [4, 7], kind: 'melee' },
+  ghoul:    { ko: '시체 흡혈귀', hp: 44, spd: 138, dmg: 11, r: 15, atkCd: 0.85, windup: 0.24, reach: 44, coins: [4, 7], kind: 'melee' },
+  cultist:  { ko: '핏빛 광신도', hp: 46, spd: 64, dmg: 12, r: 15, atkCd: 1.65, windup: 0.42, reach: 280, coins: [5, 9], kind: 'ranged', bspd: 265 },
+  brute:    { ko: '사슬 거인', hp: 180, spd: 60, dmg: 24, r: 23, atkCd: 1.35, windup: 0.5, reach: 64, coins: [14, 22], kind: 'melee', elite: true },
+  stalker:  { ko: '추적자', hp: 120, spd: 104, dmg: 17, r: 17, atkCd: 1.05, windup: 0.3, reach: 48, coins: [10, 17], kind: 'stalker' },
+  boss_chain: { ko: '사슬 집행자', hp: 1100, spd: 68, dmg: 26, r: 36, atkCd: 1.25, windup: 0.5, reach: 98, coins: [60, 85], kind: 'boss', boss: 1 },
+  boss_flesh: { ko: '역병 살덩이 군주', hp: 1900, spd: 46, dmg: 28, r: 44, atkCd: 1.35, windup: 0.55, reach: 118, coins: [85, 120], kind: 'boss', boss: 2 },
+  boss_eye:   { ko: '심연의 눈알 거수', hp: 3200, spd: 52, dmg: 34, r: 52, atkCd: 1.25, windup: 0.55, reach: 112, coins: [120, 160], kind: 'boss', boss: 3 },
+  boss_void:  { ko: '동전의 공허왕', hp: 4600, spd: 58, dmg: 40, r: 50, atkCd: 1.2, windup: 0.5, reach: 118, coins: [150, 200], kind: 'boss', boss: 4 }
 };
+
+/* ---------------- weapon attack identity (v1.2 — 종류별 이펙트 완전 분리) ----------------
+   style/muzzle/flame = 공격 이펙트 정체성, hit = 타격 이펙트 종류, col = 타격 포인트 색.
+   실제 판정 범위(사거리·각도)는 WTYPES 의 range/arc 및 PROJ_SHAPE 를 그대로 사용한다. */
+const WEAPON_FX = {
+  greatsword:    { style: 'greatsword', hit: 'slash',  col: '#c2282f' },
+  cleaver:       { style: 'cleaver',    hit: 'slash',  col: '#a81c24' },
+  twin_daggers:  { style: 'twin',       hit: 'pierce', col: '#d9cdb2' },
+  mace:          { style: 'blunt',      hit: 'blunt',  col: '#c9a45c' },
+  axe:           { style: 'axe',        hit: 'slash',  col: '#7a1018' },
+  rapier:        { style: 'rapier',     hit: 'pierce', col: '#cfd8e2' },
+  whip:          { style: 'whip',       hit: 'lash',   col: '#8a8f96' },
+  halberd:       { style: 'halberd',    hit: 'slash',  col: '#9aa8b8' },
+  shotgun:       { muzzle: 'shotgun',   hit: 'gun',    col: '#ffd76b' },
+  flamer:        { flame: true,         hit: 'flame',  col: '#ff8a3a' },
+  harpoon:       { muzzle: 'harpoon',   hit: 'pierce', col: '#b0c0cc' },
+  throwing_axes: { muzzle: 'throw',     hit: 'slash',  col: '#d9cdb2' },
+  revolver:      { muzzle: 'revolver',  hit: 'gun',    col: '#ffd76b' },
+  musket:        { muzzle: 'musket',    hit: 'gun',    col: '#ffe08a' },
+  bone_staff:    { muzzle: 'bone',      hit: 'arcane', col: '#b48bff' },
+  grimoire:      { muzzle: 'grimoire',  hit: 'arcane', col: '#ff5a5a' },
+  crossbow:      { muzzle: 'crossbow',  hit: 'bolt',   col: '#c59bff' },
+  tarot:         { muzzle: 'tarot',     hit: 'arcane', col: '#ff8ac0' }
+};
+
+/* ---------------- projectile hit shapes (1:1 — 그려지는 실루엣과 동일한 판정 도형) ---------------- */
+const PROJ_SHAPE = {
+  /* player — box: fwd/back(진행축 ±)/hw(횡반폭), circle: r */
+  pellet:        { k: 'box', fwd: 10, back: 9, hw: 3.8 },
+  revolver:      { k: 'box', fwd: 12, back: 22.5, hw: 4.6 },
+  musket:        { k: 'box', fwd: 27.5, back: 27.5, hw: 6.5 },
+  crossbow:      { k: 'box', fwd: 29.5, back: 25, hw: 8 },
+  harpoon:       { k: 'box', fwd: 31.5, back: 28.8, hw: 11 },
+  throwing_axes: { k: 'circle', r: 18 },
+  bone_staff:    { k: 'circle', r: 15 },
+  grimoire:      { k: 'circle', r: 11.5 },
+  tarot:         { k: 'circle', r: 17 },
+  coin:          { k: 'circle', r: 12.5 },
+  /* enemy */
+  ebolt:         { k: 'box', fwd: 11, back: 15, hw: 12.8 },
+  chain:         { k: 'box', fwd: 14.2, back: 22.5, hw: 14 },
+  eye:           { k: 'circle', r: 12.5 },
+  gold:          { k: 'circle', r: 11.5 },
+  acid:          { k: 'circle', r: 12.5 }
+};
+
+/* 보스 단발 피해 상한(최대 HP 대비) — 풀강화 한 방으로 보스 체력이 뭉텅이로 날아가지 않게 */
+const BOSS_HIT_CAP = 0.07;

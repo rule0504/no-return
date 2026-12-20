@@ -265,200 +265,300 @@ function drawHeadAccessory(ctx, cls, pal, t) {
 /* ============================================================
    WEAPONS — origin at grip, pointing +x; rarity visuals evolve
    ============================================================ */
+const WMETAL = [
+  { base: '#4c4640', hi: '#786f63', lo: '#171514', edge: '#978d7d', wood: '#221711', woodHi: '#39291d', blood: '#420a0e', rust: '#683c20' },
+  { base: '#4b5967', hi: '#7f93a5', lo: '#181e24', edge: '#a6b5c3', wood: '#261b13', woodHi: '#3c2d1f', blood: '#450b10', rust: '#5a3c26' },
+  { base: '#611e1c', hi: '#95392f', lo: '#260a0d', edge: '#b97464', wood: '#2c1a12', woodHi: '#442819', blood: '#50070a', rust: '#4b2011' },
+  { base: '#342852', hi: '#674e9a', lo: '#130c22', edge: '#997ecb', wood: '#1e1726', woodHi: '#342846', blood: '#380b1e', rust: '#352a20' }
+];
+function _wGrad(ctx, M, a, b) {
+  const g = ctx.createLinearGradient(0, a, 0, b);
+  g.addColorStop(0, M.hi); g.addColorStop(0.3, M.base); g.addColorStop(0.68, M.lo); g.addColorStop(1, M.base);
+  return g;
+}
+function _wWood(ctx, M, a, b) {
+  const g = ctx.createLinearGradient(0, a, 0, b);
+  g.addColorStop(0, M.woodHi); g.addColorStop(0.45, M.wood); g.addColorStop(1, '#120d0b');
+  return g;
+}
+/* 거친 먹선 균열 */
+function _wCrack(ctx, pts, lw) {
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.strokeStyle = 'rgba(8,6,7,0.82)'; ctx.lineWidth = lw || 0.9; ctx.lineJoin = 'miter'; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pts[0] + 0.6, pts[1] - 0.5);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i] + 0.6, pts[i + 1] - 0.5);
+  ctx.strokeStyle = 'rgba(235,225,208,0.14)'; ctx.lineWidth = (lw || 0.9) * 0.55; ctx.stroke();
+  ctx.restore();
+}
+/* 굳은 핏자국 — 어둡고 건조한 반점 + 얇은 먹 테두리 */
+function _wBlood(ctx, M, x, y, rx, ry, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+  ctx.fillStyle = M.blood; ctx.globalAlpha = 0.78;
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.55; ctx.fillStyle = '#1c0507';
+  ctx.beginPath(); ctx.ellipse(rx * 0.3, ry * 0.25, rx * 0.55, ry * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(8,6,7,0.8)'; ctx.lineWidth = 1.1; ctx.stroke();
+  ctx.restore();
+}
+/* 녹슨 철 반점 */
+function _wRust(ctx, M, x, y, r, seed) {
+  const sd = _seed(seed || 1);
+  ctx.save(); ctx.fillStyle = M.rust;
+  for (let i = 0; i < 4; i++) {
+    ctx.globalAlpha = 0.35 + sd() * 0.3;
+    ctx.beginPath(); ctx.arc(x + (sd() - 0.5) * r * 2.2, y + (sd() - 0.5) * r * 1.4, r * (0.35 + sd() * 0.55), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function _wEtch(ctx, pts, lw, col) {
+  ctx.save(); ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.strokeStyle = col || 'rgba(8,6,7,0.72)'; ctx.lineWidth = lw || 1.1; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.restore();
+}
 function drawWeaponShape(ctx, type, rarity, t) {
-  const R = RARITY[rarity];
-  const metal = R.col, dark = R.col2;
-  const W = 3.2;
+  const R = RARITY[rarity], M = WMETAL[rarity] || WMETAL[0];
+  const metal = _wGrad(ctx, M, -14, 14), wood = _wWood(ctx, M, -6, 8);
+  const dark = M.lo, W = 3.2, sd = _seed(type.length * 131 + rarity * 977 + 7);
   t = t || 0;
   ctx.save();
-  if (rarity >= 2) { _glow(ctx, R.glow, rarity === 3 ? 14 : 10); }
+  if (rarity >= 2) { ctx.shadowColor = rarity === 3 ? '#5a3a9a' : '#7a1616'; ctx.shadowBlur = rarity === 3 ? 10 : 7; }
   switch (type) {
     case 'greatsword': {
-      const L = 60;
-      if (rarity === 3) _poly(ctx, [14, -8, 26, -12, 40, -9, 54, -11, L + 6, 0, L - 2, 8, 34, 9, 16, 8], metal, W);
-      else if (rarity === 2) _poly(ctx, [12, -8, 20, -13, 30, -8, 38, -12, 48, -7, L, -1, L - 4, 7, 34, 8, 12, 7], metal, W);
-      else _poly(ctx, [12, -7, L - 4, -6, L + 2, 0, L - 4, 6, 12, 7], metal, W);
-      // fuller / shade
-      ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(L - 4, 0); ctx.lineTo(L - 4, 5); ctx.lineTo(14, 6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff55'; ctx.beginPath(); ctx.moveTo(14, -6); ctx.lineTo(L - 6, -5); ctx.lineTo(L - 6, -3); ctx.lineTo(14, -4); ctx.closePath(); ctx.fill();
-      if (rarity === 2) { for (let i = 0; i < 3; i++) _poly(ctx, [20 + i * 11, -8, 24 + i * 11, -15, 28 + i * 11, -7], metal, 2.2); }
-      if (rarity === 3) { _circ(ctx, 34, 0, 4.5, '#1a0f2e', 2); _glow(ctx, '#c59bff', 10); _circ(ctx, 34, 0, 2.2, '#e8d4ff', 0); _noGlow(ctx); _glow(ctx, R.glow, 14); }
-      // guard + grip
-      _rr(ctx, 7, -10, 6, 20, 2, dark, W);
-      _rr(ctx, -9, -3, 16, 6, 2, '#3a2a20', 2.6);
-      _circ(ctx, -10, 0, 3.6, metal, 2.4);
-      if (rarity >= 1) _circ(ctx, 10, 0, 2.6, rarity === 1 ? '#9fc4ff' : rarity === 2 ? '#ffdd66' : '#c59bff', 1.6);
+      const L = 60, g = _wGrad(ctx, M, -11, 11);
+      if (rarity === 3) _poly(ctx, [14, -8, 26, -12, 40, -9, 54, -11, L + 6, 0, L - 2, 8, 34, 9, 16, 8], g, W);
+      else if (rarity === 2) _poly(ctx, [12, -8, 20, -13, 30, -8, 38, -12, 48, -7, L, -1, L - 4, 7, 34, 8, 12, 7], g, W);
+      else _poly(ctx, [12, -7, L - 4, -6, L + 2, 0, L - 4, 6, 12, 7], g, W);
+      // fuller / dark shade + worn edge highlight
+      ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(L - 4, 0); ctx.lineTo(L - 4, 5); ctx.lineTo(14, 6); ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.38; ctx.fillStyle = M.edge; ctx.beginPath(); ctx.moveTo(15, -5.6); ctx.lineTo(L - 6, -4.8); ctx.lineTo(L - 6, -3.4); ctx.lineTo(15, -4.2); ctx.closePath(); ctx.fill(); ctx.restore();
+      // nicks + cracks + dried blood
+      _wCrack(ctx, [30, -5, 34, -2, 33, 1, 38, 4], 0.9); _wCrack(ctx, [46, -4, 49, -1, 47, 2], 0.8);
+      ctx.save(); ctx.fillStyle = '#0a0709'; ctx.beginPath(); ctx.moveTo(L - 6, -6); ctx.lineTo(L - 2, -3.2); ctx.lineTo(L - 8, -4.2); ctx.closePath(); ctx.fill(); ctx.restore();
+      _wBlood(ctx, M, 40, 2.4, 8.5, 2.3, -0.12); _wBlood(ctx, M, 24, 3.8, 4.2, 1.7, 0.08);
+      _wRust(ctx, M, 22, -1, 2.2, 11 + rarity);
+      _wEtch(ctx, [20, -3, 26, -3, 30, -1.5], 1.0, 'rgba(8,6,7,0.55)');
+      if (rarity === 2) { for (let i = 0; i < 3; i++) _poly(ctx, [20 + i * 11, -8, 24 + i * 11, -15, 28 + i * 11, -7], M.base, 2.2); }
+      if (rarity === 3) { _circ(ctx, 34, 0, 4.5, '#160d28', 2); ctx.save(); ctx.shadowColor = '#8a6cc0'; ctx.shadowBlur = 8; _circ(ctx, 34, 0, 2.0, '#b79ae0', 0); ctx.restore(); }
+      // guard + wrapped grip + pommel
+      _rr(ctx, 7, -10, 6, 20, 2, _wGrad(ctx, M, -10, 10), W);
+      _rr(ctx, -9, -3, 16, 6, 2, wood, 2.6);
+      for (let i = 0; i < 3; i++) _wEtch(ctx, [-6 + i * 4.5, -3, -4.5 + i * 4.5, 3], 1.0, 'rgba(8,6,7,0.65)');
+      _circ(ctx, -10, 0, 3.6, M.base, 2.4);
+      if (rarity >= 1) _circ(ctx, 10, 0, 2.4, rarity === 1 ? '#7f97b0' : rarity === 2 ? '#b8862c' : '#8468bc', 1.6);
       break;
     }
     case 'cleaver': {
-      _poly(ctx, [10, -12, 30, -15, 52, -10, 55, 2, 34, 8, 12, 8], metal, W);
-      ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(12, 1); ctx.lineTo(54, -1); ctx.lineTo(52, 3); ctx.lineTo(34, 7); ctx.lineTo(12, 7); ctx.closePath(); ctx.fill();
+      _poly(ctx, [10, -12, 30, -15, 52, -10, 55, 2, 34, 8, 12, 8], _wGrad(ctx, M, -15, 9), W);
+      ctx.save(); ctx.globalAlpha = 0.82; ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(12, 1); ctx.lineTo(54, -1); ctx.lineTo(52, 3); ctx.lineTo(34, 7); ctx.lineTo(12, 7); ctx.closePath(); ctx.fill(); ctx.restore();
       _circ(ctx, 28, -4, 5, '#120b0f', 2.4);
-      _rr(ctx, -8, -3, 18, 6, 2, '#3a2a20', 2.6); _rr(ctx, 8, -12, 5, 22, 2, dark, W);
-      if (rarity >= 2) { for (let i = 0; i < 3; i++) _poly(ctx, [22 + i * 10, -14, 25 + i * 10, -21, 29 + i * 10, -13], metal, 2.2); }
-      if (rarity === 3) _circ(ctx, 42, -4, 3, '#e8d4ff', 0);
+      _wBlood(ctx, M, 40, -3.2, 10, 3.2, -0.02); _wBlood(ctx, M, 18, 3.4, 5, 1.9, 0.12);
+      _wCrack(ctx, [34, -13, 37, -8, 35, -4], 0.9); _wCrack(ctx, [46, -9, 48, -5, 46, -1], 0.8);
+      ctx.save(); ctx.fillStyle = '#0a0709'; ctx.beginPath(); ctx.moveTo(50, -13); ctx.lineTo(53, -9); ctx.lineTo(47, -9.5); ctx.closePath(); ctx.fill(); ctx.restore();
+      _rr(ctx, -8, -3, 18, 6, 2, wood, 2.6); _rr(ctx, 8, -12, 5, 22, 2, _wGrad(ctx, M, -12, 10), W);
+      if (rarity >= 2) { for (let i = 0; i < 3; i++) _poly(ctx, [22 + i * 10, -14, 25 + i * 10, -21, 29 + i * 10, -13], M.base, 2.2); }
+      if (rarity === 3) _circ(ctx, 42, -4, 2.8, '#b99de6', 0);
       break;
     }
     case 'twin_daggers': {
       for (const dy of [-5, 5]) {
-        _poly(ctx, [8, dy - 3.5, 34, dy - 2, 42, dy, 34, dy + 2, 8, dy + 3.5], metal, 2.8);
-        _rr(ctx, -7, dy - 2, 15, 4, 1.5, '#3a2a20', 2.2); _rr(ctx, 6, dy - 5, 4, 10, 1.5, dark, 2.2);
+        const g = _wGrad(ctx, M, dy - 4, dy + 4);
+        _poly(ctx, [8, dy - 3.5, 34, dy - 2, 42, dy, 34, dy + 2, 8, dy + 3.5], g, 2.8);
+        _wEtch(ctx, [14, dy, 36, dy - 0.4], 0.9, 'rgba(8,6,7,0.6)');
+        _wBlood(ctx, M, 34 + (dy > 0 ? 3 : 0), dy + 0.4, 4.5, 1.3, 0.02);
+        _rr(ctx, -7, dy - 2, 15, 4, 1.5, wood, 2.2); _rr(ctx, 6, dy - 5, 4, 10, 1.5, M.base, 2.2);
       }
-      if (rarity >= 2) { _poly(ctx, [18, -9, 22, -13, 24, -8], metal, 2); _poly(ctx, [18, 9, 22, 13, 24, 8], metal, 2); }
+      _wCrack(ctx, [24, -6.4, 27, -5, 26, -3.4], 0.8);
+      if (rarity >= 2) { _poly(ctx, [18, -9, 22, -13, 24, -8], M.base, 2); _poly(ctx, [18, 9, 22, 13, 24, 8], M.base, 2); }
+      if (rarity === 3) _circ(ctx, 20, -5, 1.8, '#b99de6', 0);
       break;
     }
     case 'mace': {
-      _rr(ctx, -8, -2.5, 40, 5, 2, '#4a3628', 2.6);
-      _circ(ctx, 42, 0, 10, metal, W);
+      _rr(ctx, -8, -2.5, 40, 5, 2, wood, 2.6);
+      for (let i = 0; i < 4; i++) _wEtch(ctx, [-2 + i * 8, -2.5, 0 + i * 8, 2.5], 0.9, 'rgba(8,6,7,0.6)');
+      const hg = ctx.createRadialGradient(39, -4, 1, 42, 0, 14); hg.addColorStop(0, M.hi); hg.addColorStop(0.5, M.base); hg.addColorStop(1, M.lo);
+      _circ(ctx, 42, 0, 10, hg, W);
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4 + 0.2;
-        _poly(ctx, [42 + Math.cos(a) * 9, Math.sin(a) * 9, 42 + Math.cos(a) * 17, Math.sin(a) * 17, 42 + Math.cos(a + .38) * 9, Math.sin(a + .38) * 9], metal, 2.4);
+        _poly(ctx, [42 + Math.cos(a) * 9, Math.sin(a) * 9, 42 + Math.cos(a) * 17, Math.sin(a) * 17, 42 + Math.cos(a + .38) * 9, Math.sin(a + .38) * 9], M.base, 2.4);
       }
-      ctx.fillStyle = dark; _circ(ctx, 42, 0, 5, dark, 0); _circ(ctx, 42, 0, 2, rarity >= 1 ? '#ffe08a' : '#1a1316', 1.6);
-      if (rarity === 3) { _glow(ctx, '#c59bff', 12); _circ(ctx, 42, 0, 2.4, '#e8d4ff', 0); _noGlow(ctx); }
+      ctx.save(); ctx.fillStyle = dark; _circ(ctx, 42, 0, 5, dark, 0); ctx.restore();
+      _circ(ctx, 42, 0, 2, rarity >= 1 ? '#b8862c' : '#1a1316', 1.6);
+      _wBlood(ctx, M, 39, 4.5, 5, 2.4, 0.4); _wRust(ctx, M, 44, -3, 1.8, 31 + rarity);
+      _wCrack(ctx, [38, -2, 41, 0, 45, -1], 0.8);
+      if (rarity === 3) { ctx.save(); ctx.shadowColor = '#8468bc'; ctx.shadowBlur = 10; _circ(ctx, 42, 0, 2.2, '#b99de6', 0); ctx.restore(); }
       break;
     }
     case 'axe': {
-      _rr(ctx, -8, -2.8, 56, 5.6, 2, '#4a3628', 2.6);
+      _rr(ctx, -8, -2.8, 56, 5.6, 2, wood, 2.6);
+      for (let i = 0; i < 3; i++) _wEtch(ctx, [2 + i * 8, -2.8, 4 + i * 8, 2.8], 0.9, 'rgba(8,6,7,0.6)');
+      const ag = ctx.createLinearGradient(34, -22, 58, 14); ag.addColorStop(0, M.hi); ag.addColorStop(0.45, M.base); ag.addColorStop(1, M.lo);
       ctx.beginPath(); ctx.moveTo(36, -4); ctx.quadraticCurveTo(46, -24, 62, -16); ctx.quadraticCurveTo(54, -5, 60, 2);
-      ctx.quadraticCurveTo(48, 16, 36, 5); ctx.closePath(); ctx.fillStyle = metal; ctx.fill(); _ink(ctx, W); ctx.stroke();
+      ctx.quadraticCurveTo(48, 16, 36, 5); ctx.closePath(); ctx.fillStyle = ag; ctx.fill(); _ink(ctx, W); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(44, -12); ctx.quadraticCurveTo(52, -6, 52, 2); _ink(ctx, 2); ctx.stroke();
-      if (rarity >= 2) { _poly(ctx, [46, -20, 50, -27, 54, -18], metal, 2.2); _poly(ctx, [48, 9, 52, 17, 55, 7], metal, 2.2); }
-      if (rarity === 3) _circ(ctx, 46, -4, 3, '#e8d4ff', 0);
+      _wBlood(ctx, M, 50, -2, 9, 3.4, -0.5); _wCrack(ctx, [44, -16, 47, -10, 45, -6], 0.9); _wRust(ctx, M, 46, 6, 2.0, 41 + rarity);
+      if (rarity >= 2) { _poly(ctx, [46, -20, 50, -27, 54, -18], M.base, 2.2); _poly(ctx, [48, 9, 52, 17, 55, 7], M.base, 2.2); }
+      if (rarity === 3) _circ(ctx, 46, -4, 2.8, '#b99de6', 0);
       break;
     }
     case 'rapier': {
-      _poly(ctx, [8, -2.6, 62, -1, 70, 0, 62, 1.4, 8, 2.8], metal, 2.8);
-      ctx.beginPath(); ctx.arc(9, 0, 10, -1.25, 1.25); ctx.strokeStyle = dark; ctx.lineWidth = 4; ctx.stroke(); _ink(ctx, 2); ctx.stroke();
-      _rr(ctx, -8, -2.4, 16, 4.8, 2, '#3a2a20', 2.4); _circ(ctx, -9, 0, 3, metal, 2);
-      if (rarity >= 2) { _poly(ctx, [30, -3, 36, -7, 38, -2], metal, 1.8); }
-      if (rarity === 3) _circ(ctx, 14, 0, 2.6, '#e8d4ff', 0);
+      _poly(ctx, [8, -2.6, 62, -1, 70, 0, 62, 1.4, 8, 2.8], _wGrad(ctx, M, -3, 3), 2.8);
+      _wEtch(ctx, [12, 0, 62, 0], 0.8, 'rgba(8,6,7,0.5)');
+      ctx.beginPath(); ctx.arc(9, 0, 10, -1.25, 1.25); ctx.strokeStyle = M.lo; ctx.lineWidth = 4; ctx.stroke(); _ink(ctx, 2); ctx.stroke();
+      _rr(ctx, -8, -2.4, 16, 4.8, 2, wood, 2.4); _circ(ctx, -9, 0, 3, M.base, 2);
+      _wBlood(ctx, M, 48, 0.6, 8, 1.2, 0.02); _wCrack(ctx, [56, -1, 58, 0, 61, -0.6], 0.7);
+      if (rarity >= 2) { _poly(ctx, [30, -3, 36, -7, 38, -2], M.base, 1.8); }
+      if (rarity === 3) _circ(ctx, 14, 0, 2.4, '#b99de6', 0);
       break;
     }
     case 'shotgun': {
-      _rr(ctx, -10, -2, 18, 12, 3, '#4a3220', 2.6); // stock
-      _rr(ctx, 6, -6, 42, 6, 2, metal, W); _rr(ctx, 6, 1, 42, 6, 2, metal, W);
-      _rr(ctx, 42, -7, 6, 15, 2, dark, 2.4);
-      ctx.fillStyle = dark; _rr(ctx, 12, -4, 26, 8, 2, dark, 0);
-      _rr(ctx, 8, 7, 20, 4, 2, '#4a3220', 2.2);
-      if (rarity >= 2) { _poly(ctx, [30, -7, 34, -13, 38, -7], metal, 2); _glow(ctx, R.glow, 8); _circ(ctx, 48, 0, 2, '#ffe08a', 0); _noGlow(ctx); }
-      if (rarity === 3) { _poly(ctx, [16, 4, 22, 12, 28, 4], metal, 2); _circ(ctx, 24, -1, 2.6, '#e8d4ff', 0); }
+      _rr(ctx, -10, -2, 18, 12, 3, wood, 2.6); // stock
+      _rr(ctx, 6, -6, 42, 6, 2, _wGrad(ctx, M, -6, 0), W); _rr(ctx, 6, 1, 42, 6, 2, _wGrad(ctx, M, 1, 7), W);
+      _rr(ctx, 42, -7, 6, 15, 2, M.base, 2.4);
+      ctx.save(); ctx.globalAlpha = 0.8; _rr(ctx, 12, -4, 26, 8, 2, dark, 0); ctx.restore();
+      _rr(ctx, 8, 7, 20, 4, 2, wood, 2.2);
+      for (let i = 0; i < 3; i++) _wEtch(ctx, [16 + i * 7, -5.5, 16 + i * 7, 5.5], 1.0, 'rgba(8,6,7,0.55)');
+      _wBlood(ctx, M, 30, -3.5, 8, 1.8, -0.1); _wRust(ctx, M, 40, 4, 1.6, 51 + rarity);
+      _wCrack(ctx, [26, -4, 29, -1, 27, 2], 0.75);
+      if (rarity >= 2) { _poly(ctx, [30, -7, 34, -13, 38, -7], M.base, 2); ctx.save(); ctx.shadowColor = '#b8862c'; ctx.shadowBlur = 6; _circ(ctx, 48, 0, 1.8, '#d9ae5a', 0); ctx.restore(); }
+      if (rarity === 3) { _poly(ctx, [16, 4, 22, 12, 28, 4], M.base, 2); _circ(ctx, 24, -1, 2.4, '#b99de6', 0); }
       break;
     }
     case 'whip': {
-      ctx.strokeStyle = '#3a2a20'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.stroke(); _ink(ctx, 2); ctx.stroke();
+      ctx.strokeStyle = wood; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.stroke(); _ink(ctx, 2); ctx.stroke();
       for (let i = 0; i < 9; i++) {
         const x = 12 + i * 5.4, y = Math.sin(i * .9 + t * 2) * 4;
-        _circ(ctx, x, y, 3.6, metal, 1.8);
+        _circ(ctx, x, y, 3.6, i % 3 === 1 ? M.base : '#4a423c', 1.8);
+        if (i % 3 === 2) _wEtch(ctx, [x - 2, y - 2, x + 2, y + 2], 0.8, 'rgba(8,6,7,0.7)');
       }
-      _poly(ctx, [60, -6, 70, 0, 60, 6], metal, 2.2);
-      if (rarity >= 2) _glow(ctx, R.glow, 10), _circ(ctx, 66, 0, 2.4, '#ffe08a', 0), _noGlow(ctx);
+      _poly(ctx, [60, -6, 70, 0, 60, 6], _wGrad(ctx, M, -6, 6), 2.2);
+      _wBlood(ctx, M, 64, 1.5, 4.2, 1.7, 0.5);
+      if (rarity >= 2) { ctx.save(); ctx.shadowColor = '#8a6a3a'; ctx.shadowBlur = 8; _circ(ctx, 66, 0, 2.0, '#c9a25c', 0); ctx.restore(); }
       break;
     }
     case 'harpoon': {
-      _rr(ctx, -10, -2.4, 58, 4.8, 2, '#4a3628', 2.4);
-      _poly(ctx, [46, 0, 62, -7, 56, 0, 62, 7], metal, 2.8);
-      _poly(ctx, [40, -3, 45, -9, 47, -2], metal, 2); _poly(ctx, [40, 3, 45, 9, 47, 2], metal, 2);
-      if (rarity >= 2) _circ(ctx, 52, 0, 2.4, '#ffe08a', 1.4);
-      if (rarity === 3) { _glow(ctx, R.glow, 10); _circ(ctx, 58, 0, 2.4, '#e8d4ff', 0); _noGlow(ctx); }
+      _rr(ctx, -10, -2.4, 58, 4.8, 2, wood, 2.4);
+      _poly(ctx, [46, 0, 62, -7, 56, 0, 62, 7], _wGrad(ctx, M, -7, 7), 2.8);
+      _poly(ctx, [40, -3, 45, -9, 47, -2], M.base, 2); _poly(ctx, [40, 3, 45, 9, 47, 2], M.base, 2);
+      _wCrack(ctx, [22, -1, 26, 0.5, 30, -0.6], 0.8); _wBlood(ctx, M, 52, 1.4, 5.5, 1.8, 0.1); _wRust(ctx, M, 34, 1, 1.6, 61 + rarity);
+      if (rarity >= 2) _circ(ctx, 52, 0, 2.2, '#b8862c', 1.4);
+      if (rarity === 3) { ctx.save(); ctx.shadowColor = '#8468bc'; ctx.shadowBlur = 8; _circ(ctx, 58, 0, 2.2, '#b99de6', 0); ctx.restore(); }
       break;
     }
     case 'halberd': {
-      _rr(ctx, -10, -2.4, 68, 4.8, 2, '#4a3628', 2.4);
+      _rr(ctx, -10, -2.4, 68, 4.8, 2, wood, 2.4);
+      for (let i = 0; i < 4; i++) _wEtch(ctx, [4 + i * 9, -2.4, 6 + i * 9, 2.4], 0.9, 'rgba(8,6,7,0.6)');
       ctx.beginPath(); ctx.moveTo(40, -3); ctx.quadraticCurveTo(50, -22, 66, -18); ctx.quadraticCurveTo(58, -8, 62, -2); ctx.closePath();
-      ctx.fillStyle = metal; ctx.fill(); _ink(ctx, W); ctx.stroke();
-      _poly(ctx, [56, 0, 64, -6, 64, 6], metal, 2.2);
-      if (rarity >= 2) { for (let i = 0; i < 3; i++) _poly(ctx, [44 + i * 6, -12 - i, 46 + i * 6, -18 - i, 50 + i * 6, -11 - i], metal, 1.8); }
-      if (rarity === 3) _circ(ctx, 48, -4, 3, '#e8d4ff', 0);
+      ctx.fillStyle = _wGrad(ctx, M, -22, 0); ctx.fill(); _ink(ctx, W); ctx.stroke();
+      _poly(ctx, [56, 0, 64, -6, 64, 6], M.base, 2.2);
+      _wBlood(ctx, M, 54, -10, 7.5, 2.6, -0.7); _wCrack(ctx, [48, -14, 51, -9, 49, -5], 0.9); _wRust(ctx, M, 60, -12, 1.8, 71 + rarity);
+      if (rarity >= 2) { for (let i = 0; i < 3; i++) _poly(ctx, [44 + i * 6, -12 - i, 46 + i * 6, -18 - i, 50 + i * 6, -11 - i], M.base, 1.8); }
+      if (rarity === 3) _circ(ctx, 48, -4, 2.8, '#b99de6', 0);
       break;
     }
     case 'flamer': {
-      _rr(ctx, -8, -4, 20, 12, 4, '#5a2a1e', 2.6);
-      _circ(ctx, 4, -8, 7, metal, 2.8); // tank
+      _rr(ctx, -8, -4, 20, 12, 4, '#3e2018', 2.6);
+      ctx.save(); ctx.shadowColor = rarity >= 2 ? R.col : '#0000'; ctx.shadowBlur = rarity >= 2 ? 6 : 0;
+      _circ(ctx, 4, -8, 7, _wGrad(ctx, M, -15, -1), 2.8); ctx.restore();
       _rr(ctx, 10, -2, 30, 6, 2, dark, 2.8);
-      _poly(ctx, [40, -5, 50, -2, 50, 2, 40, 5], metal, 2.4);
-      if (rarity >= 2) { _poly(ctx, [50, -3, 62, 0, 50, 3 - 1], '#ffd76b', 1.5); }
+      _poly(ctx, [40, -5, 50, -2, 50, 2, 40, 5], _wGrad(ctx, M, -5, 5), 2.4);
+      _wBlood(ctx, M, 30, -0.5, 8, 1.7, 0.05); _wRust(ctx, M, 18, 1, 1.8, 81 + rarity);
+      _wEtch(ctx, [-4, -6, 16, -6, 16, 8, -6, 8], 0.9, 'rgba(8,6,7,0.55)');
+      if (rarity >= 2) { _poly(ctx, [50, -3, 62, 0, 50, 3], '#b8862c', 1.5); }
       break;
     }
     case 'throwing_axes': {
-      _rr(ctx, -6, -2, 34, 4, 2, '#4a3628', 2.2);
+      _rr(ctx, -6, -2, 34, 4, 2, wood, 2.2);
       ctx.beginPath(); ctx.moveTo(20, -4); ctx.quadraticCurveTo(28, -17, 40, -11); ctx.quadraticCurveTo(33, -3, 37, 2); ctx.quadraticCurveTo(28, 11, 20, 4); ctx.closePath();
-      ctx.fillStyle = metal; ctx.fill(); _ink(ctx, 2.8); ctx.stroke();
-      if (rarity >= 2) _poly(ctx, [27, -12, 30, -18, 33, -11], metal, 1.8);
-      if (rarity === 3) _circ(ctx, 30, 0, 2.4, '#e8d4ff', 0);
+      ctx.fillStyle = _wGrad(ctx, M, -17, 10); ctx.fill(); _ink(ctx, 2.8); ctx.stroke();
+      _wBlood(ctx, M, 33, -2, 6, 2.2, -0.4); _wCrack(ctx, [28, -12, 30, -7, 28, -4], 0.8); _wRust(ctx, M, 26, 3, 1.6, 91 + rarity);
+      if (rarity >= 2) _poly(ctx, [27, -12, 30, -18, 33, -11], M.base, 1.8);
+      if (rarity === 3) _circ(ctx, 30, 0, 2.2, '#b99de6', 0);
       break;
     }
     case 'revolver': {
-      _rr(ctx, -8, 0, 9, 15, 3, '#4a3220', 2.4); // grip
-      _rr(ctx, 2, -5, 30, 7, 2, metal, 2.8); // barrel
-      _circ(ctx, 8, 0, 7, dark, 2.8); _circ(ctx, 8, 0, 3, '#a9adb5', 1.6);
+      _rr(ctx, -8, 0, 9, 15, 3, wood, 2.4); // grip
+      _rr(ctx, 2, -5, 30, 7, 2, _wGrad(ctx, M, -5, 2), 2.8); // barrel
+      _circ(ctx, 8, 0, 7, _wGrad(ctx, M, -7, 7), 2.8); _circ(ctx, 8, 0, 3, '#7a746c', 1.6);
+      for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.3; _circ(ctx, 8 + Math.cos(a) * 4.5, Math.sin(a) * 4.5, 0.9, '#15100f', 0); }
       ctx.beginPath(); ctx.arc(2, 6, 6, 0, Math.PI); _ink(ctx, 2.2); ctx.stroke();
       _rr(ctx, 30, -6, 4, 9, 1.5, dark, 2);
-      if (rarity >= 2) { _poly(ctx, [14, -5, 17, -10, 21, -5], metal, 1.8); _poly(ctx, [22, -5, 25, -10, 29, -5], metal, 1.8); }
-      if (rarity === 3) { _glow(ctx, R.glow, 10); _circ(ctx, 12, 0, 2.4, '#e8d4ff', 0); _noGlow(ctx); }
+      _wBlood(ctx, M, 22, 0.5, 6.5, 1.6, 0.03); _wCrack(ctx, [14, -3, 16, 0, 14.5, 2], 0.7); _wRust(ctx, M, 34, -1, 1.5, 101 + rarity);
+      if (rarity >= 2) { _poly(ctx, [14, -5, 17, -10, 21, -5], M.base, 1.8); _poly(ctx, [22, -5, 25, -10, 29, -5], M.base, 1.8); }
+      if (rarity === 3) { ctx.save(); ctx.shadowColor = '#8468bc'; ctx.shadowBlur = 8; _circ(ctx, 12, 0, 2.2, '#b99de6', 0); ctx.restore(); }
       break;
     }
     case 'musket': {
-      _rr(ctx, -12, -2, 26, 11, 4, '#4a3220', 2.6);
-      _rr(ctx, 10, -4, 54, 6, 2, metal, 2.8);
-      _rr(ctx, 26, -5, 10, 8, 2, dark, 2.2);
-      _circ(ctx, 18, 4, 3, dark, 1.8);
-      if (rarity >= 2) _poly(ctx, [48, -4, 52, -11, 56, -4], metal, 2);
-      if (rarity === 3) _circ(ctx, 40, -1, 2.4, '#e8d4ff', 0);
+      _rr(ctx, -12, -2, 26, 11, 4, wood, 2.6);
+      _rr(ctx, 10, -4, 54, 6, 2, _wGrad(ctx, M, -4, 2), 2.8);
+      _rr(ctx, 26, -5, 10, 8, 2, M.base, 2.2);
+      _circ(ctx, 18, 4, 3, M.lo, 1.8);
+      for (let i = 0; i < 2; i++) _wEtch(ctx, [34 + i * 12, -4, 34 + i * 12, 2], 0.9, 'rgba(8,6,7,0.55)');
+      _wBlood(ctx, M, 54, -1, 7, 1.6, 0.02); _wCrack(ctx, [42, -3, 45, -0.5, 43, 1.5], 0.75); _wRust(ctx, M, 24, 1, 1.6, 111 + rarity);
+      if (rarity >= 2) _poly(ctx, [48, -4, 52, -11, 56, -4], M.base, 2);
+      if (rarity === 3) _circ(ctx, 40, -1, 2.2, '#b99de6', 0);
       break;
     }
     case 'bone_staff': {
-      _rr(ctx, -8, -2, 58, 4, 2, '#cdbf9e', 2.6);
-      _circ(ctx, 56, -3, 8, '#d9cdb2', 2.8); // skull
+      _rr(ctx, -8, -2, 58, 4, 2, _wGrad(ctx, { hi: '#b9ad96', base: '#8a806c', lo: '#332f28' }, -2, 2), 2.6);
+      for (let i = 0; i < 4; i++) _wEtch(ctx, [2 + i * 8, -2, 4 + i * 8, 2], 0.9, 'rgba(10,8,8,0.6)');
+      _circ(ctx, 56, -3, 8, _wGrad(ctx, { hi: '#c9bda2', base: '#9c9078', lo: '#2c2820' }, -11, 5), 2.8); // skull
       ctx.fillStyle = '#120b10'; _circ(ctx, 53.5, -4, 2, '#120b10', 0); _circ(ctx, 58.5, -4, 2, '#120b10', 0);
-      _rr(ctx, 53, 3, 6, 4, 1, '#d9cdb2', 1.6);
-      _glow(ctx, R.glow || '#9fc4ff', rarity >= 1 ? 10 : 0);
-      _circ(ctx, 53.5, -4, 1.1, rarity === 1 ? '#9fc4ff' : rarity === 2 ? '#ff5a4a' : rarity === 3 ? '#d9b8ff' : '#ff5a4a', 0);
-      _noGlow(ctx);
-      if (rarity >= 2) { _poly(ctx, [38, -3, 42, -10, 46, -3], metal, 1.8); _poly(ctx, [50, -11, 56, -18, 60, -10], metal, 1.8); }
+      _rr(ctx, 53, 3, 6, 4, 1, '#9c9078', 1.6);
+      _wCrack(ctx, [52, -9, 55, -6, 57, -8], 0.8); _wBlood(ctx, M, 62, 2.4, 3.8, 2.0, 0.4);
+      ctx.save(); ctx.shadowColor = rarity >= 2 ? '#b48bff' : '#8a6cc0'; ctx.shadowBlur = rarity >= 1 ? 9 : 3;
+      _circ(ctx, 53.5, -4, 1.1, rarity === 1 ? '#9fb6cc' : rarity === 2 ? '#d9584a' : rarity === 3 ? '#c9b0f0' : '#d9584a', 0); ctx.restore();
+      if (rarity >= 2) { _poly(ctx, [38, -3, 42, -10, 46, -3], M.base, 1.8); _poly(ctx, [50, -11, 56, -18, 60, -10], M.base, 1.8); }
       break;
     }
     case 'grimoire': {
       ctx.save(); ctx.translate(20, -2); ctx.rotate(-0.18);
-      _poly(ctx, [-14, -10, 14, -12, 14, 12, -14, 10], '#4a1c22', 3);
-      _poly(ctx, [-11, -8, 12, -10, 12, 10, -11, 8], '#cdb98f', 2);
+      _poly(ctx, [-14, -10, 14, -12, 14, 12, -14, 10], '#3d171c', 3);
+      _poly(ctx, [-11, -8, 12, -10, 12, 10, -11, 8], '#b9a67e', 2);
       ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(0, 10); _ink(ctx, 1.8); ctx.stroke();
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-8, -4 + i * 4); ctx.lineTo(-2, -4 + i * 4); _ink(ctx, 1.2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(3, -5 + i * 4); ctx.lineTo(9, -5 + i * 4); _ink(ctx, 1.2); ctx.stroke(); }
-      _circ(ctx, 0, 0, 2.2, rarity >= 2 ? '#ff5a4a' : '#9a6bff', 1.4);
+      _circ(ctx, 0, 0, 2.2, rarity >= 2 ? '#d9584a' : '#8a6cc0', 1.4);
+      _wBlood(ctx, M, 22, 8, 4, 2.2, 0.3);
+      _wCrack(ctx, [-9, -8, -6, -2, -8, 4], 0.8);
       ctx.restore();
-      _glow(ctx, R.glow, rarity >= 2 ? 12 : 4);
-      _circ(ctx, 22, -8 + Math.sin(t * 3) * 2, 2, R.col, 0); _noGlow(ctx);
+      ctx.save(); ctx.shadowColor = rarity >= 2 ? '#8a6cc0' : '#3a2a5a'; ctx.shadowBlur = rarity >= 2 ? 9 : 3;
+      _circ(ctx, 22, -8 + Math.sin(t * 3) * 2, 1.9, rarity === 3 ? '#b99de6' : '#7a5ab0', 0); ctx.restore();
       break;
     }
     case 'crossbow': {
-      _rr(ctx, -8, -2.5, 44, 5, 2, '#4a3628', 2.4);
-      ctx.beginPath(); ctx.arc(28, 0, 22, -1.25, 1.25); ctx.strokeStyle = metal; ctx.lineWidth = 5; ctx.stroke(); _ink(ctx, 2.6); ctx.stroke();
+      _rr(ctx, -8, -2.5, 44, 5, 2, wood, 2.4);
+      ctx.beginPath(); ctx.arc(28, 0, 22, -1.25, 1.25); ctx.strokeStyle = M.base; ctx.lineWidth = 5; ctx.stroke(); _ink(ctx, 2.6); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(28 + Math.cos(-1.25) * 22, Math.sin(-1.25) * 22); ctx.lineTo(8, 0); ctx.lineTo(28 + Math.cos(1.25) * 22, Math.sin(1.25) * 22); _ink(ctx, 1.6); ctx.stroke();
-      _rr(ctx, 8, -1.5, 42, 3, 1.5, R.col, 2);
-      if (rarity >= 2) _circ(ctx, 30, 0, 3, '#ffe08a', 1.6);
-      if (rarity === 3) { _glow(ctx, R.glow, 12); _circ(ctx, 46, 0, 2.4, '#e8d4ff', 0); _noGlow(ctx); }
+      _rr(ctx, 8, -1.5, 42, 3, 1.5, _wGrad(ctx, M, -2, 2), 2);
+      _wBlood(ctx, M, 36, 0.4, 8, 1.4, 0.02); _wCrack(ctx, [18, -1, 21, 0.5, 24, -0.8], 0.75); _wRust(ctx, M, 28, 2, 1.5, 121 + rarity);
+      if (rarity >= 2) _circ(ctx, 30, 0, 2.8, '#b8862c', 1.6);
+      if (rarity === 3) { ctx.save(); ctx.shadowColor = '#8468bc'; ctx.shadowBlur = 8; _circ(ctx, 46, 0, 2.2, '#b99de6', 0); ctx.restore(); }
       break;
     }
     case 'tarot': {
       for (let i = 0; i < 3; i++) {
         ctx.save(); ctx.translate(4 + i * 3, 0); ctx.rotate(-0.3 + i * 0.3 + Math.sin(t * 2 + i) * 0.05);
-        _rr(ctx, 0, -12, 17, 24, 2, i === 1 ? '#cdb98f' : dark, 2.2);
-        _circ(ctx, 8.5, 0, 3.4, i === 1 ? '#a41c26' : metal, 1.4);
+        _rr(ctx, 0, -12, 17, 24, 2, i === 1 ? '#b9a67e' : M.lo, 2.2);
+        _circ(ctx, 8.5, 0, 3.4, i === 1 ? '#7a151c' : M.base, 1.4);
+        _wEtch(ctx, [4, -8, 13, -8], 0.7, 'rgba(20,14,10,0.6)'); _wEtch(ctx, [4, 8, 13, 8], 0.7, 'rgba(20,14,10,0.6)');
         ctx.restore();
       }
-      if (rarity >= 2) { _glow(ctx, R.glow, 10); _circ(ctx, 14, -14, 2, R.col, 0); _noGlow(ctx); }
+      _wBlood(ctx, M, 15, 9, 4.5, 1.8, 0.3);
+      if (rarity >= 2) { ctx.save(); ctx.shadowColor = '#c95a8a'; ctx.shadowBlur = 8; _circ(ctx, 14, -14, 1.9, '#c95a8a', 0); ctx.restore(); }
       break;
     }
   }
   ctx.restore();
-  // rarity extras (floating shards, glow field) — drawn after for consistent glow
-  if (rarity === 1) { ctx.save(); _glow(ctx, '#9fc4ff', 6); _circ(ctx, 24, -10, 1.6, '#dbeaff', 0); ctx.restore(); }
-  if (rarity === 2) { ctx.save(); _glow(ctx, '#ff4a3a', 8); _circ(ctx, 18 + Math.sin(t * 4) * 3, -14, 1.8, '#ffb0a0', 0); _circ(ctx, 38 + Math.cos(t * 3) * 3, 10, 1.5, '#ff7a6a', 0); ctx.restore(); }
+  // rarity extras — 어둡고 절제된 잔불/파편 (밝은 네온 제거)
+  if (rarity === 1) { ctx.save(); ctx.shadowColor = '#7f97b0'; ctx.shadowBlur = 5; _circ(ctx, 24, -10, 1.4, '#a9bdd0', 0); ctx.restore(); }
+  if (rarity === 2) { ctx.save(); ctx.shadowColor = '#7a1616'; ctx.shadowBlur = 7; _circ(ctx, 18 + Math.sin(t * 4) * 3, -14, 1.6, '#c2544a', 0); _circ(ctx, 38 + Math.cos(t * 3) * 3, 10, 1.3, '#a83a32', 0); ctx.restore(); }
   if (rarity === 3) {
-    ctx.save(); _glow(ctx, '#9a6bff', 10);
+    ctx.save(); ctx.shadowColor = '#5a3a9a'; ctx.shadowBlur = 8;
     for (let i = 0; i < 3; i++) {
       const a = t * 1.6 + i * 2.1;
-      _poly(ctx, [30 + Math.cos(a) * 22, Math.sin(a) * 13, 34 + Math.cos(a) * 22, Math.sin(a) * 13 - 5, 37 + Math.cos(a) * 22, Math.sin(a) * 13 + 2], '#c59bff', 1.4);
+      _poly(ctx, [30 + Math.cos(a) * 22, Math.sin(a) * 13, 34 + Math.cos(a) * 22, Math.sin(a) * 13 - 5, 37 + Math.cos(a) * 22, Math.sin(a) * 13 + 2], '#8468bc', 1.4);
     }
     ctx.restore();
   }
@@ -901,11 +1001,17 @@ function drawPickup(ctx, p, t) {
     _glow(ctx, '#5ad1e8', 14); _circ(ctx, 0, 0, 4.5, '#bdf2ff', 1.6); _noGlow(ctx);
     ctx.restore();
   } else if (p.kind === 'weapon') {
-    ctx.save(); _glow(ctx, RARITY[p.weapon.rarity].glow, 16);
-    ctx.rotate(-Math.PI / 4 + Math.sin(t * 2 + p.seed) * .08); ctx.scale(1.15, 1.15);
+    // 바닥 드랍 무기 — 어두운 핏자국·먹빛 웅덩이 위에 놓인 녹슨 무기
+    ctx.save(); ctx.globalAlpha = 0.75;
+    _ell(ctx, 0, 21, 25, 8, '#070507', 0);
+    _ell(ctx, -5, 22, 14, 4.4, '#3a0a0e', 0);
+    _circ(ctx, 13, 24, 2.6, '#4a0c10', 0); _circ(ctx, -15, 20, 1.8, '#4a0c10', 0);
+    ctx.restore();
+    ctx.save(); _glow(ctx, RARITY[p.weapon.rarity].glow, 12);
+    ctx.rotate(-Math.PI / 4 + Math.sin(t * 2 + p.seed) * .08); ctx.scale(1.12, 1.12);
     drawWeaponShape(ctx, p.weapon.type, p.weapon.rarity, t); ctx.restore();
-    // pedestal glow
-    ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = RARITY[p.weapon.rarity].col; ctx.lineWidth = 2;
+    // pedestal ring — 은은한 잔불 테두리
+    ctx.save(); ctx.globalAlpha = .38; ctx.strokeStyle = RARITY[p.weapon.rarity].col; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.ellipse(0, 24, 20, 7, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   } else if (p.kind === 'relic') {
     if (GFX.relic) {
@@ -1643,6 +1749,12 @@ function paintWeaponIcon(cv, weapon) {
   const c = cv.getContext('2d'); const W = cv.width, H = cv.height;
   c.clearRect(0, 0, W, H);
   if (!weapon) return;
+  // 다크 던전 아이콘 접지 — 먹빛 웅덩이 + 굳은 핏자국 위에 무기를 얹는다
+  c.save();
+  _ell(c, W * 0.46, H * 0.74, W * 0.36, H * 0.11, 'rgba(7,5,7,0.72)', 0);
+  _ell(c, W * 0.36, H * 0.77, W * 0.2, H * 0.055, 'rgba(58,10,14,0.8)', 0);
+  _circ(c, W * 0.68, H * 0.8, W * 0.035, 'rgba(74,12,16,0.85)', 0);
+  c.restore();
   c.save(); c.translate(W * .3, H * .62); c.rotate(-Math.PI / 4.4); c.scale(W / 78, W / 78);
   drawWeaponShape(c, weapon.type, weapon.rarity, 0.6);
   c.restore();

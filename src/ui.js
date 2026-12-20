@@ -94,7 +94,7 @@ function renderLobby() {
     row.querySelector('.plus').disabled = fp <= 0 || base + alloc >= STAT_MAX;
     row.querySelector('.minus').disabled = alloc <= 0;
   });
-  EL.statHint.textContent = `근력 피해 +8% · 공속 +6%/+3% · 생명 HP +10 · 탐욕 치명 +4%·코인 +8% · 정신 저항 +8%`;
+  EL.statHint.textContent = `근력 피해 +6% · 공속 +5%/+2% · 생명 HP +10 · 탐욕 치명 +3%·코인 +6% · 정신 저항 +6%`;
   EL.lobbyGems.textContent = save.gems;
   EL.bestRec.textContent = save.bestFloor ? `${save.bestFloor}층` : '—';
   EL.codexCount.textContent = `${save.codex.length}/${RELICS.length}`;
@@ -116,7 +116,7 @@ function onClassTileClick(id) {
    MODAL SYSTEM
    ============================================================ */
 /* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
-const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1 };
+const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1 };
 let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
 function openModal(html, cls) {
   const root = EL.modalRoot;
@@ -466,7 +466,7 @@ function openFearModal() {
     <div class="bloodRule"></div>
     <p style="text-align:center">지금 넘어가면 <b style="color:#c3a8ff">75% [공황]</b> — 시야 축소·이동/공격 저하.<br>
     <b style="color:#ffe08a">25% [극복]</b> — 공포를 삼키고 모든 힘이 강해진다.</p>
-    <p style="text-align:center;font-size:12.5px;color:#a48c6f">정신(SANITY) 스탯이 높을수록 극복 확률이 오른다 (현재 극복 ${Math.min(65, Math.round((0.25 + player.stats.SANITY * 0.025) * 100))}%).</p>
+    <p style="text-align:center;font-size:12.5px;color:#a48c6f">정신(SANITY) 스탯이 높을수록 극복 확률이 오른다 (현재 극복 ${Math.min(65, Math.round((0.25 + player.stats.SANITY * 0.02) * 100))}%).</p>
     <p style="text-align:center;font-size:13px;color:#ffd76b">코인 40개로 지금 긴급 억누르기 가능 (보유 ${run.coins})</p>
     <div class="mBtns"><button class="ironBtn purple" data-testid="fearSuppress"><span class="btnMain">코인 40으로 억누르기</span><span class="btnSub">공포 -55%</span></button>
     <button class="ironBtn blood" data-testid="fearEndure"><span class="btnMain">견딘다 — 운명을 건다</span><span class="btnSub">공황 / 극복 분기</span></button></div>`, 'fear');
@@ -764,6 +764,145 @@ function hudFrame(dt) {
 }
 
 /* ============================================================
+   TOUCH SCROLL — 로비 패널 · 모달 .mBody 손가락 스와이프 스크롤
+   (가로/세로 90도 회전 모두에서 화면 이동량 → 로컬 세로 스크롤로 정확히 변환)
+   ============================================================ */
+let _touchScrollMomentum = 0;
+function installTouchScroll() {
+  let st = null;
+  const hostFor = (t) => {
+    if (!t || !t.closest) return null;
+    const el = t.closest('.modal .mBody, #classGrid, #panelStats, #panelHero, #panelClasses, #lobbyMain');
+    if (!el) return null;
+    return (el.scrollHeight > el.clientHeight + 2) ? el : null;
+  };
+  const stopMomentum = () => { _touchScrollMomentum++; };
+  document.addEventListener('touchstart', (e) => {
+    stopMomentum();
+    st = null;
+    if (e.touches.length !== 1) return;
+    if (App.mode === 'run' && !App.modal) return; // 전투 중에는 조이스틱/버튼이 터치를 소유
+    const host = hostFor(e.target); if (!host) return;
+    const tp = e.touches[0];
+    st = { host, host0: e.target, id: tp.identifier, sx: tp.clientX, sy: tp.clientY, top: host.scrollTop, moved: false, lastD: 0, lastT: performance.now(), vel: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!st) return;
+    let tp = null;
+    for (let i = 0; i < e.touches.length; i++) if (e.touches[i].identifier === st.id) { tp = e.touches[i]; break; }
+    if (!tp) return;
+    const dx = tp.clientX - st.sx, dy = tp.clientY - st.sy;
+    if (!st.moved) { if (Math.hypot(dx, dy) < 7) return; st.moved = true; }
+    if (e.cancelable) e.preventDefault();
+    // 화면(스크린) 이동량 → 로컬 세로 스크롤 이동량
+    //  landscape: 손가락을 위로(-dy) 밀면 아래로 스크롤(+scrollTop)
+    //  rotated(90°): 로컬 세로축(+y) = 화면 -x 방향 → 손가락을 오른쪽(+dx)으로 밀면 아래로 스크롤
+    const dScroll = App.rot ? dx : -dy;
+    const maxTop = Math.max(0, st.host.scrollHeight - st.host.clientHeight);
+    const target = clamp(st.top + dScroll, 0, maxTop);
+    st.host.scrollTop = target;
+    const now = performance.now(), dt = Math.max(8, now - st.lastT);
+    const inst = (dScroll - st.lastD) / dt * 16;
+    st.vel = st.vel * 0.55 + inst * 0.45;
+    st.lastD = dScroll; st.lastT = now;
+  }, { passive: false });
+  const end = (e) => {
+    if (!st) return;
+    const s = st; st = null;
+    if (s.moved && Math.abs(s.vel) > 1.2) {
+      const maxTop = Math.max(0, s.host.scrollHeight - s.host.clientHeight);
+      let v = clamp(s.vel, -34, 34); const id = ++_touchScrollMomentum;
+      const step = () => {
+        if (id !== _touchScrollMomentum) return;
+        s.host.scrollTop = clamp(s.host.scrollTop + v, 0, maxTop);
+        v *= 0.90;
+        if (Math.abs(v) > 0.5 && s.host.isConnected) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+}
+
+/* ============================================================
+   PWA — 앱 설치 버튼 · 전체화면 전환
+   ============================================================ */
+function isStandaloneDisplay() {
+  if (App.forceStandalone || App.installed) return true;
+  if (navigator.standalone === true) return true;
+  try {
+    if (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) return true;
+  } catch (e) { }
+  return false;
+}
+function updateInstallBtn() {
+  const b = EL.btnInstall; if (!b) return;
+  b.classList.toggle('hidden', isStandaloneDisplay());
+  b.classList.toggle('hasPrompt', !!App.installEvt);
+}
+function openInstallGuide() {
+  const m = openModal(`
+    <h3>앱으로 설치하기</h3><div class="mSub">INSTALL TO HOME SCREEN · OFFLINE PLAY</div>
+    <div class="bloodRule"></div>
+    <p style="text-align:center">이 게임을 휴대폰 <b>홈 화면 / 앱 서랍</b>에 설치하면 주소창 없이 전체화면으로 실행되고 오프라인에서도 열린다.</p>
+    <ul class="installSteps">
+      <li><b>크롬(Chrome)</b> — 주소창 오른쪽 <b>⋮ 메뉴</b> → <b>앱 설치</b> (또는 <b>홈 화면에 추가</b>)</li>
+      <li><b>삼성 인터넷</b> — 하단 <b>≡ 메뉴</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b></li>
+      <li><b>사파리(iPhone)</b> — 하단 <b>공유</b> 버튼 → <b>홈 화면에 추가</b></li>
+      <li><b>웹 주소</b> — <b>rule0504.github.io/no-return/</b> 를 크롬에서 열면 설치 배너·메뉴가 뜬다.</li>
+    </ul>
+    <div class="mBtns"><button class="ironBtn blood" data-testid="installGuideClose"><span class="btnMain">알겠다</span><span class="btnSub">닫기</span></button></div>`, 'guide');
+  m.querySelector('[data-testid="installGuideClose"]').addEventListener('click', () => requestCloseModal());
+  modalOpen('guide');
+}
+function onInstallClick() {
+  const ev = App.installEvt;
+  if (ev && typeof ev.prompt === 'function') {
+    App.installEvt = null;
+    try {
+      ev.prompt();
+      const ch = ev.userChoice;
+      if (ch && ch.then) ch.then(() => { updateInstallBtn(); toast('앱 설치 선택을 받았다', 'gold'); }).catch(() => { updateInstallBtn(); });
+      else { updateInstallBtn(); toast('앱 설치 선택을 받았다', 'gold'); }
+    } catch (e) { openInstallGuide(); }
+    return;
+  }
+  openInstallGuide();
+}
+function onFsChange() {
+  const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  document.body.classList.toggle('fsMode', fs);
+  const lbl = EL.btnFullscreen ? EL.btnFullscreen.querySelector('.acctLbl') : null;
+  if (lbl) lbl.textContent = fs ? '전체화면 종료' : '전체화면';
+  try { setTimeout(resize, 60); } catch (e) { }
+}
+function toggleFullscreen() {
+  const d = document, de = d.documentElement;
+  const fsEl = d.fullscreenElement || d.webkitFullscreenElement;
+  if (fsEl) {
+    const ex = d.exitFullscreen || d.webkitExitFullscreen; if (ex) { try { const p = ex.call(d); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
+    return;
+  }
+  const req = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (!req) { toast('이 브라우저는 전체화면을 지원하지 않는다', 'red'); return; }
+  try {
+    const p = req.call(de, { navigationUI: 'hide' });
+    const lock = () => { try { if (screen.orientation && screen.orientation.lock) { const lp = screen.orientation.lock('landscape'); if (lp && lp.catch) lp.catch(() => { }); } } catch (e) { } };
+    if (p && p.then) p.then(lock).catch(() => { toast('전체화면 전환에 실패했다 — 브라우저 메뉴를 확인해라', 'red'); });
+    else lock();
+  } catch (e) { toast('전체화면 전환에 실패했다', 'red'); }
+}
+function bindPwa() {
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); App.installEvt = e; updateInstallBtn(); });
+  window.addEventListener('appinstalled', () => { App.installEvt = null; App.installed = true; updateInstallBtn(); toast('앱 설치 완료! 홈 화면에서 실행할 수 있다', 'gold'); });
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+  try { const mqFs = window.matchMedia('(display-mode: fullscreen)'); if (mqFs.addEventListener) mqFs.addEventListener('change', updateInstallBtn); } catch (e) { }
+  updateInstallBtn(); onFsChange();
+}
+
+/* ============================================================
    INPUT
    ============================================================ */
 function bindInput() {
@@ -850,6 +989,10 @@ function bindInput() {
   EL.btnDoors.addEventListener('click', () => openDoorsModal());
   EL.interactHint.addEventListener('click', () => interact());
 
+  // ---- PWA · 전체화면 버튼 ----
+  EL.btnInstall.addEventListener('click', onInstallClick);
+  EL.btnFullscreen.addEventListener('click', toggleFullscreen);
+  EL.btnFullscreenHud.addEventListener('click', toggleFullscreen);
   // ---- lobby buttons ----
   EL.btnEnter.addEventListener('click', () => { startRun(); showHud(); });
   EL.btnReset.addEventListener('click', () => { resetStats(App.curClass); toast('스탯을 초기화했다 (무료)', 'gold'); renderLobby(); });
@@ -918,7 +1061,7 @@ function boot() {
     'btnLevelUp', 'lvCost', 'btnEnter', 'btnReset', 'btnCodex', 'codexCount', 'lobbyGems', 'bestRec', 'freePtsNum', 'statHint',
     'hpFill', 'hpText', 'torchFill', 'torchText', 'fearFill', 'fearText', 'madFill', 'madText', 'coinText', 'gemText', 'hudFloor', 'buffRow',
     'relicRow', 'btnCoinUp', 'coinUpLbl', 'slot1', 'slot2', 'btnSkill', 'btnRoll', 'skillCdMask', 'rollCdMask', 'skullCv', 'miniCv',
-    'modalRoot', 'toast', 'joy', 'joyKnob', 'tAttack', 'tRoll', 'tSkill', 'tSwap',
+    'modalRoot', 'toast', 'joy', 'joyKnob', 'tAttack', 'tRoll', 'tSkill', 'tSwap', 'btnInstall', 'btnFullscreen', 'btnFullscreenHud',
     'tAttackLbl', 'tSkillMask', 'tSkillCdTxt', 'tRollMask', 'tRollCdTxt', 'skillCdTxt', 'rollCdTxt'].forEach(id => { EL[id] = $(id); });
   EL.cv = $('game'); EL.cv = EL.cv; EL.cv = $('game');
   EL.modalRoot = $('modalRoot'); EL.toast = $('toast');
@@ -962,6 +1105,8 @@ function boot() {
     if (App.mode === 'run' && run && run.room && run.room.cleared && !App.modal && run.doors) { /* modal stays closed */ }
     if (App.modal && App.modal.type === 'doors') openDoorsModal();
   });
+  bindPwa();
+  installTouchScroll();
   requestAnimationFrame(loop);
   if (typeof cloudInit === 'function') cloudInit();
 }
@@ -969,6 +1114,40 @@ function boot() {
 /* ============================================================
    QA / DEBUG API
    ============================================================ */
+/* ============================================================
+   QA GEOMETRY — 실제 그려진 픽셀 반경/각도 ↔ 판정 도형 검증
+   ============================================================ */
+function measureFxPixels(f, size) {
+  const S = size || 520, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const c = cv.getContext('2d'); c.translate(S / 2, S / 2);
+  const ff = Object.assign({}, f, { x: 0, y: 0, clipR: 0, clipSec: null });
+  if (ff.t == null) ff.t = (ff.dur || 0.3) * 0.45;
+  drawFx(c, ff);
+  const A = ff.arc ? ff.arc / 2 : Math.PI, aim = ff.aim || 0;
+  let maxR = 0, maxAng = 0, ink = 0; const dat = c.getImageData(0, 0, S, S).data;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    if (dat[(y * S + x) * 4 + 3] < 46) continue;
+    const dx = x + 0.5 - S / 2, dy = y + 0.5 - S / 2, r = Math.hypot(dx, dy); ink++;
+    if (r > maxR) maxR = r;
+    if (ff.arc && r > 14) { const da = Math.abs(angDiff(Math.atan2(dy, dx), aim)); if (da > maxAng) maxAng = da; }
+  }
+  return { maxR: +maxR.toFixed(1), maxAng: +maxAng.toFixed(3), ink, range: ff.range || ff.r1 || ff.r || null, arc: ff.arc || null };
+}
+function measureProjectilePixels(p) {
+  const S = 120, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const c = cv.getContext('2d'); c.translate(S / 2, S / 2);
+  const pp = Object.assign({ x: 0, y: 0, ang: 0, spin: 0, rarity: 0, col: '#ffe0a0', team: 'p' }, p);
+  drawProjectile(c, pp);
+  const dat = c.getImageData(0, 0, S, S).data; let fwd = 0, back = 0, hw = 0, maxR = 0, ink = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    if (dat[(y * S + x) * 4 + 3] < 170) continue;
+    const lx = x + 0.5 - S / 2, ly = y + 0.5 - S / 2; ink++;
+    if (lx > fwd) fwd = lx; if (-lx > back) back = -lx; if (Math.abs(ly) > hw) hw = Math.abs(ly);
+    const r = Math.hypot(lx, ly); if (r > maxR) maxR = r;
+  }
+  return { fwd: +fwd.toFixed(1), back: +back.toFixed(1), hw: +hw.toFixed(1), maxR: +maxR.toFixed(1), ink };
+}
+
 window.__NR = {
   get save() { return save; }, get run() { return run; }, get player() { return player; },
   get enemies() { return enemies; }, get pickups() { return pickups; }, get objects() { return objects; },
@@ -1013,6 +1192,14 @@ window.__NR = {
     signIn: sbSignIn, signUp: sbSignUp, open: openAccountModal, refresh: sbRefresh, idOf: sbIdOf, pageLeave: cloudPageLeave
   },
   nearestDoor, doorHitTest, doorPanelRect, nearestInteractable, nearestInteractTarget,
+  geom: {
+    sectorHitsCircle, projHitsCircle, enemyHit,
+    slashSpriteFor, slashInkExtent,
+    measureFx: measureFxPixels, measureProjectile: measureProjectilePixels,
+    get PROJ_SHAPE() { return PROJ_SHAPE; }, get WEAPON_FX() { return WEAPON_FX; }, get BOSS_HIT_CAP() { return BOSS_HIT_CAP; }
+  },
+  install: { get hasPrompt() { return !!App.installEvt; }, update: updateInstallBtn, click: onInstallClick, get guide() { return openInstallGuide; } },
+  fs: { toggle: toggleFullscreen, get active() { return !!(document.fullscreenElement || document.webkitFullscreenElement); } },
   test: {
     setGems(n) { save.gems = n; persist(); renderLobby(); },
     setCoins(n) { run.coins = n; updateHud(); },
@@ -1038,6 +1225,8 @@ window.__NR = {
     openChest(o) { openChest(o); },
     unlockAll() { CLASSES.forEach(c => save.classes[c.id].unlocked = true); persist(); renderLobby(); },
     clearSave() { localStorage.removeItem(SAVE_KEY); save = defaultSave(); run = null; player = null; App.mode = 'lobby'; closeModals(); EL.hud.classList.add('hidden'); EL.lobby.classList.remove('hidden'); renderLobby(); },
+    setStandalone(v) { App.forceStandalone = !!v; updateInstallBtn(); },
+    setInstallInstalled(v) { App.installed = !!v; updateInstallBtn(); },
     equip(type, rarity, curse) { const w = mkWeapon(type || 'greatsword', rarity == null ? 0 : rarity, curse === undefined ? null : curse); player.weapons[0] = w; player.slot = 0; player.ammo = wMag(w); player.atkCd = 0; player.reloadT = 0; player.swingT = 0; refreshHudWeapons(true); updateHud(); return w; },
     wMag, mkWeapon,
     resolveFear, resolveMadness, grantGems, nextFloor, rollWeapon, wStats, wFullName, RELICS, WTYPES, CLASSES, FLOORS, BOSSES, ENEMIES

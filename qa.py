@@ -401,14 +401,14 @@ def main():
         pg.evaluate("window.__NR.player.god = true; window.__NR.closeModals(); window.__NR.enterRoom('boss'); window.__NR.test.setTorch(100); window.__NR.player.buffs.veil = 0;")
         pg.wait_for_timeout(900)
         s = st(pg)
-        ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == 'boss_eye' and s['enemies'][0]['hp'] == 1550, 'E11 3층 보스 「심연의 눈알 거수」 (HP 1550)', s['enemies'])
+        ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == 'boss_eye' and s['enemies'][0]['hp'] == 3200, 'E11 3층 보스 「심연의 눈알 거수」 (HP 3200 · 하드코어 상향)', s['enemies'])
         ok('심연의 눈알 거수' in pg.locator('#bossName').inner_text(), 'E11b 3층 보스 HP 바 이름 표시', pg.locator('#bossName').inner_text())
         # 패턴 0 : 다중 눈알 탄막
         pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=2;})()")  # (2+1)%3=0 ⇒ 다중 눈알 탄막
         pg.wait_for_timeout(140)
         s = st(pg)
         eyebrow = [p for p in pg.evaluate("window.__NR.projectiles.map(p=>({type:p.type,team:p.team}))") if p['team'] == 'e' and p['type'] == 'eye']
-        ok(len(eyebrow) >= 14, 'E12 눈알 거수 패턴①: 다중 눈알 탄막 (14방향 눈알 링)', len(eyebrow))
+        ok(len(eyebrow) >= 18, 'E12 눈알 거수 패턴①: 다중 눈알 탄막 (18방향 눈알 링 강화)', len(eyebrow))
         pg.screenshot(path=os.path.join(SHOTS, '07_boss3_eye.png')); print('  [shot] 07_boss3_eye.png')
         # 패턴 1 : 암흑 장막 (횃불 꺼뜨림 + 광원 반감)
         light_before = st(pg)['light']
@@ -421,7 +421,7 @@ def main():
         pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=1; e.atkAnim=0; e.spiralT=0;})()")  # next ⇒ 2
         pg.wait_for_timeout(160)
         s = st(pg)
-        ok(s['beams'] >= 5, 'E14 눈알 거수 패턴③: 다중 레이저 빔 5줄기 예고', s['beams'])
+        ok(s['beams'] >= 7, 'E14 눈알 거수 패턴③: 다중 레이저 빔 7줄기 예고', s['beams'])
         pg.wait_for_timeout(900)
         ok(st(pg)['beams'] >= 1 and pg.evaluate("window.__NR.beams[0].t >= window.__NR.beams[0].warn"), 'E14b 레이저 빔 발사 단계 진행', st(pg)['beams'])
         pg.screenshot(path=os.path.join(SHOTS, '_qa_boss3_laser.png')); print('  [shot] _qa_boss3_laser.png')
@@ -439,13 +439,13 @@ def main():
         pg.evaluate("window.__NR.player.god = true; window.__NR.closeModals(); window.__NR.enterRoom('boss'); window.__NR.test.setCoins(120);")
         pg.wait_for_timeout(900)
         s = st(pg)
-        ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == 'boss_void' and s['enemies'][0]['hp'] == 2300, 'E18 4층 최종 보스 「동전의 공허왕」 (HP 2300)', s['enemies'])
+        ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == 'boss_void' and s['enemies'][0]['hp'] == 4600, 'E18 4층 최종 보스 「동전의 공허왕」 (HP 4600 · 하드코어 상향)', s['enemies'])
         ok('동전의 공허왕' in pg.locator('#bossName').inner_text(), 'E18b 4층 보스 HP 바 이름 표시', pg.locator('#bossName').inner_text())
         # 패턴 0 : 황금 코인 탄막
         pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=3; e.atkAnim=0;})()")  # next ⇒ 0
         pg.wait_for_timeout(150)
         golds = [p for p in pg.evaluate("window.__NR.projectiles.map(p=>({type:p.type,team:p.team}))") if p['team'] == 'e' and p['type'] == 'gold']
-        ok(len(golds) >= 16, 'E19 공허왕 패턴①: 황금 코인 탄막 (16방향)', len(golds))
+        ok(len(golds) >= 20, 'E19 공허왕 패턴①: 황금 코인 탄막 (20방향)', len(golds))
         pg.screenshot(path=os.path.join(SHOTS, '08_boss4_void.png')); print('  [shot] 08_boss4_void.png')
         # 패턴 1 : 코인 흡수
         c_before = st(pg)['run']['coins']; bhp_before = st(pg)['enemies'][0]['hp']
@@ -457,7 +457,7 @@ def main():
         pg.evaluate("(()=>{const e=window.__NR.enemies[0]; e.patternT=0; e.pattern=1; e.atkAnim=0;})()")  # next ⇒ 2
         pg.wait_for_timeout(180)
         s = st(pg)
-        ok(s['bossRings'] >= 1, 'E21 공허왕 패턴③: 황금 가시 충격파 고리', s['bossRings'])
+        ok(s['bossRings'] >= 2, 'E21 공허왕 패턴③: 황금 가시 충격파 고리 2겹(지연 포함)', s['bossRings'])
         pg.screenshot(path=os.path.join(SHOTS, '_qa_boss4_ring.png')); print('  [shot] _qa_boss4_ring.png')
         pg.wait_for_timeout(500)
         # 최종 처치 → +60 GEM + 최종 엔딩/승리 정산 모달
@@ -1256,7 +1256,7 @@ def main():
         ok('data:image/svg' in hudcss['before'] and 'data:image/svg' in hudcss['after'] and 'data:image/svg' in hudcss['slot'], 'N12 HUD 굳은 피 스플래터 + 가시 철제 장식 적용', hudcss)
         # ---- PWA ----
         man = pgq.evaluate("fetch('manifest.json').then(r => r.json())")
-        ok(man.get('name') == '돌이킬 수 없는 길' and man.get('display') == 'standalone' and man.get('orientation') == 'landscape' and len(man.get('icons', [])) >= 2, 'N13 PWA manifest.json — 이름·standalone·landscape·다크 아이콘', {k: man.get(k) for k in ('name', 'display', 'orientation')})
+        ok(man.get('name') == '돌이킬 수 없는 길' and man.get('display') == 'fullscreen' and man.get('orientation') == 'landscape' and len(man.get('icons', [])) >= 2, 'N13 PWA manifest.json — 이름·fullscreen·landscape·다크 아이콘', {k: man.get(k) for k in ('name', 'display', 'orientation')})
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
@@ -1561,6 +1561,426 @@ def main():
         ok(st(ppgo)['modal'] is None, 'O33b 세로 회전 바깥 배경 터치로 닫힘', st(ppgo)['modal'])
         ok(len(perrso) == 0, 'O34 세로 회전 콘솔 에러 0', perrso[:5])
         poctx.close()
+
+
+        # ================= P. v1.2 — 모바일 스와이프 스크롤 · 이펙트↔타격 1:1 · 하드코어 밸런스 · 무기 차별화 · PWA =================
+        print('== P. v1.2 스와이프 스크롤 · 이펙트 1:1 · 하드코어 밸런스 · 무기 차별화 · PWA ==')
+        import time as _time
+        from PIL import Image as _PILImage
+        def _cdp_swipe(cdp, x1, y1, x2, y2, steps=14, dt=0.018):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x1, 'y': y1, 'id': 1}]})
+            for i in range(1, steps + 1):
+                t = i / steps
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x1 + (x2 - x1) * t, 'y': y1 + (y2 - y1) * t, 'id': 1}]})
+                _time.sleep(dt)
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            _time.sleep(0.4)
+        def p_new_page(vp=(844, 390), mobile=True):
+            c = browser.new_context(viewport={'width': vp[0], 'height': vp[1]}, device_scale_factor=1, is_mobile=mobile, has_touch=mobile)
+            p_ = c.new_page(); es = []
+            p_.on('console', lambda m: es.append('console::' + m.text) if m.type == 'error' else None)
+            p_.on('pageerror', lambda e: es.append('pageerror::' + str(e)))
+            p_.goto(URL); p_.wait_for_timeout(800)
+            return c, p_, es
+
+        # ---- P1. 모바일 터치/휠 스크롤 (가로 844×390) ----
+        ctxp, pgp, errsp = p_new_page((844, 390), True)
+        pta = pgp.evaluate("({html:getComputedStyle(document.documentElement).touchAction, body:getComputedStyle(document.body).touchAction, cvs:getComputedStyle(document.getElementById('game')).touchAction})")
+        ok(pta['html'] != 'none' and pta['body'] != 'none' and pta['cvs'] == 'none', 'P1a 전역 touch-action 스와이프 허용 · 캔버스만 none (스크롤 복구)', pta)
+        hbox = pgp.evaluate("(()=>{const o={}; for(const id of ['btnInstall','btnFullscreen','btnAccount']){const r=document.getElementById(id).getBoundingClientRect(); o[id]={x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),vis:getComputedStyle(document.getElementById(id)).display!=='none'};} return o;})()")
+        ok(all(b['vis'] and b['x'] >= 0 and b['x'] + b['w'] <= 844 and b['y'] >= 0 and b['y'] + b['h'] <= 60 for b in hbox.values()), 'P1a2 로비 헤더 앱 설치·전체화면·계정 버튼 화면 안 표시', hbox)
+        pgp.click('#btnCodex'); pgp.wait_for_timeout(350)
+        mb = pgp.evaluate("(()=>{const e=document.querySelector('.modal .mBody'); const r=e.getBoundingClientRect(); const cs=getComputedStyle(e); return {x:r.x,y:r.y,w:r.width,h:r.height,ch:e.clientHeight,sh:e.scrollHeight,st:e.scrollTop,ta:cs.touchAction,oy:cs.overflowY};})()")
+        ok(mb['sh'] > mb['ch'] + 20 and 'pan-x' in mb['ta'] and 'pan-y' in mb['ta'] and mb['oy'] == 'auto', 'P1b 모달 .mBody 오버플로 스크롤 가능 + touch-action pan-x pan-y', mb)
+        cdp_l = ctxp.new_cdp_session(pgp)
+        mcx, mcy = mb['x'] + mb['w'] / 2, mb['y'] + mb['h'] / 2
+        _cdp_swipe(cdp_l, mcx, mcy + mb['h'] * 0.28, mcx, mcy - mb['h'] * 0.28)
+        st_touch = pgp.evaluate("document.querySelector('.modal .mBody').scrollTop")
+        ok(st_touch > mb['st'] + 30, 'P1c 가로 모달 손가락 스와이프 → .mBody scrollTop 실제 증가', (mb['st'], st_touch))
+        shot(pgp, '_qa_scroll_modal_landscape.png')
+        pgp.evaluate("document.querySelector('.modal .mBody').scrollTop = 0"); pgp.wait_for_timeout(80)
+        pgp.mouse.move(mcx, mcy); pgp.mouse.wheel(0, 180); pgp.wait_for_timeout(280)
+        st_wheel = pgp.evaluate("document.querySelector('.modal .mBody').scrollTop")
+        ok(st_wheel > 20, 'P1d 가로 모달 마우스 휠 스크롤 → .mBody scrollTop 증가', st_wheel)
+        pgp.evaluate("window.__NR.closeModals()"); pgp.wait_for_timeout(180)
+        pgp.set_viewport_size({'width': 640, 'height': 280}); pgp.wait_for_timeout(420)
+        ps = pgp.evaluate("(()=>{const e=document.getElementById('panelStats'); const r=e.getBoundingClientRect(); const b=document.getElementById('btnCodex'); const br=b.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height,ch:e.clientHeight,sh:e.scrollHeight,st:e.scrollTop,oy:getComputedStyle(e).overflowY,bb:{x:br.x,y:br.y,w:br.width,h:br.height}};})()")
+        ok(ps['sh'] > ps['ch'] + 2 and ps['oy'] == 'auto', 'P1e 작은 가로 화면 우측 패널 오버플로 + 스크롤 가능', ps)
+        pcx, pcy = ps['x'] + ps['w'] / 2, ps['y'] + ps['h'] * 0.78
+        _cdp_swipe(cdp_l, pcx, pcy, pcx, pcy - ps['h'] * 0.55)
+        st_ps = pgp.evaluate("document.getElementById('panelStats').scrollTop")
+        bb2 = pgp.evaluate("(()=>{const b=document.getElementById('btnCodex').getBoundingClientRect(); return {y:b.y,bottom:b.bottom};})()")
+        ok(st_ps > 5 and bb2['bottom'] < ps['bb']['y'] + ps['bb']['h'] - 8, 'P1f 로비 우측 패널 손가락 스와이프 → scrollTop 증가·하단 유물 도감 버튼 위로 이동', (st_ps, ps['bb'], bb2))
+        shot(pgp, '_qa_scroll_lobby_panel.png')
+        pgp.set_viewport_size({'width': 844, 'height': 390}); pgp.wait_for_timeout(300)
+        ok(len(errsp) == 0, 'P1g 가로 스크롤 검증 콘솔 에러 0', errsp[:5])
+        ctxp.close()
+
+        # ---- P2. 세로 390×844 90도 회전 터치/휠 스크롤 ----
+        ctxp2, pgp2, errsp2 = p_new_page((390, 844), True)
+        ok(pgp2.evaluate("window.__NR.App.rot"), 'P2a 세로 390×844 → 90도 회전 상태')
+        pgp2.evaluate("document.getElementById('btnCodex').click()"); pgp2.wait_for_timeout(350)
+        mb2 = pgp2.evaluate("(()=>{const e=document.querySelector('.modal .mBody'); const r=e.getBoundingClientRect(); const cs=getComputedStyle(e); return {x:r.x,y:r.y,w:r.width,h:r.height,ch:e.clientHeight,sh:e.scrollHeight,st:e.scrollTop,ta:cs.touchAction};})()")
+        ok(mb2['sh'] > mb2['ch'] + 20 and 'pan-x' in mb2['ta'] and 'pan-y' in mb2['ta'], 'P2b 회전 모달 .mBody 스크롤 가능 + touch-action pan-x pan-y', mb2)
+        cdp_p = ctxp2.new_cdp_session(pgp2)
+        mcx2, mcy2 = mb2['x'] + mb2['w'] / 2, mb2['y'] + mb2['h'] / 2
+        _cdp_swipe(cdp_p, mcx2 - mb2['w'] * 0.28, mcy2, mcx2 + mb2['w'] * 0.28, mcy2)
+        st2_touch = pgp2.evaluate("document.querySelector('.modal .mBody').scrollTop")
+        ok(st2_touch > mb2['st'] + 30, 'P2c 회전 상태 화면 가로 스와이프 → .mBody 세로(scrollTop) 실제 증가', (mb2['st'], st2_touch))
+        shot(pgp2, '_qa_scroll_modal_portrait.png')
+        pgp2.evaluate("document.querySelector('.modal .mBody').scrollTop = 0"); pgp2.wait_for_timeout(80)
+        pgp2.mouse.move(mcx2, mcy2); pgp2.mouse.wheel(0, 180); pgp2.wait_for_timeout(280)
+        st2_wheel = pgp2.evaluate("document.querySelector('.modal .mBody').scrollTop")
+        ok(st2_wheel > 20, 'P2d 회전 상태 휠 스크롤 → .mBody scrollTop 증가', st2_wheel)
+        pgp2.evaluate("window.__NR.closeModals()"); pgp2.wait_for_timeout(180)
+        pgp2.set_viewport_size({'width': 300, 'height': 640}); pgp2.wait_for_timeout(420)
+        ps2 = pgp2.evaluate("(()=>{const e=document.getElementById('panelStats'); const r=e.getBoundingClientRect(); const b=document.getElementById('btnCodex').getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height,ch:e.clientHeight,sh:e.scrollHeight,st:e.scrollTop,by:b.y};})()")
+        ok(ps2['sh'] > ps2['ch'] + 2, 'P2e 작은 세로(회전) 화면 우측 패널 오버플로', ps2)
+        pcx2, pcy2 = ps2['x'] + ps2['w'] / 2, ps2['y'] + ps2['h'] / 2
+        _cdp_swipe(cdp_p, pcx2 - ps2['w'] * 0.3, pcy2, pcx2 + ps2['w'] * 0.3, pcy2)
+        st2_ps = pgp2.evaluate("document.getElementById('panelStats').scrollTop")
+        bx2 = pgp2.evaluate("(()=>{const b=document.getElementById('btnCodex').getBoundingClientRect(); const p=document.getElementById('panelStats').getBoundingClientRect(); return {bx:b.x,by:b.y,bw:b.width,bh:b.height,px:p.x,py:p.y,pw:p.width,ph:p.height};})()")
+        inside_btn = bx2['bx'] >= bx2['px'] - 1 and bx2['bx'] + bx2['bw'] <= bx2['px'] + bx2['pw'] + 1 and bx2['by'] >= bx2['py'] - 1 and bx2['by'] + bx2['bh'] <= bx2['py'] + bx2['ph'] + 1
+        ok(st2_ps > 5 and inside_btn, 'P2f 회전 로비 우측 패널 스와이프 → scrollTop 증가·하단 버튼 패널 안 노출', (st2_ps, bx2))
+        ok(len(errsp2) == 0, 'P2g 회전 스크롤 검증 콘솔 에러 0', errsp2[:5])
+        ctxp2.close()
+
+        # ---- P3. 이펙트 ↔ 실제 타격 판정 1:1 ----
+        ctxg, pgg, errsg = new_page(browser)
+        pgg.wait_for_timeout(500)
+        pgg.evaluate("window.__NR.test.clearSave(); window.__NR.test.unlockAll()")
+        slash_ext = pgg.evaluate("""()=>{
+          const out={}; const G=__NR.geom;
+          for (const k of Object.keys(WTYPES)) { const f=WEAPON_FX[k]; if (!f || !f.style) continue; const W=WTYPES[k]; const e=G.slashInkExtent(f.style, W.arc); out[k]={style:f.style, arc:W.arc, range:W.range, ...e}; }
+          return out; }""")
+        ok(len(slash_ext) == 8, 'P3a 근접 8종 무기별 참격 스프라이트 생성', list(slash_ext.keys()))
+        bad_ext = [k for k, v in slash_ext.items() if not (0.97 <= v['maxR'] <= 1.02 and v['maxAng'] <= v['halfArc'] + 0.02 and v['rimCoverage'] >= 0.9)]
+        ok(len(bad_ext) == 0, 'P3b 8종 참격 잉크 외곽 = 판정 섹터(반지름 1.0·각 ±arc/2) 1:1', {k: slash_ext[k] for k in bad_ext})
+        arc_res = pgg.evaluate("""()=>{
+          const G=__NR.geom, T=__NR.test, out={};
+          T.unlockAll(); App.curClass='exec'; startRun(); player.god=true; __NR.closeModals();
+          for (const t of ['greatsword','cleaver','twin_daggers','mace','axe','rapier','whip','halberd']) {
+            T.equip(t,0,null); player.x=480; player.y=430; player.aim=0.37; player.atkCd=0;
+            const W=WTYPES[t], aim=0.37, A=W.arc/2, R=W.range, pc={x:player.x+Math.cos(aim)*4, y:player.y-28+Math.sin(aim)*4};
+            const pts=[];
+            for (const dr of [0.55,0.94,1.06]) for (const da of [-0.35,-0.18,-0.06,0,0.1,0.22,0.38]) pts.push([R*dr, aim+(A+da)]);
+            for (const r of [22,70,R*0.9]) for (const a of [aim-A-0.12, aim+A+0.12]) pts.push([r,a]);
+            let mism=0, hits=0, tested=0, fxBad=0;
+            for (const [d,a] of pts) {
+              enemies.splice(0); fx.length=0;
+              const e=spawnEnemy('brute',{x:pc.x+Math.cos(a)*d, y:pc.y+Math.sin(a)*d}); e.y += e.r*0.55; e.hp=1e9; e.maxHp=1e9; e.spd=0; e.atkCd=999; e.atkAnim=0;
+              const hp=enemyHit(e); const exp=G.sectorHitsCircle(pc.x,pc.y,aim,R,W.arc,hp.x,hp.y,hp.r);
+              const before=e.hp; player.atkCd=0; doAttack(); const got=e.hp<before;
+              tested++; if (got) hits++; if (got!==exp) mism++;
+              const sl=fx.find(f=>f.type==='slash'); if (!sl || Math.abs(sl.x-pc.x)>0.01 || Math.abs(sl.y-pc.y)>0.01 || sl.range!==R || sl.arc!==W.arc || sl.style!==WEAPON_FX[t].style) fxBad++;
+            }
+            out[t]={tested,hits,mism,fxBad};
+          }
+          return out; }""")
+        ok(all(v['mism'] == 0 and v['fxBad'] == 0 and v['hits'] > 0 for v in arc_res.values()) and len(arc_res) == 8, 'P3c 근접 8종 실제 공격 판정 == 섹터 도형(경계·바깥 불일치 0) · fx 좌표/range/arc/style 일치', arc_res)
+        flame_res = pgg.evaluate("""()=>{
+          const G=__NR.geom, T=__NR.test; T.equip('flamer',0,null); player.x=480;player.y=430;player.aim=0.2;player.atkCd=0;
+          const W=WTYPES.flamer, aim=0.2, pc={x:player.x+Math.cos(aim)*4,y:player.y-28+Math.sin(aim)*4}; let mism=0, hits=0, fxBad=0; const A=W.arc/2,R=W.range;
+          for (const [d,da] of [[R*0.5,0],[R*0.94,0],[R*0.94,A*0.85],[R*0.94,-A*0.85],[R*1.08,0],[R*0.8,A+0.14],[R*0.8,-A-0.14],[60,A+0.2]]) {
+            enemies.splice(0); fx.length=0; const a=aim+da;
+            const e=spawnEnemy('brute',{x:pc.x+Math.cos(a)*d,y:pc.y+Math.sin(a)*d}); e.y += e.r*0.55; e.hp=1e9;e.maxHp=1e9;e.spd=0;e.atkCd=999;
+            const hp=enemyHit(e); const exp=G.sectorHitsCircle(pc.x,pc.y,aim,R,W.arc,hp.x,hp.y,hp.r);
+            const before=e.hp; player.atkCd=0; doAttack(); const got=e.hp<before; if(got)hits++; if(got!==exp)mism++;
+            const fc=fx.find(f=>f.type==='flamecone'); if(!fc||fc.range!==R||fc.arc!==W.arc||Math.abs(fc.x-pc.x)>0.01||Math.abs(fc.aim-aim)>1e-6) fxBad++;
+          }
+          return {mism,hits,fxBad}; }""")
+        ok(flame_res['mism'] == 0 and flame_res['fxBad'] == 0 and flame_res['hits'] >= 2, 'P3d 화염방사기 판정 == 부채꼴 섹터(flamecone) 1:1', flame_res)
+        fm = pgg.evaluate("__NR.geom.measureFx({type:'flamecone',range:190,arc:0.7,aim:0,col:'#ff8a3a',seed:5,t:0.1,dur:0.24},700)")
+        ok(0.9 * 190 <= fm['maxR'] <= 190.5 and fm['maxAng'] <= 0.35 + 0.03, 'P3e flamecone 실제 렌더 픽셀 외곽 ≈ 반지름 190 · ±0.35rad', fm)
+        proj_res = pgg.evaluate("""()=>{
+          const G=__NR.geom, out={};
+          const chk=(sh,m)=> sh.k==='circle' ? (m.maxR <= sh.r + 1.5 && m.maxR >= sh.r * 0.72) : (m.fwd <= sh.fwd + 1.5 && m.back <= sh.back + 1.5 && m.hw <= sh.hw + 1.5 && m.fwd >= sh.fwd * 0.65 && m.back >= sh.back * 0.62 && m.hw >= sh.hw * 0.62);
+          for (const t of ['pellet','revolver','musket','crossbow','harpoon','throwing_axes','bone_staff','grimoire','tarot','coin']) { const sh=G.PROJ_SHAPE[t], m=G.measureProjectile({type:t,team:'p'}); out[t]={sh,m,inside:chk(sh,m)}; }
+          for (const t of ['ebolt','chain','eye','gold','acid']) { const sh=G.PROJ_SHAPE[t], m=G.measureProjectile({type:t,team:'e'}); out['e_'+t]={sh,m,inside:chk(sh,m)}; }
+          return out; }""")
+        bad_proj = [k for k, v in proj_res.items() if not v['inside']]
+        ok(len(bad_proj) == 0, 'P3f 투사체 15종 판정 도형(PROJ_SHAPE) == 실제 그려진 픽셀 실루엣', {k: proj_res[k] for k in bad_proj})
+        range_res = pgg.evaluate("""()=>{
+          const T=__NR.test, out={};
+          for (const t of ['revolver','musket','crossbow','harpoon']) {
+            const sh=__NR.geom.PROJ_SHAPE[t], tip=sh.k==='box'?sh.fwd:sh.r;
+            const runOne=(atDist)=>{ enemies.splice(0); projectiles.length=0; player.x=100; player.y=420; player.aim=0.05; player.atkCd=0; player.reloadT=0; player.ammo=wMag(player.weapons[0]); player.slot=0; doAttack(); const p=projectiles[0]; const e=spawnEnemy('brute',{x:p.ox+Math.cos(p.ang)*atDist, y:p.oy+Math.sin(p.ang)*atDist}); e.y += e.r*0.55; e.hp=1e9;e.maxHp=1e9;e.spd=0;e.atkCd=999;e.atkAnim=0; const before=e.hp; for(let i=0;i<500 && projectiles.length;i++) updateProjectiles(0.01); return e.hp<before; };
+            T.equip(t,0,null); enemies.splice(0); projectiles.length=0; player.x=100; player.y=420; player.aim=0.05; player.atkCd=0; player.reloadT=0; player.ammo=wMag(player.weapons[0]); player.slot=0;
+            doAttack(); const pr=projectiles[0]; const travel=Math.hypot(pr.vx,pr.vy)*pr.life;
+            const W=WTYPES[t];
+            out[t]={range:+pr.range.toFixed(1), wantRange:W.range, travel:+travel.toFixed(2), tip:+(travel+tip).toFixed(2), near:runOne(W.range-28), far:runOne(W.range+23+26)};
+          }
+          return out; }""")
+        ok(all(abs(v['range'] - v['wantRange']) < 0.5 and abs(v['tip'] - v['wantRange']) < 0.6 and v['near'] and not v['far'] for v in range_res.values()), 'P3g 원거리 4종 사거리 = 총구→탄 선단 최대 도달거리(사거리-28 적중·사거리+49 빗나감)', range_res)
+        wfx_res = pgg.evaluate("""()=>{
+          const T=__NR.test, out={};
+          for (const t of ['shotgun','harpoon','throwing_axes','revolver','musket','bone_staff','grimoire','crossbow','tarot']) {
+            T.equip(t,0,null); enemies.splice(0); fx.length=0; projectiles.length=0; player.x=480;player.y=430;player.aim=0.15;player.atkCd=0;player.reloadT=0;player.ammo=wMag(player.weapons[0]); player.slot=0;
+            doAttack(); const mz=fx.find(f=>f.type==='muzzle');
+            const projs=projectiles.map(p=>({type:p.type,range:+p.range.toFixed(1),spawn:[+p.ox.toFixed(1),+p.oy.toFixed(1)]}));
+            out[t]={n:projs.length, projs, wantRange:WTYPES[t].range, muzzle:mz?{kind:mz.kind,x:+mz.x.toFixed(1),y:+mz.y.toFixed(1),col:mz.col,big:!!mz.big}:null};
+          }
+          return out; }""")
+        ok(wfx_res['shotgun']['n'] == 5 and all(p['type'] == 'pellet' and abs(p['range'] - 300) < 0.5 for p in wfx_res['shotgun']['projs']), 'P3h 샷건 산탄 5발 · 사거리 300 일치', wfx_res['shotgun'])
+        ok(wfx_res['grimoire']['n'] == 3 and wfx_res['fortune' if False else 'grimoire']['muzzle']['kind'] == 'grimoire' and all(abs(p['range'] - 360) < 0.5 for p in wfx_res['grimoire']['projs']), 'P3i 마도서 3갈래 탄 · 사거리 360 일치', wfx_res['grimoire'])
+        no_mz = [t for t in ['harpoon','throwing_axes'] if wfx_res[t]['muzzle'] is not None]
+        ok(len(no_mz) == 0 and len(wfx_res['harpoon']['projs']) == 1 and len(wfx_res['throwing_axes']['projs']) == 1, 'P3j 작살·투척도끼는 총구 이펙트 없음(고유 투척체)', no_mz)
+        mz_mism = []
+        for t in ['shotgun','revolver','musket','bone_staff','grimoire','crossbow','tarot']:
+            v = wfx_res[t]; mz = v['muzzle']
+            if not mz or not any(abs(mz['x'] - p['spawn'][0]) <= 0.2 and abs(mz['y'] - p['spawn'][1]) <= 0.2 for p in v['projs']): mz_mism.append(t)
+        ok(len(mz_mism) == 0, 'P3k 총구 이펙트 좌표 == 발사체 시작 좌표 (7종)', mz_mism)
+        ok(all(abs(p['range'] - wfx_res[t]['wantRange']) < 0.5 for t in ['revolver','musket','bone_staff','grimoire','crossbow','tarot','harpoon','throwing_axes'] for p in wfx_res[t]['projs']), 'P3l 모든 원거리 무기 탄 사거리 == WTYPES.range', {t: (wfx_res[t]['projs'][0]['range'], wfx_res[t]['wantRange']) for t in ['revolver','musket','bone_staff','grimoire','crossbow','tarot','harpoon','throwing_axes']})
+
+        skill_res = pgg.evaluate("""()=>{
+          const G=__NR.geom, T=__NR.test, out={};
+          T.unlockAll();
+          const _RF={x1:ROOM.F.x1,y1:ROOM.F.y1,x2:ROOM.F.x2,y2:ROOM.F.y2}; Object.assign(ROOM.F,{x1:-9000,y1:-9000,x2:9000,y2:9000});
+          const setup=(cid)=>{ App.curClass=cid; startRun(); player.god=true; player.x=480; player.y=430; player.aim=-Math.PI/2; player.skillCd=0; player.atkCd=0; run.coins=100; run.floor=1; run.depth=1; enemies.splice(0); fx.length=0; zones.length=0; mines.length=0; projectiles.length=0; hounds.length=0; telegraphs.length=0; beams.length=0; bossRings.length=0; __NR.closeModals(); return {x:player.x, y:player.y-28}; };
+          const dummy=(px,py,hp)=>{ const e=spawnEnemy('brute',{x:px,y:py}); e.y += e.r*0.55; e.hp=hp||1e9; e.maxHp=e.hp; e.spd=0; e.atkCd=999; e.atkAnim=0; return e; };
+          const step=(n)=>{ for(let i=0;i<n;i++){ updateProjectiles(0.02); updateZones(0.02); updateMines(0.02); updateHounds(0.02); updateFx(0.02); enemies.forEach(e=>{e.spd=0;e.atkCd=999;}); } };
+          let pc=setup('exec'); let tx=pc.x, ty=pc.y-84;
+          let a=dummy(tx, ty+130), b=dummy(tx, ty+150+23+14);
+          useSkill(); out.exec={inHit:a.hp<1e9, outHit:b.hp<b.maxHp, fx:fx.filter(f=>['execSlam','slash','crack','shockwave','explosion'].includes(f.type)).map(f=>({t:f.type,r:f.type==='slash'?f.range:(f.type==='shockwave'?f.r1:(f.r||0)),clipR:f.clipR}))};
+          pc=setup('flag'); player.hp=player.maxHp; a=dummy(pc.x, pc.y-100); b=dummy(pc.x, pc.y-(135+23+14)); useSkill();
+          out.flag={inHit:a.hp<1e9, outHit:b.hp<b.maxHp, thorn:fx.find(f=>f.type==='thornring').r1, ring:fx.find(f=>f.type==='ring').r1};
+          pc=setup('plague'); tx=pc.x; ty=pc.y-90; a=dummy(tx,ty-100); b=dummy(tx,ty+118+23+14); useSkill(); const pf=fx.slice(); step(30);
+          out.plague={inHit:a.hp<1e9, outHit:b.hp<b.maxHp, zone:zones[0].r, ring:pf.find(f=>f.type==='ring').r1};
+          pc=setup('abyss'); tx=pc.x; ty=pc.y-70; a=dummy(tx,ty-140); b=dummy(tx,ty+165+23+14); useSkill(); const af=fx.slice(); step(30);
+          out.abyss={inHit:a.hp<1e9, outHit:b.hp<b.maxHp, zone:zones[0].r, rune:fx.find(f=>f.type==='rune').r, ring:af.find(f=>f.type==='ring').r1};
+          pc=setup('inq'); tx=pc.x; ty=pc.y-80; a=dummy(tx,ty-85); b=dummy(tx,ty+110+23+14); useSkill(); const qf=fx.slice(); step(40);
+          out.inq={inHit:a.hp<1e9, outHit:b.hp<b.maxHp, zone:zones[0].r, rune:qf.find(f=>f.type==='rune').r, pillar:qf.find(f=>f.type==='pillar').w};
+          pc=setup('grave'); a=dummy(pc.x,pc.y-70); b=dummy(pc.x,pc.y-(90+23+14)); useSkill();
+          out.grave={inHit:a.hp<1e9, outHit:b.hp<b.maxHp, rings:fx.filter(f=>f.type==='ring').map(f=>f.r1), marked:a.marked>0};
+          pc=setup('iron'); a=dummy(pc.x, pc.y-170); b=dummy(pc.x, pc.y-(190+23+14)); const c2=dummy(pc.x+Math.cos(-Math.PI/2+0.95)*150, pc.y+Math.sin(-Math.PI/2+0.95)*150); useSkill();
+          out.iron={inHit:a.hp<1e9, outHit:b.hp<b.maxHp, sideOut:c2.hp<c2.maxHp, slash:fx.find(f=>f.type==='slash')&&{range:fx.find(f=>f.type==='slash').range,arc:fx.find(f=>f.type==='slash').arc,style:fx.find(f=>f.type==='slash').style}};
+          pc=setup('powder'); useSkill(); const mine=mines[1]; const near=dummy(mine.x, mine.y-40); const far=dummy(mine.x, mine.y+(92+23+14)); const far2=dummy(mine.x+120, mine.y+60); step(20);
+          out.powder={placed:3, nearHit:near.hp<1e9, farHit:far.hp<far.maxHp, far2Hit:far2.hp<far2.maxHp, exp:fx.find(f=>f.type==='explosion')&&fx.find(f=>f.type==='explosion').r, ring:fx.find(f=>f.type==='ring'&&f.r1===92)?92:null};
+          pc=setup('wraith'); const near2=dummy(pc.x, pc.y-330); const far3=dummy(pc.x, pc.y-684); useSkill(); const wp=projectiles.map(p=>({type:p.type,range:+p.range.toFixed(1),sp:[+p.ox.toFixed(1),+p.oy.toFixed(1)]})); const wmz=fx.filter(f=>f.type==='muzzle').map(f=>[+f.x.toFixed(1),+f.y.toFixed(1)]); step(120);
+          out.wraith={n:wp.length, wp, spawnMatch: wp.length===wmz.length && wp.every((p,i)=>Math.abs(p.sp[0]-wmz[i][0])<0.2 && Math.abs(p.sp[1]-wmz[i][1])<0.2), nearHit:near2.hp<1e9, farHit:far3.hp<far3.maxHp};
+          pc=setup('fortune'); const f_near=dummy(pc.x, pc.y-380); const f_far=dummy(pc.x, pc.y-1123); useSkill(); const fp=projectiles.map(p=>({type:p.type,range:Math.round(p.range),r:G.PROJ_SHAPE[p.type]&&G.PROJ_SHAPE[p.type].r})); const fmz=fx.filter(f=>f.type==='muzzle').map(f=>[+f.x.toFixed(1),+f.y.toFixed(1)]); const fsp=projectiles.map(p=>[+p.ox.toFixed(1),+p.oy.toFixed(1)]); step(150);
+          out.fortune={n:fp.length, fp, spawnMatch: fp.length===3 && fsp.every((p,i)=>Math.abs(p[0]-fmz[i][0])<0.2 && Math.abs(p[1]-fmz[i][1])<0.2), nearHit:f_near.hp<1e9, farHit:f_far.hp<f_far.maxHp};
+          pc=setup('hound'); useSkill(); const dv=wStats(player.weapons[0]).dmg;
+          out.hound={n:hounds.length, dur:hounds[0]&&hounds[0].dur, dmg:hounds[0]&&Math.round(hounds[0].dmg), want:Math.round(calcDamage(dv*0.22+3))};
+          pc=setup('bank'); const b_near=dummy(pc.x, pc.y-330); const b_far=dummy(pc.x, pc.y-640); useSkill(); const bmz=fx.find(f=>f.type==='muzzle'); const bp=projectiles.map(p=>({type:p.type,range:Math.round(p.range),r:G.PROJ_SHAPE[p.type]&&G.PROJ_SHAPE[p.type].r,sp:[+p.ox.toFixed(1),+p.oy.toFixed(1)]})); step(120);
+          out.bank={n:bp.length, bp, coinsSpent:100-run.coins, nearHit:b_near.hp<1e9, farHit:b_far.hp<b_far.maxHp, spawnMatch:!!(bmz && bp.some(p=>Math.abs(p.sp[0]-bmz.x)<0.2 && Math.abs(p.sp[1]-bmz.y)<0.2))};
+          out.mfx={};
+          const mf=(name,f)=>{ out.mfx[name]=G.measureFx(f,700); };
+          mf('rune165',{type:'rune',r:165,col:'#b48bff',t:0.6,dur:3.2});
+          mf('thorns135',{type:'thornring',r0:128,r1:135,col:'#ff6a6a',t:0.3,dur:0.5});
+          mf('expl150',{type:'explosion',r:150,col:'#ff5a4a',t:0.26,dur:0.42});
+          mf('crack112',{type:'crack',r:112,col:'#ff3a2a',t:0.3,dur:0.9});
+          mf('ring118',{type:'ring',r0:10,r1:118,col:'#9be27a',t:0.3,dur:0.6});
+          return out; }""")
+        sr = skill_res
+        ok(sr['exec']['inHit'] and not sr['exec']['outHit'] and len(sr['exec']['fx']) == 5 and all(x['clipR'] == 150 for x in sr['exec']['fx']) and all(x['r'] <= 150 for x in sr['exec']['fx']) and any(x['t'] == 'explosion' and x['r'] == 150 for x in sr['exec']['fx']) and any(x['t'] == 'slash' and x['r'] == 150 for x in sr['exec']['fx']), 'P4a 단두대 처형: 판정 원 r150 = 모든 이펙트 클립 r150 · 폭발/참격 r150', sr['exec'])
+        ok(sr['flag']['inHit'] and not sr['flag']['outHit'] and sr['flag']['thorn'] == 135 and sr['flag']['ring'] == 135, 'P4b 속죄의 가시: 판정 r135 = 가시 고리·링 r135', sr['flag'])
+        ok(sr['plague']['inHit'] and not sr['plague']['outHit'] and sr['plague']['zone'] == 118 and sr['plague']['ring'] == 118, 'P4c 역병 플라스크: 독안개 r118 = 링 r118', sr['plague'])
+        ok(sr['abyss']['inHit'] and not sr['abyss']['outHit'] and sr['abyss']['zone'] == 165 and sr['abyss']['rune'] == 165 and sr['abyss']['ring'] == 165, 'P4d 공허 촉수: r165 = 룬진·링 r165', sr['abyss'])
+        ok(sr['inq']['inHit'] and not sr['inq']['outHit'] and sr['inq']['zone'] == 110 and sr['inq']['rune'] == 110 and sr['inq']['pillar'] == 92, 'P4e 심판의 성화: r110 = 룬진 r110 · 불기둥 폭 92', sr['inq'])
+        ok(sr['grave']['inHit'] and not sr['grave']['outHit'] and 90 in sr['grave']['rings'] and sr['grave']['marked'], 'P4f 연막 도약: 판정 r90 = 링 r90 + 표식', sr['grave'])
+        ok(sr['iron']['inHit'] and not sr['iron']['outHit'] and not sr['iron']['sideOut'] and sr['iron']['slash'] == {'range': 190, 'arc': 1.4, 'style': 'halberd'}, 'P4g 쇠사슬 돌진: 판정 섹터 r190·1.4rad = 참격 섹터 동일', sr['iron'])
+        ok(sr['powder']['nearHit'] and not sr['powder']['farHit'] and not sr['powder']['far2Hit'] and sr['powder']['exp'] == 92 and sr['powder']['ring'] == 92, 'P4h 유황 지뢰: 폭발 r92 = 폭발·링 r92 (0.94R 적중·R 밖 빗나감)', sr['powder'])
+        wr = sr['wraith']
+        ok(wr['n'] == 6 and all(p['type'] == 'revolver' and abs(p['range'] - 600) < 0.5 for p in wr['wp']) and wr['spawnMatch'] and wr['nearHit'] and not wr['farHit'], 'P4i 팬 해머: 6연발 r600 · 총구=탄 시작점 · 사거리 경계 적중/빗나감', wr)
+        fo = sr['fortune']
+        ok(fo['n'] == 3 and all(p['type'] == 'tarot' and p['r'] == 17 and p['range'] == 1056 for p in fo['fp']) and fo['spawnMatch'] and fo['nearHit'] and not fo['farHit'], 'P4j 피의 타로: 3장 r17 카드 · 사거리 1056 경계', fo)
+        ok(sr['hound']['n'] == 2 and sr['hound']['dur'] <= 10 and sr['hound']['dmg'] == sr['hound']['want'], 'P4k 광견 돌격: 사냥개 2마리 · 지속 10초 · 칼날 피해 계수 반영', sr['hound'])
+        bk = sr['bank']
+        ok(bk['n'] == 7 and all(p['type'] == 'coin' and p['r'] == 12.5 and abs(p['range'] - 527) < 1 for p in bk['bp']) and bk['coinsSpent'] == 25 and bk['spawnMatch'] and bk['nearHit'] and not bk['farHit'], 'P4l 코인 산탄: 7발 r12.5 · 사거리 527 · 코인 25 소모 경계', {'n': bk['n'], 'coinsSpent': bk['coinsSpent'], 'nearHit': bk['nearHit'], 'farHit': bk['farHit'], 'spawnMatch': bk['spawnMatch'], 'bp': bk['bp'][:2]})
+        # 실제 렌더 픽셀 반경 ↔ 애니메이션 반경 공식
+        mfx = sr['mfx']
+        def _ring_r(r0, r1, k): return r0 + (r1 - r0) * (1 - (1 - k) ** 2)
+        e_rune = 165.0
+        e_th = _ring_r(128, 135, 0.3 / 0.5)
+        e_ex = 150 * (0.34 + 0.66 * (0.26 / 0.42) ** 0.55)
+        e_cr = 112.0
+        e_rg = _ring_r(10, 118, 0.3 / 0.6)
+        mfx_ok = (0.86 * e_rune <= mfx['rune165']['maxR'] <= 1.02 * e_rune and 0.86 * e_th <= mfx['thorns135']['maxR'] <= 1.02 * e_th and 0.86 * e_ex <= mfx['expl150']['maxR'] <= 1.02 * e_ex and 0.86 * e_cr <= mfx['crack112']['maxR'] <= 1.02 * e_cr and 0.86 * e_rg <= mfx['ring118']['maxR'] <= 1.02 * e_rg)
+        ok(mfx_ok, 'P4m 실제 렌더 픽셀 반경 == 애니메이션 반경 공식(룬 165·가시 135·폭발 150·균열 112·링 118)', {k: (v['maxR'], v['ink']) for k, v in mfx.items()} | {'expect': [round(e_rune, 1), round(e_th, 1), round(e_ex, 1), e_cr, round(e_rg, 1)]})
+
+        # ---- P5. 무기 종류별 이펙트 완전 분리 + 다크 디테일 ----
+        wsig = pgg.evaluate("""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); player.god=true; __NR.closeModals();
+          const order=['greatsword','cleaver','twin_daggers','mace','axe','rapier','whip','halberd','shotgun','flamer','harpoon','throwing_axes','revolver','musket','bone_staff','grimoire','crossbow','tarot'];
+          for (const t of order) {
+            enemies.splice(0); fx.length=0; projectiles.length=0; zones.length=0; mines.length=0; hounds.length=0;
+            T.equip(t,0,null); player.x=480; player.y=430; player.aim=0; player.atkCd=0; player.reloadT=0; player.ammo=wMag(player.weapons[0]);
+            const W=WTYPES[t]; const e=spawnEnemy('brute',{x:player.x+Math.max(30,W.range*0.5), y:player.y-28+23*0.55}); e.hp=1e9; e.maxHp=1e9; e.spd=0; e.atkCd=999; e.atkAnim=0;
+            doAttack();
+            const sl0=fx.find(f=>f.type==='slash'), fc0=fx.find(f=>f.type==='flamecone'), mz=fx.find(f=>f.type==='muzzle');
+            const ps0=projectiles.map(p=>p.type+':'+(__NR.geom.PROJ_SHAPE[p.type]?__NR.geom.PROJ_SHAPE[p.type].k:'?'));
+            if (!sl0 && !fc0) { for (let i=0;i<260 && projectiles.length;i++) updateProjectiles(0.01); }
+            const sl=fx.find(f=>f.type==='slash'), fc=fx.find(f=>f.type==='flamecone'), hf=fx.find(f=>f.type==='hit');
+            const ps=ps0;
+            const sig = sl ? ('slash|'+sl.style+'|'+sl.arc+'|'+(hf?hf.k:'-')) : fc ? ('flamecone|'+fc.range+'|'+fc.arc+'|'+(hf?hf.k:'-')) : ('proj|'+ps.join(',')+'|mz:'+(mz?mz.kind+'/'+mz.col:'none')+'|'+(hf?hf.k:'-'));
+            out[t]={sig, fxs:Array.from(new Set(fx.map(f=>f.type))), projCount:projectiles.length, proj:ps, muzzle: mz? mz.kind+'/'+mz.col : null, hit: hf?hf.k:null};
+          }
+          return out; }""")
+        sigs = [v['sig'] for v in wsig.values()]
+        ok(len(wsig) == 18 and len(set(sigs)) == 18, 'P5a 18종 무기 전부 공격 이펙트 시그니처가 서로 다름 (중복 0)', {k: v['sig'] for k, v in wsig.items()})
+        ok(all(v['fxs'] or v['proj'] for v in wsig.values()), 'P5b 18종 무기 공격 시 이펙트·발사체 생성 확인', {k:(v['fxs'],v['proj']) for k,v in wsig.items() if not (v['fxs'] or v['proj'])})
+        styles = set(v['sig'].split('|')[1] for v in wsig.values() if v['sig'].startswith('slash'))
+        ok(len(styles) == 8, 'P5c 근접 8종 참격 스타일 8종으로 완전 분리', sorted(styles))
+        ok(wsig['flamer']['sig'].startswith('flamecone') and wsig['flamer']['hit'] == 'flame', 'P5d 화염방사기 = flamecone 부채꼴 화염 + flame 타격', wsig['flamer'])
+        mz_kinds = {t: wsig[t]['muzzle'] for t in ['shotgun', 'revolver', 'musket', 'bone_staff', 'grimoire', 'crossbow', 'tarot']}
+        ok(all(v is not None for v in mz_kinds.values()) and len(set(mz_kinds.values())) == 7, 'P5e 원거리 7종 총구 이펙트 kind/색 완전 분리', mz_kinds)
+        ok(wsig['harpoon']['muzzle'] is None and wsig['throwing_axes']['muzzle'] is None and wsig['harpoon']['proj'][0].startswith('harpoon') and wsig['throwing_axes']['proj'][0].startswith('throwing_axes'), 'P5f 작살·투척도끼는 총구 화염 없이 고유 투척체', (wsig['harpoon'], wsig['throwing_axes']))
+        hits_kinds = set(v['hit'] for v in wsig.values() if v['hit'])
+        ok(len(hits_kinds) >= 7 and {'slash','pierce','blunt','lash','gun','bolt','arcane','flame'}.issubset(hits_kinds), 'P5g 타격 이펙트 8종 분리(slash/pierce/blunt/lash/gun/bolt/arcane/flame)', sorted(hits_kinds))
+        dark_w = pgg.evaluate("""()=>{
+          const out={}; const cv=document.createElement('canvas'); cv.width=cv.height=160;
+          for (const [t,r] of [['greatsword',0],['axe',1],['revolver',2],['bone_staff',3],['mace',1],['crossbow',2]]) {
+            const c=cv.getContext('2d'); c.clearRect(0,0,160,160); paintWeaponIcon(cv,{type:t,rarity:r,curse:null});
+            const d=c.getImageData(0,0,160,160).data; let n=0,sum=0,dark=0,blood=0;
+            for(let i=0;i<d.length;i+=4){ if(d[i+3]<140) continue; n++; const L=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; sum+=L; if(L<42) dark++; if(d[i]>d[i+1]+18 && d[i]<150 && d[i]>25) blood++; }
+            out[t+r]={n, meanLum:+(sum/n).toFixed(1), darkRatio:+(dark/n).toFixed(3), bloodRatio:+(blood/n).toFixed(3)};
+          }
+          return out; }""")
+        ok(all(v['meanLum'] < 122 and v['darkRatio'] > 0.12 and v['bloodRatio'] > 0.006 for v in dark_w.values()), 'P5h 무기 아이콘 다크 톤(낮은 평균 휘도·먹선·굳은 핏자국 비율)', dark_w)
+        wsrc = pgg.evaluate("({metal:typeof WMETAL!=='undefined', crack:typeof _wCrack==='function', blood:typeof _wBlood==='function', rust:typeof _wRust==='function', src:drawWeaponShape.toString().includes('WMETAL')&&drawWeaponShape.toString().includes('_wCrack')&&drawWeaponShape.toString().includes('_wBlood')&&drawWeaponShape.toString().includes('_wRust')&&drawWeaponShape.toString().includes('_wGrad'), pickup:drawPickup.toString().includes('drawWeaponShape')&&drawPickup.toString().includes('3a0a0e'), icon:paintWeaponIcon.toString().includes('drawWeaponShape'), held:drawPlayerWeapon.toString().includes('drawWeaponShape')})")
+        ok(all(wsrc.values()), 'P5i 무기 렌더(들고있기·드랍·아이콘) 다크 팔레트·균열·핏자국·녹·그라디언트 디테일 공유', wsrc)
+        # 다크 무기 비교 모달 스크린샷
+        pgg.evaluate("window.__NR.closeModals(); window.__NR.test.clearSave(); window.__NR.test.unlockAll(); window.__NR.App.curClass='exec'; window.__NR.startRun(); showHud(); window.__NR.player.god=true; window.__NR.closeModals(); document.getElementById('toast').innerHTML=''; window.__NR.test.teleport(480,430); window.__NR.test.spawnWeapon('axe',2,'torch'); window.__NR.test.spawnWeapon('revolver',1,null);")
+        pgg.wait_for_timeout(250)
+        pgg.keyboard.press('KeyE'); pgg.wait_for_timeout(320)
+        ok(st(pgg)['modal'] == 'weapon', 'P5j 무기 비교 모달 열림', st(pgg)['modal'])
+        shot(pgg, '_qa_weapon_compare_dark.png')
+        pgg.click('[data-testid="leaveWeapon"]'); pgg.wait_for_timeout(160)
+        # 8종 참격 스타일 인게임 갤러리 스크린샷 2장 (테스트 중에만 어둠 오버레이 해제)
+        pgg.evaluate("""()=>{
+          __NR.closeModals(); __NR.startRun(); showHud(); player.god=true; __NR.closeModals(); enemies.splice(0); pickups.length=0; objects.length=0; projectiles.length=0; zones.length=0; fx.length=0; parts.length=0; texts.length=0; __NR.test.teleport(480,440); document.getElementById('toast').innerHTML='';
+          window.__origDark = drawDarkness; window.drawDarkness = function(){};
+          __NR.App.paused = true; }""")
+        pgg.wait_for_timeout(2600)
+        def _gallery_shot(styles, outname):
+            pgg.evaluate("""([styles])=>{
+              fx.length=0; texts.length=0; parts.length=0;
+              const rows=[['greatsword',1.75,108],['cleaver',1.5,90],['twin',1.15,70],['blunt',1.25,96],['axe',1.55,100],['rapier',0.5,126],['whip',0.42,176],['halberd',1.9,134]];
+              const map={}; rows.forEach(r=>map[r[0]]=r);
+              styles.forEach((st,i)=>{ const [,arc,range]=map[st]; const wx=40+i*290, wy=315; fx.push({type:'slash',style:st,x:wx,y:wy,aim:0,range,arc,t:0.08,dur:0.25,col:'#c2282f',r:1,heavy:range>=100}); texts.push({x:wx+range*0.5,y:205,txt:st,col:'#ffe6b8',big:true,t:0,dur:99,vy:0}); });
+              render(); }""", [styles])
+            pgg.wait_for_timeout(120)
+            shot(pgg, outname)
+        _gallery_shot(['greatsword', 'cleaver', 'twin', 'blunt'], '_qa_weapon_fx_gallery.png')
+        _gallery_shot(['axe', 'rapier', 'whip', 'halberd'], '_qa_weapon_fx_gallery2.png')
+        pgg.evaluate("window.drawDarkness = window.__origDark; __NR.App.paused = false; fx.length = 0; texts.length = 0; render();")
+
+        # ---- P6. 하드코어 난이도 · 보스 패턴 밀도 · 스탯/스킬 밸런스 · 보스 단발 상한 ----
+        env_stats = pgg.evaluate("(()=>{const o={}; for(const k in ENEMIES){o[k]={hp:ENEMIES[k].hp,dmg:ENEMIES[k].dmg,spd:ENEMIES[k].spd,atkCd:ENEMIES[k].atkCd,bspd:ENEMIES[k].bspd||0};} return o;})()")
+        ok(all(env_stats[n]['hp'] >= h and env_stats[n]['dmg'] >= d and env_stats[n]['spd'] >= s and env_stats[n]['atkCd'] <= a for n, h, d, s, a in [('skeleton', 62, 12, 82, 1.05), ('ghoul', 44, 11, 138, 0.85), ('cultist', 46, 12, 64, 1.65), ('brute', 180, 24, 60, 1.35), ('stalker', 120, 17, 104, 1.05)]), 'P6a 1~4층 일반 몹 HP·공격력·속도·공격주기 대폭 상향', env_stats)
+        ok(env_stats['cultist']['bspd'] >= 265, 'P6b 광신도 탄속 상향(230→265)', env_stats['cultist'])
+        ok(all(env_stats[n]['hp'] >= h and env_stats[n]['dmg'] >= d and env_stats[n]['atkCd'] <= a for n, h, d, a in [('boss_chain', 1100, 26, 1.25), ('boss_flesh', 1900, 28, 1.35), ('boss_eye', 3200, 34, 1.25), ('boss_void', 4600, 40, 1.2)]), 'P6c 보스 4종 HP·공격력·공격주기 하드코어 상향', env_stats)
+        bpat = pgg.evaluate("""()=>{
+          const out={}; const T=__NR.test;
+          T.unlockAll(); App.curClass='exec'; startRun(); player.god=true; run.floor=4; run.depth=1; __NR.closeModals();
+          const reset=()=>{ enemies.splice(0); projectiles.length=0; telegraphs.length=0; beams.length=0; bossRings.length=0; zones.length=0; };
+          const f={dx:player.x-480, dy:(player.y-24)-250, dist:Math.hypot(player.x-480,(player.y-24)-250), ang:0};
+          const mk=(t,prev,hpm)=>{ reset(); const e=spawnEnemy(t,{x:480,y:250}); e.spd=0; e.atkCd=0; e.patternT=0; e.atkAnim=0; e.pattern=prev; if(hpm!=null) e.hp=e.maxHp*hpm; return e; };
+          let e=mk('boss_chain',2); updateBossChain(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.chainSlam={tele:telegraphs.length, pt:e.patternT};
+          e=mk('boss_chain',0); updateBossChain(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.chainFan={n:projectiles.length, pt:e.patternT};
+          e=mk('boss_chain',0,0.4); updateBossChain(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.chainRage={n:projectiles.length, pt:e.patternT};
+          e=mk('boss_flesh',3); updateBossFlesh(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.fleshRing={n:projectiles.length, pt:e.patternT};
+          e=mk('boss_flesh',0); updateBossFlesh(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.fleshPools={zones:zones.length, pt:e.patternT};
+          e=mk('boss_eye',2); updateBossEye(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.eyeRing={n:projectiles.length, spiralT:e.spiralT, pt:e.patternT};
+          player.torch=100; e=mk('boss_eye',0); updateBossEye(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.eyeVeil={veil:player.buffs.veil, torch:player.torch, pt:e.patternT};
+          e=mk('boss_eye',1); updateBossEye(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.eyeBeams={n:beams.length, pt:e.patternT};
+          e=mk('boss_void',3); updateBossVoid(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.voidRing={n:projectiles.length, pt:e.patternT};
+          e=mk('boss_void',1); updateBossVoid(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.voidRings={n:bossRings.length, delays:bossRings.map(r=>r.delay)};
+          e=mk('boss_void',2); updateBossVoid(e,0.016,f.dx,f.dy,f.dist,f.ang,0); out.voidBurst={n:projectiles.length, tele:telegraphs.length, pt:e.patternT};
+          return out; }""")
+        bp_ok = (bpat['chainSlam']['tele'] >= 1 and bpat['chainSlam']['pt'] <= 2.4 and bpat['chainFan']['n'] >= 10 and bpat['chainRage']['n'] >= 12 and bpat['chainRage']['pt'] <= 1.6 and bpat['fleshRing']['n'] >= 18 and bpat['fleshPools']['zones'] >= 4 and bpat['eyeRing']['n'] >= 18 and bpat['eyeRing']['spiralT'] >= 1.5 and bpat['eyeVeil']['veil'] >= 7 and bpat['eyeVeil']['torch'] <= 72 and bpat['eyeBeams']['n'] >= 7 and bpat['voidRing']['n'] >= 20 and bpat['voidRings']['n'] == 2 and any(d > 0 for d in bpat['voidRings']['delays']) and bpat['voidBurst']['n'] >= 7 and bpat['voidBurst']['tele'] >= 1)
+        ok(bp_ok, 'P6d 보스 4종 패턴 빈도·탄막 밀도·예고 강화 (사슬 10/12발·살덩이 18발+웅덩이4·눈알 18발+빔7·공허왕 20발+고리2겹+7연발)', bpat)
+        bal = pgg.evaluate("""()=>{
+          const T=__NR.test, out={}; T.clearSave(); T.unlockAll();
+          App.curClass='exec'; startRun(); player.god=true; __NR.closeModals();
+          const setAlloc=(a,lv)=>{ save.classes.exec.level=lv; save.classes.exec.alloc=a; Object.assign(player.stats, classStats('exec')); };
+          run.upg={STR:0,SPD:0,VIT:0,GREED:0,SANITY:0}; setAlloc({STR:0,SPD:0,VIT:0,GREED:0,SANITY:0},1);
+          out.base={dmg:calcDamage(100), crit:critChance(), ms:moveSpeed(), ai:atkInterval(WTYPES.greatsword), resist:resist()};
+          setAlloc({STR:5,SPD:2,VIT:0,GREED:0,SANITY:3},8); run.upg={STR:7,SPD:7,VIT:7,GREED:7,SANITY:7};
+          out.max={dmg:calcDamage(100), crit:critChance(), ms:moveSpeed(), ai:atkInterval(WTYPES.greatsword), resist:resist()};
+          setAlloc({STR:5,GREED:5},8); out.critMaxGreed=critChance();
+          out.ratio={dmg:+(out.max.dmg/out.base.dmg).toFixed(3), ms:+(out.max.ms/out.base.ms).toFixed(3), spd:+(out.base.ai/out.max.ai).toFixed(3), critDelta:+(out.critMaxGreed-out.base.crit).toFixed(3)};
+          setAlloc({STR:5,SPD:0,VIT:0,GREED:0,SANITY:3},8); run.upg={STR:7,SPD:0,VIT:0,GREED:7,SANITY:0};
+          T.equip('greatsword',3,null); ['nail','mask','claw'].forEach(r=>T.addRelic(r)); player.madness=80; player.torch=100;
+          enemies.splice(0); const boss=spawnEnemy('boss_void',{x:480,y:250}); boss.hp=boss.maxHp; const bm=boss.maxHp;
+          damageEnemy(boss, 999999, {}); const cap1=bm-boss.hp;
+          boss.hp=bm; player.x=480; player.y=430; player.aim=-Math.PI/2; player.skillCd=0; useSkill(); const cap2=bm-boss.hp;
+          out.bossCap={maxHp:bm, capHit:cap1, capPct:+(cap1/bm*100).toFixed(2), skillHit:cap2, skillPct:+(cap2/bm*100).toFixed(2), limit:+(bm*__NR.geom.BOSS_HIT_CAP).toFixed(1)};
+          enemies.splice(0); const br=spawnEnemy('brute',{x:480,y:250}); damageEnemy(br, 9999, {}); out.nonBossKilled=br.dead;
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); player.god=true; __NR.closeModals(); enemies.splice(0);
+          const W=WTYPES.greatsword, hit0=calcDamage(W.dmg);
+          const sk=spawnEnemy('skeleton',{x:480,y:250}); const b1=spawnEnemy('boss_chain',{x:480,y:250});
+          out.ttk={hit0:+hit0.toFixed(1), skHits:Math.ceil(sk.maxHp/hit0), skHp:sk.maxHp, skDmg:sk.dmg, bossHp:b1.maxHp, bossHits:Math.ceil(b1.maxHp/hit0), bossSec:+(Math.ceil(b1.maxHp/hit0)*W.cd).toFixed(1), playerHp:player.maxHp, hitsToDie:Math.floor(player.maxHp/sk.dmg)};
+          return out; }""")
+        r = bal['ratio']
+        ok(r['dmg'] <= 1.45 and r['dmg'] >= 1.25 and r['ms'] <= 1.12 and r['spd'] <= 1.45 and r['critDelta'] <= 0.25 and bal['critMaxGreed'] <= 0.4, 'P6e 스탯 강화(근력·속도·탐욕·정신) 배수 증가폭 완만 조절 (풀강 근력 1.45배 이하)', {'ratio': r, 'base': bal['base'], 'max': bal['max'], 'critMaxGreed': bal['critMaxGreed']})
+        bc = bal['bossCap']
+        ok(bc['capHit'] <= bc['limit'] + 1 and bc['skillHit'] <= bc['limit'] + 1 and bc['capPct'] <= 7.5 and bc['skillPct'] <= 7.5 and bal['nonBossKilled'], 'P6f 보스 단발 피해 상한 7% (풀강화 스킬·일격도 2칸 이상 뭉텅이 불가 · 일반몹은 예외)', bc)
+        ttk = bal['ttk']
+        ok(2 <= ttk['skHits'] <= 4 and ttk['hitsToDie'] >= 7 and 15 <= ttk['bossSec'] <= 45, 'P6g 1층 밸런스: 뼈 병사 3방 내외·첫 방 즉사 아님·1층 보스 기본 무기로 15~45초', ttk)
+        # 스킬 피해 배수 검증 (무기 기본 피해 대비 단일 대상)
+        skdmg = pgg.evaluate("""()=>{
+          const T=__NR.test, out={}; T.clearSave(); T.unlockAll();
+          for (const c of CLASSES) {
+            App.curClass=c.id; startRun(); player.god=true; player.x=480; player.y=430; run.coins=100; run.floor=1; run.depth=1;
+            enemies.splice(0); fx.length=0; zones.length=0; mines.length=0; projectiles.length=0; hounds.length=0;
+            player.aim=-Math.PI/2; player.skillCd=0; player.atkCd=0; __NR.closeModals();
+            const W=wStats(player.weapons[0]); const base=calcDamage(W.dmg); const pc={x:player.x,y:player.y-28};
+            const mk=(dx,dy)=>{ const e=spawnEnemy('brute',{x:pc.x+dx,y:pc.y+dy+10}); e.hp=1e9; e.maxHp=1e9; e.spd=0; e.atkCd=999; e.atkAnim=0; return e; };
+            const e1=mk(0,-70), e2=mk(70,-10), e3=mk(-70,-10);
+            const hp0=enemies.map(e=>e.hp); useSkill();
+            for(let i=0;i<200;i++){ updateProjectiles(0.02); updateZones(0.02); updateMines(0.02); updateHounds(0.02); updateFx(0.02); enemies.forEach(e=>{e.spd=0;e.atkCd=999;}); }
+            const dealt=enemies.map((e,i)=>Math.max(0,hp0[i]-e.hp));
+            out[c.id]={perTarget:+(Math.max(...dealt)/base).toFixed(2), dealt:dealt.map(x=>Math.round(x)), base:+base.toFixed(1)};
+          }
+          return out; }""")
+        max_ratio = {k: v['perTarget'] for k, v in skdmg.items()}
+        ok(all(v <= 6.8 for v in max_ratio.values()) and len(skdmg) == 12, 'P6h 12직업 Q 스킬 단일 대상 피해 계수가 완만(무기 기본 피해의 6.8배 이하, 기존 대비 대폭 하향)', max_ratio)
+
+        # ---- P7. PWA 설치·전체화면 (manifest · 아이콘 RGBA PNG · 설치 버튼 · requestFullscreen) ----
+        man2 = pgg.evaluate("fetch('manifest.json').then(r=>r.json())")
+        ok(man2.get('id') == '/no-return/' and man2.get('start_url') == '/no-return/' and man2.get('scope') == '/no-return/' and man2.get('display') == 'fullscreen' and man2.get('orientation') == 'landscape', 'P7a manifest — id/start_url/scope=/no-return/ · display fullscreen · landscape', {k: man2.get(k) for k in ('id', 'start_url', 'scope', 'display', 'orientation')})
+        mic = man2.get('icons', [])
+        ok(len(mic) >= 3 and all(str(ic.get('src', '')).startswith('/no-return/icons/') for ic in mic) and any(ic.get('sizes') == '192x192' for ic in mic) and any(ic.get('sizes') == '512x512' and ic.get('purpose') == 'maskable' for ic in mic), 'P7b manifest 아이콘 절대경로·192/512/maskable 등록', mic)
+        icon_ok = {}
+        for nm, sz in [('icon-180.png', (180, 180)), ('icon-192.png', (192, 192)), ('icon-512.png', (512, 512))]:
+            im = _PILImage.open(os.path.join(BASE, 'icons', nm)); icon_ok[nm] = {'format': im.format, 'mode': im.mode, 'size': im.size}
+        ok(all(icon_ok[n]['format'] == 'PNG' and icon_ok[n]['mode'] == 'RGBA' and icon_ok[n]['size'] == sz for n, sz in [('icon-180.png', (180, 180)), ('icon-192.png', (192, 192)), ('icon-512.png', (512, 512))]), 'P7c 아이콘 3종 표준 32-bit RGBA PNG (팔레트 PNG 제거)', icon_ok)
+        html_src = open(os.path.join(BASE, 'index.html'), encoding='utf-8').read()
+        sw_src = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
+        ok("navigator.serviceWorker.register('./sw.js')" in html_src and "addEventListener('fetch'" in sw_src and 'caches.open' in sw_src and 'beforeinstallprompt' in html_src and 'requestFullscreen' in html_src and "orientation.lock('landscape')" in html_src, 'P7d index.html·sw.js — 서비스워커 등록/fetch 핸들러·beforeinstallprompt·requestFullscreen·가로방향 잠금 코드 포함', '')
+        pgg.evaluate("window.__pcount=0; const ev=new Event('beforeinstallprompt'); ev.prompt=()=>{window.__pcount++;}; ev.userChoice=Promise.resolve({outcome:'accepted'}); window.dispatchEvent(ev);")
+        pgg.wait_for_timeout(150)
+        ok(pgg.evaluate("window.__NR.install.hasPrompt") and pgg.locator('#btnInstall').is_visible(), 'P7e beforeinstallprompt 캡처 → 📲 앱 설치 버튼 표시', pgg.evaluate("window.__NR.install.hasPrompt"))
+        pgg.click('#btnInstall'); pgg.wait_for_timeout(180)
+        ok(pgg.evaluate("window.__pcount") == 1, 'P7f 앱 설치 버튼 클릭 → 크롬 네이티브 prompt() 즉시 호출', pgg.evaluate("window.__pcount"))
+        pgg.reload(); pgg.wait_for_timeout(900)
+        ok(pgg.locator('#btnInstall').is_visible(), 'P7g beforeinstallprompt 없는 브라우저에서도 앱 설치 버튼 표시')
+        pgg.click('#btnInstall'); pgg.wait_for_timeout(260)
+        gt = pgg.locator('[data-testid="modal"]').inner_text() if pgg.locator('[data-testid="modal"]').count() else ''
+        ok('앱으로 설치하기' in gt and '크롬' in gt and '앱 설치' in gt and '홈 화면에 추가' in gt, 'P7h 미지원 브라우저: 앱 설치 안내 모달(크롬 ⋮ 메뉴 → 앱 설치 / 홈 화면에 추가)', gt[:140])
+        shot(pgg, '_qa_install_guide.png')
+        pgg.click('[data-testid="installGuideClose"]'); pgg.wait_for_timeout(180)
+        ok(st(pgg)['modal'] is None, 'P7i 설치 안내 모달 닫기')
+        pgg.evaluate("window.__NR.test.setStandalone(true)"); pgg.wait_for_timeout(90)
+        ok('hidden' in (pgg.locator('#btnInstall').get_attribute('class') or ''), 'P7j 설치된(standalone/fullscreen) 상태 → 앱 설치 버튼 숨김')
+        pgg.evaluate("window.__NR.test.setStandalone(false); window.dispatchEvent(new Event('appinstalled'))"); pgg.wait_for_timeout(110)
+        ok('hidden' in (pgg.locator('#btnInstall').get_attribute('class') or ''), 'P7k appinstalled 이벤트 → 앱 설치 버튼 숨김')
+        pgg.evaluate("window.__NR.test.setInstallInstalled(false)"); pgg.wait_for_timeout(90)
+        ok(pgg.locator('#btnInstall').is_visible(), 'P7l 설치 상태 해제 시 버튼 복귀(테스트 훅)')
+        pgg.evaluate("(()=>{ window.__fsCalls=[]; const de=document.documentElement; window.__realReq=de.requestFullscreen; de.requestFullscreen=function(o){ window.__fsCalls.push(o||{}); return Promise.resolve(); }; })()")
+        pgg.click('#btnFullscreen'); pgg.wait_for_timeout(180)
+        ok(len(pgg.evaluate("window.__fsCalls")) == 1 and pgg.evaluate("window.__fsCalls[0].navigationUI") == 'hide', 'P7m 로비 ⛶ 전체화면 버튼 → requestFullscreen({navigationUI:hide}) 호출(주소창 숨김)', pgg.evaluate("window.__fsCalls"))
+        pgg.evaluate("document.getElementById('btnEnter').click()"); pgg.wait_for_timeout(900)
+        hb = pgg.locator('#btnFullscreenHud').bounding_box() if pgg.locator('#btnFullscreenHud').is_visible() else None
+        ok(bool(hb) and hb['x'] >= 0 and hb['y'] >= 0 and hb['x'] + hb['width'] <= 1280 and hb['y'] + hb['height'] <= 720, 'P7n 전투 중 우상단 ⛶ 전체화면 버튼 표시·화면 안', hb)
+        pgg.click('#btnFullscreenHud'); pgg.wait_for_timeout(140)
+        ok(len(pgg.evaluate("window.__fsCalls")) == 2, 'P7o 전투 중 전체화면 버튼 → requestFullscreen 호출', pgg.evaluate("window.__fsCalls"))
+        pgg.evaluate("(()=>{ document.documentElement.requestFullscreen = window.__realReq; })()")
+        ok(len(errsg) == 0, 'P7p v1.2 검증 전체 콘솔/페이지 에러 0', errsg[:5])
+        ctxg.close()
 
         browser.close()
     srv.shutdown()

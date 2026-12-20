@@ -1,35 +1,22 @@
 {
+  "id": "/no-return/",
   "name": "돌이킬 수 없는 길",
   "short_name": "돌이킬 수 없는 길",
   "description": "굵은 먹선 + 핏빛 브러시 다크 고딕 액션 로그라이크 — 12직업 · 4층 던전 · 4보스",
   "lang": "ko",
-  "start_url": "./index.html",
-  "scope": "./",
-  "display": "standalone",
+  "dir": "ltr",
+  "start_url": "/no-return/",
+  "scope": "/no-return/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "orientation": "landscape",
   "background_color": "#070507",
   "theme_color": "#0b0709",
-  "categories": [
-    "games"
-  ],
+  "prefer_related_applications": false,
+  "categories": ["games"],
   "icons": [
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "/no-return/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/no-return/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/no-return/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

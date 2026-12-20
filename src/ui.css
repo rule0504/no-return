@@ -52,7 +52,34 @@
 .unlockBig .uName{font-family:var(--serif);font-size:22px;color:#f2e2c2}
 .unlockBig .uEn{font-family:var(--title);font-size:10px;letter-spacing:3px;color:#a48c6f}
 
-#lobby, #lobbyMain, .modal, .modalBack{touch-action:pan-y}
+#lobby, #lobbyMain, .modal, .modalBack{touch-action:pan-x pan-y}
+/* ===== v1.2 모바일 터치/휠 스와이프 스크롤 복구 (가로 · 세로 90도 회전 공통) ===== */
+#lobby{overscroll-behavior:contain}
+#lobbyMain{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#classGrid{touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.compact #panelStats, body.compact #panelHero, body.compact #panelClasses{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x pan-y}
+body.compact #panelStats{justify-content:flex-start}
+body.compact #statRows{flex:1 0 auto}
+body.compact #heroStage{flex:1 0 52px}
+body.compact #panelStats::-webkit-scrollbar, body.compact #panelHero::-webkit-scrollbar, body.compact #panelClasses::-webkit-scrollbar, #classGrid::-webkit-scrollbar, #lobbyMain::-webkit-scrollbar, .modal .mBody::-webkit-scrollbar{width:5px;height:5px}
+body.compact #panelStats::-webkit-scrollbar-thumb, .modal .mBody::-webkit-scrollbar-thumb{background:#5a483c;border-radius:3px}
+.modal .mBody{touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* ===== v1.2 로비 헤더 도구 버튼 (앱 설치 · 전체화면) + 전투 중 전체화면 버튼 ===== */
+.headTools{display:flex;align-items:center;gap:6px;flex:none}
+.headAcct.headInstall{color:#ffe6b8;border-image:none;border:2px solid #c9a25c;background:linear-gradient(180deg,#3a2c20,#1a1310);box-shadow:0 0 12px #ffb64833,0 4px 10px #000a}
+.headAcct.headFs{color:#d9e6f2;border-image:none;border:2px solid #8fa3b8;background:linear-gradient(180deg,#28323c,#12181e);box-shadow:0 0 12px #7fa0c033,0 4px 10px #000a}
+.headAcct.hidden{display:none}
+body.compact .headTools{gap:4px}
+body.compact .headAcct .acctLbl{max-width:90px;overflow:hidden;text-overflow:ellipsis}
+.hudFsBtn{position:absolute;right:calc(100% + 6px);top:0;width:34px;height:34px;padding:0;border-radius:50%;pointer-events:auto;cursor:pointer;touch-action:manipulation;
+  border:2px solid #8fa3b8;color:#e8f0f8;font-size:17px;line-height:1;font-family:Georgia,serif;
+  background:radial-gradient(circle at 38% 30%,#3a4652,#141a20 72%);box-shadow:0 0 0 1.5px #050305,0 3px 8px #000c,inset 0 1px 0 #ffffff22}
+.hudFsBtn:active{transform:scale(.94);filter:brightness(1.25)}
+body.compact .hudFsBtn{width:26px;height:26px;font-size:13px;right:calc(100% + 4px)}
+body.fsMode .headFs{color:#ffe6b8;border-color:#c9a25c}
+.installSteps{margin:6px 0 0;padding:0 0 0 18px;font-size:13px;line-height:1.65;color:#d2c2a8}
+.installSteps b{color:#ffe1a0}
 body.touchMode #interactHint .key{display:none}
 body.touchMode #hudBR{top:128px;right:8px;bottom:auto}
 body.touchMode #btnCoinUp{min-width:108px;min-height:36px;font-size:11px;padding:3px 8px}
@@ -80,7 +107,7 @@ body.compact #lobbyMain{grid-template-columns:33.5% minmax(0,1fr) 27.5%;gap:6px;
 body.compact #lobbyMain .ironPanel{border-width:8px;border-image-width:8px;padding:3px 5px 4px}
 body.compact .ironPanel h2{font-size:11.5px;margin:-1px -1px 4px;padding:3px 12px 2px;letter-spacing:.5px;display:flex;align-items:baseline;justify-content:center;gap:5px}
 body.compact .ironPanel h2 small{display:inline;font-size:7px;letter-spacing:1.5px;margin:0}
-body.compact #classGrid{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:1px;overflow:hidden}
+body.compact #classGrid{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:1px;overflow-y:auto;overflow-x:hidden;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 body.compact .classTile{min-height:0;padding:1px 1px 13px;border-width:3px;border-image-width:3px}
 body.compact .classTile .cName{font-size:9.5px;letter-spacing:0}
 body.compact .classTile .lockOverlay{padding:1px 1px 12px;gap:1px}
