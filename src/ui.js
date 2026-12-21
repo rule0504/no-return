@@ -133,7 +133,28 @@ function onClassTileClick(id) {
 /* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
 const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1, rankings: 1, stairs: 1, abyss: 1 };
 let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
+/* v2.2.2 — 모달을 여는 탭의 '꼬리 클릭' 차단.
+   터치(모바일)는 손을 뗀 자리에서 호환 click 이벤트를 새로 히트테스트해서 보낸다.
+   공격 버튼을 누른 순간(pointerdown) 보스가 죽어 축복 모달이 열리면, 그 탭의 click이
+   손가락 바로 밑에 새로 생긴 .blessCard에 떨어져 축복이 저절로 골라져 버렸다(실플레이 제보 원인).
+   모달이 열리기 전에 시작된 누름(pointerdown)이 만든 신뢰된 click은 모달 안에서 삼킨다. */
+let lastPointerDownAt = 0, modalOpenedAt = 0, modalClickGuardInstalled = false;
+function installModalClickGuard() {
+  if (modalClickGuardInstalled) return; modalClickGuardInstalled = true;
+  const mark = () => { lastPointerDownAt = performance.now(); };
+  window.addEventListener('pointerdown', mark, true);
+  window.addEventListener('touchstart', mark, true);
+  document.addEventListener('click', (e) => {
+    if (!e.isTrusted || e.detail === 0) return;   // 키보드·스크립트(.click()) 클릭은 그대로 통과
+    if (!modalOpenedAt || !lastPointerDownAt) return;
+    if (lastPointerDownAt < modalOpenedAt && (performance.now() - lastPointerDownAt) < 12000) {
+      e.preventDefault(); e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    }
+  }, true);
+}
 function openModal(html, cls) {
+  modalOpenedAt = performance.now();
   const root = EL.modalRoot;
   const bn = $('banner'); if (bn) bn.classList.remove('show');
   root.style.pointerEvents = '';
@@ -334,10 +355,20 @@ function openCodex() {
 }
 
 /* ---- v2.2 보스의 축복 3택 — 층 보스 처치 직후 등장. 선택을 마쳐야 계단(then)이 열린다 ---- */
+/* v2.2.2 — 선택 불가 버그 원천 차단:
+   · 열리기 전에 시작된 누름(보스 처치 탭)의 꼬리 클릭·직후 연타로 카드가 저절로 골라지지 않게(모달 열림 직후 0.22초 잠금)
+   · click 뿐 아니라 가벼운 touchend 탭도 선택으로 인정(스크롤/지터로 브라우저 click이 씹혀도 선택됨)
+   · picked 1회 실행 가드(터치 탭 + 호환 click 중복 방지)
+   · 아이콘 그리기 예외가 리스너 부착을 막지 않고, applyBlessing/ then 이 예외를 내도 모달은 반드시 닫힌다 */
+const BLESSING_ARM_MS = 420;
+const BLESSING_TAP_SLOP = 12;
 function openBlessingModal(choices, then) {
+  if (App.modal && App.modal.type === 'blessing' && EL.modalRoot && EL.modalRoot.querySelector('.modal.blessing')) return; // 중복 오픈 방지
   const _tt = $('toast'); if (_tt) _tt.innerHTML = '';
-  const cards = (choices || []).map((id, i) => {
-    const b = BLESSING_MAP[id]; if (!b) return '';
+  const ids = (choices || []).filter(id => BLESSING_MAP[id]);
+  if (!ids.length) { if (typeof then === 'function') then(); return; }
+  const cards = ids.map((id, i) => {
+    const b = BLESSING_MAP[id];
     return `<button type="button" class="blessCard" data-bless="${b.id}" data-testid="blessing-${i}" style="--bcol:${b.col}">
       <span class="blessFrame"><canvas width="176" height="112"></canvas></span>
       <span class="blessName" style="color:${b.col}">${b.ko}</span>
@@ -351,17 +382,51 @@ function openBlessingModal(choices, then) {
     <div class="bloodRule"></div>
     <p style="text-align:center;font-size:13px;color:#d8c4a4">층 보스를 쓰러뜨린 대가 — 이미 얻은 축복은 다시 나오지 않으며, <b style="color:#ffd76b">이번 판 내내</b> 효과가 이어진다.</p>
     <div class="blessGrid" data-testid="blessingGrid">${cards}</div>`, 'blessing');
-  m.querySelectorAll('.blessCard').forEach((el, i) => {
-    const id = el.dataset.bless;
-    paintBlessIcon(el.querySelector('canvas'), id);
-    el.addEventListener('click', () => {
-      if (!applyBlessing(id)) return;
-      closeModals(); App.modal = null;
-      if (typeof then === 'function') then();
-      updateHud();
-    });
-  });
   modalOpen('blessing');
+  const openedAt = performance.now();
+  let picked = false;
+  const cardEls = Array.prototype.slice.call(m.querySelectorAll('.blessCard'));
+  const finishPick = (el, ev) => {
+    if (picked || !el) return;
+    if (ev && ev.isTrusted) {
+      // ① 모달이 열리기 전에 시작된 누름(보스 처치 탭)이 만든 클릭은 무시
+      if (lastPointerDownAt && lastPointerDownAt < openedAt) return;
+      // ② 열린 직후 연타로 카드가 눌리지 않게 잠깐 잠금
+      if (performance.now() - openedAt < BLESSING_ARM_MS) return;
+    }
+    picked = true;
+    const id = el.dataset.bless;
+    try { applyBlessing(id); } catch (err) { if (typeof console !== 'undefined' && console.warn) console.warn('blessing apply error', err); }
+    // 어떤 경우에도 모달을 닫고 계단(then)을 연다 — 영구 잠금 방지
+    closeModals(); App.modal = null;
+    if (typeof then === 'function') { try { then(); } catch (err) { if (typeof console !== 'undefined' && console.warn) console.warn('blessing then error', err); } }
+    try { updateHud(); } catch (err) { }
+  };
+  cardEls.forEach((el) => {
+    let tStart = null;
+    el.addEventListener('click', (e) => { finishPick(el, e); });
+    el.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      tStart = t ? { x: t.clientX, y: t.clientY, id: t.identifier, moved: false } : null;
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (!tStart) return;
+      let t = null;
+      for (let i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === tStart.id) { t = e.changedTouches[i]; break; }
+      if (t && Math.hypot(t.clientX - tStart.x, t.clientY - tStart.y) > BLESSING_TAP_SLOP) tStart.moved = true;
+    }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      const ts = tStart; tStart = null;
+      if (!ts || ts.moved) return;                      // 스와이프 스크롤은 선택이 아니다
+      const t = e.changedTouches && e.changedTouches[0];
+      if (t && Math.hypot(t.clientX - ts.x, t.clientY - ts.y) > BLESSING_TAP_SLOP) return;
+      finishPick(el, e);
+    }, { passive: true });
+    el.addEventListener('touchcancel', () => { tStart = null; }, { passive: true });
+  });
+  // 아이콘은 리스너를 모두 단 뒤에 그린다 — 아이콘 예외가 선택 자체를 막지 않게
+  cardEls.forEach((el) => { try { paintBlessIcon(el.querySelector('canvas'), el.dataset.bless); } catch (err) { } });
+  const mb = m.querySelector('.mBody'); if (mb) mb.scrollTop = 0;
 }
 
 /* ---- v1.3 인런 보유 유물 · 활성 시너지 즉시 확인 (v2.2: [내 빌드] 통합 확인창으로 확장) ---- */
@@ -441,10 +506,11 @@ function openEventModal(o) {
 function openDoorsModal() {
   if (!run || !run.doors) return;
   const isBossNext = run.doors.length === 1 && run.doors[0].type === 'boss';
+  const isMiniNext = run.doors.length === 1 && run.doors[0].type === 'miniboss';
   const m = openModal(`
     <button class="closeX" data-testid="doorsClose" title="방 둘러보기">✕</button>
-    <h3>${isBossNext ? '층 보스의 문' : '앞쪽 3갈래 문'}</h3><div class="mSub">CHOOSE YOUR PATH · 되돌아갈 수 없다</div>
-    <p style="text-align:center">${isBossNext ? '이 문 너머에는 이 층의 주인이 기다린다.' : '셋 중 어느 문으로든 넘어가면 <b style="color:#ff7a70">뒤쪽 문은 영구히 봉쇄된다.</b> 방 종류를 보고 선택하라.'}</p>
+    <h3>${isBossNext ? '층 보스의 문' : isMiniNext ? '중간보스의 문' : '앞쪽 3갈래 문'}</h3><div class="mSub">CHOOSE YOUR PATH · 되돌아갈 수 없다</div>
+    <p style="text-align:center">${isBossNext ? '이 문 너머에는 이 층의 주인이 기다린다.' : isMiniNext ? '층의 절반 — 강력한 수문장이 기다린다. 처치하면 유물·고등급 무기·GEM을 확정 획득한다.' : '셋 중 어느 문으로든 넘어가면 <b style="color:#ff7a70">뒤쪽 문은 영구히 봉쇄된다.</b> 방 종류를 보고 선택하라.'}</p>
     <div id="doorCards">${run.doors.map((d, i) => `
       <div class="doorCard ${ROOMS[d.type].tag}" data-testid="door-${i}" data-door="${i}" data-type="${d.type}">
         <span class="dTag">${ROOMS[d.type].en}</span>
@@ -707,6 +773,7 @@ function summaryHtml(s) {
       <dt>총 획득 젬</dt><dd class="big" style="color:#d9c2ff">${s.gems ? '+' + s.gems + ' GEM' : '0 GEM'}</dd>
       <dt>처치한 적</dt><dd>${s.kills}마리 · 정리한 방 ${s.roomsCleared}개</dd>
       <dt>생존 시간</dt><dd>${Math.floor(s.time / 60)}분 ${s.time % 60}초</dd>
+      <dt>생존 랭킹</dt><dd><span id="rankNote" data-testid="rankNote" class="rkNote">${(typeof sbRead === 'function' && sbRead()) ? '🏆 서버 랭킹에 업로드 중…' : '로컬 기록만 저장됨 — 로그인하면 서버 랭킹에 올라간다'}</span></dd>
     </dl>
     <div class="sumHead">GEM 정산 내역</div>
     <ul class="sumList">
@@ -734,6 +801,7 @@ function openDeathModal(s) {
     <div class="mBtns"><button class="ironBtn blood" data-testid="deathReturn"><span class="btnMain">1-1로 귀환</span><span class="btnSub">인런 코인·강화·장비 초기화</span></button></div>`, 'death');
   m.querySelector('[data-testid="deathReturn"]').addEventListener('click', () => returnToLobby());
   modalOpen('death');
+  if (typeof rankNoteRefresh === 'function') rankNoteRefresh();
   playDeathCss();
 }
 function openVictoryModal(opts) {
@@ -766,6 +834,7 @@ function openVictoryModal(opts) {
     <div class="mBtns"><button class="ironBtn blood" data-testid="victoryReturn"><span class="btnMain">로비로 귀환</span><span class="btnSub">${isAbyss ? '진·심연 정복 기록 저장' : '최종 승리 기록 저장'}</span></button></div>`, 'death victory');
   m.querySelector('[data-testid="victoryReturn"]').addEventListener('click', () => returnToLobby());
   modalOpen('victory');
+  if (typeof rankNoteRefresh === 'function') rankNoteRefresh();
 }
 /* v2.1 4층 보스 처치(심연 해금 이후 판) — 방 안에 열린 [안전 귀환 출구] / [5층 진·심연 하강 계단]을 각각 걸어가 상호작용 */
 function openAbyssStairsModal() {
@@ -1449,6 +1518,8 @@ function resize() {
   document.body.classList.toggle('rot', portrait);
   App.compact = vh <= 540;
   document.body.classList.toggle('compact', App.compact);
+  document.body.classList.toggle('tiny', vh <= 340);   // v2.2.2 — 아주 낮은 가로 화면/좁은 세로 회전(360×640 등)용 컴팩트 축소
+  document.body.classList.toggle('narrowHead', vw < 1280);   // v2.2.2 — 로비 헤더가 한 줄에 들어가게 라벨 숨김(태블릿·크롬북 1024×600 등)
   const app = $('app');
   if (app) {
     if (portrait) { app.style.width = vw + 'px'; app.style.height = vh + 'px'; }
@@ -1532,6 +1603,7 @@ function boot() {
   window.addEventListener('resize', resize);
   if (window.matchMedia) { const mqO = window.matchMedia('(orientation: portrait)'); if (mqO.addEventListener) mqO.addEventListener('change', resize); }
   bindInput();
+  installModalClickGuard();
   if (EL.btnRankings) EL.btnRankings.addEventListener('click', () => openRankingsModal());
   if (EL.btnGuide) EL.btnGuide.addEventListener('click', () => openGameGuideModal());
   renderLobby();

@@ -15,7 +15,8 @@ PARTS = {
     'p3': ('        # ================= S. v2.1', '\n        browser.close()\n    srv.shutdown()'),
     'p23': ('        # ================= O. v1.1.0', '\n        browser.close()\n    srv.shutdown()'),
     'pv': ('        # ================= V. v2.2', '\n        browser.close()\n    srv.shutdown()'),
-    'pw': ('        # ================= W. v2.2.1', '\n        browser.close()\n    srv.shutdown()'),
+    'pw': ('        # ================= W. v2.2.1', '        # ================= X. v2.2.2'),
+    'px': ('        # ================= X. v2.2.2', '\n        browser.close()\n    srv.shutdown()'),
 }
 
 

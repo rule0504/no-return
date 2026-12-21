@@ -44,8 +44,12 @@ def ensure_nomodal(pg):
             if pg.locator('[data-testid="doorsClose"]').count(): pg.click('[data-testid="doorsClose"]')
             elif pg.locator('[data-testid="doorsCloseBtn"]').count(): pg.click('[data-testid="doorsCloseBtn"]')
         elif m == 'blessing':
-            # v2.2 보스의 축복 3택 — 첫 번째 카드를 골라 계단을 연다
-            if pg.locator('.blessCard').count(): pg.click('.blessCard >> nth=0')
+            # v2.2 보스의 축복 3택 — 첫 번째 카드를 골라 계단을 연다 (v2.2.2 열림 직후 입력 잠금 대비 재시도)
+            if pg.locator('.blessCard').count():
+                for _a in range(6):
+                    if st(pg)['modal'] != 'blessing': break
+                    pg.click('.blessCard >> nth=0'); pg.wait_for_timeout(140)
+                if st(pg)['modal'] == 'blessing': return
             else: return
         elif m == 'event':
             if pg.locator('[data-testid="eventDecline"]').count(): pg.click('[data-testid="eventDecline"]')
@@ -63,10 +67,15 @@ def ensure_nomodal(pg):
         pg.wait_for_timeout(150)
 
 def bless_pick(pg, nth=0):
-    """v2.2 보스의 축복 3택 모달이 열려 있으면 카드를 골라 계단을 연다."""
+    """v2.2 보스의 축복 3택 모달이 열려 있으면 카드를 골라 계단을 연다.
+    v2.2.2 — 모달이 열린 직후 0.42초는 연타 오작동 방지로 입력이 잠기므로 선택될 때까지 재시도한다."""
     pg.wait_for_timeout(200)
     if st(pg)['modal'] == 'blessing' and pg.locator('.blessCard').count() > nth:
-        pg.click(f'.blessCard >> nth={nth}'); pg.wait_for_timeout(320); return True
+        for _a in range(8):
+            if st(pg)['modal'] != 'blessing': break
+            pg.click(f'.blessCard >> nth={nth}'); pg.wait_for_timeout(140)
+        pg.wait_for_timeout(200)
+        return st(pg)['modal'] != 'blessing'
     return False
 
 def open_stairs(pg, x=480, y=300):
@@ -1366,7 +1375,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.2.1' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.2.1 캐시 갱신)', '')
+        ok('no-return-v2.2.2' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.2.2 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3273,7 +3282,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.2.1' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.2.2' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3426,7 +3435,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.2.1', 'V1a GAME.ver 2.2.1', vdata['ver'])
+        ok(vdata['ver'] == '2.2.2', 'V1a GAME.ver 2.2.2', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3494,7 +3503,10 @@ def main():
         ok(pv.evaluate("window.__NR.objects.filter(o=>o.kind==='stairs').length") == 0, 'V3c 축복 선택 전에는 계단이 열리지 않음 (충돌 없음)')
         shot(pv, '_qa_v22_blessing.png')
         cid = pv.locator('.blessCard').first.get_attribute('data-bless')
-        pv.click('.blessCard >> nth=0'); pv.wait_for_timeout(300)
+        for _a in range(8):
+            if st(pv)['modal'] != 'blessing': break
+            pv.click('.blessCard >> nth=0'); pv.wait_for_timeout(140)
+        pv.wait_for_timeout(220)
         s = st(pv)
         ok(s['modal'] is None and cid in s['run']['blessings'] and cid in pv.evaluate("save.blessings") and len(s['run']['blessings']) == 1, 'V3d 축복 선택 → run.blessings·save.blessings(도감) 저장 · 모달 닫힘', (s['run']['blessings'], s['modal']))
         ok(pv.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'V3e 축복 선택 후 계단 열림')
@@ -3789,6 +3801,204 @@ def main():
         shot(pw, '_qa_v221_atk_strike.png')
         ok(len(errw) == 0, 'W6 v2.2.1 검증 전체 콘솔/페이지 에러 0', errw[:5])
         wctx.close()
+
+        # ================= X. v2.2.2 실플레이 버그 4건 — 축복 선택(터치 자동선택 차단) · 랭킹 업로드(도달 층 우선) · 태블릿·크롬북 상단 잘림 · 문 문양 =================
+        print('== X. v2.2.2 실플레이 버그 수정 ==')
+        import re as _re2
+        # ---- X1. 버전·캐시 ----
+        x1ctx, px1, errx1 = new_page(browser)
+        px1.wait_for_timeout(400)
+        ok(px1.evaluate("GAME.ver") == '2.2.2', 'X1a GAME.ver 2.2.2', px1.evaluate("GAME.ver"))
+        swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
+        ok("no-return-v2.2.2" in swx, 'X1b sw.js 캐시 no-return-v2.2.2', '')
+        # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
+        px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
+        px1.wait_for_timeout(180)
+        px1.evaluate("window.__NR.closeModals(); window.__NR.enterRoom('boss')"); px1.wait_for_timeout(500)
+        px1.evaluate("(()=>{ const e=enemies[0]; e.hp=1; e.x=player.x; e.y=player.y-60; })()")
+        px1.evaluate("window.__NR.test.killEnemies()"); px1.wait_for_timeout(700)
+        zx = px1.evaluate("({modal: App.modal && App.modal.type, cards: document.querySelectorAll('.blessCard').length, mz: +getComputedStyle(document.getElementById('modalRoot')).zIndex, tz: +getComputedStyle(document.getElementById('touch')).zIndex, bz: +getComputedStyle(document.getElementById('toast')).zIndex})")
+        ok(zx['modal'] == 'blessing' and zx['cards'] == 3 and zx['mz'] > zx['tz'] and zx['mz'] >= zx['bz'], 'X2a PC 보스 처치 → 축복 3택 모달 · 모달 z-index가 터치UI·토스트 위', zx)
+        xcid = px1.locator('.blessCard').nth(1).get_attribute('data-bless')
+        for _x in range(6):
+            if st(px1)['modal'] != 'blessing': break
+            px1.click('.blessCard >> nth=1'); px1.wait_for_timeout(150)
+        px1.wait_for_timeout(250)
+        s = st(px1)
+        ok(s['modal'] is None and s['run']['blessings'] == [xcid] and px1.evaluate("objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'X2b PC — 2번 카드 클릭 → 축복 적용·모달 닫힘·계단 열림', (s['modal'], s['run']['blessings']))
+        ok(len(errx1) == 0, 'X2c PC 축복 흐름 콘솔/페이지 에러 0', errx1[:3])
+        # ---- X3. applyBlessing·openBlessingModal 방어 — 중복·누락·예외에도 모달이 닫힌다 ----
+        xh = px1.evaluate("""()=>{ const out={};
+          closeModals(); const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true;
+          out.a1 = __NR.applyBlessing('blood_butcher'); out.a2 = __NR.applyBlessing('blood_butcher'); out.n1 = run.blessings.length;
+          delete run.blessings; out.b3 = __NR.applyBlessing('gale_step'); out.n3 = (run.blessings||[]).length;
+          return out; }""")
+        ok(xh['a1'] is True and xh['a2'] is True and xh['n1'] == 1 and xh['b3'] is True and xh['n3'] == 1, 'X3a applyBlessing — 이미 가진 축복 재호출도 성공(true)·중복 0, run.blessings 누락 상태도 복구', xh)
+        px1.evaluate("""()=>{ window.__thenFired = 0; __NR.test.offerBlessings(['iron_heart','gold_grace','gale_step'], ()=>{ window.__thenFired++; }); window.__origHeal = healPlayer; healPlayer = function(){ throw new Error('forced-heal'); }; }""")
+        px1.wait_for_timeout(520)
+        px1.click('.blessCard >> nth=0'); px1.wait_for_timeout(260)
+        exr = px1.evaluate("({modal: App.modal && App.modal.type, b: run.blessings.slice(), thenN: window.__thenFired||0})")
+        px1.evaluate("healPlayer = window.__origHeal;")
+        ok(exr['modal'] is None and 'iron_heart' in exr['b'] and exr['thenN'] == 1, 'X3b applyBlessing 효과 중 예외(healPlayer throw)가 나도 축복은 기록되고 모달 닫힘·then 실행', exr)
+        px1.evaluate("""()=>{ window.__origPBI = paintBlessIcon; paintBlessIcon = function(){ throw new Error('forced-icon'); }; __NR.test.offerBlessings(['gold_grace','blood_chalice','thorn_crown'], ()=>{}); }""")
+        px1.wait_for_timeout(520)
+        pb = px1.evaluate("({n: document.querySelectorAll('.blessCard').length, modal: App.modal && App.modal.type})")
+        px1.click('.blessCard >> nth=2'); px1.wait_for_timeout(260)
+        pbr = st(px1)
+        px1.evaluate("paintBlessIcon = window.__origPBI;")
+        ok(pb['n'] == 3 and pb['modal'] == 'blessing' and pbr['modal'] is None and 'thorn_crown' in pbr['run']['blessings'], 'X3c 아이콘 그리기 예외가 나도 카드 3장 선택 가능·모달 정상 닫힘', (pb, pbr['modal'], pbr['run']['blessings']))
+        x1ctx.close()
+
+        # ---- X4. 모바일 터치 — 보스 처치 탭의 꼬리 클릭·직후 연타로 축복이 저절로 골라지지 않는다 (핵심 버그) + 카드 터치 선택 ----
+        for xname, xvp, xcard in [('land844', (844, 390), 0), ('port390', (390, 844), 1), ('port360', (360, 740), 2), ('land640', (640, 360), 1)]:
+            xctx, xp, xerr = new_page(browser, vp=xvp, mobile=True)
+            xp.wait_for_timeout(400)
+            xp.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
+            xp.wait_for_timeout(180)
+            xp.evaluate("window.__NR.closeModals(); window.__NR.enterRoom('boss')"); xp.wait_for_timeout(500)
+            xp.evaluate("(()=>{ const e=enemies[0]; e.hp=1; e.x=player.x; e.y=player.y-60; })()"); xp.wait_for_timeout(80)
+            tbx = xp.locator('#tAttack').bounding_box()
+            tx_, ty_ = tbx['x'] + tbx['width'] / 2, tbx['y'] + tbx['height'] / 2
+            xp.touchscreen.tap(tx_, ty_); xp.wait_for_timeout(60)      # 공격 버튼 탭 → 보스 처치·모달 열림
+            xp.touchscreen.tap(tx_, ty_); xp.wait_for_timeout(160)     # 잠금 시간 안의 연타
+            s = st(xp)
+            ok(s['modal'] == 'blessing' and len(s['run']['blessings']) == 0 and xp.locator('.blessCard').count() == 3, f'X4-{xname}a 공격 버튼 탭으로 보스 처치 → 축복 모달 유지·자동 선택 0 (처치 탭 꼬리 클릭·직후 연타 차단)', (s['modal'], s['run']['blessings']))
+            # 카드 위치·가시성: 카드 3장이 터치를 받는다
+            cinfo = xp.evaluate("""()=>{ const cs=[...document.querySelectorAll('.blessCard')]; const out=[]; for(const c of cs){ c.scrollIntoView({block:'nearest',inline:'nearest'}); const r=c.getBoundingClientRect(); const cx=r.x+r.width/2, cy=r.y+r.height/2; const el=document.elementFromPoint(cx,cy); out.push({ok: r.width>60 && r.height>60 && !!el && el.closest('.blessCard')===c, w:Math.round(r.width), h:Math.round(r.height), hit: el? (el.closest('.blessCard')===c?'self':(el.id||el.className)) : 'null'}); } return out; }""")
+            ok(all(c['ok'] for c in cinfo) and len(cinfo) == 3, f'X4-{xname}b 카드 3장 모두 터치 가능(다른 요소에 가려지지 않음)', cinfo)
+            # 카드 위 스와이프(스크롤)는 선택이 아니다
+            swp = xp.evaluate("""()=>{ try { const c=document.querySelector('.blessCard'); const r=c.getBoundingClientRect(); const mk=(x,y)=>new Touch({identifier:7, target:c, clientX:x, clientY:y}); const x0=r.x+r.width/2, y0=r.y+r.height/2;
+              c.dispatchEvent(new TouchEvent('touchstart', {bubbles:true, cancelable:true, touches:[mk(x0,y0)], changedTouches:[mk(x0,y0)]}));
+              c.dispatchEvent(new TouchEvent('touchmove', {bubbles:true, cancelable:true, touches:[mk(x0,y0+40)], changedTouches:[mk(x0,y0+40)]}));
+              c.dispatchEvent(new TouchEvent('touchend', {bubbles:true, cancelable:true, touches:[], changedTouches:[mk(x0,y0+40)]}));
+              return (App.modal && App.modal.type) || 'none'; } catch(e) { return 'err:' + e; } }""")
+            ok(swp == 'blessing' and len(st(xp)['run']['blessings']) == 0, f'X4-{xname}c 카드 위 스와이프(스크롤)는 축복 선택으로 처리되지 않는다', swp)
+            shot(xp, f'_qa_v222_bless_{xname}.png')
+            xp.wait_for_timeout(420)   # 입력 잠금(0.42초) 해제 대기
+            cid = xp.locator('.blessCard').nth(xcard).get_attribute('data-bless')
+            xp.locator('.blessCard').nth(xcard).scroll_into_view_if_needed(); xp.wait_for_timeout(120)
+            xbp = xp.locator('.blessCard').nth(xcard).bounding_box()
+            xp.touchscreen.tap(xbp['x'] + xbp['width'] / 2, xbp['y'] + xbp['height'] / 2)
+            xp.wait_for_timeout(380)
+            s = st(xp)
+            ok(s['modal'] is None and s['run']['blessings'] == [cid] and xp.evaluate("objects.some(o=>o.kind==='stairs' && o.mode==='next')"), f'X4-{xname}d 카드 {xcard+1}번 터치 탭 → 축복 적용·모달 닫힘·계단 열림', (s['modal'], s['run']['blessings']))
+            ok(len(xerr) == 0, f'X4-{xname}e 콘솔/페이지 에러 0', xerr[:3])
+            xctx.close()
+
+        # ---- X6. 생존 랭킹 업로드 — 4층 클리어 기록이 있어도 6층 사망 기록이 서버에 올라간다 ----
+        xrk = {'rows': [{'id': 'd00d0001-1111-4111-8111-111111111111', 'user_id': '99999999-9999-4999-8999-999999999999', 'username': 'rule100504', 'job_id': 'exec', 'best_floor': 4, 'best_depth': 12, 'cleared': True, 'cause': '동전의 공허왕 처치', 'kills': 107, 'synergies': 0, 'updated_at': '2026-12-21T01:49:19.912Z'}],
+               'calls': [], 'uid': '99999999-9999-4999-8999-999999999999', 'token': 'rk-token2'}
+        xcors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS', 'access-control-max-age': '600'}
+        def xrk_json(route, status, obj):
+            route.fulfill(status=status, headers=dict(xcors, **{'content-type': 'application/json'}), body=json.dumps(obj))
+        def xrk_route(route, request):
+            u = request.url; meth = request.method; pd = request.post_data
+            if meth == 'OPTIONS': route.fulfill(status=204, headers=xcors, body=''); return
+            xrk['calls'].append({'m': meth, 'u': u, 'pd': pd})
+            if '/auth/v1/token' in u: xrk_json(route, 200, {'access_token': xrk['token'], 'refresh_token': 'rt-x', 'expires_in': 3600, 'user': {'id': xrk['uid'], 'email': 'rule100504@mana.dungeon.app'}}); return
+            if '/rest/v1/no_return_saves' in u:
+                if meth == 'GET': xrk_json(route, 200, []); return
+                route.fulfill(status=201, headers=dict(xcors, **{'content-type': 'application/json'}), body=''); return
+            if '/rest/v1/no_return_rankings' in u:
+                if meth == 'GET':
+                    rows = list(xrk['rows'])
+                    mm = _re2.search(r'user_id=eq\.([0-9a-f\-]+)', u)
+                    if mm: rows = [r for r in rows if r.get('user_id') == mm.group(1)]
+                    xrk_json(route, 200, rows); return
+                if meth == 'PATCH':
+                    b = json.loads(pd or '{}'); mm = _re2.search(r'id=eq\.([0-9a-f\-]+)', u)
+                    if mm:
+                        for i_, r_ in enumerate(xrk['rows']):
+                            if r_.get('id') == mm.group(1): xrk['rows'][i_] = dict(r_, **b)
+                    route.fulfill(status=204, headers=dict(xcors, **{'content-type': 'application/json'}), body=''); return
+                if meth == 'POST':
+                    b = json.loads(pd or '{}'); xrk['rows'].append(b); route.fulfill(status=201, headers=dict(xcors, **{'content-type': 'application/json'}), body=''); return
+            xrk_json(route, 404, {'message': 'unexpected ' + u})
+        rxctx = browser.new_context(viewport={'width': 1280, 'height': 720}, device_scale_factor=1)
+        rxpg = rxctx.new_page(); errxr = []
+        rxpg.on('console', lambda m: errxr.append('console::' + m.text) if m.type == 'error' else None)
+        rxpg.on('pageerror', lambda e: errxr.append('pageerror::' + str(e)))
+        rxpg.route(_re2.compile(r'https://vctufuoqxyfdfcmusjhu\.supabase\.co/.*'), xrk_route)
+        rxpg.goto(URL); rxpg.wait_for_timeout(900)
+        rb_res = rxpg.evaluate("""()=>{ const o={};
+          o.cmp67 = rankBetter({best_floor:6, cleared:false}, {best_floor:4, cleared:true});
+          o.cmp45 = rankBetter({best_floor:4, cleared:false}, {best_floor:4, cleared:true});
+          o.cmp85 = rankBetter({best_floor:8, cleared:true}, {best_floor:6, cleared:false});
+          o.sort = [{best_floor:4, cleared:true, updated_at:'a'},{best_floor:6, cleared:false, updated_at:'b'}].sort(rankSort).map(r=>r.best_floor);
+          return o; }""")
+        ok(rb_res['cmp67'] is True and rb_res['cmp45'] is False and rb_res['cmp85'] is True and rb_res['sort'] == [6, 4], 'X6a 랭킹 기록 비교 — 도달 층 우선(6층 사망 > 4층 클리어 · 같은 층이면 클리어 우선 · 최신 정렬)', rb_res)
+        sr = rxpg.evaluate("window.__NR.cloud.signIn('rule100504','secret12')"); rxpg.wait_for_timeout(700)
+        rxpg.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.clearRankLocal(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); run.floor=6; run.depth=3; run.roomsPerFloor=10; run.kills=77; }""")
+        rxpg.wait_for_timeout(200)
+        rxpg.evaluate("window.__NR.test.killPlayer('뼈 거미 직공')"); rxpg.wait_for_timeout(900)
+        s = st(rxpg)
+        xrows = [r for r in xrk['rows'] if r.get('user_id') == xrk['uid']]
+        xpatch = [c for c in xrk['calls'] if c['m'] == 'PATCH' and 'no_return_rankings' in c['u']]
+        xnote = rxpg.locator('#rankNote').inner_text() if rxpg.locator('#rankNote').count() else ''
+        ok(s['modal'] == 'death' and len(xrows) == 1 and xrows[0].get('best_floor') == 6 and xrows[0].get('best_depth') == 3 and xrows[0].get('cleared') is False and xrows[0].get('cause') == '뼈 거미 직공' and len(xpatch) >= 1, 'X6b 4층 클리어 행이 있던 계정도 6층 사망 기록이 서버 행 PATCH로 업로드된다 (best_floor 6 · cleared false)', (xrows, len(xpatch)))
+        ok('업로드 완료' in xnote and '6층' in xnote, 'X6c 사망 정산 모달 [생존 랭킹] 줄에 업로드 완료 표시', xnote)
+        ok(len(errxr) == 0, 'X6d 랭킹 모킹 흐름 콘솔/페이지 에러 0', errxr[:3])
+        rxctx.close()
+
+        # ---- X7. 태블릿·크롬북(디벗) 해상도 — 로비 헤더·게임 HUD·모달 상단이 잘리지 않는다 ----
+        for dw, dh in [(1024, 600), (1280, 800), (960, 540), (1024, 560), (1366, 768)]:
+            dctx, dp, derr = new_page(browser, vp=(dw, dh))
+            dp.wait_for_timeout(500)
+            db = dp.evaluate("""()=>{ const out={}; const vw=innerWidth, vh=innerHeight; const bb=s=>{const e=document.querySelector(s); if(!e) return null; const r=e.getBoundingClientRect(); return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),b:Math.round(r.bottom),r2:Math.round(r.right)};};
+              const h1=document.querySelector('.titleWrap h1');
+              out.head=bb('#lobbyHead'); out.h1=bb('.titleWrap h1'); out.tools=bb('.headTools'); out.rec=bb('.headRec'); out.gems=bb('.headGems'); out.acct=bb('#btnAccount');
+              for (const k in out) { const v=out[k]; if (v) { v.in = v.x>=0 && v.y>=0 && v.r2<=vw+0.5 && v.b<=vh+0.5; } }
+              out.h1line = Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).fontSize));
+              out.scrollW = document.documentElement.scrollWidth; out.vw=vw; out.vh=vh;
+              out.tiles = [...document.querySelectorAll('.classTile')].map(e=>{const r=e.getBoundingClientRect(); return r.bottom<=vh+0.5 && r.right<=vw+0.5 && r.top>=0;});
+              return out; }""")
+            ok(db['head']['h'] <= 72 and db['h1line'] == 1 and db['h1']['w'] >= 150 and db['head']['in'] and db['h1']['in'] and db['tools']['in'] and db['acct']['in'] and db['gems']['in'] and db['rec']['in'] and db['scrollW'] <= db['vw'] and all(db['tiles']), f'X7-{dw}x{dh}a 로비 헤더 한 줄(타이틀 줄바꿈 0)·버튼 화면 안·넘침 0', db)
+            shot(dp, f'_qa_v222_lobby_{dw}x{dh}.png')
+            dp.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
+            dp.wait_for_timeout(300)
+            dh_ = dp.evaluate("""()=>{ const vw=innerWidth, vh=innerHeight; const ids=['hudTL','hudTR','hudBL','hudBR','btnRelicQuick','btnCoinUp']; const out={}; for (const id of ids){ const e=document.getElementById(id); if(!e) continue; const r=e.getBoundingClientRect(); out[id]={y:Math.round(r.y),b:Math.round(r.bottom),x:Math.round(r.x),r2:Math.round(r.right),in:r.top>=-0.5 && r.left>=-0.5 && r.bottom<=vh+0.5 && r.right<=vw+0.5}; }
+              const hb=document.getElementById('hintBar'), hs=getComputedStyle(hb); const hintVis = hs.display !== 'none'; let ov=false; if (hintVis) { const hr=hb.getBoundingClientRect(); for (const id of ['hudBL','hudBR']) { const r=document.getElementById(id).getBoundingClientRect(); if (hr.left < r.right && r.left < hr.right && hr.top < r.bottom && r.top < hr.bottom) ov = true; } }
+              out.hint = hintVis ? (ov ? 'overlap' : 'ok') : 'hidden'; return out; }""")
+            ok(all(dh_[k]['in'] for k in ('hudTL','hudTR','hudBL','hudBR','btnRelicQuick','btnCoinUp')) and dh_['hint'] in ('none', 'hidden', 'ok'), f'X7-{dw}x{dh}b 인게임 HUD 네 모서리 화면 안 · 힌트바 HUD와 겹침 없음(좁은 화면은 숨김)', dh_)
+            dp.evaluate("window.__NR.closeModals(); window.__NR.test.offerBlessings(['blood_butcher','gale_step','gold_grace'], ()=>{});")
+            dp.wait_for_timeout(450)
+            dm = dp.evaluate("""()=>{ const r=document.querySelector('.modal.blessing').getBoundingClientRect(); const vw=innerWidth, vh=innerHeight; const cards=[...document.querySelectorAll('.blessCard')].map(c=>{const q=c.getBoundingClientRect(); return {in:q.top>=-0.5&&q.left>=-0.5&&q.bottom<=vh+0.5&&q.right<=vw+0.5, w:Math.round(q.width), h:Math.round(q.height)};}); return {top:Math.round(r.top), bottom:Math.round(r.bottom), in: r.top>=-0.5 && r.bottom<=vh+0.5 && r.left>=-0.5 && r.right<=vw+0.5, cards}; }""")
+            ok(dm['in'] and len(dm['cards']) == 3 and all(c['w'] >= 80 and c['h'] >= 80 for c in dm['cards']) and sum(1 for c in dm['cards'] if c['in']) >= 2, f'X7-{dw}x{dh}c 축복 모달 화면 안 수납 · 카드 크기·가시성', dm)
+            shot(dp, f'_qa_v222_bless_{dw}x{dh}.png')
+            ok(len(derr) == 0, f'X7-{dw}x{dh}d 콘솔/페이지 에러 0', derr[:3])
+            dctx.close()
+
+        # ---- X8. 문 문양 — 중간보스 문양(비어 있던 것) + 어둠 위에서도 선명 + 전투 중 닫힌 문 식별 ----
+        zctx, zp, zerr = new_page(browser)
+        zp.wait_for_timeout(700)
+        zi = zp.evaluate("""()=>{ const out={}; for (const t of ['battle','treasure','camp','confession','altar','rift','boss','miniboss']) { const cv=doorIconCanvas(t); const d=cv.getContext('2d').getImageData(0,0,96,96).data; let br=0; for(let i=0;i<d.length;i+=4){ if(d[i+3]>40 && (d[i]+d[i+1]+d[i+2])/3 > 70) br++; } out[t]=br; } return out; }""")
+        ok(all(zi[t] > 400 for t in zi) and zi['miniboss'] > 1000, 'X8a 문 방 아이콘 8종 모두 문양 렌더 — 중간보스 문양(교차 칼날+뿔 해골) 포함', zi)
+        zp.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
+        zp.wait_for_timeout(150)
+        zp.evaluate("window.__NR.closeModals(); window.__NR.enterRoom('battle'); closeModals(); enemies.forEach(e=>{e.spd=0; e.atkCd=99;});"); zp.wait_for_timeout(500)
+        zp.evaluate("window.__NR.test.teleport(480, 300)"); zp.wait_for_timeout(800)
+        def door_px(wx, wy=109.5):
+            return zp.evaluate("""([wx,wy])=>{ const A=window.__NR.App, cv=document.getElementById('game'), c=cv.getContext('2d'), dpr=App.dpr; const sx=(wx-A.cam.x)*A.zoom+A.W/2, sy=(wy-A.cam.y)*A.zoom+A.H/2; const px=c.getImageData(Math.round((sx-36)*dpr), Math.round((sy-36)*dpr), Math.round(72*dpr), Math.round(72*dpr)).data; let b20=0,b60=0; for(let i=0;i<px.length;i+=4){const v=(px[i]+px[i+1]+px[i+2])/3; if(v>20) b20++; if(v>60) b60++;} return {b20:b20,b60:b60}; }""", [wx, wy])
+        zdd = [230, 480, 730]
+        zc = [door_px(x) for x in zdd]
+        ok(all(v['b20'] > 200 for v in zc), 'X8b 새 방 전투 중 — 닫힌 철문 3개(자물쇠)가 어둠 속에서도 보인다', zc)
+        zp.evaluate("window.__NR.test.setTorch(25)"); zp.wait_for_timeout(200)
+        zp.evaluate("window.__NR.test.killEnemies()"); zp.wait_for_timeout(700)
+        ztypes = zp.evaluate("run.doors.map(d=>d.type)")
+        ze = [door_px(x) for x in zdd]
+        ok(all(v['b60'] > 120 for v in ze), 'X8c 방 클리어(횃불 25%) — 열린 문 3개의 방 문양이 어둠 위에서도 선명하게 보인다', (ztypes, ze))
+        shot(zp, '_qa_v222_doors_cleared.png')
+        zp.evaluate("""()=>{ const T=__NR.test; T.setDoors(['miniboss']); run.room.cleared=true; closeModals(); T.teleport(480, 300); }"""); zp.wait_for_timeout(700)
+        zm = door_px(230)
+        ok(zm['b60'] > 150, 'X8d 중간보스 단일 문 — 문양이 보인다(빈 원 → 뿔 해골 문양)', zm)
+        zp.evaluate("window.__NR.openDoorsModal()"); zp.wait_for_timeout(350)
+        ztxt = zp.locator('[data-testid="modal"]').inner_text()
+        zcv = zp.evaluate("""()=>{ const cv=document.querySelector('#doorCards .doorCard canvas'); const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; let br=0; for(let i=0;i<d.length;i+=4){ if((d[i]+d[i+1]+d[i+2])/3 > 70) br++; } return br; }""")
+        ok('중간보스의 문' in ztxt and '앞쪽 3갈래 문' not in ztxt and zcv > 1500, 'X8e 중간보스 단일 문 모달 — 제목 「중간보스의 문」·카드 문양 표시', (ztxt[:20], zcv))
+        shot(zp, '_qa_v222_miniboss_door.png')
+        ok(len(zerr) == 0, 'X8f 문 검증 콘솔/페이지 에러 0', zerr[:3])
+        zctx.close()
+
 
         browser.close()
     srv.shutdown()

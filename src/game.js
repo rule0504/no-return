@@ -223,31 +223,43 @@ function hasBlessing(id) { return !!(run && run.blessings && run.blessings.index
 function blessingCount() { return (run && run.blessings) ? run.blessings.length : 0; }
 
 /* ---------------- v2.2 보스의 축복 적용 ---------------- */
+/* v2.2.2 — 어떤 경우에도 모달이 영구 잠기지 않도록 방어:
+   · run.blessings 가 없거나 깨져 있어도 배열을 만들어 진행
+   · 이미 가진 축복이면 효과를 중복 적용하지 않고 '성공'으로 반환(선택 모달이 닫힐 수 있게)
+   · 효과 적용 중 예외가 나도 축복 기록은 남기고 성공으로 반환 */
 function applyBlessing(id) {
   const b = BLESSING_MAP[id];
-  if (!b || !run || !player || hasBlessing(id)) return false;
+  if (!b || !run || !player) return false;
+  if (!Array.isArray(run.blessings)) run.blessings = [];
+  if (run.blessings.indexOf(id) >= 0) return true;
   run.blessings.push(id);
-  if (!Array.isArray(save.blessings)) save.blessings = [];
-  if (save.blessings.indexOf(id) < 0) save.blessings.push(id);   // 도감 영구 기록
-  if (b.stat) { for (const k in b.stat) player.stats[k] = (player.stats[k] || 0) + b.stat[k]; }
-  if (b.maxHp) { player.maxHp += b.maxHp; healPlayer(b.maxHp); }
-  if (b.shield) {
-    const before = player.rune ? player.rune.hp : 0, after = Math.min(SHIELD_MAX, before + b.shield);
-    player.rune = { hp: after, max: SHIELD_MAX, t: 0 };
-    addText(player.x, player.y - 84, `보호막 +${after - before}`, '#5ad1e8', true);
+  try {
+    if (!Array.isArray(save.blessings)) save.blessings = [];
+    if (save.blessings.indexOf(id) < 0) save.blessings.push(id);   // 도감 영구 기록
+  } catch (e) { }
+  try {
+    if (b.stat) { for (const k in b.stat) player.stats[k] = (player.stats[k] || 0) + b.stat[k]; }
+    if (b.maxHp) { player.maxHp += b.maxHp; healPlayer(b.maxHp); }
+    if (b.shield) {
+      const before = player.rune ? player.rune.hp : 0, after = Math.min(SHIELD_MAX, before + b.shield);
+      player.rune = { hp: after, max: SHIELD_MAX, t: 0 };
+      addText(player.x, player.y - 84, `보호막 +${after - before}`, '#5ad1e8', true);
+    }
+    if (b.maxHpPct) {
+      const cut = Math.round(player.maxHp * Math.abs(b.maxHpPct));
+      player.maxHp = Math.max(1, player.maxHp - cut); player.hp = Math.min(player.hp, player.maxHp);
+    }
+    if (b.barrier) player.blessBarrierCd = 0;
+    if (b.ko) {
+      toast(`보스의 축복 — ${b.ko}: ${b.effect}`, 'gold');
+      addText(player.x, player.y - 100, '축복 · ' + b.ko, b.col, true);
+    }
+    fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.8, r0: 18, r1: 190, col: b.col });
+    sfx('relic');
+    persist(); updateHud();
+  } catch (err) {
+    if (typeof console !== 'undefined' && console.warn) console.warn('applyBlessing effect error', err);
   }
-  if (b.maxHpPct) {
-    const cut = Math.round(player.maxHp * Math.abs(b.maxHpPct));
-    player.maxHp = Math.max(1, player.maxHp - cut); player.hp = Math.min(player.hp, player.maxHp);
-  }
-  if (b.barrier) player.blessBarrierCd = 0;
-  if (b.ko) {
-    toast(`보스의 축복 — ${b.ko}: ${b.effect}`, 'gold');
-    addText(player.x, player.y - 100, '축복 · ' + b.ko, b.col, true);
-  }
-  fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.8, r0: 18, r1: 190, col: b.col });
-  sfx('relic');
-  persist(); updateHud();
   return true;
 }
 /* 이미 얻은 축복은 후보에서 제외 — 남은 축복이 3개 미만이면 남은 것 전부 */
@@ -3274,6 +3286,15 @@ function render() {
   // ---- above-dark pass (world transform) ----
   c.save(); c.translate(W / 2 + shakeX, H / 2 + shakeY); c.scale(Z, Z); c.translate(-camX, -camY);
   drawWallTorches(c, App.time);
+  /* v2.2.2 — 클리어된 방의 열린 문 방 문양(방 아이콘)을 어둠 위에 다시 그려 늘 선명히 보이게 */
+  if (run.room && run.room.cleared && run.doors && run.room.type !== 'boss') {
+    for (const d of run.doors) {
+      c.save();
+      if (GFX.arch) { c.translate(d.x, DOOR_Y + 4); c.scale(0.66, 0.66); c.translate(-d.x, -(DOOR_Y + 4)); }
+      drawDoorEmblem(c, d.x, d.type, App.time, { hot: nearDoor && nearDoor.idx === d.idx, ey: 40 + 96 * .56 + Math.sin(App.time * 2.4 + d.x) * 1.8 });
+      c.restore();
+    }
+  }
   if (nearDoor) drawDoorPanel(c, nearDoor, App.time, nearDoor.idx);
   /* v2.2 어둠 속 공격 가독성 — 붉은 바닥 텔레그래프·예고선과 적 발광을 어둠 오버레이 위에 한 번 더 그린다 */
   for (const tg of telegraphs) drawTelegraph(c, tg, true);
@@ -4149,8 +4170,9 @@ function drawDarkness(c, W, H, Z, camX, camY, shX, shY) {
     const ch = enemySprH(e);
     hole(e.x, e.y - ch * 0.45, 98 + Math.sin(App.time * 0.8 + e.uid) * 1.2, 0.5);
   }
-  // doors glow
-  if (run.doors && run.room.cleared) for (const dr of run.doors) hole(dr.x, 88, 74, 0.6);
+  // doors glow — 클리어된 방의 열린 문은 밝게, 전투 중 닫힌 문 3개도 윤곽(철문·자물쇠)이 보이도록 약하게
+  if (run.doors && run.room.cleared) for (const dr of run.doors) hole(dr.x, 96, 88, 0.72);
+  else if (run.room.type !== 'boss') for (const dx of DOOR_X) hole(dx, 98, 62, 0.34);
   // objects glow
   for (const o of objects) {
     if (o.kind === 'campfire') hole(o.x, o.y - 24, 165 + Math.sin(App.time * 0.9) * 1.5, 0.95);

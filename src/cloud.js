@@ -640,8 +640,21 @@ function rankUserKey(e) {
   if (e.user_id) return 'u:' + e.user_id;
   return 'n:' + String(e.username || '익명의 생존자').trim().toLowerCase();
 }
+/* v2.2.2 — 기록 비교는 '더 깊이 도달한 판'이 우선.
+   예전에는 cleared(true)가 최우선이라, 4층을 깼던 사람(abyss 해금 필수)이 그 뒤 5·6·7층까지 가서 죽어도
+   cleared:false 기록이 밀려 업로드되지 않는 버그가 있었다(실플레이 제보 '6층까지 갔는데 랭킹 업로드 안 돼').
+   도달 층 → 클리어 → 도달 방 → 처치 순으로 비교한다. */
+function rankCmp(a, b) {            // a 가 b 보다 나으면 양수
+  const af = a.best_floor || 0, bf = b.best_floor || 0;
+  if (af !== bf) return af - bf;
+  const ac = a.cleared ? 1 : 0, bc = b.cleared ? 1 : 0;
+  if (ac !== bc) return ac - bc;
+  const ad = a.best_depth || 0, bd = b.best_depth || 0;
+  if (ad !== bd) return ad - bd;
+  return (a.kills || 0) - (b.kills || 0);
+}
 function rankSort(a, b) {
-  return ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)) || ((b.kills || 0) - (a.kills || 0)) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+  return rankCmp(b, a) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
 }
 /* 같은 유저(계정 user_id 또는 유저명)의 기록은 가장 좋은 1건만 남긴다 */
 function rankDedupe(list) {
@@ -663,10 +676,19 @@ function rankLocalRead() {
 function rankLocalWrite(a) { try { localStorage.setItem(RANK_LS, JSON.stringify(rankDedupe(a).slice(0, 30))); } catch (e) { } }
 function rankBetter(a, b) {
   if (!b) return true;
-  if ((a.cleared ? 1 : 0) !== (b.cleared ? 1 : 0)) return !!a.cleared;
-  if ((a.best_floor || 0) !== (b.best_floor || 0)) return (a.best_floor || 0) > (b.best_floor || 0);
-  if ((a.best_depth || 0) !== (b.best_depth || 0)) return (a.best_depth || 0) > (b.best_depth || 0);
-  return (a.kills || 0) >= (b.kills || 0);
+  return rankCmp(a, b) > 0;
+}
+/* 랭킹 업로드 상태 표시 - 사망/승리 정산 모달의 '생존 랭킹' 줄에 결과를 보여준다 */
+let sbRankNote = { text: '', cls: '' };
+function rankNote(text, cls) {
+  sbRankNote = { text: text || '', cls: cls || '' };
+  rankNoteRefresh();
+}
+function rankNoteRefresh() {
+  try {
+    const el = document.getElementById('rankNote');
+    if (el && sbRankNote.text) { el.textContent = sbRankNote.text; el.className = 'rkNote' + (sbRankNote.cls ? ' ' + sbRankNote.cls : ''); }
+  } catch (e) { }
 }
 function rankEntryOf(sum) {
   const s = sbRead();
@@ -696,7 +718,18 @@ function recordRunResult(sum) {
     else if (rankBetter(e, list[idx])) list[idx] = e;   // 같은 유저는 최고 기록 1건만 유지 (더 나쁜 기록은 버림)
     list.sort(rankSort);
     rankLocalWrite(list);
-    if (sbRead()) { try { sbRankPush(e).catch(() => { }); } catch (err) { } }
+    if (sbRead()) {
+      rankNote('🏆 서버 랭킹에 업로드 중…', '');
+      try {
+        sbRankPush(e).then(res => {
+          if (res && res.ok && res.kept) rankNote('🏆 서버에 이미 더 좋은 기록이 있다 — 이 판(' + e.best_floor + '층)은 로컬에만 남는다', '');
+          else if (res && res.ok) rankNote('🏆 서버 랭킹 업로드 완료 — ' + e.best_floor + '층 · ' + e.best_depth + '방 · ' + e.kills + '킬', 'ok');
+          else rankNote('⚠️ 랭킹 업로드 실패 — ' + (sbRankErr || '인터넷 연결을 확인해 주세요'), 'err');
+        }).catch(() => { rankNote('⚠️ 랭킹 업로드 실패 — 인터넷 연결을 확인해 주세요', 'err'); });
+      } catch (err) { }
+    } else {
+      rankNote('로컬 기록만 저장됨 — 로그인하면 서버 랭킹에 올라간다', '');
+    }
     return e;
   } catch (err) { return null; }
 }
@@ -704,7 +737,8 @@ function sbIsNoRankTable(r) {
   if (!r) return false;
   const d = r.d || {};
   const code = String(d.code || ''), msg = String(d.message || d.error_description || d.error || '');
-  return !!(r.status === 404 || r.status === 401 || r.status === 403 || code === 'PGRST205' || code === '42P01' || code === '42501' || /no_return_rankings|permission denied|does not exist/i.test(msg));
+  if (r.status === 401 && !msg) return false;   // 토큰 만료·비로그인 — 표 문제가 아니라 인증 문제
+  return !!(r.status === 404 || r.status === 403 || code === 'PGRST205' || code === '42P01' || code === '42501' || /no_return_rankings|permission denied|does not exist/i.test(msg));
 }
 async function sbRankPush(entry) {
   const s = sbRead(); if (!s || !s.user) return { ok: false, status: 401 };

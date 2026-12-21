@@ -1673,6 +1673,8 @@ function drawExitGate(ctx, t, o) {
 }
 
 /* door in north wall */
+const DOOR_COL = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30', miniboss: '#ff8a4a' };
+function doorColOf(type) { return DOOR_COL[type] || '#c6403a'; }
 const _doorIconCache = {};
 function doorIconCanvas(type) {
   const key = type + (GFX_READY ? ':g' : ':p');
@@ -1740,7 +1742,7 @@ function drawDoor(ctx, cx, type, state, t, floor, opts) {
     }
   } else if (state === 'open') {
     const info = ROOMS[type] || ROOMS.battle;
-    const col = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30' }[type] || '#c6403a';
+    const col = doorColOf(type);
     const hot = !!opts.hot;
     // portal glow
     const g = ctx.createRadialGradient(cx, y + h * .6, 4, cx, y + h * .6, w * (hot ? .86 : .74));
@@ -1760,20 +1762,28 @@ function drawDoor(ctx, cx, type, state, t, floor, opts) {
     ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(cx, y + h * .55, 32, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
     // floating room emblem (the full room info panel appears only when the player approaches)
-    const ey = y + h * .56 + Math.sin(t * 2.4 + cx) * 1.8;
-    ctx.save(); ctx.translate(cx, ey);
-    _glow(ctx, col, hot ? 18 : 10);
-    _circ(ctx, 0, 0, 23, '#120c10ee', 2.8);
-    _circ(ctx, 0, 0, 20, col + '33', 1.6);
-    _noGlow(ctx);
-    const ico = doorIconCanvas(type);
-    if (ico) ctx.drawImage(ico, -17, -17, 34, 34);
-    ctx.restore();
+    drawDoorEmblem(ctx, cx, type, t, { hot: hot, ey: y + h * .56 + Math.sin(t * 2.4 + cx) * 1.8 });
     // pulsing chevron
     ctx.fillStyle = col; ctx.globalAlpha = hot ? (.9 + Math.sin(t * 9) * .1) : (.5 + Math.sin(t * 5) * .3);
     ctx.beginPath(); ctx.moveTo(cx - 12, y + 12); ctx.lineTo(cx, y - 2); ctx.lineTo(cx + 12, y + 12); ctx.lineTo(cx, y + 6); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1;
   }
+  ctx.restore();
+}
+
+/* v2.2.2 — 열린 문 위의 방 문양(원형 엠블럼 + 방 아이콘). 어둠 오버레이 위에서도 다시 그려 문 문양이 늘 선명하게 보인다 */
+function drawDoorEmblem(ctx, cx, type, t, opts) {
+  opts = opts || {};
+  const col = doorColOf(type), hot = !!opts.hot;
+  const ey = (opts.ey != null) ? opts.ey : (40 + 96 * .56 + Math.sin(t * 2.4 + cx) * 1.8);
+  ctx.save();
+  ctx.translate(cx, ey);
+  _glow(ctx, col, hot ? 18 : 12);
+  _circ(ctx, 0, 0, 24, '#120c10f2', 3);
+  _circ(ctx, 0, 0, 20.5, col + '44', 1.8);
+  _noGlow(ctx);
+  const ico = doorIconCanvas(type);
+  if (ico) ctx.drawImage(ico, -17, -17, 34, 34);
   ctx.restore();
 }
 
@@ -2185,7 +2195,7 @@ function paintDoorIcon(cv, type) {
   // small canvas for door card: just room icon on dark arch
   const c = cv.getContext('2d'); const W = cv.width, H = cv.height;
   c.clearRect(0, 0, W, H);
-  const col = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30' }[type] || '#c6403a';
+  const col = doorColOf(type);
   c.save();
   c.beginPath(); c.moveTo(W * .14, H); c.lineTo(W * .14, H * .42); c.arc(W / 2, H * .42, W * .36, Math.PI, 0); c.lineTo(W * .86, H); c.closePath();
   const g = c.createRadialGradient(W / 2, H * .55, 2, W / 2, H * .55, W * .5); g.addColorStop(0, col + 'aa'); g.addColorStop(1, '#0d080a');
@@ -2203,6 +2213,28 @@ function paintDoorIcon(cv, type) {
     case 'altar': c.scale(.72, .72); drawAltar(c, 0.6); break;
     case 'rift': c.scale(.78, .78); drawRift(c, 0.6); break;
     case 'boss': c.scale(.4, .4); c.translate(0, -30); drawBossChain(c, 0.5, {}); break;
+    case 'miniboss': {
+      // v2.2.2 — 중간보스 문양(비어 있던 자리): 교차한 칼날 + 뿔 달린 해골 (주황)
+      c.save();
+      c.lineCap = 'round';
+      c.strokeStyle = '#0a0709'; c.lineWidth = 8;
+      c.beginPath(); c.moveTo(-27, 19); c.lineTo(25, -21); c.moveTo(27, 19); c.lineTo(-25, -21); c.stroke();
+      c.strokeStyle = '#d8dee8'; c.lineWidth = 3.2;
+      c.beginPath(); c.moveTo(-27, 19); c.lineTo(25, -21); c.moveTo(27, 19); c.lineTo(-25, -21); c.stroke();
+      // 뿔
+      c.fillStyle = '#f2e6d0'; c.strokeStyle = '#0a0709'; c.lineWidth = 3; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(-11, -14); c.quadraticCurveTo(-27, -24, -21, -36); c.quadraticCurveTo(-14, -28, -5, -20); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(11, -14); c.quadraticCurveTo(27, -24, 21, -36); c.quadraticCurveTo(14, -28, 5, -20); c.closePath(); c.fill(); c.stroke();
+      // 해골
+      c.fillStyle = '#f4ead6'; c.beginPath(); c.arc(0, -8, 15, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillRect(-7, 2, 14, 13); c.strokeRect(-7, 2, 14, 13);
+      // 눈(주황 발광) · 이빨 틈
+      c.fillStyle = '#ff5a2a'; c.beginPath(); c.arc(-6, -9, 3.6, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(6, -9, 3.6, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#1a0f0a'; c.beginPath(); c.moveTo(0, -4); c.lineTo(2.4, 0); c.lineTo(-2.4, 0); c.closePath(); c.fill();
+      c.fillRect(-4.5, 8, 1.6, 6); c.fillRect(-0.8, 8, 1.6, 6); c.fillRect(2.9, 8, 1.6, 6);
+      c.restore();
+      break;
+    }
   }
   c.restore();
 }

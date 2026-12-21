@@ -388,7 +388,7 @@ body.touchMode #hudTL{max-width:70vw}
 body.touchMode #miniCv{width:128px;height:82px}
 
 /* ================= MODALS ================= */
-#modalRoot{position:absolute;inset:0;z-index:40;pointer-events:none}
+#modalRoot{position:absolute;inset:0;z-index:60;pointer-events:none}
 .modalBack{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;pointer-events:auto;touch-action:pan-x pan-y;
   background:radial-gradient(60% 60% at 50% 50%,#000c,#000000f0);animation:fadeIn .15s}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -986,6 +986,9 @@ body.compact .headRank, body.compact .headGuide{padding:1px 6px}
 .rankStatus{font-family:var(--serif);font-size:12px;font-weight:700;text-align:center;padding:5px 10px;margin:6px 0;border:1.5px solid #4a3a44;border-radius:3px;background:#140e11;color:#d9c8a8}
 .rankStatus[data-state="ok"]{border-color:#4f7a52;color:#b9e6a8;background:#0f1a10}
 .rankStatus[data-state="missing"],.rankStatus[data-state="err"]{border-color:#8a5a2a;color:#ffc68a;background:#1e140c}
+.rkNote{font-size:10.5px;color:#d8c4a0}
+.rkNote.ok{color:#b9e6a8}
+.rkNote.err{color:#ffb0a8}
 .rankHead,.rankRow{display:grid;grid-template-columns:34px 1.15fr .8fr .9fr 1.6fr .55fr .55fr 1fr;gap:5px;align-items:center;padding:4px 7px;font-family:var(--serif);font-size:11.5px}
 .rankHead{color:#a48c6f;border-bottom:1.5px solid #4a3a44;font-size:10.5px;letter-spacing:.5px}
 .rankRows{max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:3px;margin-top:4px;touch-action:pan-y}
@@ -1049,7 +1052,11 @@ body.compact #mbBar{top:3px;width:46%;padding:2px 10px 4px}
 body.compact #mbBar .mbName{font-size:11px} body.compact #mbBar .mbTag{font-size:8px;letter-spacing:3px} body.compact #mbBar .mbTrack{height:11px}
 
 /* ---- 보스의 축복 3택 모달 ---- */
-.modal.blessing{width:min(780px,94vw);max-width:780px}
+/* v2.2.2 — 모바일 작은 화면에서도 3장이 화면 안에 들어오고 스크롤·터치가 막히지 않게 */
+.modal.blessing{width:min(780px,94vw);max-width:780px;max-height:92%;overflow:hidden}
+body.rot .modal{max-height:96%}           /* 세로 회전(90°)에서는 vh가 화면 긴 축이라 앱 높이를 넘지 않게 %로 제한 */
+body.rot .modal.blessing{max-height:96%;width:min(780px,94%)}
+.modal.blessing .mBody{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x pan-y}
 .blessHead{text-align:center;position:relative}
 .blessHead h3{margin-bottom:0}
 .blessSkull{font-size:22px;color:#f2d8a8;text-shadow:0 0 12px #ff7a3acc;line-height:1}
@@ -1057,8 +1064,12 @@ body.compact #mbBar .mbName{font-size:11px} body.compact #mbBar .mbTag{font-size
 .blessCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 10px;cursor:pointer;
   background:radial-gradient(circle at 20% 12%,#f0e2c2 0%,#d9c49a 42%,#b99c6c 78%,#8f7248 100%);border:3px solid #1a0f0a;border-radius:4px;
   box-shadow:0 4px 0 #0a0709, inset 0 0 0 2px #7a1a1655, inset 0 0 26px #6a3a1a55;color:#2a1608;font-family:"Noto Serif CJK KR",Georgia,serif;
-  transition:transform .12s ease, box-shadow .12s ease;min-width:0}
-.blessCard:hover,.blessCard:focus-visible{transform:translateY(-4px);box-shadow:0 8px 0 #0a0709, 0 0 22px var(--bcol), inset 0 0 0 2px var(--bcol)}
+  transition:transform .12s ease, box-shadow .12s ease;min-width:0;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (hover:hover){
+  .blessCard:hover{transform:translateY(-4px);box-shadow:0 8px 0 #0a0709, 0 0 22px var(--bcol), inset 0 0 0 2px var(--bcol)}
+}
+.blessCard:focus-visible{transform:translateY(-4px);box-shadow:0 8px 0 #0a0709, 0 0 22px var(--bcol), inset 0 0 0 2px var(--bcol)}
 .blessCard:active{transform:translateY(-1px)}
 .blessFrame{display:block;border:2px solid #1a0f0a;background:#0e0a0c;padding:2px;border-radius:3px;box-shadow:inset 0 0 8px #000}
 .blessFrame canvas{display:block;width:100%;height:auto;max-width:184px;aspect-ratio:176/112}
@@ -1066,10 +1077,22 @@ body.compact #mbBar .mbName{font-size:11px} body.compact #mbBar .mbTag{font-size
 .blessEn{font-family:var(--title);font-size:8.5px;letter-spacing:2px;color:#6a4a2a}
 .blessEff{font-size:12.5px;font-weight:700;color:#241208;text-align:center;line-height:1.35;min-height:34px;word-break:keep-all}
 .blessPick{font-family:var(--title);font-size:9px;letter-spacing:4px;color:#8a1c14;border-top:1px solid #7a5a3a66;padding-top:4px;width:78%;text-align:center}
-body.compact .blessGrid{gap:8px}
-body.compact .blessCard{padding:6px 6px 6px}
+body.compact .blessGrid{gap:8px;margin-top:6px}
+body.compact .blessCard{padding:5px 5px 5px;gap:2px}
+body.compact .blessHead .blessSkull{font-size:15px}
+body.compact .blessFrame canvas{max-width:150px}
 body.compact .blessName{font-size:14px}
-body.compact .blessEff{font-size:10.5px;min-height:26px}
+body.compact .blessEn{font-size:8px}
+body.compact .blessEff{font-size:10.5px;min-height:24px}
+body.compact .blessPick{padding-top:3px;font-size:8.5px}
+body.compact .modal.blessing p{font-size:10.5px;margin:2px 0}
+/* 아주 낮은 가로 화면(640×360·667×375 등) 또는 좁은 세로 회전(360×640·360×740 등) — 카드 캔버스를 줄여 3장이 한 화면에 */
+body.tiny .blessHead .blessSkull{display:none}
+body.tiny .blessFrame canvas{max-width:118px}
+body.tiny .blessName{font-size:13px}
+body.tiny .blessEff{font-size:9.5px;min-height:0}
+body.tiny .blessPick{display:none}
+body.tiny .modal.blessing p{display:none}
 
 /* ---- 내 빌드 통합 모달 ---- */
 .bdSec{margin-top:8px}
@@ -1092,6 +1115,51 @@ body.compact .bdBlessTxt span{font-size:10.5px}
 /* ---- 축복 도감 셀 ---- */
 .codexCell.blessCell{min-width:150px}
 .codexCell.blessCell canvas{width:92px!important;height:58px!important;border-radius:4px}
+
+/* ================= v2.2.2 : 로비 헤더 반응형 — 태블릿·크롬북(디벗)에서 상단이 잘리던 문제 ================= */
+/* 타이틀이 좁아지면 한글이 글자 단위로 세로로 찢어지고 헤더가 155px로 부풀어 화면 위가 잘려 보였다.
+   타이틀·배지·버튼은 줄바꿈하지 않고, 폭이 좁으면(1280 미만) 버튼 라벨을 숨겨 아이콘만으로 한 줄에 넣는다. */
+.titleWrap{flex:0 0 auto;min-width:0}
+.titleWrap .titleText{min-width:0}
+.titleWrap .tSub,.titleWrap h1{white-space:nowrap}
+.headRec,.headGems{flex:0 0 auto;white-space:nowrap}
+.headRec .recLbl{white-space:nowrap}
+.headTools{flex:0 1 auto;min-width:0}
+.headAcct{flex:0 0 auto}
+#lobbyHead{flex-wrap:nowrap}
+@media (min-width:1280px) and (max-width:1439px){
+  #lobbyHead{gap:10px;padding:8px 14px 6px}
+  .titleWrap{gap:8px}
+  .titleWrap .tSub{font-size:9px;letter-spacing:4px}
+  .crestIco{width:36px;height:36px}
+  .titleWrap h1{font-size:22px;letter-spacing:2px}
+  .headRec{font-size:12px;padding:3px 10px;gap:5px}
+  .headRec .recLbl{font-size:10.5px}
+  .headRec b{font-size:14px}
+  .headGems{font-size:19px;padding:2px 12px;gap:6px}
+  .headGems .gemUnit{font-size:9px;letter-spacing:1px}
+  .headTools{gap:5px}
+  .headAcct{font-size:11.5px;padding:4px 8px;gap:4px}
+  .headAcct .acctIco{font-size:13px}
+}
+body.narrowHead .headAcct .acctLbl{display:none}
+body.narrowHead .headAcct{justify-content:center}
+body.narrowHead:not(.compact) #lobbyHead{gap:8px;padding:8px 12px 6px}
+body.narrowHead:not(.compact) .titleWrap{gap:8px}
+body.narrowHead:not(.compact) .titleWrap .tSub{font-size:9px;letter-spacing:4px}
+body.narrowHead:not(.compact) .crestIco{width:34px;height:34px}
+body.narrowHead:not(.compact) .titleWrap h1{font-size:21px;letter-spacing:1.5px}
+body.narrowHead:not(.compact) .headRec{font-size:11.5px;padding:3px 9px;gap:4px}
+body.narrowHead:not(.compact) .headRec .recLbl{font-size:10px}
+body.narrowHead:not(.compact) .headRec b{font-size:13px}
+body.narrowHead:not(.compact) .headGems{font-size:18px;padding:2px 10px;gap:5px}
+body.narrowHead:not(.compact) .headGems .gemUnit{font-size:8.5px;letter-spacing:1px}
+body.narrowHead:not(.compact) .headTools{gap:4px}
+body.narrowHead:not(.compact) .headAcct{font-size:12px;padding:4px 8px;gap:4px;min-width:34px}
+body.narrowHead:not(.compact) .headAcct .acctIco{font-size:15px}
+body.narrowHead #hintBar{display:none}
+/* v2.2.2 — 하단 키보드 힌트바가 좌우 HUD 버튼과 겹치는 좁은 폭(1280 이하)에서는 숨긴다 */
+@media (max-width:1319px){ #hintBar{display:none} }
 
 </style>
 </head>
@@ -1243,7 +1311,7 @@ const ASSET_URI = {"abyss":"data:image/webp;base64,UklGRkyCAABXRUJQVlA4WAoAAAAQA
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.2.1' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.2.2' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -3568,6 +3636,8 @@ function drawExitGate(ctx, t, o) {
 }
 
 /* door in north wall */
+const DOOR_COL = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30', miniboss: '#ff8a4a' };
+function doorColOf(type) { return DOOR_COL[type] || '#c6403a'; }
 const _doorIconCache = {};
 function doorIconCanvas(type) {
   const key = type + (GFX_READY ? ':g' : ':p');
@@ -3635,7 +3705,7 @@ function drawDoor(ctx, cx, type, state, t, floor, opts) {
     }
   } else if (state === 'open') {
     const info = ROOMS[type] || ROOMS.battle;
-    const col = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30' }[type] || '#c6403a';
+    const col = doorColOf(type);
     const hot = !!opts.hot;
     // portal glow
     const g = ctx.createRadialGradient(cx, y + h * .6, 4, cx, y + h * .6, w * (hot ? .86 : .74));
@@ -3655,20 +3725,28 @@ function drawDoor(ctx, cx, type, state, t, floor, opts) {
     ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(cx, y + h * .55, 32, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
     // floating room emblem (the full room info panel appears only when the player approaches)
-    const ey = y + h * .56 + Math.sin(t * 2.4 + cx) * 1.8;
-    ctx.save(); ctx.translate(cx, ey);
-    _glow(ctx, col, hot ? 18 : 10);
-    _circ(ctx, 0, 0, 23, '#120c10ee', 2.8);
-    _circ(ctx, 0, 0, 20, col + '33', 1.6);
-    _noGlow(ctx);
-    const ico = doorIconCanvas(type);
-    if (ico) ctx.drawImage(ico, -17, -17, 34, 34);
-    ctx.restore();
+    drawDoorEmblem(ctx, cx, type, t, { hot: hot, ey: y + h * .56 + Math.sin(t * 2.4 + cx) * 1.8 });
     // pulsing chevron
     ctx.fillStyle = col; ctx.globalAlpha = hot ? (.9 + Math.sin(t * 9) * .1) : (.5 + Math.sin(t * 5) * .3);
     ctx.beginPath(); ctx.moveTo(cx - 12, y + 12); ctx.lineTo(cx, y - 2); ctx.lineTo(cx + 12, y + 12); ctx.lineTo(cx, y + 6); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1;
   }
+  ctx.restore();
+}
+
+/* v2.2.2 — 열린 문 위의 방 문양(원형 엠블럼 + 방 아이콘). 어둠 오버레이 위에서도 다시 그려 문 문양이 늘 선명하게 보인다 */
+function drawDoorEmblem(ctx, cx, type, t, opts) {
+  opts = opts || {};
+  const col = doorColOf(type), hot = !!opts.hot;
+  const ey = (opts.ey != null) ? opts.ey : (40 + 96 * .56 + Math.sin(t * 2.4 + cx) * 1.8);
+  ctx.save();
+  ctx.translate(cx, ey);
+  _glow(ctx, col, hot ? 18 : 12);
+  _circ(ctx, 0, 0, 24, '#120c10f2', 3);
+  _circ(ctx, 0, 0, 20.5, col + '44', 1.8);
+  _noGlow(ctx);
+  const ico = doorIconCanvas(type);
+  if (ico) ctx.drawImage(ico, -17, -17, 34, 34);
   ctx.restore();
 }
 
@@ -4080,7 +4158,7 @@ function paintDoorIcon(cv, type) {
   // small canvas for door card: just room icon on dark arch
   const c = cv.getContext('2d'); const W = cv.width, H = cv.height;
   c.clearRect(0, 0, W, H);
-  const col = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30' }[type] || '#c6403a';
+  const col = doorColOf(type);
   c.save();
   c.beginPath(); c.moveTo(W * .14, H); c.lineTo(W * .14, H * .42); c.arc(W / 2, H * .42, W * .36, Math.PI, 0); c.lineTo(W * .86, H); c.closePath();
   const g = c.createRadialGradient(W / 2, H * .55, 2, W / 2, H * .55, W * .5); g.addColorStop(0, col + 'aa'); g.addColorStop(1, '#0d080a');
@@ -4098,6 +4176,28 @@ function paintDoorIcon(cv, type) {
     case 'altar': c.scale(.72, .72); drawAltar(c, 0.6); break;
     case 'rift': c.scale(.78, .78); drawRift(c, 0.6); break;
     case 'boss': c.scale(.4, .4); c.translate(0, -30); drawBossChain(c, 0.5, {}); break;
+    case 'miniboss': {
+      // v2.2.2 — 중간보스 문양(비어 있던 자리): 교차한 칼날 + 뿔 달린 해골 (주황)
+      c.save();
+      c.lineCap = 'round';
+      c.strokeStyle = '#0a0709'; c.lineWidth = 8;
+      c.beginPath(); c.moveTo(-27, 19); c.lineTo(25, -21); c.moveTo(27, 19); c.lineTo(-25, -21); c.stroke();
+      c.strokeStyle = '#d8dee8'; c.lineWidth = 3.2;
+      c.beginPath(); c.moveTo(-27, 19); c.lineTo(25, -21); c.moveTo(27, 19); c.lineTo(-25, -21); c.stroke();
+      // 뿔
+      c.fillStyle = '#f2e6d0'; c.strokeStyle = '#0a0709'; c.lineWidth = 3; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(-11, -14); c.quadraticCurveTo(-27, -24, -21, -36); c.quadraticCurveTo(-14, -28, -5, -20); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(11, -14); c.quadraticCurveTo(27, -24, 21, -36); c.quadraticCurveTo(14, -28, 5, -20); c.closePath(); c.fill(); c.stroke();
+      // 해골
+      c.fillStyle = '#f4ead6'; c.beginPath(); c.arc(0, -8, 15, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillRect(-7, 2, 14, 13); c.strokeRect(-7, 2, 14, 13);
+      // 눈(주황 발광) · 이빨 틈
+      c.fillStyle = '#ff5a2a'; c.beginPath(); c.arc(-6, -9, 3.6, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(6, -9, 3.6, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#1a0f0a'; c.beginPath(); c.moveTo(0, -4); c.lineTo(2.4, 0); c.lineTo(-2.4, 0); c.closePath(); c.fill();
+      c.fillRect(-4.5, 8, 1.6, 6); c.fillRect(-0.8, 8, 1.6, 6); c.fillRect(2.9, 8, 1.6, 6);
+      c.restore();
+      break;
+    }
   }
   c.restore();
 }
@@ -4412,31 +4512,43 @@ function hasBlessing(id) { return !!(run && run.blessings && run.blessings.index
 function blessingCount() { return (run && run.blessings) ? run.blessings.length : 0; }
 
 /* ---------------- v2.2 보스의 축복 적용 ---------------- */
+/* v2.2.2 — 어떤 경우에도 모달이 영구 잠기지 않도록 방어:
+   · run.blessings 가 없거나 깨져 있어도 배열을 만들어 진행
+   · 이미 가진 축복이면 효과를 중복 적용하지 않고 '성공'으로 반환(선택 모달이 닫힐 수 있게)
+   · 효과 적용 중 예외가 나도 축복 기록은 남기고 성공으로 반환 */
 function applyBlessing(id) {
   const b = BLESSING_MAP[id];
-  if (!b || !run || !player || hasBlessing(id)) return false;
+  if (!b || !run || !player) return false;
+  if (!Array.isArray(run.blessings)) run.blessings = [];
+  if (run.blessings.indexOf(id) >= 0) return true;
   run.blessings.push(id);
-  if (!Array.isArray(save.blessings)) save.blessings = [];
-  if (save.blessings.indexOf(id) < 0) save.blessings.push(id);   // 도감 영구 기록
-  if (b.stat) { for (const k in b.stat) player.stats[k] = (player.stats[k] || 0) + b.stat[k]; }
-  if (b.maxHp) { player.maxHp += b.maxHp; healPlayer(b.maxHp); }
-  if (b.shield) {
-    const before = player.rune ? player.rune.hp : 0, after = Math.min(SHIELD_MAX, before + b.shield);
-    player.rune = { hp: after, max: SHIELD_MAX, t: 0 };
-    addText(player.x, player.y - 84, `보호막 +${after - before}`, '#5ad1e8', true);
+  try {
+    if (!Array.isArray(save.blessings)) save.blessings = [];
+    if (save.blessings.indexOf(id) < 0) save.blessings.push(id);   // 도감 영구 기록
+  } catch (e) { }
+  try {
+    if (b.stat) { for (const k in b.stat) player.stats[k] = (player.stats[k] || 0) + b.stat[k]; }
+    if (b.maxHp) { player.maxHp += b.maxHp; healPlayer(b.maxHp); }
+    if (b.shield) {
+      const before = player.rune ? player.rune.hp : 0, after = Math.min(SHIELD_MAX, before + b.shield);
+      player.rune = { hp: after, max: SHIELD_MAX, t: 0 };
+      addText(player.x, player.y - 84, `보호막 +${after - before}`, '#5ad1e8', true);
+    }
+    if (b.maxHpPct) {
+      const cut = Math.round(player.maxHp * Math.abs(b.maxHpPct));
+      player.maxHp = Math.max(1, player.maxHp - cut); player.hp = Math.min(player.hp, player.maxHp);
+    }
+    if (b.barrier) player.blessBarrierCd = 0;
+    if (b.ko) {
+      toast(`보스의 축복 — ${b.ko}: ${b.effect}`, 'gold');
+      addText(player.x, player.y - 100, '축복 · ' + b.ko, b.col, true);
+    }
+    fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.8, r0: 18, r1: 190, col: b.col });
+    sfx('relic');
+    persist(); updateHud();
+  } catch (err) {
+    if (typeof console !== 'undefined' && console.warn) console.warn('applyBlessing effect error', err);
   }
-  if (b.maxHpPct) {
-    const cut = Math.round(player.maxHp * Math.abs(b.maxHpPct));
-    player.maxHp = Math.max(1, player.maxHp - cut); player.hp = Math.min(player.hp, player.maxHp);
-  }
-  if (b.barrier) player.blessBarrierCd = 0;
-  if (b.ko) {
-    toast(`보스의 축복 — ${b.ko}: ${b.effect}`, 'gold');
-    addText(player.x, player.y - 100, '축복 · ' + b.ko, b.col, true);
-  }
-  fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.8, r0: 18, r1: 190, col: b.col });
-  sfx('relic');
-  persist(); updateHud();
   return true;
 }
 /* 이미 얻은 축복은 후보에서 제외 — 남은 축복이 3개 미만이면 남은 것 전부 */
@@ -7463,6 +7575,15 @@ function render() {
   // ---- above-dark pass (world transform) ----
   c.save(); c.translate(W / 2 + shakeX, H / 2 + shakeY); c.scale(Z, Z); c.translate(-camX, -camY);
   drawWallTorches(c, App.time);
+  /* v2.2.2 — 클리어된 방의 열린 문 방 문양(방 아이콘)을 어둠 위에 다시 그려 늘 선명히 보이게 */
+  if (run.room && run.room.cleared && run.doors && run.room.type !== 'boss') {
+    for (const d of run.doors) {
+      c.save();
+      if (GFX.arch) { c.translate(d.x, DOOR_Y + 4); c.scale(0.66, 0.66); c.translate(-d.x, -(DOOR_Y + 4)); }
+      drawDoorEmblem(c, d.x, d.type, App.time, { hot: nearDoor && nearDoor.idx === d.idx, ey: 40 + 96 * .56 + Math.sin(App.time * 2.4 + d.x) * 1.8 });
+      c.restore();
+    }
+  }
   if (nearDoor) drawDoorPanel(c, nearDoor, App.time, nearDoor.idx);
   /* v2.2 어둠 속 공격 가독성 — 붉은 바닥 텔레그래프·예고선과 적 발광을 어둠 오버레이 위에 한 번 더 그린다 */
   for (const tg of telegraphs) drawTelegraph(c, tg, true);
@@ -8338,8 +8459,9 @@ function drawDarkness(c, W, H, Z, camX, camY, shX, shY) {
     const ch = enemySprH(e);
     hole(e.x, e.y - ch * 0.45, 98 + Math.sin(App.time * 0.8 + e.uid) * 1.2, 0.5);
   }
-  // doors glow
-  if (run.doors && run.room.cleared) for (const dr of run.doors) hole(dr.x, 88, 74, 0.6);
+  // doors glow — 클리어된 방의 열린 문은 밝게, 전투 중 닫힌 문 3개도 윤곽(철문·자물쇠)이 보이도록 약하게
+  if (run.doors && run.room.cleared) for (const dr of run.doors) hole(dr.x, 96, 88, 0.72);
+  else if (run.room.type !== 'boss') for (const dx of DOOR_X) hole(dx, 98, 62, 0.34);
   // objects glow
   for (const o of objects) {
     if (o.kind === 'campfire') hole(o.x, o.y - 24, 165 + Math.sin(App.time * 0.9) * 1.5, 0.95);
@@ -9133,8 +9255,21 @@ function rankUserKey(e) {
   if (e.user_id) return 'u:' + e.user_id;
   return 'n:' + String(e.username || '익명의 생존자').trim().toLowerCase();
 }
+/* v2.2.2 — 기록 비교는 '더 깊이 도달한 판'이 우선.
+   예전에는 cleared(true)가 최우선이라, 4층을 깼던 사람(abyss 해금 필수)이 그 뒤 5·6·7층까지 가서 죽어도
+   cleared:false 기록이 밀려 업로드되지 않는 버그가 있었다(실플레이 제보 '6층까지 갔는데 랭킹 업로드 안 돼').
+   도달 층 → 클리어 → 도달 방 → 처치 순으로 비교한다. */
+function rankCmp(a, b) {            // a 가 b 보다 나으면 양수
+  const af = a.best_floor || 0, bf = b.best_floor || 0;
+  if (af !== bf) return af - bf;
+  const ac = a.cleared ? 1 : 0, bc = b.cleared ? 1 : 0;
+  if (ac !== bc) return ac - bc;
+  const ad = a.best_depth || 0, bd = b.best_depth || 0;
+  if (ad !== bd) return ad - bd;
+  return (a.kills || 0) - (b.kills || 0);
+}
 function rankSort(a, b) {
-  return ((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)) || ((b.kills || 0) - (a.kills || 0)) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+  return rankCmp(b, a) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
 }
 /* 같은 유저(계정 user_id 또는 유저명)의 기록은 가장 좋은 1건만 남긴다 */
 function rankDedupe(list) {
@@ -9156,10 +9291,19 @@ function rankLocalRead() {
 function rankLocalWrite(a) { try { localStorage.setItem(RANK_LS, JSON.stringify(rankDedupe(a).slice(0, 30))); } catch (e) { } }
 function rankBetter(a, b) {
   if (!b) return true;
-  if ((a.cleared ? 1 : 0) !== (b.cleared ? 1 : 0)) return !!a.cleared;
-  if ((a.best_floor || 0) !== (b.best_floor || 0)) return (a.best_floor || 0) > (b.best_floor || 0);
-  if ((a.best_depth || 0) !== (b.best_depth || 0)) return (a.best_depth || 0) > (b.best_depth || 0);
-  return (a.kills || 0) >= (b.kills || 0);
+  return rankCmp(a, b) > 0;
+}
+/* 랭킹 업로드 상태 표시 - 사망/승리 정산 모달의 '생존 랭킹' 줄에 결과를 보여준다 */
+let sbRankNote = { text: '', cls: '' };
+function rankNote(text, cls) {
+  sbRankNote = { text: text || '', cls: cls || '' };
+  rankNoteRefresh();
+}
+function rankNoteRefresh() {
+  try {
+    const el = document.getElementById('rankNote');
+    if (el && sbRankNote.text) { el.textContent = sbRankNote.text; el.className = 'rkNote' + (sbRankNote.cls ? ' ' + sbRankNote.cls : ''); }
+  } catch (e) { }
 }
 function rankEntryOf(sum) {
   const s = sbRead();
@@ -9189,7 +9333,18 @@ function recordRunResult(sum) {
     else if (rankBetter(e, list[idx])) list[idx] = e;   // 같은 유저는 최고 기록 1건만 유지 (더 나쁜 기록은 버림)
     list.sort(rankSort);
     rankLocalWrite(list);
-    if (sbRead()) { try { sbRankPush(e).catch(() => { }); } catch (err) { } }
+    if (sbRead()) {
+      rankNote('🏆 서버 랭킹에 업로드 중…', '');
+      try {
+        sbRankPush(e).then(res => {
+          if (res && res.ok && res.kept) rankNote('🏆 서버에 이미 더 좋은 기록이 있다 — 이 판(' + e.best_floor + '층)은 로컬에만 남는다', '');
+          else if (res && res.ok) rankNote('🏆 서버 랭킹 업로드 완료 — ' + e.best_floor + '층 · ' + e.best_depth + '방 · ' + e.kills + '킬', 'ok');
+          else rankNote('⚠️ 랭킹 업로드 실패 — ' + (sbRankErr || '인터넷 연결을 확인해 주세요'), 'err');
+        }).catch(() => { rankNote('⚠️ 랭킹 업로드 실패 — 인터넷 연결을 확인해 주세요', 'err'); });
+      } catch (err) { }
+    } else {
+      rankNote('로컬 기록만 저장됨 — 로그인하면 서버 랭킹에 올라간다', '');
+    }
     return e;
   } catch (err) { return null; }
 }
@@ -9197,7 +9352,8 @@ function sbIsNoRankTable(r) {
   if (!r) return false;
   const d = r.d || {};
   const code = String(d.code || ''), msg = String(d.message || d.error_description || d.error || '');
-  return !!(r.status === 404 || r.status === 401 || r.status === 403 || code === 'PGRST205' || code === '42P01' || code === '42501' || /no_return_rankings|permission denied|does not exist/i.test(msg));
+  if (r.status === 401 && !msg) return false;   // 토큰 만료·비로그인 — 표 문제가 아니라 인증 문제
+  return !!(r.status === 404 || r.status === 403 || code === 'PGRST205' || code === '42P01' || code === '42501' || /no_return_rankings|permission denied|does not exist/i.test(msg));
 }
 async function sbRankPush(entry) {
   const s = sbRead(); if (!s || !s.user) return { ok: false, status: 401 };
@@ -9369,7 +9525,28 @@ function onClassTileClick(id) {
 /* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
 const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1, rankings: 1, stairs: 1, abyss: 1 };
 let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
+/* v2.2.2 — 모달을 여는 탭의 '꼬리 클릭' 차단.
+   터치(모바일)는 손을 뗀 자리에서 호환 click 이벤트를 새로 히트테스트해서 보낸다.
+   공격 버튼을 누른 순간(pointerdown) 보스가 죽어 축복 모달이 열리면, 그 탭의 click이
+   손가락 바로 밑에 새로 생긴 .blessCard에 떨어져 축복이 저절로 골라져 버렸다(실플레이 제보 원인).
+   모달이 열리기 전에 시작된 누름(pointerdown)이 만든 신뢰된 click은 모달 안에서 삼킨다. */
+let lastPointerDownAt = 0, modalOpenedAt = 0, modalClickGuardInstalled = false;
+function installModalClickGuard() {
+  if (modalClickGuardInstalled) return; modalClickGuardInstalled = true;
+  const mark = () => { lastPointerDownAt = performance.now(); };
+  window.addEventListener('pointerdown', mark, true);
+  window.addEventListener('touchstart', mark, true);
+  document.addEventListener('click', (e) => {
+    if (!e.isTrusted || e.detail === 0) return;   // 키보드·스크립트(.click()) 클릭은 그대로 통과
+    if (!modalOpenedAt || !lastPointerDownAt) return;
+    if (lastPointerDownAt < modalOpenedAt && (performance.now() - lastPointerDownAt) < 12000) {
+      e.preventDefault(); e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    }
+  }, true);
+}
 function openModal(html, cls) {
+  modalOpenedAt = performance.now();
   const root = EL.modalRoot;
   const bn = $('banner'); if (bn) bn.classList.remove('show');
   root.style.pointerEvents = '';
@@ -9570,10 +9747,20 @@ function openCodex() {
 }
 
 /* ---- v2.2 보스의 축복 3택 — 층 보스 처치 직후 등장. 선택을 마쳐야 계단(then)이 열린다 ---- */
+/* v2.2.2 — 선택 불가 버그 원천 차단:
+   · 열리기 전에 시작된 누름(보스 처치 탭)의 꼬리 클릭·직후 연타로 카드가 저절로 골라지지 않게(모달 열림 직후 0.22초 잠금)
+   · click 뿐 아니라 가벼운 touchend 탭도 선택으로 인정(스크롤/지터로 브라우저 click이 씹혀도 선택됨)
+   · picked 1회 실행 가드(터치 탭 + 호환 click 중복 방지)
+   · 아이콘 그리기 예외가 리스너 부착을 막지 않고, applyBlessing/ then 이 예외를 내도 모달은 반드시 닫힌다 */
+const BLESSING_ARM_MS = 420;
+const BLESSING_TAP_SLOP = 12;
 function openBlessingModal(choices, then) {
+  if (App.modal && App.modal.type === 'blessing' && EL.modalRoot && EL.modalRoot.querySelector('.modal.blessing')) return; // 중복 오픈 방지
   const _tt = $('toast'); if (_tt) _tt.innerHTML = '';
-  const cards = (choices || []).map((id, i) => {
-    const b = BLESSING_MAP[id]; if (!b) return '';
+  const ids = (choices || []).filter(id => BLESSING_MAP[id]);
+  if (!ids.length) { if (typeof then === 'function') then(); return; }
+  const cards = ids.map((id, i) => {
+    const b = BLESSING_MAP[id];
     return `<button type="button" class="blessCard" data-bless="${b.id}" data-testid="blessing-${i}" style="--bcol:${b.col}">
       <span class="blessFrame"><canvas width="176" height="112"></canvas></span>
       <span class="blessName" style="color:${b.col}">${b.ko}</span>
@@ -9587,17 +9774,51 @@ function openBlessingModal(choices, then) {
     <div class="bloodRule"></div>
     <p style="text-align:center;font-size:13px;color:#d8c4a4">층 보스를 쓰러뜨린 대가 — 이미 얻은 축복은 다시 나오지 않으며, <b style="color:#ffd76b">이번 판 내내</b> 효과가 이어진다.</p>
     <div class="blessGrid" data-testid="blessingGrid">${cards}</div>`, 'blessing');
-  m.querySelectorAll('.blessCard').forEach((el, i) => {
-    const id = el.dataset.bless;
-    paintBlessIcon(el.querySelector('canvas'), id);
-    el.addEventListener('click', () => {
-      if (!applyBlessing(id)) return;
-      closeModals(); App.modal = null;
-      if (typeof then === 'function') then();
-      updateHud();
-    });
-  });
   modalOpen('blessing');
+  const openedAt = performance.now();
+  let picked = false;
+  const cardEls = Array.prototype.slice.call(m.querySelectorAll('.blessCard'));
+  const finishPick = (el, ev) => {
+    if (picked || !el) return;
+    if (ev && ev.isTrusted) {
+      // ① 모달이 열리기 전에 시작된 누름(보스 처치 탭)이 만든 클릭은 무시
+      if (lastPointerDownAt && lastPointerDownAt < openedAt) return;
+      // ② 열린 직후 연타로 카드가 눌리지 않게 잠깐 잠금
+      if (performance.now() - openedAt < BLESSING_ARM_MS) return;
+    }
+    picked = true;
+    const id = el.dataset.bless;
+    try { applyBlessing(id); } catch (err) { if (typeof console !== 'undefined' && console.warn) console.warn('blessing apply error', err); }
+    // 어떤 경우에도 모달을 닫고 계단(then)을 연다 — 영구 잠금 방지
+    closeModals(); App.modal = null;
+    if (typeof then === 'function') { try { then(); } catch (err) { if (typeof console !== 'undefined' && console.warn) console.warn('blessing then error', err); } }
+    try { updateHud(); } catch (err) { }
+  };
+  cardEls.forEach((el) => {
+    let tStart = null;
+    el.addEventListener('click', (e) => { finishPick(el, e); });
+    el.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      tStart = t ? { x: t.clientX, y: t.clientY, id: t.identifier, moved: false } : null;
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (!tStart) return;
+      let t = null;
+      for (let i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === tStart.id) { t = e.changedTouches[i]; break; }
+      if (t && Math.hypot(t.clientX - tStart.x, t.clientY - tStart.y) > BLESSING_TAP_SLOP) tStart.moved = true;
+    }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      const ts = tStart; tStart = null;
+      if (!ts || ts.moved) return;                      // 스와이프 스크롤은 선택이 아니다
+      const t = e.changedTouches && e.changedTouches[0];
+      if (t && Math.hypot(t.clientX - ts.x, t.clientY - ts.y) > BLESSING_TAP_SLOP) return;
+      finishPick(el, e);
+    }, { passive: true });
+    el.addEventListener('touchcancel', () => { tStart = null; }, { passive: true });
+  });
+  // 아이콘은 리스너를 모두 단 뒤에 그린다 — 아이콘 예외가 선택 자체를 막지 않게
+  cardEls.forEach((el) => { try { paintBlessIcon(el.querySelector('canvas'), el.dataset.bless); } catch (err) { } });
+  const mb = m.querySelector('.mBody'); if (mb) mb.scrollTop = 0;
 }
 
 /* ---- v1.3 인런 보유 유물 · 활성 시너지 즉시 확인 (v2.2: [내 빌드] 통합 확인창으로 확장) ---- */
@@ -9677,10 +9898,11 @@ function openEventModal(o) {
 function openDoorsModal() {
   if (!run || !run.doors) return;
   const isBossNext = run.doors.length === 1 && run.doors[0].type === 'boss';
+  const isMiniNext = run.doors.length === 1 && run.doors[0].type === 'miniboss';
   const m = openModal(`
     <button class="closeX" data-testid="doorsClose" title="방 둘러보기">✕</button>
-    <h3>${isBossNext ? '층 보스의 문' : '앞쪽 3갈래 문'}</h3><div class="mSub">CHOOSE YOUR PATH · 되돌아갈 수 없다</div>
-    <p style="text-align:center">${isBossNext ? '이 문 너머에는 이 층의 주인이 기다린다.' : '셋 중 어느 문으로든 넘어가면 <b style="color:#ff7a70">뒤쪽 문은 영구히 봉쇄된다.</b> 방 종류를 보고 선택하라.'}</p>
+    <h3>${isBossNext ? '층 보스의 문' : isMiniNext ? '중간보스의 문' : '앞쪽 3갈래 문'}</h3><div class="mSub">CHOOSE YOUR PATH · 되돌아갈 수 없다</div>
+    <p style="text-align:center">${isBossNext ? '이 문 너머에는 이 층의 주인이 기다린다.' : isMiniNext ? '층의 절반 — 강력한 수문장이 기다린다. 처치하면 유물·고등급 무기·GEM을 확정 획득한다.' : '셋 중 어느 문으로든 넘어가면 <b style="color:#ff7a70">뒤쪽 문은 영구히 봉쇄된다.</b> 방 종류를 보고 선택하라.'}</p>
     <div id="doorCards">${run.doors.map((d, i) => `
       <div class="doorCard ${ROOMS[d.type].tag}" data-testid="door-${i}" data-door="${i}" data-type="${d.type}">
         <span class="dTag">${ROOMS[d.type].en}</span>
@@ -9943,6 +10165,7 @@ function summaryHtml(s) {
       <dt>총 획득 젬</dt><dd class="big" style="color:#d9c2ff">${s.gems ? '+' + s.gems + ' GEM' : '0 GEM'}</dd>
       <dt>처치한 적</dt><dd>${s.kills}마리 · 정리한 방 ${s.roomsCleared}개</dd>
       <dt>생존 시간</dt><dd>${Math.floor(s.time / 60)}분 ${s.time % 60}초</dd>
+      <dt>생존 랭킹</dt><dd><span id="rankNote" data-testid="rankNote" class="rkNote">${(typeof sbRead === 'function' && sbRead()) ? '🏆 서버 랭킹에 업로드 중…' : '로컬 기록만 저장됨 — 로그인하면 서버 랭킹에 올라간다'}</span></dd>
     </dl>
     <div class="sumHead">GEM 정산 내역</div>
     <ul class="sumList">
@@ -9970,6 +10193,7 @@ function openDeathModal(s) {
     <div class="mBtns"><button class="ironBtn blood" data-testid="deathReturn"><span class="btnMain">1-1로 귀환</span><span class="btnSub">인런 코인·강화·장비 초기화</span></button></div>`, 'death');
   m.querySelector('[data-testid="deathReturn"]').addEventListener('click', () => returnToLobby());
   modalOpen('death');
+  if (typeof rankNoteRefresh === 'function') rankNoteRefresh();
   playDeathCss();
 }
 function openVictoryModal(opts) {
@@ -10002,6 +10226,7 @@ function openVictoryModal(opts) {
     <div class="mBtns"><button class="ironBtn blood" data-testid="victoryReturn"><span class="btnMain">로비로 귀환</span><span class="btnSub">${isAbyss ? '진·심연 정복 기록 저장' : '최종 승리 기록 저장'}</span></button></div>`, 'death victory');
   m.querySelector('[data-testid="victoryReturn"]').addEventListener('click', () => returnToLobby());
   modalOpen('victory');
+  if (typeof rankNoteRefresh === 'function') rankNoteRefresh();
 }
 /* v2.1 4층 보스 처치(심연 해금 이후 판) — 방 안에 열린 [안전 귀환 출구] / [5층 진·심연 하강 계단]을 각각 걸어가 상호작용 */
 function openAbyssStairsModal() {
@@ -10685,6 +10910,8 @@ function resize() {
   document.body.classList.toggle('rot', portrait);
   App.compact = vh <= 540;
   document.body.classList.toggle('compact', App.compact);
+  document.body.classList.toggle('tiny', vh <= 340);   // v2.2.2 — 아주 낮은 가로 화면/좁은 세로 회전(360×640 등)용 컴팩트 축소
+  document.body.classList.toggle('narrowHead', vw < 1280);   // v2.2.2 — 로비 헤더가 한 줄에 들어가게 라벨 숨김(태블릿·크롬북 1024×600 등)
   const app = $('app');
   if (app) {
     if (portrait) { app.style.width = vw + 'px'; app.style.height = vh + 'px'; }
@@ -10768,6 +10995,7 @@ function boot() {
   window.addEventListener('resize', resize);
   if (window.matchMedia) { const mqO = window.matchMedia('(orientation: portrait)'); if (mqO.addEventListener) mqO.addEventListener('change', resize); }
   bindInput();
+  installModalClickGuard();
   if (EL.btnRankings) EL.btnRankings.addEventListener('click', () => openRankingsModal());
   if (EL.btnGuide) EL.btnGuide.addEventListener('click', () => openGameGuideModal());
   renderLobby();

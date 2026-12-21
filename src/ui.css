@@ -465,6 +465,9 @@ body.compact .headRank, body.compact .headGuide{padding:1px 6px}
 .rankStatus{font-family:var(--serif);font-size:12px;font-weight:700;text-align:center;padding:5px 10px;margin:6px 0;border:1.5px solid #4a3a44;border-radius:3px;background:#140e11;color:#d9c8a8}
 .rankStatus[data-state="ok"]{border-color:#4f7a52;color:#b9e6a8;background:#0f1a10}
 .rankStatus[data-state="missing"],.rankStatus[data-state="err"]{border-color:#8a5a2a;color:#ffc68a;background:#1e140c}
+.rkNote{font-size:10.5px;color:#d8c4a0}
+.rkNote.ok{color:#b9e6a8}
+.rkNote.err{color:#ffb0a8}
 .rankHead,.rankRow{display:grid;grid-template-columns:34px 1.15fr .8fr .9fr 1.6fr .55fr .55fr 1fr;gap:5px;align-items:center;padding:4px 7px;font-family:var(--serif);font-size:11.5px}
 .rankHead{color:#a48c6f;border-bottom:1.5px solid #4a3a44;font-size:10.5px;letter-spacing:.5px}
 .rankRows{max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:3px;margin-top:4px;touch-action:pan-y}
@@ -528,7 +531,11 @@ body.compact #mbBar{top:3px;width:46%;padding:2px 10px 4px}
 body.compact #mbBar .mbName{font-size:11px} body.compact #mbBar .mbTag{font-size:8px;letter-spacing:3px} body.compact #mbBar .mbTrack{height:11px}
 
 /* ---- 보스의 축복 3택 모달 ---- */
-.modal.blessing{width:min(780px,94vw);max-width:780px}
+/* v2.2.2 — 모바일 작은 화면에서도 3장이 화면 안에 들어오고 스크롤·터치가 막히지 않게 */
+.modal.blessing{width:min(780px,94vw);max-width:780px;max-height:92%;overflow:hidden}
+body.rot .modal{max-height:96%}           /* 세로 회전(90°)에서는 vh가 화면 긴 축이라 앱 높이를 넘지 않게 %로 제한 */
+body.rot .modal.blessing{max-height:96%;width:min(780px,94%)}
+.modal.blessing .mBody{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x pan-y}
 .blessHead{text-align:center;position:relative}
 .blessHead h3{margin-bottom:0}
 .blessSkull{font-size:22px;color:#f2d8a8;text-shadow:0 0 12px #ff7a3acc;line-height:1}
@@ -536,8 +543,12 @@ body.compact #mbBar .mbName{font-size:11px} body.compact #mbBar .mbTag{font-size
 .blessCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 10px;cursor:pointer;
   background:radial-gradient(circle at 20% 12%,#f0e2c2 0%,#d9c49a 42%,#b99c6c 78%,#8f7248 100%);border:3px solid #1a0f0a;border-radius:4px;
   box-shadow:0 4px 0 #0a0709, inset 0 0 0 2px #7a1a1655, inset 0 0 26px #6a3a1a55;color:#2a1608;font-family:"Noto Serif CJK KR",Georgia,serif;
-  transition:transform .12s ease, box-shadow .12s ease;min-width:0}
-.blessCard:hover,.blessCard:focus-visible{transform:translateY(-4px);box-shadow:0 8px 0 #0a0709, 0 0 22px var(--bcol), inset 0 0 0 2px var(--bcol)}
+  transition:transform .12s ease, box-shadow .12s ease;min-width:0;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (hover:hover){
+  .blessCard:hover{transform:translateY(-4px);box-shadow:0 8px 0 #0a0709, 0 0 22px var(--bcol), inset 0 0 0 2px var(--bcol)}
+}
+.blessCard:focus-visible{transform:translateY(-4px);box-shadow:0 8px 0 #0a0709, 0 0 22px var(--bcol), inset 0 0 0 2px var(--bcol)}
 .blessCard:active{transform:translateY(-1px)}
 .blessFrame{display:block;border:2px solid #1a0f0a;background:#0e0a0c;padding:2px;border-radius:3px;box-shadow:inset 0 0 8px #000}
 .blessFrame canvas{display:block;width:100%;height:auto;max-width:184px;aspect-ratio:176/112}
@@ -545,10 +556,22 @@ body.compact #mbBar .mbName{font-size:11px} body.compact #mbBar .mbTag{font-size
 .blessEn{font-family:var(--title);font-size:8.5px;letter-spacing:2px;color:#6a4a2a}
 .blessEff{font-size:12.5px;font-weight:700;color:#241208;text-align:center;line-height:1.35;min-height:34px;word-break:keep-all}
 .blessPick{font-family:var(--title);font-size:9px;letter-spacing:4px;color:#8a1c14;border-top:1px solid #7a5a3a66;padding-top:4px;width:78%;text-align:center}
-body.compact .blessGrid{gap:8px}
-body.compact .blessCard{padding:6px 6px 6px}
+body.compact .blessGrid{gap:8px;margin-top:6px}
+body.compact .blessCard{padding:5px 5px 5px;gap:2px}
+body.compact .blessHead .blessSkull{font-size:15px}
+body.compact .blessFrame canvas{max-width:150px}
 body.compact .blessName{font-size:14px}
-body.compact .blessEff{font-size:10.5px;min-height:26px}
+body.compact .blessEn{font-size:8px}
+body.compact .blessEff{font-size:10.5px;min-height:24px}
+body.compact .blessPick{padding-top:3px;font-size:8.5px}
+body.compact .modal.blessing p{font-size:10.5px;margin:2px 0}
+/* 아주 낮은 가로 화면(640×360·667×375 등) 또는 좁은 세로 회전(360×640·360×740 등) — 카드 캔버스를 줄여 3장이 한 화면에 */
+body.tiny .blessHead .blessSkull{display:none}
+body.tiny .blessFrame canvas{max-width:118px}
+body.tiny .blessName{font-size:13px}
+body.tiny .blessEff{font-size:9.5px;min-height:0}
+body.tiny .blessPick{display:none}
+body.tiny .modal.blessing p{display:none}
 
 /* ---- 내 빌드 통합 모달 ---- */
 .bdSec{margin-top:8px}
@@ -571,3 +594,48 @@ body.compact .bdBlessTxt span{font-size:10.5px}
 /* ---- 축복 도감 셀 ---- */
 .codexCell.blessCell{min-width:150px}
 .codexCell.blessCell canvas{width:92px!important;height:58px!important;border-radius:4px}
+
+/* ================= v2.2.2 : 로비 헤더 반응형 — 태블릿·크롬북(디벗)에서 상단이 잘리던 문제 ================= */
+/* 타이틀이 좁아지면 한글이 글자 단위로 세로로 찢어지고 헤더가 155px로 부풀어 화면 위가 잘려 보였다.
+   타이틀·배지·버튼은 줄바꿈하지 않고, 폭이 좁으면(1280 미만) 버튼 라벨을 숨겨 아이콘만으로 한 줄에 넣는다. */
+.titleWrap{flex:0 0 auto;min-width:0}
+.titleWrap .titleText{min-width:0}
+.titleWrap .tSub,.titleWrap h1{white-space:nowrap}
+.headRec,.headGems{flex:0 0 auto;white-space:nowrap}
+.headRec .recLbl{white-space:nowrap}
+.headTools{flex:0 1 auto;min-width:0}
+.headAcct{flex:0 0 auto}
+#lobbyHead{flex-wrap:nowrap}
+@media (min-width:1280px) and (max-width:1439px){
+  #lobbyHead{gap:10px;padding:8px 14px 6px}
+  .titleWrap{gap:8px}
+  .titleWrap .tSub{font-size:9px;letter-spacing:4px}
+  .crestIco{width:36px;height:36px}
+  .titleWrap h1{font-size:22px;letter-spacing:2px}
+  .headRec{font-size:12px;padding:3px 10px;gap:5px}
+  .headRec .recLbl{font-size:10.5px}
+  .headRec b{font-size:14px}
+  .headGems{font-size:19px;padding:2px 12px;gap:6px}
+  .headGems .gemUnit{font-size:9px;letter-spacing:1px}
+  .headTools{gap:5px}
+  .headAcct{font-size:11.5px;padding:4px 8px;gap:4px}
+  .headAcct .acctIco{font-size:13px}
+}
+body.narrowHead .headAcct .acctLbl{display:none}
+body.narrowHead .headAcct{justify-content:center}
+body.narrowHead:not(.compact) #lobbyHead{gap:8px;padding:8px 12px 6px}
+body.narrowHead:not(.compact) .titleWrap{gap:8px}
+body.narrowHead:not(.compact) .titleWrap .tSub{font-size:9px;letter-spacing:4px}
+body.narrowHead:not(.compact) .crestIco{width:34px;height:34px}
+body.narrowHead:not(.compact) .titleWrap h1{font-size:21px;letter-spacing:1.5px}
+body.narrowHead:not(.compact) .headRec{font-size:11.5px;padding:3px 9px;gap:4px}
+body.narrowHead:not(.compact) .headRec .recLbl{font-size:10px}
+body.narrowHead:not(.compact) .headRec b{font-size:13px}
+body.narrowHead:not(.compact) .headGems{font-size:18px;padding:2px 10px;gap:5px}
+body.narrowHead:not(.compact) .headGems .gemUnit{font-size:8.5px;letter-spacing:1px}
+body.narrowHead:not(.compact) .headTools{gap:4px}
+body.narrowHead:not(.compact) .headAcct{font-size:12px;padding:4px 8px;gap:4px;min-width:34px}
+body.narrowHead:not(.compact) .headAcct .acctIco{font-size:15px}
+body.narrowHead #hintBar{display:none}
+/* v2.2.2 — 하단 키보드 힌트바가 좌우 HUD 버튼과 겹치는 좁은 폭(1280 이하)에서는 숨긴다 */
+@media (max-width:1319px){ #hintBar{display:none} }
