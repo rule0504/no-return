@@ -868,6 +868,23 @@ function drawEnemy(ctx, e, t) {
       ctx.beginPath(); ctx.ellipse(0, -8, w * 0.62 + pulse * 5, 15 + pulse * 3, 0, 0, TAU); ctx.stroke();
       _noGlow(ctx); ctx.restore();
     }
+    // v2.3.4 보스 2페이즈 각성 — 보스 컨셉 색의 타오르는 각성 오라 + 회전 룬 링 (붉은/역병 녹색/보라·금빛 등)
+    if (e.p2) {
+      const PC = (typeof bossP2Cols === 'function') ? bossP2Cols(e.type) : ['#ff3a3a', '#c2282f', '#ff7a5a'];
+      ctx.save(); ctx.translate(e.x, e.y);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 5.2 + (e.uid || 0));
+      ctx.globalAlpha = 0.42 + pulse * 0.20;
+      const g3 = ctx.createRadialGradient(0, -h * 0.46, h * 0.10, 0, -h * 0.46, h * 0.95);
+      g3.addColorStop(0, PC[0]); g3.addColorStop(0.5, PC[1]); g3.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g3; ctx.beginPath(); ctx.ellipse(0, -h * 0.46, w * 0.86, h * 0.76, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.72 + pulse * 0.24; ctx.strokeStyle = PC[0]; ctx.lineWidth = 3.2; _glow(ctx, PC[0], 14);
+      ctx.beginPath(); ctx.ellipse(0, -8, w * 0.56 + pulse * 5, 12 + pulse * 2.5, 0, 0, TAU); ctx.stroke();
+      ctx.rotate(t * 0.9);
+      ctx.strokeStyle = PC[2]; ctx.lineWidth = 2.0; ctx.setLineDash([7, 6]);
+      ctx.beginPath(); ctx.ellipse(0, 0, w * 0.72 + pulse * 4, 16 + pulse * 3, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      _noGlow(ctx); ctx.restore();
+    }
     // elite / boss aura ring
     if (e.elite || e.boss || e.miniboss) {
       ctx.save(); ctx.translate(e.x, e.y);

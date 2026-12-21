@@ -541,11 +541,14 @@ function spawnRemains() {
 function spawnEnemy(type, pos, opts) {
   const def = ENEMIES[type];
   const f = run.floor, d = run.depth;
-  const hpMul = (def.boss || def.miniboss) ? 1 : (1 + (f - 1) * 0.55 + (d - 1) * 0.05);
+  /* v2.3.4 1·2층 난이도 상향 — 보스·중간보스 제외, 입문 구간 몹 체력 +27% · 공격력 +2.5 (3층 이후 기존 밸런스 유지) */
+  const early = (typeof EARLY_FLOOR_BOOST !== 'undefined' && f <= EARLY_FLOOR_BOOST.maxFloor && !def.boss && !def.miniboss) ? EARLY_FLOOR_BOOST : null;
+  const hpMul = (def.boss || def.miniboss) ? 1 : (1 + (f - 1) * 0.55 + (d - 1) * 0.05) * (early ? early.hpMul : 1);
   const dmgMul = (def.boss || def.miniboss) ? 1 : (1 + (f - 1) * 0.3 + (d - 1) * 0.02);
   const e = {
     uid: ++uid, type, def, x: pos.x, y: pos.y, r: def.r, hp: Math.round(def.hp * hpMul), maxHp: Math.round(def.hp * hpMul),
-    dmg: def.dmg * dmgMul, spd: def.spd, atkCd: rand(0.4, 1.2), atkAnim: 0, face: 1, seed: rand(0, 9), moving: false,
+    dmg: def.dmg * dmgMul + (early ? early.dmgAdd : 0), spd: def.spd, atkCd: rand(0.4, 1.2), atkAnim: 0, face: 1, seed: rand(0, 9), moving: false,
+    p2: false, p2T: 0, p2Msg: null,
     elite: !!def.elite, boss: !!def.boss, miniboss: !!def.miniboss, hitFlash: 0, kbx: 0, kby: 0, slow: 0, poison: 0, poisonT: 0, burn: 0, burnT: 0, burnAcc: 0, burnFx: 0, root: 0, weak: 0, marked: 0,
     dead: false, patternT: rand(1.5, 3), pattern: 0, chargeT: 0, chargeDir: { x: 0, y: 0 }, summonDone: false, spawnT: 0.4
   };
@@ -1223,7 +1226,7 @@ function doAttack() {
     const slashDur = w.type === 'twin_daggers' || w.type === 'rapier' ? 0.17 : 0.25;
     // v2.1.1: 한 번 휘두르면 검기 호는 항상 1개(등급별 중복 echo 호 제거 — 겹쳐 보이던 이중 참격 정리)
     fx.push({ type: 'slash', style, x: pc.x, y: pc.y, aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col, col2: R.col2, r: w.rarity, wtype: w.type, heavy, crit, dir: swingDir, swingDur: player.swingDur });
-    App.shake = Math.max(App.shake, heavy ? 3.4 : 1.6);
+    App.shake = Math.max(App.shake, heavy ? 2.0 : 1.0);   // v2.3.4 절제된 타격감 — 과한 화면 흔들림 제거
     const hitList = [];
     let anyHit = false;
     for (const e of enemies) {
@@ -1241,7 +1244,7 @@ function doAttack() {
     }
     if (anyHit) {
       App.hitstop = Math.max(App.hitstop, crit ? 0.06 : (heavy ? 0.038 : 0.02));
-      App.shake = Math.max(App.shake, crit ? 7 : (heavy ? 5 : 2.5));
+      App.shake = Math.max(App.shake, crit ? 4.0 : (heavy ? 2.8 : 1.5));
       if (w.type === 'mace') { const tg0 = hitList[0]; if (tg0) { sparks(tg0.x, tg0.y - tg0.r * .6, 6, '#ffe6a8', aim, 1.2, 1.0); dustPuff(tg0.x, tg0.y - 6, 2, { ang: aim, power: 0.6, size: 7 }); } }
     }
     /* v2.1 A안 — 근접 스윙이 적 원거리 투사체를 베어낸다.
@@ -1443,6 +1446,8 @@ function damageEnemy(e, amount, opts) {
   if (hasBlessing('abyss_gauntlet') && (e.boss || e.elite || e.miniboss)) dmg *= 1.18;      // v2.2 심연의 건틀릿: 보스·엘리트 대상 +18%
   if (e.boss) { const cap = Math.max(1, Math.round(e.maxHp * BOSS_HIT_CAP)); if (dmg > cap) dmg = cap; }
   e.hp -= dmg; e.hitFlash = 0.12;
+  /* v2.3.4 보스 2페이즈 각성 — 체력 30% 이하로 떨어지는 순간 즉시 발동(처치 전) */
+  if (e.boss && e.hp > 0 && !e.p2 && typeof checkBossP2 === 'function') checkBossP2(e);
   if (!opts.fromDot) sfx('hit');
   addText(e.x + rand(-8, 8), e.y - e.r - 22, dmg, opts.crit ? '#ffd76b' : (opts.dotCol || '#fff3e0'), opts.crit);
   const hk = (opts.wfx && opts.wfx.hit) || opts.hit || 'slash';
@@ -1450,7 +1455,7 @@ function damageEnemy(e, amount, opts) {
   // blood / ichor splatter + ink-rimmed sparks
   const pcol = particleColorFor(e);
   bloodBurst(e.x, e.y - e.r * 0.65, opts.crit ? 9 : 5, opts.kbA != null ? opts.kbA : null, pcol, opts.crit ? 1.25 : 0.85);
-  if (opts.crit) { sparks(e.x, e.y - e.r * 0.6, 7, '#ffd76b', null, 1.4, 1.25); App.hitstop = Math.max(App.hitstop, 0.035); App.shake = Math.max(App.shake, 5); }
+  if (opts.crit) { sparks(e.x, e.y - e.r * 0.6, 7, '#ffd76b', null, 1.4, 1.25); App.hitstop = Math.max(App.hitstop, 0.035); App.shake = Math.max(App.shake, 3.5); }
   else if ((opts.kb || 0) >= 60 || opts.heavy) { sparks(e.x, e.y - e.r * 0.6, 3, '#ffd0a0', opts.kbA != null ? opts.kbA : null, 1.0, 0.9); }
   // v2.1.1: 보스는 일반 무기·스킬·작살 어느 것으로도 밀려나거나 끌려오지 않는다 (elite만 50% 저항)
   if (opts.kb && !e.boss) {
@@ -2614,11 +2619,47 @@ function updateEnemies(dt) {
   }
 }
 
+/* ---------------- v2.3.4 1~8층 전 보스 2페이즈 각성 ----------------
+   체력 30% 이하(hp <= maxHp * 0.30) 진입 시 1회: e.p2 = true · 각성 파동(보스 컨셉 색) · 경고 문구 · 즉시 가속.
+   이후 각 보스 AI 는 e.p2 일 때 패턴 주기 ×0.82 · 공격 쿨다운 ×0.78 · 탄막/돌진/장판 밀도 강화를 적용한다. */
+function bossP2Cols(type) {
+  const C = (typeof BOSS_P2 !== 'undefined' && BOSS_P2.cols && BOSS_P2.cols[type]) || ['#ff3a3a', '#c2282f', '#ff7a5a'];
+  return C;
+}
+function checkBossP2(e) {
+  if (!e || !e.boss || e.p2 || e.dead) return false;
+  const P = (typeof BOSS_P2 !== 'undefined') ? BOSS_P2 : { hpFrac: 0.30, cdMul: 0.78, patternMul: 0.82, msg: '⚠️ {ko} 2페이즈 각성!' };
+  if (e.hp <= 0 || e.hp > e.maxHp * P.hpFrac) return false;
+  e.p2 = true; e.p2T = 0; e.p2Flash = 1.0;
+  const C = bossP2Cols(e.type);
+  const msg = (P.msg || '⚠️ {ko} 2페이즈 각성!').replace('{ko}', e.def.ko);
+  e.p2Msg = msg;
+  toast(msg, 'red');
+  addText(e.x, e.y - enemySprH(e) - 30, msg, C[0], true);
+  /* 각성 파동 — 보스 컨셉 색의 물결 고리 + 충격파 + 바닥 룬 + 불티·연기 */
+  fx.push({ type: 'ring', x: e.x, y: e.y - 16, t: 0, dur: 0.80, r0: 26, r1: 190, col: C[0], flat: 1 });
+  fx.push({ type: 'shockwave', x: e.x, y: e.y - 10, t: 0, dur: 0.95, r0: 20, r1: 260, col: C[1], flat: 1 });
+  fx.push({ type: 'ring', x: e.x, y: e.y - 16, t: 0, dur: 0.62, r0: 18, r1: 122, col: C[2], tint: true, flat: 1 });
+  fx.push({ type: 'rune', x: e.x, y: e.y - 4, r: 152, t: 0, dur: 1.10, col: C[0] });
+  sparks(e.x, e.y - 30, 26, C[0], null, 0, 1.5);
+  smokePuff(e.x, e.y - 30, 8, C[1], 24);
+  App.shake = Math.max(App.shake, 5); App.hitstop = Math.max(App.hitstop, 0.05);
+  sfx('elite');
+  /* 즉시 가속 — 다음 패턴을 곧바로 예약하고 공격 쿨다운을 단축 */
+  e.patternT = Math.min(e.patternT != null ? e.patternT : 0.4, 0.35);
+  e.atkCd = Math.min(e.atkCd || 0, (e.def.atkCd || 1) * P.cdMul);
+  return true;
+}
+function bossP2Mul(e) { return e && e.p2 && typeof BOSS_P2 !== 'undefined' ? BOSS_P2.patternMul : 1; }
+function bossP2Cd(e) { return e && e.p2 && typeof BOSS_P2 !== 'undefined' ? BOSS_P2.cdMul : 1; }
+
 function updateBossChain(e, dt, dx, dy, dist, ang, spd) {
+  if (!e.p2) checkBossP2(e);
   e.patternT -= dt; e.atkCd -= dt;
-  const rage = e.hp < e.maxHp * 0.5;
+  const p2 = !!e.p2;
+  const rage = p2 || e.hp < e.maxHp * 0.5;
   if (e.chargeT > 0) {
-    e.chargeT -= dt; e.x += e.chargeDir.x * 560 * dt; e.y += e.chargeDir.y * 560 * dt;
+    e.chargeT -= dt; const cs = 560 * (p2 ? 1.18 : 1); e.x += e.chargeDir.x * cs * dt; e.y += e.chargeDir.y * cs * dt;
     e.x = clamp(e.x, ROOM.F.x1 + e.r, ROOM.F.x2 - e.r); e.y = clamp(e.y, ROOM.F.y1 + e.r + 10, ROOM.F.y2 - e.r);
     if (dist < e.r + player.r + 10) { hurtPlayer(e.dmg * 1.25, e); e.chargeT = 0; }
     e.moving = true; return;
@@ -2626,7 +2667,7 @@ function updateBossChain(e, dt, dx, dy, dist, ang, spd) {
   if (e.atkAnim > 0) { e.atkAnim -= dt; e.moving = false; return; }
   if (e.patternT <= 0) {
     e.pattern = (e.pattern + 1) % 3;
-    e.patternT = rage ? 1.6 : 2.4;
+    e.patternT = (rage ? 1.6 : 2.4) * bossP2Mul(e);
     e.atkAnim = 0.4;
     if (e.pattern === 0) {
       // slam at player position — 예고 0.82s, 반지름 120
@@ -2634,12 +2675,13 @@ function updateBossChain(e, dt, dx, dy, dist, ang, spd) {
       e.atkAnim = 0.82; e.face = dx >= 0 ? 1 : -1;
     } else if (e.pattern === 1) {
       // chain fan — 10~12발 부채꼴 사슬 갈고리
-      const n = rage ? 12 : 10, base = ang;
+      const n = p2 ? 16 : (rage ? 12 : 10), base = ang;
       for (let i = 0; i < n; i++) shootEnemy(e, base + (i - (n - 1) / 2) * 0.22, 265, e.dmg * 0.62, 'chain', 11);
+      if (p2) for (let i = 0; i < 8; i++) shootEnemy(e, base + Math.PI + (i - 3.5) * 0.30, 230, e.dmg * 0.5, 'chain', 10);
       fx.push({ type: 'ring', x: e.x, y: e.y - 40, t: 0, dur: 0.4, r0: 30, r1: 120, col: '#ff5a4a' });
     } else {
       // charge
-      e.chargeDir = { x: dx / dist, y: dy / dist }; e.chargeT = 0.55;
+      e.chargeDir = { x: dx / dist, y: dy / dist }; e.chargeT = p2 ? 0.64 : 0.55;
     }
     if (e.hp < e.maxHp * 0.5 && !e.summonDone) {
       e.summonDone = true;
@@ -2656,25 +2698,29 @@ function updateBossChain(e, dt, dx, dy, dist, ang, spd) {
   // walk toward player
   if (dist > 100) { e.x += dx / dist * spd * dt; e.y += dy / dist * spd * dt; e.moving = true; }
   // close slam
-  if (dist < 112 && e.atkCd <= 0) { telegraphs.push({ x: player.x, y: player.y - 10, r: 120, t: 0, dur: 0.78, dmg: e.dmg * 1.35, kind: 'slam', from: e.uid, name: '사슬 집행자의 강타' }); e.atkAnim = 0.78; e.atkCd = e.def.atkCd; }
+  if (dist < 112 && e.atkCd <= 0) { const srr = p2 ? 132 : 120, sdd = p2 ? 0.70 : 0.78; telegraphs.push({ x: player.x, y: player.y - 10, r: srr, t: 0, dur: sdd, dmg: e.dmg * 1.35, kind: 'slam', from: e.uid, name: '사슬 집행자의 강타' }); e.atkAnim = sdd; e.atkCd = e.def.atkCd * bossP2Cd(e); }
   if (dist < e.r + player.r) { e.x -= dx / dist * (e.r + player.r - dist) * 0.6; e.y -= dy / dist * (e.r + player.r - dist) * 0.6; }
 }
 
 function updateBossFlesh(e, dt, dx, dy, dist, ang, spd) {
+  if (!e.p2) checkBossP2(e);
   e.patternT -= dt; e.atkCd -= dt;
-  const rage = e.hp < e.maxHp * 0.5;
+  const p2 = !!e.p2;
+  const rage = p2 || e.hp < e.maxHp * 0.5;
   if (e.atkAnim > 0) { e.atkAnim -= dt; e.moving = false; return; }
   if (e.patternT <= 0) {
     e.pattern = (e.pattern + 1) % 4;
-    e.patternT = rage ? 1.5 : 2.1;
+    e.patternT = (rage ? 1.5 : 2.1) * bossP2Mul(e);
     if (e.pattern === 0) {
       // acid ring — 18방향 역병 탄막
-      const n = 18, off = rand(0, 6.28);
+      const n = p2 ? 24 : 18, off = rand(0, 6.28);
       for (let i = 0; i < n; i++) shootEnemy(e, off + i / n * TAU, 215, e.dmg * 0.62, 'acid', 11);
+      if (p2) for (let i = 0; i < 12; i++) shootEnemy(e, off + (i + 0.5) / 12 * TAU, 160, e.dmg * 0.5, 'acid', 11);
       e.atkAnim = 0.4;
     } else if (e.pattern === 1) {
       // plague pools around player — 4개 웅덩이(반지름 76)
-      for (let i = 0; i < 4; i++) {
+      const pn = p2 ? 6 : 4;
+      for (let i = 0; i < pn; i++) {
         const a = rand(0, TAU), d = rand(0, 130);
         const px = clamp(player.x + Math.cos(a) * d, ROOM.F.x1 + 40, ROOM.F.x2 - 40), py = clamp(player.y + Math.sin(a) * d, ROOM.F.y1 + 50, ROOM.F.y2 - 40);
         zones.push({ x: px, y: py, r: 76, t: 0, dur: 5, dmg: e.dmg * 0.4, tick: 0, type: 'plague', col: '#a0e04a', enemy: true });
@@ -2683,14 +2729,15 @@ function updateBossFlesh(e, dt, dx, dy, dist, ang, spd) {
     } else if (e.pattern === 2) {
       // spawn ghouls — 최대 10마리
       if (enemies.filter(x => !x.dead).length < 10) {
-        for (let k = 0; k < 3; k++) spawnEnemy('ghoul', { x: e.x + (k - 1) * 64, y: e.y + 50 });
+        const gn = p2 ? 4 : 3; for (let k = 0; k < gn; k++) spawnEnemy('ghoul', { x: e.x + (k - (gn - 1) / 2) * 64, y: e.y + 50 });
         toast('살덩이 군주가 시체를 토해낸다!', 'red');
       }
       e.atkAnim = 0.4;
     } else {
       // slam — 반지름 132
-      telegraphs.push({ x: player.x, y: player.y - 10, r: 132, t: 0, dur: 0.85, dmg: e.dmg * 1.35, kind: 'slam', from: e.uid, name: '역병 살덩이 군주의 강타' });
-      e.atkAnim = 0.85;
+      const fsd = p2 ? 0.76 : 0.85;
+      telegraphs.push({ x: player.x, y: player.y - 10, r: p2 ? 148 : 132, t: 0, dur: fsd, dmg: e.dmg * 1.35, kind: 'slam', from: e.uid, name: '역병 살덩이 군주의 강타' });
+      e.atkAnim = fsd;
     }
     return;
   }
@@ -2699,17 +2746,20 @@ function updateBossFlesh(e, dt, dx, dy, dist, ang, spd) {
 }
 
 function updateBossEye(e, dt, dx, dy, dist, ang, spd) {
+  if (!e.p2) checkBossP2(e);
   e.patternT -= dt; e.atkCd -= dt;
-  const rage = e.hp < e.maxHp * 0.5;
+  const p2 = !!e.p2;
+  const rage = p2 || e.hp < e.maxHp * 0.5;
   if (e.atkAnim > 0) { e.atkAnim -= dt; e.moving = false; return; }
   if (e.patternT <= 0) {
     e.pattern = (e.pattern + 1) % 3;
-    e.patternT = rage ? 1.35 : 2.0;
+    e.patternT = (rage ? 1.35 : 2.0) * bossP2Mul(e);
     if (e.pattern === 0) {
       // 다중 눈알 탄막 — 18방향 눈알 링 + 나선 추적 탄
-      const n = 18, off = rand(0, 6.28);
+      const n = p2 ? 24 : 18, off = rand(0, 6.28);
       for (let i = 0; i < n; i++) shootEnemy(e, off + i / n * TAU, 205, e.dmg * 0.55, 'eye', 11);
-      e.spiralT = rage ? 1.8 : 1.5; e.spiralA = off; e.spiralDir = Math.random() < 0.5 ? 1 : -1; e.spiralAcc = 0;
+      if (p2) for (let i = 0; i < 10; i++) shootEnemy(e, off + (i + 0.5) / 10 * TAU, 150, e.dmg * 0.45, 'eye', 11);
+      e.spiralT = p2 ? 2.4 : (rage ? 1.8 : 1.5); e.spiralA = off; e.spiralDir = Math.random() < 0.5 ? 1 : -1; e.spiralAcc = 0;
       e.atkAnim = 0.4;
       fx.push({ type: 'ring', x: e.x, y: e.y - 20, t: 0, dur: 0.5, r0: 46, r1: 168, col: '#9a5cff', flat: 1 });
     } else if (e.pattern === 1) {
@@ -2724,9 +2774,9 @@ function updateBossEye(e, dt, dx, dy, dist, ang, spd) {
       e.atkAnim = 0.7;
     } else {
       // 다중 레이저 빔 — 부챗살 7줄기 예고 후 발사
-      const n = 7, base = ang;
+      const n = p2 ? 9 : 7, base = ang;
       for (let i = 0; i < n; i++) {
-        beams.push({ x: e.x, y: e.y - e.r * 0.6, ang: base + (i - (n - 1) / 2) * 0.24, len: 980, w: 26, t: 0, warn: 0.78, dur: 0.6, dmg: e.dmg * 0.95, col: '#b48bff', hit: false });
+        beams.push({ x: e.x, y: e.y - e.r * 0.6, ang: base + (i - (n - 1) / 2) * 0.24, len: 980, w: 26, t: 0, warn: p2 ? 0.62 : 0.78, dur: 0.6, dmg: e.dmg * 0.95, col: '#b48bff', hit: false });
       }
       e.atkAnim = 0.6; App.shake = Math.max(App.shake, 6);
     }
@@ -2735,30 +2785,34 @@ function updateBossEye(e, dt, dx, dy, dist, ang, spd) {
   // 나선 눈알 탄막 후속
   if (e.spiralT > 0) {
     e.spiralT -= dt; e.spiralAcc = (e.spiralAcc || 0) + dt;
-    if (e.spiralAcc >= 0.12) {
+    if (e.spiralAcc >= (p2 ? 0.09 : 0.12)) {
       e.spiralAcc = 0; e.spiralA = (e.spiralA || 0) + e.spiralDir * 0.26;
-      for (let k = 0; k < 2; k++) shootEnemy(e, e.spiralA + k * Math.PI, 225, e.dmg * 0.5, 'eye', 10);
+      const spn = p2 ? 3 : 2; for (let k = 0; k < spn; k++) shootEnemy(e, e.spiralA + k * TAU / spn, 225, e.dmg * 0.5, 'eye', 10);
     }
   }
   if (dist > 175) { e.x += dx / dist * spd * dt; e.y += dy / dist * spd * dt; e.moving = true; }
   if (dist < e.r + player.r) { e.x -= dx / dist * (e.r + player.r - dist) * 0.6; e.y -= dy / dist * (e.r + player.r - dist) * 0.6; }
   if (dist < 128 && e.atkCd <= 0) {
-    telegraphs.push({ x: player.x, y: player.y - 10, r: 104, t: 0, dur: 0.75, dmg: e.dmg * 1.15, kind: 'slam', from: e.uid, name: '심연의 눈알 거수의 강타' });
-    e.atkAnim = 0.75; e.atkCd = e.def.atkCd;
+    const esd = p2 ? 0.68 : 0.75;
+    telegraphs.push({ x: player.x, y: player.y - 10, r: p2 ? 116 : 104, t: 0, dur: esd, dmg: e.dmg * 1.15, kind: 'slam', from: e.uid, name: '심연의 눈알 거수의 강타' });
+    e.atkAnim = esd; e.atkCd = e.def.atkCd * bossP2Cd(e);
   }
 }
 
 function updateBossVoid(e, dt, dx, dy, dist, ang, spd) {
+  if (!e.p2) checkBossP2(e);
   e.patternT -= dt; e.atkCd -= dt;
-  const rage = e.hp < e.maxHp * 0.5;
+  const p2 = !!e.p2;
+  const rage = p2 || e.hp < e.maxHp * 0.5;
   if (e.atkAnim > 0) { e.atkAnim -= dt; e.moving = false; return; }
   if (e.patternT <= 0) {
     e.pattern = (e.pattern + 1) % 4;
-    e.patternT = rage ? 1.15 : 1.65;
+    e.patternT = (rage ? 1.15 : 1.65) * bossP2Mul(e);
     if (e.pattern === 0) {
       // 황금 코인 탄막 — 20방향 링
-      const n = rage ? 22 : 20, off = rand(0, 6.28);
+      const n = p2 ? 30 : (rage ? 22 : 20), off = rand(0, 6.28);
       for (let i = 0; i < n; i++) shootEnemy(e, off + i / n * TAU, 225, e.dmg * 0.55, 'gold', 10);
+      if (p2) for (let i = 0; i < 12; i++) shootEnemy(e, off + (i + 0.5) / 12 * TAU, 165, e.dmg * 0.5, 'gold', 10);
       e.atkAnim = 0.4;
     } else if (e.pattern === 1) {
       // 코인 흡수 — 플레이어의 코인을 빨아들여 체력을 회복한다
@@ -2776,14 +2830,16 @@ function updateBossVoid(e, dt, dx, dy, dist, ang, spd) {
       // 황금 가시 충격파 — 황금 고리 2겹(두 번째는 0.45초 지연)
       bossRings.push({ x: e.x, y: e.y - 12, r: 46, maxR: 500, spd: 245, w: 36, dmg: e.dmg * 0.9, t: 0, col: '#ffd76b', hit: false, delay: 0 });
       bossRings.push({ x: e.x, y: e.y - 12, r: 46, maxR: 500, spd: 245, w: 36, dmg: e.dmg * 0.9, t: 0, col: '#ffd76b', hit: false, delay: 0.45 });
+      if (p2) bossRings.push({ x: e.x, y: e.y - 12, r: 46, maxR: 500, spd: 272, w: 36, dmg: e.dmg * 0.9, t: 0, col: '#ffd76b', hit: false, delay: 0.9 });
       fx.push({ type: 'ring', x: e.x, y: e.y - 10, t: 0, dur: 0.5, r0: 44, r1: 170, col: '#ffd76b', flat: 1 });
       App.shake = Math.max(App.shake, 8);
       e.atkAnim = 0.6;
     } else {
       // 코인 연발 7 + 근접 강타 예고
-      for (let i = 0; i < 7; i++) shootEnemy(e, ang + (i - 3) * 0.15, 350, e.dmg * 0.62, 'gold', 9);
-      telegraphs.push({ x: player.x, y: player.y - 10, r: 116, t: 0, dur: 0.72, dmg: e.dmg * 1.25, kind: 'slam', from: e.uid, name: '동전의 공허왕의 강타' });
-      e.atkAnim = 0.72;
+      const vbn = p2 ? 11 : 7, vsd = p2 ? 0.64 : 0.72;
+      for (let i = 0; i < vbn; i++) shootEnemy(e, ang + (i - (vbn - 1) / 2) * 0.13, 350, e.dmg * 0.62, 'gold', 9);
+      telegraphs.push({ x: player.x, y: player.y - 10, r: p2 ? 130 : 116, t: 0, dur: vsd, dmg: e.dmg * 1.25, kind: 'slam', from: e.uid, name: '동전의 공허왕의 강타' });
+      e.atkAnim = vsd;
     }
     return;
   }
@@ -2793,36 +2849,43 @@ function updateBossVoid(e, dt, dx, dy, dist, ang, spd) {
 
 /* ---------------- v2.0 [진·심연] 보스 5~8층 패턴 ---------------- */
 function updateBossDrowned(e, dt, dx, dy, dist, ang, spd) {
+  if (!e.p2) checkBossP2(e);
   e.patternT -= dt; e.atkCd -= dt;
-  const rage = e.hp < e.maxHp * 0.5;
+  const p2 = !!e.p2;
+  const rage = p2 || e.hp < e.maxHp * 0.5;
   if (e.atkAnim > 0) { e.atkAnim -= dt; e.moving = false; return; }
   if (e.patternT <= 0) {
     e.pattern = (e.pattern + 1) % 4;
-    e.patternT = rage ? 1.5 : 2.2;
+    e.patternT = (rage ? 1.5 : 2.2) * bossP2Mul(e);
     if (e.pattern === 0) {
       // 흑수 분사 — 부챗살 12/16발 검은 물줄기
-      const n = rage ? 16 : 12, base = ang;
+      const n = p2 ? 20 : (rage ? 16 : 12), base = ang;
       for (let i = 0; i < n; i++) shootEnemy(e, base + (i - (n - 1) / 2) * 0.16, 240, e.dmg * 0.55, 'brine', 12);
+      if (p2) for (let i = 0; i < 8; i++) shootEnemy(e, base + Math.PI + (i - 3.5) * 0.26, 210, e.dmg * 0.5, 'brine', 12);
       fx.push({ type: 'ring', x: e.x, y: e.y - 30, t: 0, dur: 0.5, r0: 40, r1: 150, col: '#5ad6e0', flat: 1 });
       e.atkAnim = 0.45;
     } else if (e.pattern === 1) {
       // 갈고리 쇠사슬 끌기 — 갈고리 5발 + 플레이어를 보스 쪽으로 끌어당김 + 강타 예고
-      for (let i = 0; i < 5; i++) shootEnemy(e, ang + (i - 2) * 0.2, 300, e.dmg * 0.6, 'chain', 11);
+      const dhn = p2 ? 7 : 5;
+      for (let i = 0; i < dhn; i++) shootEnemy(e, ang + (i - (dhn - 1) / 2) * 0.18, 300, e.dmg * 0.6, 'chain', 11);
       const pdx = e.x - player.x, pdy = (e.y - 20) - (player.y - 24), pd = Math.hypot(pdx, pdy) || 1;
-      if (pd < 420) { player.x += pdx / pd * 70; player.y += pdy / pd * 70; addText(player.x, player.y - 80, '쇠사슬에 끌려온다!', '#8fe6ee', false); }
-      telegraphs.push({ x: player.x, y: player.y - 10, r: 118, t: 0, dur: 0.78, dmg: e.dmg * 1.3, kind: 'slam', from: e.uid, name: '익사한 사슬 망령의 갈고리' });
-      e.atkAnim = 0.78;
+      if (pd < 420) { player.x += pdx / pd * (p2 ? 92 : 70); player.y += pdy / pd * (p2 ? 92 : 70); addText(player.x, player.y - 80, '쇠사슬에 끌려온다!', '#8fe6ee', false); }
+      const dhd = p2 ? 0.70 : 0.78;
+      telegraphs.push({ x: player.x, y: player.y - 10, r: p2 ? 132 : 118, t: 0, dur: dhd, dmg: e.dmg * 1.3, kind: 'slam', from: e.uid, name: '익사한 사슬 망령의 갈고리' });
+      e.atkAnim = dhd;
     } else if (e.pattern === 2) {
       // 익사 소용돌이 — 16방향 탄막 + 침수 웅덩이 3개
-      const n = 16, off = rand(0, 6.28);
+      const n = p2 ? 22 : 16, off = rand(0, 6.28);
       for (let i = 0; i < n; i++) shootEnemy(e, off + i / n * TAU, 215, e.dmg * 0.5, 'brine', 11);
-      for (let i = 0; i < 3; i++) { const a = rand(0, TAU), d = rand(0, 120); zones.push({ x: clamp(player.x + Math.cos(a) * d, ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + Math.sin(a) * d, ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 74, t: 0, dur: 4.2, dmg: e.dmg * 0.36, tick: 0, type: 'brine', col: '#4fc6d0', enemy: true }); }
+      const dzn = p2 ? 5 : 3, dzd = p2 ? 4.8 : 4.2;
+      for (let i = 0; i < dzn; i++) { const a = rand(0, TAU), d = rand(0, 120); zones.push({ x: clamp(player.x + Math.cos(a) * d, ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + Math.sin(a) * d, ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 74, t: 0, dur: dzd, dmg: e.dmg * 0.36, tick: 0, type: 'brine', col: '#4fc6d0', enemy: true }); }
       e.atkAnim = 0.5;
     } else {
       // 심연의 사슬 폭풍 — 강타 예고 + 8발 갈고리
-      telegraphs.push({ x: player.x, y: player.y - 10, r: 132, t: 0, dur: 0.85, dmg: e.dmg * 1.35, kind: 'slam', from: e.uid, name: '익사한 사슬 망령의 강타' });
-      for (let i = 0; i < 8; i++) shootEnemy(e, ang + (i - 3.5) * 0.17, 270, e.dmg * 0.55, 'chain', 10);
-      e.atkAnim = 0.85;
+      const dsd = p2 ? 0.76 : 0.85, dsn = p2 ? 11 : 8;
+      telegraphs.push({ x: player.x, y: player.y - 10, r: p2 ? 146 : 132, t: 0, dur: dsd, dmg: e.dmg * 1.35, kind: 'slam', from: e.uid, name: '익사한 사슬 망령의 강타' });
+      for (let i = 0; i < dsn; i++) shootEnemy(e, ang + (i - (dsn - 1) / 2) * 0.16, 270, e.dmg * 0.55, 'chain', 10);
+      e.atkAnim = dsd;
     }
     if (rage && !e.summonDone) { e.summonDone = true; toast('익사한 사슬 망령이 익사자를 불러낸다!', 'red'); spawnEnemy('drowned_crawler', { x: e.x - 80, y: e.y + 50 }); spawnEnemy('drowned_crawler', { x: e.x + 80, y: e.y + 50 }); }
     return;
@@ -2831,34 +2894,39 @@ function updateBossDrowned(e, dt, dx, dy, dist, ang, spd) {
   if (dist < e.r + player.r) { e.x -= dx / dist * (e.r + player.r - dist) * 0.6; e.y -= dy / dist * (e.r + player.r - dist) * 0.6; }
 }
 function updateBossChoir(e, dt, dx, dy, dist, ang, spd) {
+  if (!e.p2) checkBossP2(e);
   e.patternT -= dt; e.atkCd -= dt;
-  const rage = e.hp < e.maxHp * 0.5;
+  const p2 = !!e.p2;
+  const rage = p2 || e.hp < e.maxHp * 0.5;
   if (e.atkAnim > 0) { e.atkAnim -= dt; e.moving = false; return; }
   if (e.patternT <= 0) {
     e.pattern = (e.pattern + 1) % 4;
-    e.patternT = rage ? 1.45 : 2.1;
+    e.patternT = (rage ? 1.45 : 2.1) * bossP2Mul(e);
     if (e.pattern === 0) {
       // 비명 충격파 — 고리 2겹(0.4초 지연)
       bossRings.push({ x: e.x, y: e.y - 12, r: 44, maxR: 480, spd: 235, w: 34, dmg: e.dmg * 0.85, t: 0, col: '#e0503a', hit: false, delay: 0 });
-      bossRings.push({ x: e.x, y: e.y - 12, r: 44, maxR: 480, spd: 235, w: 34, dmg: e.dmg * 0.85, t: 0, col: '#e0503a', hit: false, delay: rage ? 0.3 : 0.4 });
+      bossRings.push({ x: e.x, y: e.y - 12, r: 44, maxR: 480, spd: 235, w: 34, dmg: e.dmg * 0.85, t: 0, col: '#e0503a', hit: false, delay: p2 ? 0.26 : (rage ? 0.3 : 0.4) });
+      if (p2) bossRings.push({ x: e.x, y: e.y - 12, r: 44, maxR: 480, spd: 260, w: 34, dmg: e.dmg * 0.85, t: 0, col: '#ff7a5a', hit: false, delay: 0.56 });
       fx.push({ type: 'ring', x: e.x, y: e.y - 10, t: 0, dur: 0.5, r0: 42, r1: 170, col: '#e0503a', flat: 1 });
       App.shake = Math.max(App.shake, 8);
       e.atkAnim = 0.55;
     } else if (e.pattern === 1) {
       // 살점 파도 — 18방향 탄막 + 7연발
-      const n = 18, off = rand(0, 6.28);
+      const n = p2 ? 24 : 18, off = rand(0, 6.28);
       for (let i = 0; i < n; i++) shootEnemy(e, off + i / n * TAU, 215, e.dmg * 0.5, 'ebolt', 11);
-      for (let i = 0; i < 7; i++) shootEnemy(e, ang + (i - 3) * 0.14, 330, e.dmg * 0.55, 'ebolt', 10);
+      const cn = p2 ? 10 : 7;
+      for (let i = 0; i < cn; i++) shootEnemy(e, ang + (i - (cn - 1) / 2) * 0.12, 330, e.dmg * 0.55, 'ebolt', 10);
       e.atkAnim = 0.42;
     } else if (e.pattern === 2) {
       // 육편 소환 — 최대 8마리
-      if (enemies.filter(x => !x.dead).length < 8) { const pool = FLOOR_ENEMY_POOLS[6] || FLOOR_ENEMY_POOLS[1]; for (let k = 0; k < 2; k++) spawnEnemy(pickPoolType(pool), { x: e.x + (k - 0.5) * 80, y: e.y + 52 }); toast('살점 덩어리가 육편을 토해낸다!', 'red'); }
+      if (enemies.filter(x => !x.dead).length < 8) { const pool = FLOOR_ENEMY_POOLS[6] || FLOOR_ENEMY_POOLS[1]; const kn = p2 ? 3 : 2; for (let k = 0; k < kn; k++) spawnEnemy(pickPoolType(pool), { x: e.x + (k - (kn - 1) / 2) * 72, y: e.y + 52 }); toast('살점 덩어리가 육편을 토해낸다!', 'red'); }
       e.atkAnim = 0.4;
     } else {
       // 대강타 — 0.9초 예고 + 살점 웅덩이 4개
-      telegraphs.push({ x: player.x, y: player.y - 10, r: 140, t: 0, dur: 0.9, dmg: e.dmg * 1.35, kind: 'slam', from: e.uid, name: '비명 지르는 살점 덩어리의 강타' });
-      for (let i = 0; i < 4; i++) { const a = rand(0, TAU), d = rand(20, 120); zones.push({ x: clamp(player.x + Math.cos(a) * d, ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + Math.sin(a) * d, ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 70, t: 0, dur: 4.6, dmg: e.dmg * 0.34, tick: 0, type: 'flesh', col: '#e0503a', enemy: true }); }
-      e.atkAnim = 0.9;
+      const chd = p2 ? 0.8 : 0.9, czn = p2 ? 6 : 4;
+      telegraphs.push({ x: player.x, y: player.y - 10, r: p2 ? 154 : 140, t: 0, dur: chd, dmg: e.dmg * 1.35, kind: 'slam', from: e.uid, name: '비명 지르는 살점 덩어리의 강타' });
+      for (let i = 0; i < czn; i++) { const a = rand(0, TAU), d = rand(20, 120); zones.push({ x: clamp(player.x + Math.cos(a) * d, ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + Math.sin(a) * d, ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 70, t: 0, dur: 4.6, dmg: e.dmg * 0.34, tick: 0, type: 'flesh', col: '#e0503a', enemy: true }); }
+      e.atkAnim = chd;
     }
     return;
   }
@@ -2866,10 +2934,12 @@ function updateBossChoir(e, dt, dx, dy, dist, ang, spd) {
   if (dist < e.r + player.r) { e.x -= dx / dist * (e.r + player.r - dist) * 0.6; e.y -= dy / dist * (e.r + player.r - dist) * 0.6; }
 }
 function updateBossSeraph(e, dt, dx, dy, dist, ang, spd) {
+  if (!e.p2) checkBossP2(e);
   e.patternT -= dt; e.atkCd -= dt;
-  const rage = e.hp < e.maxHp * 0.5;
+  const p2 = !!e.p2;
+  const rage = p2 || e.hp < e.maxHp * 0.5;
   if (e.chargeT > 0) {
-    e.chargeT -= dt; e.x += e.chargeDir.x * 540 * dt; e.y += e.chargeDir.y * 540 * dt;
+    e.chargeT -= dt; const ss = 540 * (p2 ? 1.18 : 1); e.x += e.chargeDir.x * ss * dt; e.y += e.chargeDir.y * ss * dt;
     e.x = clamp(e.x, ROOM.F.x1 + e.r, ROOM.F.x2 - e.r); e.y = clamp(e.y, ROOM.F.y1 + e.r + 10, ROOM.F.y2 - e.r);
     if (dist < e.r + player.r + 10) { hurtPlayer(e.dmg * 1.25, e); e.chargeT = 0; }
     e.moving = true; return;
@@ -2877,30 +2947,35 @@ function updateBossSeraph(e, dt, dx, dy, dist, ang, spd) {
   if (e.atkAnim > 0) { e.atkAnim -= dt; e.moving = false; return; }
   if (e.patternT <= 0) {
     e.pattern = (e.pattern + 1) % 4;
-    e.patternT = rage ? 1.3 : 1.85;
+    e.patternT = (rage ? 1.3 : 1.85) * bossP2Mul(e);
     if (e.pattern === 0) {
       // 칼날 날개 부챗살 — 10/14발 + 좌우 3발씩
-      const n = rage ? 14 : 10;
+      const n = p2 ? 16 : (rage ? 14 : 10);
       for (let i = 0; i < n; i++) shootEnemy(e, ang + (i - (n - 1) / 2) * 0.14, 300, e.dmg * 0.5, 'blade', 8);
-      for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 3; i++) shootEnemy(e, ang + s * (0.75 + i * 0.16), 280, e.dmg * 0.45, 'blade', 8);
+      const sfw = p2 ? 4 : 3;
+      for (let s = -1; s <= 1; s += 2) for (let i = 0; i < sfw; i++) shootEnemy(e, ang + s * (0.75 + i * 0.14), 280, e.dmg * 0.45, 'blade', 8);
+      if (p2) for (let i = 0; i < 10; i++) shootEnemy(e, ang + Math.PI + (i - 4.5) * 0.20, 230, e.dmg * 0.42, 'blade', 8);
       e.atkAnim = 0.45;
     } else if (e.pattern === 1) {
       // 핏빛 후광 — 고리 2겹 + 칼날 링 12발
       bossRings.push({ x: e.x, y: e.y - 12, r: 44, maxR: 500, spd: 250, w: 34, dmg: e.dmg * 0.85, t: 0, col: '#ffcf5a', hit: false, delay: 0 });
-      bossRings.push({ x: e.x, y: e.y - 12, r: 44, maxR: 500, spd: 250, w: 34, dmg: e.dmg * 0.85, t: 0, col: '#ffcf5a', hit: false, delay: 0.35 });
-      const n = 12, off = rand(0, 6.28);
+      bossRings.push({ x: e.x, y: e.y - 12, r: 44, maxR: 500, spd: 250, w: 34, dmg: e.dmg * 0.85, t: 0, col: '#ffcf5a', hit: false, delay: p2 ? 0.26 : 0.35 });
+      if (p2) bossRings.push({ x: e.x, y: e.y - 12, r: 44, maxR: 500, spd: 274, w: 34, dmg: e.dmg * 0.85, t: 0, col: '#ff7a3a', hit: false, delay: 0.6 });
+      const n = p2 ? 16 : 12, off = rand(0, 6.28);
       for (let i = 0; i < n; i++) shootEnemy(e, off + i / n * TAU, 230, e.dmg * 0.45, 'blade', 8);
       fx.push({ type: 'ring', x: e.x, y: e.y - 10, t: 0, dur: 0.5, r0: 44, r1: 170, col: '#ffcf5a', flat: 1 });
       e.atkAnim = 0.55;
     } else if (e.pattern === 2) {
       // 고문의 톱니 돌진 — 예고 후 0.5초 돌진
-      e.chargeDir = { x: dx / dist, y: dy / dist }; e.chargeT = 0.5;
-      telegraphs.push({ x: clamp(e.x + e.chargeDir.x * 200, ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(e.y - 10 + e.chargeDir.y * 200, ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 72, t: 0, dur: 0.5, dmg: e.dmg * 0.9, kind: 'slam', from: e.uid, name: '생체 고문 세라핌의 돌진' });
-      e.atkAnim = 0.5;
+      const scd = p2 ? 0.44 : 0.5;
+      e.chargeDir = { x: dx / dist, y: dy / dist }; e.chargeT = p2 ? 0.58 : 0.5;
+      telegraphs.push({ x: clamp(e.x + e.chargeDir.x * 200, ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(e.y - 10 + e.chargeDir.y * 200, ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: p2 ? 84 : 72, t: 0, dur: scd, dmg: e.dmg * 0.9, kind: 'slam', from: e.uid, name: '생체 고문 세라핌의 돌진' });
+      e.atkAnim = scd;
     } else {
       // 고문의 못 — 플레이어 주변 3연 강타 예고 + 못 탄 8발
-      for (let i = 0; i < 3; i++) telegraphs.push({ x: clamp(player.x + rand(-90, 90), ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + rand(-60, 60), ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 84, t: 0, dur: 0.72 + i * 0.18, dmg: e.dmg * 0.95, kind: 'slam', from: e.uid, name: '고문의 못' });
-      for (let i = 0; i < 8; i++) shootEnemy(e, ang + (i - 3.5) * 0.16, 320, e.dmg * 0.5, 'blade', 8);
+      const stn = p2 ? 4 : 3, sbn = p2 ? 11 : 8;
+      for (let i = 0; i < stn; i++) telegraphs.push({ x: clamp(player.x + rand(-90, 90), ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + rand(-60, 60), ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 84, t: 0, dur: 0.72 + i * 0.16, dmg: e.dmg * 0.95, kind: 'slam', from: e.uid, name: '고문의 못' });
+      for (let i = 0; i < sbn; i++) shootEnemy(e, ang + (i - (sbn - 1) / 2) * 0.14, 320, e.dmg * 0.5, 'blade', 8);
       e.atkAnim = 0.55;
     }
     if (rage && !e.summonDone) { e.summonDone = true; toast('생체 고문 세라핌이 톱니 인형을 불러낸다!', 'red'); spawnEnemy('saw_puppet', { x: e.x - 75, y: e.y + 50 }); spawnEnemy('saw_puppet', { x: e.x + 75, y: e.y + 50 }); }
@@ -2910,35 +2985,40 @@ function updateBossSeraph(e, dt, dx, dy, dist, ang, spd) {
   if (dist < e.r + player.r) { e.x -= dx / dist * (e.r + player.r - dist) * 0.6; e.y -= dy / dist * (e.r + player.r - dist) * 0.6; }
 }
 function updateBossUnmaker(e, dt, dx, dy, dist, ang, spd) {
+  if (!e.p2) checkBossP2(e);
   e.patternT -= dt; e.atkCd -= dt;
-  const rage = e.hp < e.maxHp * 0.5;
+  const p2 = !!e.p2;
+  const rage = p2 || e.hp < e.maxHp * 0.5;
   if (e.atkAnim > 0) { e.atkAnim -= dt; e.moving = false; return; }
   if (e.patternT <= 0) {
     e.pattern = (e.pattern + 1) % 4;
-    e.patternT = rage ? 1.1 : 1.55;
+    e.patternT = (rage ? 1.1 : 1.55) * bossP2Mul(e);
     if (e.pattern === 0) {
       // 소멸 탄막 — 24/28방향 공허 구체 링 + 나선 후속
-      const n = rage ? 28 : 24, off = rand(0, 6.28);
+      const n = p2 ? 32 : (rage ? 28 : 24), off = rand(0, 6.28);
       for (let i = 0; i < n; i++) shootEnemy(e, off + i / n * TAU, 225, e.dmg * 0.5, 'voidorb', 12);
-      e.spiralT = rage ? 1.8 : 1.4; e.spiralA = off; e.spiralDir = Math.random() < 0.5 ? 1 : -1; e.spiralAcc = 0;
+      if (p2) for (let i = 0; i < 12; i++) shootEnemy(e, off + (i + 0.5) / 12 * TAU, 165, e.dmg * 0.45, 'voidorb', 12);
+      e.spiralT = p2 ? 2.2 : (rage ? 1.8 : 1.4); e.spiralA = off; e.spiralDir = Math.random() < 0.5 ? 1 : -1; e.spiralAcc = 0;
       e.atkAnim = 0.4;
     } else if (e.pattern === 1) {
       // 중력 붕괴 — 플레이어를 보스 쪽으로 끌어당기고 공허 균열 2개
       const pdx = e.x - player.x, pdy = (e.y - 20) - (player.y - 24), pd = Math.hypot(pdx, pdy) || 1;
       if (pd < 480) { player.x += pdx / pd * 90; player.y += pdy / pd * 90; addText(player.x, player.y - 86, '중력 붕괴!', '#d9c2ff', true); }
-      for (let i = 0; i < 2; i++) { const a = rand(0, TAU), d = rand(0, 110); zones.push({ x: clamp(player.x + Math.cos(a) * d, ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + Math.sin(a) * d, ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 82, t: 0, dur: 4.6, dmg: e.dmg * 0.38, tick: 0, type: 'void', col: '#b48bff', enemy: true }); }
-      for (let i = 0; i < 8; i++) shootEnemy(e, ang + (i - 3.5) * 0.18, 250, e.dmg * 0.5, 'voidorb', 11);
+      const uzn = p2 ? 4 : 2, uzd = p2 ? 5.2 : 4.6, ugn = p2 ? 11 : 8;
+      for (let i = 0; i < uzn; i++) { const a = rand(0, TAU), d = rand(0, 110); zones.push({ x: clamp(player.x + Math.cos(a) * d, ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + Math.sin(a) * d, ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 82, t: 0, dur: uzd, dmg: e.dmg * 0.38, tick: 0, type: 'void', col: '#b48bff', enemy: true }); }
+      for (let i = 0; i < ugn; i++) shootEnemy(e, ang + (i - (ugn - 1) / 2) * 0.17, 250, e.dmg * 0.5, 'voidorb', 11);
       App.shake = Math.max(App.shake, 9);
       e.atkAnim = 0.55;
     } else if (e.pattern === 2) {
       // 소멸 광선 — 부챗살 5/7줄기 예고 → 발사
-      const n = rage ? 7 : 5, base = ang;
-      for (let i = 0; i < n; i++) beams.push({ x: e.x, y: e.y - e.r * 0.6, ang: base + (i - (n - 1) / 2) * 0.26, len: 980, w: 26, t: 0, warn: 0.72, dur: 0.6, dmg: e.dmg * 0.9, col: '#b48bff', hit: false });
+      const n = p2 ? 9 : (rage ? 7 : 5), base = ang;
+      for (let i = 0; i < n; i++) beams.push({ x: e.x, y: e.y - e.r * 0.6, ang: base + (i - (n - 1) / 2) * 0.24, len: 980, w: 26, t: 0, warn: p2 ? 0.60 : 0.72, dur: 0.6, dmg: e.dmg * 0.9, col: '#b48bff', hit: false });
       e.atkAnim = 0.55; App.shake = Math.max(App.shake, 6);
     } else {
       // 공허의 손아귀 — 플레이어 주변 3연 예고 강타 + 10연발
-      for (let i = 0; i < 3; i++) telegraphs.push({ x: clamp(player.x + rand(-70, 70), ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + rand(-50, 50), ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 112, t: 0, dur: 0.78 + i * 0.14, dmg: e.dmg * 1.15, kind: 'slam', from: e.uid, name: '공허의 손아귀' });
-      for (let i = 0; i < 10; i++) shootEnemy(e, ang + (i - 4.5) * 0.13, 300, e.dmg * 0.5, 'voidorb', 10);
+      const utn = p2 ? 4 : 3, ubn = p2 ? 13 : 10;
+      for (let i = 0; i < utn; i++) telegraphs.push({ x: clamp(player.x + rand(-70, 70), ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + rand(-50, 50), ROOM.F.y1 + 50, ROOM.F.y2 - 40), r: 112, t: 0, dur: 0.78 + i * 0.12, dmg: e.dmg * 1.15, kind: 'slam', from: e.uid, name: '공허의 손아귀' });
+      for (let i = 0; i < ubn; i++) shootEnemy(e, ang + (i - (ubn - 1) / 2) * 0.12, 300, e.dmg * 0.5, 'voidorb', 10);
       e.atkAnim = 0.6;
     }
     if (rage && !e.veilDone) {
@@ -2951,7 +3031,7 @@ function updateBossUnmaker(e, dt, dx, dy, dist, ang, spd) {
   // 나선 공허 구체 후속
   if (e.spiralT > 0) {
     e.spiralT -= dt; e.spiralAcc = (e.spiralAcc || 0) + dt;
-    if (e.spiralAcc >= 0.12) { e.spiralAcc = 0; e.spiralA = (e.spiralA || 0) + e.spiralDir * 0.26; for (let k = 0; k < 2; k++) shootEnemy(e, e.spiralA + k * Math.PI, 225, e.dmg * 0.45, 'voidorb', 10); }
+    if (e.spiralAcc >= (p2 ? 0.09 : 0.12)) { e.spiralAcc = 0; e.spiralA = (e.spiralA || 0) + e.spiralDir * 0.26; const usn = p2 ? 3 : 2; for (let k = 0; k < usn; k++) shootEnemy(e, e.spiralA + k * TAU / usn, 225, e.dmg * 0.45, 'voidorb', 10); }
   }
   if (dist > 190) { e.x += dx / dist * spd * dt; e.y += dy / dist * spd * dt; e.moving = true; }
   if (dist < e.r + player.r) { e.x -= dx / dist * (e.r + player.r - dist) * 0.6; e.y -= dy / dist * (e.r + player.r - dist) * 0.6; }
@@ -3798,7 +3878,7 @@ function drawFx(c, f) {
     if (k < 0.8) fxSprite(c, 'fx_hit', f.x, f.y, D * 0.62, D * 0.44, -rot * 1.4, alpha * 0.8);
   } else if (f.type === 'ring' || f.type === 'shockwave') {
     const r = lerp(f.r0, f.r1, 1 - Math.pow(1 - k, 2));
-    const key = waveKeyFor(f.col), img = GFX[key];
+    const key = waveKeyFor(f.col), img = f.tint ? (tintSprite(key, f.col) || GFX[key]) : GFX[key];
     const D = r * 2 / (WAVE_FRAC[key] || 1.1);
     const alpha = (1 - k) * (f.type === 'shockwave' ? 0.95 : 0.86);
     c.translate(f.x, f.y); c.scale(1, f.flat ? 0.78 : 0.66); c.globalAlpha = alpha;
@@ -3877,84 +3957,86 @@ function playerAtkFrameIndex(F, k) {
   for (let i = 1; i < 12; i++) { if (k >= fr[i]) idx = i; else break; }
   return idx;
 }
+/* v2.3.4 베테랑다운 묵직한 공격 모션 곡선 — '단단하게 힘 모으기(windup) → 한 번에 정확하게 꽂기(impact) → 굳게 버티기(hold) → 흔들림 없이 복귀(recover)'.
+   모든 계열이 단조(monotone) 곡선만 쓴다: 사인 왕복·잔떨림·오버슈트·코사인 되튀김 없음.
+   windup 은 easeOut 으로 끝까지 단단히 젖혀 멈추고, strike 는 창 앞구간에서 easeOut 으로 한 번에 꽂아 정확히 멈춘 뒤 hold 동안 그대로 버틴다. */
 function playerAtkPhase(p) {
   const a = p.atkAnim;
-  if (!a) return { phase: 'idle', k: 0, arm: 0, lean: 0, lunge: 0, pose: null, dir: 1, arc: 0, frame: 0, fam: null };
-  const F = playerAtkFamily(p) || { name: 'heavy', windupK: 0.28, impactK: 0.43, holdK: 0.58, lunge: 9.0, lean: 0.12, arm: [-0.72, 0.40] };
+  if (!a) return { phase: 'idle', k: 0, arm: 0, arm2: 0, lean: 0, lunge: 0, lift: 0, pose: null, dir: 1, arc: 0, frame: 0, fam: null };
+  const F = playerAtkFamily(p) || { name: 'heavy', windupK: 0.28, impactK: 0.43, holdK: 0.58, lunge: 9.0, lungeW: -4.0, lean: 0.12, leanW: 0.85, lift: [-1.5, 1.5], arm: [-0.72, 0.40], fr: [0, .09, .18, .27, .36, .43, .5, .58, .66, .74, .82, .9, 1.01] };
   const fam = F.name || 'heavy';
   const k = clamp(a.t / a.dur, 0, 1);
   const W = F.windupK, H = F.holdK;
-  let phase = 'windup', wind = 0, rec = 0;
-  if (k < W) { phase = 'windup'; wind = Math.sin(clamp(k / Math.max(0.001, W), 0, 1) * Math.PI * 0.5); }
-  else if (k < H) { phase = 'strike'; wind = 1; }
-  else { phase = 'recover'; wind = 1; rec = clamp((k - H) / Math.max(0.001, 1 - H), 0, 1); }
   const A0 = F.arm[0], A1 = F.arm[1];
-  const smooth = (e) => { e = clamp(e, 0, 1); return e * e * (3 - 2 * e); };
-  const back = (e) => 1 - Math.pow(1 - clamp(e, 0, 1), 2);   // 빠르게 나갔다가 끝에서 감속
-  let arm = 0, lunge = 0, lean = 0;
+  const B0 = F.arm2 ? F.arm2[0] : 0, B1 = F.arm2 ? F.arm2[1] : 0;
+  const Lw = (F.lungeW != null) ? F.lungeW : -2.0, Li = F.lunge;
+  const leanW = -Math.abs(F.lean) * ((F.leanW != null) ? F.leanW : 0.85), leanI = F.lean;
+  const liftW = F.lift ? F.lift[0] : 0, liftI = F.lift ? F.lift[1] : 0;
+  const easeOut = (e) => { e = clamp(e, 0, 1); return 1 - Math.pow(1 - e, 3); };       // 한 번에 꽂고 정확히 멈춤(오버슈트 0)
+  const smooth = (e) => { e = clamp(e, 0, 1); return e * e * (3 - 2 * e); };           // 양 끝 기울기 0 — 부드럽고 단조로운 복귀
+  let phase, arm = 0, arm2 = 0, lunge = 0, lean = 0, lift = 0;
   if (fam === 'gun') {
-    /* v2.3.3 — 총구 축 방향 직선 반동만 묵직하고 깔끔하게: 발사 순간 한 번 튀고 단조 감쇠(왕복 코사인 진동 제거).
-       화염방사기(연속 분사)는 발마다 흔들지 않고 굳게 버틴 자세를 유지한다. */
+    /* 총기 — 총구 축 직선 반동만. 화염방사기(연속 분사)는 굳게 버틴 고정 자세 */
     if (a.wtype === 'flamer') {
-      arm = A1 * 0.5; lunge = 0; lean = 0;
+      phase = k < W ? 'windup' : (k < H ? 'strike' : 'recover');
+      arm = A1 * 0.5;
+    } else if (k < W) {
+      phase = 'windup'; const w = easeOut(k / Math.max(0.001, W));
+      arm = A0 * w; lunge = Li * 0.22 * w; lean = leanI * 0.5 * w;
     } else {
+      phase = k < H ? 'strike' : 'recover';
       const post = clamp((k - W) / Math.max(0.001, 1 - W), 0, 1);
-      if (k < W) { arm = A0 * wind; lunge = F.lunge * 0.22 * wind; lean = F.lean * 0.5 * wind; }
-      else {
-        const damp = Math.pow(1 - post, 2.6);
-        arm = A1 * damp;
-        lunge = F.lunge * Math.pow(1 - post, 1.7);
-        lean = F.lean * Math.pow(1 - post, 2.0);
-      }
+      const damp = Math.pow(1 - post, 2.6);                                            // 단조 감쇠 — 왕복 없음
+      arm = A1 * damp; lunge = Li * damp; lean = leanI * damp;
     }
-  } else if (fam === 'twin') {
-    /* 쌍단검 — 낮게 웅크려 좌우 교차 연격, 빠른 리듬으로 연달아 벤다 */
-    if (phase === 'windup') { arm = A0 * wind; lunge = -1.6 * wind; lean = -0.06 * wind; }
-    else if (phase === 'strike') {
-      const q = clamp((k - W) / Math.max(0.001, H - W), 0, 1);
-      const osc = Math.sin(q * Math.PI * 2.35) * (1 - q * 0.38);
-      arm = lerp(A0, 0, Math.min(1, q * 4)) + (A1 - A0) * 0.95 * osc;
-      lunge = lerp(-1.6, F.lunge, Math.min(1, q * 2.6)) * (1 - 0.22 * q);
-      lean = lerp(-0.06, F.lean, Math.min(1, q * 2.2)) * (1 - 0.25 * q);
-    } else { const e = smooth(rec); arm = 0; lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
-  } else if (fam === 'thrust') {
-    /* 장창·할버드 — 뒤로 깊게 당겨 웅크렸다가 폭발적으로 찌르고 길게 버틴 뒤 당기며 회수 */
-    if (phase === 'windup') { arm = A0 * wind; lunge = -3.2 * wind; lean = -F.lean * 0.6 * wind; }
-    else if (phase === 'strike') {
-      const th = smooth(clamp((k - W) / 0.06, 0, 1));            // 찌르기는 순식간
-      arm = lerp(A0, A1, th) + Math.sin(k * 120) * 0.010; lunge = lerp(-3.2, F.lunge, th); lean = lerp(-F.lean * 0.6, F.lean, th);
-    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
-  } else if (fam === 'cast') {
-    /* 마법 — 두 손을 들어 힘을 모아 위로 쓸어올린 뒤 앞으로 방출, 잔향을 남기며 내림 */
-    if (phase === 'windup') { arm = A0 * Math.pow(wind, 0.8); lunge = -2.2 * wind; lean = -0.06 * wind; }
-    else if (phase === 'strike') {
-      const ps = smooth(clamp((k - W) / 0.10, 0, 1));
-      arm = lerp(A0, A1, ps); lunge = lerp(-2.2, 1.9, ps); lean = lerp(-0.06, F.lean, ps);
-    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(1.9, 0, e); lean = lerp(F.lean, 0, e); }
-  } else if (fam === 'lash') {
-    /* 채찍 — 머리 위로 크게 젖혔다가 손목 스냅으로 내리채고, 반동으로 다시 감아올린다 */
-    if (phase === 'windup') { arm = A0 * wind; lunge = -2.4 * wind; lean = -F.lean * 0.7 * wind; }
-    else if (phase === 'strike') {
-      const q = clamp((k - W) / Math.max(0.001, H - W), 0, 1), s = Math.pow(q, 0.7);
-      arm = lerp(A0, A1, s); lunge = lerp(-2.4, F.lunge, Math.min(1, q * 2.4)); lean = lerp(-F.lean * 0.7, F.lean, q);
-    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
-  } else if (fam === 'throw') {
-    /* 투척 — 허리에서 도끼를 꺼내 귀 뒤로 당겼다가 채찍처럼 휘둘러 던지고, 체중이 앞으로 실린다 */
-    if (phase === 'windup') { arm = A0 * wind; lunge = -2.8 * wind; lean = -0.09 * wind; }
-    else if (phase === 'strike') {
-      const q = clamp((k - W) / Math.max(0.001, H - W), 0, 1), s = back(Math.min(1, q * 1.7));
-      arm = lerp(A0, A1, s); lunge = lerp(-2.8, F.lunge, s); lean = lerp(-0.09, F.lean, s);
-    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
+  } else if (k < W) {
+    /* windup — 단단하게 힘 모으기(단조 증가 후 정지) */
+    phase = 'windup'; const w = easeOut(k / Math.max(0.001, W));
+    arm = A0 * w; arm2 = B0 * w; lunge = Lw * w; lean = leanW * w; lift = liftW * w;
+  } else if (k < H) {
+    /* strike(+hold) — 창 앞구간에서 단번에 꽂고(단조), 남은 구간은 타격 자세로 굳게 버틴다 */
+    phase = 'strike';
+    const q = (k - W) / Math.max(0.001, H - W);
+    const sAtk = (e) => easeOut(e / 0.55);
+    if (fam === 'twin') {
+      /* 쌍단검 — 주 손 사선 강타 직후 보조 손이 반대 사선을 그어 X자를 완성(각각 단조, 번갈아 끊어침) */
+      arm = lerp(A0, A1, easeOut(q / 0.52));
+      arm2 = lerp(B0, B1, easeOut((q - 0.40) / 0.60));
+    } else {
+      const s = sAtk(q);
+      arm = lerp(A0, A1, s); arm2 = lerp(B0, B1, s);
+    }
+    lunge = lerp(Lw, Li, sAtk(q)); lean = lerp(leanW, leanI, sAtk(q)); lift = lerp(liftW, liftI, sAtk(q));
   } else {
-    /* heavy — 어깨 위로 크게 젖혔다가(무게가 실려 가속) 내려찍기 → 착지 잔심을 버티고 묵직하게 회수 */
-    if (phase === 'windup') { arm = A0 * Math.pow(wind, 0.85); lunge = -4.0 * wind; lean = -F.lean * 0.85 * wind; }
-    else if (phase === 'strike') {
-      const q = clamp((k - W) / Math.max(0.001, H - W), 0, 1), s = Math.pow(q, 1.55);
-      arm = lerp(A0, A1, s); lunge = lerp(-4.0, F.lunge, Math.pow(q, 0.8)); lean = lerp(-F.lean * 0.85, F.lean, s);
-    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
+    /* recover — 흔들림 없이 안정적으로 복귀(단조 감소, 오버슈트 0) */
+    phase = 'recover'; const e = smooth((k - H) / Math.max(0.001, 1 - H));
+    arm = lerp(A1, 0, e); arm2 = lerp(B1, 0, e); lunge = lerp(Li, 0, e); lean = lerp(leanI, 0, e); lift = lerp(liftI, 0, e);
   }
   const frame = playerAtkFrameIndex(F, k);
-  return { phase, k, arm, lean, lunge, pose: a.pose, dir: a.dir || 1, arc: a.arc || 0, frame, fam };
+  return { phase, k, arm, arm2, lean, lunge, lift, pose: a.pose, dir: a.dir || 1, arc: a.arc || 0, frame, fam };
+}
+/* v2.3.4 계열별 몸통 반응 — 공격 중 몸통 기울기(al)·가로 스케일(sx)·세로 스쿼시/스트레치(sy).
+   계열마다 기울기 회전 배율·스쿼시/스트레치가 달라 같은 무기를 들어도 12직업 모두 폼이 확연히 다르다. */
+function playerAtkBodyFx(ap) {
+  const fam = ap && ap.fam;
+  const b = (fam && typeof FAMILY_BODY !== 'undefined' && FAMILY_BODY[fam]) || { rot: 0.9, sx: 0.35, sy: 0 };
+  const ln = (ap && ap.lean) || 0;
+  return { al: ln * b.rot, sx: 1 + Math.abs(ln) * b.sx, sy: 1 - Math.abs(ln) * b.sy };
+}
+/* drawPlayer 몸통 변환 일괄 계산 — QA 손 좌표 검증과 본체 렌더가 같은 식을 쓰도록 공유한다.
+   idle 정지 중에는 WEAPON_POSE.lean 평소 자세 기울기를 적용(걷기·공격 중에는 playerAtkBodyFx만). */
+function playerBodyFx(p, ap, WP, rolling) {
+  const g = p.gait || {};
+  const moving = !!(p.moving && g.moving);
+  const lean = (moving && !rolling) ? (g.sway || 0) * 0.007 : 0;
+  const standLean = (!rolling && !p.atkAnim && !moving && WP && WP.lean) ? WP.lean : 0;   // 평소 정지 자세 기울기(idle 전용)
+  const b = playerAtkBodyFx(ap || {});
+  return {
+    al: lean + standLean + (p.atkAnim ? b.al : 0),
+    sx: p.atkAnim ? b.sx : 1,
+    sy: p.atkAnim ? b.sy : 1,
+    lift: (p.atkAnim && ap) ? (ap.lift || 0) : 0
+  };
 }
 
 /* v2.3.0 24프레임 시트 프레임 선택 — 걷기 12프레임(rows 0-1) · 공격 12프레임(rows 2-3) */
@@ -4175,18 +4257,15 @@ function drawPlayer(c) {
     const rolling = p.rollT > 0;
     const rk = rolling ? clamp(1 - p.rollT / 0.22, 0, 1) : 0;
     const sk = rolling ? Math.sin(rk * Math.PI) : 0;
-    // 무게감 있는 돌진/후퇴 (공격 모션) + 원거리 반동
-    let lunge = p.atkAnim ? ap.lunge : 0;
-    let kick = 0;
-    if (p.recoilT > 0 && curW) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (curW.type === 'musket' ? 2.6 : curW.type === 'shotgun' ? 2.0 : curW.type === 'revolver' ? 1.1 : curW.type === 'crossbow' ? 0.9 : 0.7) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
+    // v2.3.4 공격 모션 — playerAtkPhase 단조 곡선(전진 lunge · 계열별 몸통 lean/sx/sy/lift). recoilT 별도 킥 제거(이중 되튀김 없음)
+    const lunge = p.atkAnim ? ap.lunge : 0;
     // v2.0 묵직한 3박자 보행: 체중 이동 박자에서 몸이 가라앉고 좌우로 쏠린다 (촐싹거리지 않는 저주파)
     const walkBob = (p.moving && g.moving) ? (g.bob || 0) * 0.5 : Math.sin(App.time * 1.6) * 0.25;
-    const lean = (p.moving && g.moving && !rolling) ? (g.sway || 0) * 0.007 : 0;
-    const atkLean = (!rolling && p.atkAnim) ? ap.lean : 0;
     const crouch = (!rolling && WP.crouch) ? WP.crouch * (0.7 + 0.3 * Math.sin(g.phase * TAU)) : 0;
     const squash = (p.moving && g.moving && !rolling) ? 1 - Math.min(0.02, Math.max(0, g.bob || 0) * 0.0035) : 1;
+    const bfx = rolling ? { al: 0, sx: 1, sy: 1, lift: 0 } : playerBodyFx(p, ap, WP, false);
     c.save();
-    c.translate(p.x + Math.cos(p.aim) * (lunge - kick), p.y + Math.sin(p.aim) * (lunge - kick) + crouch * 0.5);
+    c.translate(p.x + Math.cos(p.aim) * lunge, p.y + Math.sin(p.aim) * lunge + crouch * 0.5 + bfx.lift);
     if (rolling) {
       // 낮게 숙여 미끄러지듯 묵직한 대쉬 — 회전·도약 없음, 살짝 웅크려 낮아진다
       c.translate(0, -H * 0.5 + sk * 5);
@@ -4203,20 +4282,21 @@ function drawPlayer(c) {
     } else {
       if (p.invuln > 0) c.globalAlpha = 0.66 + Math.sin(App.time * 34) * 0.2;
       c.scale(dir, 1);
-      c.rotate(lean + atkLean * 0.9);
-      c.scale(1 + Math.abs(atkLean) * 0.35, squash);
+      c.rotate(bfx.al);
+      c.scale(bfx.sx, squash * bfx.sy);
       // v2.2.1 무기 쥔 손 위치 — 스프라이트와 똑같은 변환을 손 좌표에 적용해 무기 파지점을 맞춘다
       {
-        const _tx = p.x + Math.cos(p.aim) * (lunge - kick), _ty = p.y + Math.sin(p.aim) * (lunge - kick) + crouch * 0.5;
+        const _tx = p.x + Math.cos(p.aim) * lunge, _ty = p.y + Math.sin(p.aim) * lunge + crouch * 0.5 + bfx.lift;
         const _an = playerHandAnchor(p, pSheet ? playerSheetFrame(p) : null);
-        const _al = lean + atkLean * 0.9, _ca = Math.cos(_al), _sa = Math.sin(_al), _sx = 1 + Math.abs(atkLean) * 0.35;
-        const _map = (ax, ay) => { const lx = ax * _sx, ly = (-ay - (walkBob + crouch)) * squash; return [_tx + dir * (lx * _ca - ly * _sa), _ty + (lx * _sa + ly * _ca)]; };
+        const _al = bfx.al, _ca = Math.cos(_al), _sa = Math.sin(_al), _sx = bfx.sx, _sy = squash * bfx.sy;
+        const _map = (ax, ay) => { const lx = ax * _sx, ly = (-ay - (walkBob + crouch)) * _sy; return [_tx + dir * (lx * _ca - ly * _sa), _ty + (lx * _sa + ly * _ca)]; };
         const _h1 = _map(_an.x, _an.y), _h2 = _map(-_an.x * 0.94, _an.y + 1.5);
         p._handX = _h1[0]; p._handY = _h1[1]; p._hand2X = _h2[0]; p._hand2Y = _h2[1];
       }
       if (pSheet) drawPlayerSheetFrame(c, pSheet, p, W, H, walkBob + crouch, p.hitFlash > 0);
       else ctx_drawPlayerSprite(c, pImg, W, H, walkBob + crouch, p.hitFlash > 0);
     }
+
     c.restore();
     // 걷기 다리·발 오버레이 (스프라이트 위) → 무기 쥔 장갑 손 → 무기
     if (!rolling) drawPlayerLegs(c, p, cls, dir, g);
@@ -4246,36 +4326,28 @@ function drawPlayerWeapon(c, p, dir) {
   if (!w || p.rollT > 0) return;
   const R = RARITY[w.rarity];
   const cls = CLASS_MAP[p.cls], pal = cls.pal;
-  const WP = (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[w.type]) || { pose: 'heavy', twoHand: true, tilt: -0.86, px: 8, py: -46, sc: 1.0 };
+  const WP = (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[w.type]) || { pose: 'heavy', twoHand: false, tilt: -2.26, px: 8, py: -46, sc: 1.0 };
   const g = p.gait || {};
-  const ap = p.atkAnim ? playerAtkPhase(p) : { phase: 'idle', arm: 0, lean: 0, lunge: 0, dir: 1, arc: 0 };
+  const ap = p.atkAnim ? playerAtkPhase(p) : { phase: 'idle', arm: 0, arm2: 0, lean: 0, lunge: 0, lift: 0, dir: 1, arc: 0 };
   const moving = !!(p.moving && g.moving);
-  const sway = moving ? Math.sin((g.phase || 0) * TAU) * (WP.pose === 'heavy' ? 0.032 : 0.018) : Math.sin(App.time * 1.5) * 0.007;
+  /* v2.3.4 흔들림 제거 — 공격 중에는 무기 각도에 sway 를 일절 섞지 않는다(단조 궤적). 평소 호흡·걷기 흔들림도 절제 */
+  const sway = p.atkAnim ? 0 : (moving ? Math.sin((g.phase || 0) * TAU) * (WP.pose === 'heavy' ? 0.022 : 0.012) : Math.sin(App.time * 1.4) * 0.0035);
   const walkBob = moving ? (g.bob || 0) * 0.14 : 0;
   const bx = p.x + Math.cos(p.aim) * (p.atkAnim ? ap.lunge : 0);
   const by = p.y + Math.sin(p.aim) * (p.atkAnim ? ap.lunge : 0) - walkBob;
-  // ---- 자세별 무기 각도 ----
+  const atkAmp = p.atkAnim ? (p.atkAnim.arc ? clamp(p.atkAnim.arc / 1.5, 0.55, 1.12) : 1) : 1;
+  // ---- 자세별 무기 각도 (v2.3.4: 평소 들기 자세 7계열 뚜렷이 차별화 + 공격 궤적은 계열별 단조 곡선) ----
   let ang;
   if (p.atkAnim) {
     const fam = ap.fam || 'heavy';
-    if (fam === 'gun') ang = p.atkAnim.aim + ap.arm;                                  // 조준선 고정 + 총구 반동
-    else if (fam === 'thrust') ang = p.atkAnim.aim + ap.arm * 0.62 + sway * 0.2;       // 창끝은 조준선 유지, 미세한 떨림
-    else if (fam === 'cast') ang = p.atkAnim.aim + ap.arm * 0.85;                      // 시전 시 매개체를 들어올렸다 앞으로 방출
-    else {
-      const amp = p.atkAnim.arc ? clamp(p.atkAnim.arc / 1.5, 0.45, 1.15) : 1;
-      ang = p.atkAnim.aim + ap.arm * (ap.dir || 1) * amp;                              // heavy · twin · lash · throw 휘두름 궤적
-    }
+    if (fam === 'gun') ang = p.atkAnim.aim + ap.arm;                                  // 조준선 고정 + 총구 축 직선 반동
+    else if (fam === 'thrust') ang = p.atkAnim.aim + ap.arm * 0.55;                    // 낮고 길게 수평으로 겨눈 채 직선 찌르기
+    else if (fam === 'cast') ang = p.atkAnim.aim + ap.arm * 0.90;                      // 매개체를 높이 치켜올렸다 앞으로 방출
+    else ang = p.atkAnim.aim + ap.arm * (ap.dir || 1) * atkAmp;                        // heavy · twin · lash · throw 단조 휘두름 궤적
   } else if (WP.pose === 'heavy') {
-    ang = dir > 0 ? WP.tilt + sway : Math.PI - WP.tilt - sway;      // 어깨에 걸친 대각선
-  } else if (WP.pose === 'pole') {
-    const rel = Math.atan2(Math.sin(p.aim), Math.cos(p.aim));
-    ang = dir > 0 ? rel * 0.4 + WP.tilt + sway : Math.PI - (Math.abs(rel) > Math.PI / 2 ? (Math.PI - Math.abs(rel)) : rel) * 0.4 - WP.tilt - sway;
-  } else if (WP.pose === 'twin') {
-    ang = p.aim + WP.tilt * dir + sway;
-  } else if (WP.pose === 'cast') {
-    ang = p.aim + WP.tilt * 0.5 * dir + sway;                       // 마도서·타로·투척 도끼: 손에 살짝 기울여 듦
+    ang = dir > 0 ? WP.tilt + sway : Math.PI - WP.tilt - sway;      // 어깨 위/뒤로 비스듬히 걸침
   } else {
-    ang = p.aim + sway;                                             // gun: 조준 방향
+    ang = p.aim + WP.tilt * dir + sway;                             // twin(낮게 X 교차)·thrust(수평 겨눔)·gun(수평 정조준)·cast(세워들기/펼쳐들기)·lash(감아들기)·throw(어깨 위 들어올리기)
   }
   // ---- 파지점 = 스프라이트의 무기 쥔 손 (v2.2.1: drawPlayer가 프레임별 손 좌표를 계산해 둔 값) ----
   let hx, hy;
@@ -4292,7 +4364,7 @@ function drawPlayerWeapon(c, p, dir) {
   //      파츠 미로드 폴백 시에만 v2.3.1 3레이어(손등 → 무기 → 손가락) 경로를 쓴다.
   const HW = (typeof handWeaponSpriteInfo === 'function') ? handWeaponSpriteInfo(w.type) : null;
   const wsc = WP.sc * (0.86 + w.rarity * 0.04);
-  const g2 = (!HW && WP.twoHand) ? weaponGrip2World(w.type, hx, hy, ang, wsc) : null;   // 양손 무기 보조 손(폴백 전용 — 일체형은 두 손이 파츠에)
+  const g2 = (!HW && WP.twoHand) ? weaponGrip2World(w.type, hx, hy, ang, wsc) : null;   // v2.3.4 한 손 파지 통일(twoHand 전부 false) — 폴백도 주 손 1개만 그린다
   if (!HW) {
     drawWeaponArm(c, p, cls, dir, hx, hy, ang, !!WP.twoHand, pal, bx, by);        // 주 손: 손등(뒤 레이어)
     if (g2) wHandBack(c, g2.x, g2.y, ang, 3.7, pal);
@@ -4302,7 +4374,7 @@ function drawPlayerWeapon(c, p, dir) {
   if (w.type === 'twin_daggers') {
     if (p._hand2X != null) { ox = p._hand2X; oy = p._hand2Y; }
     else { ox = bx - dir * 9 - Math.cos(p.aim) * 2; oy = by - 31 + walkBob * 0.5 + (p.atkAnim ? ap.arm * 4 * dir : 0); }
-    oa = p.atkAnim ? (p.atkAnim.aim + 0.62 - ap.arm * (ap.dir || 1) * 0.8) : (p.aim + 0.55 * dir + sway * 1.4);
+    oa = p.atkAnim ? (p.atkAnim.aim + (ap.arm2 != null ? ap.arm2 : -ap.arm * 0.85) * (ap.dir || 1) * atkAmp) : (p.aim + (typeof TWIN_OFF_TILT !== 'undefined' ? TWIN_OFF_TILT : 0.56) * dir + sway * 1.2);
     if (!HW) drawWeaponArm(c, p, cls, dir, ox, oy, oa, false, pal, bx, by);
   }
 

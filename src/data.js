@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.3.3' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.3.4' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -468,78 +468,88 @@ const PROJ_SHAPE = {
   voidorb:       { k: 'circle', r: 13 }
 };
 
-/* ---------------- v2.0 무기 유형별 장착 그립/자세 (무기 교체 시 손·자세 반영) ----------------
-   pose: heavy(어깨걸침/낮은 양손) · twin(쌍수 낮은 자세) · gun(조준 사격) · pole(긴 자루 대각선 파지) · cast(한 손 원거리 응용) */
+/* ---------------- v2.3.4 무기 유형별 장착 그립/자세 (한 손 파지 통일 + 7계열 idle 자세) ----------------
+   v2.3.4: 양손 일체형 파츠 11종의 두 번째 손을 제거해 '한 손 + 무기'로 통일 — twoHand 는 전 무기 false.
+   pose = 무기 7계열(heavy 대검·도끼·철퇴·도살도 · twin 쌍단검 · thrust 레이피어·할버드·작살 · gun 총기 5종 ·
+          cast 해골 지팡이·마도서·타로 · lash 채찍 · throw 투척 도끼)의 평소 들기 자세.
+   tilt = 평소 무기 각도(rad, 우향 기준) · crouch = 평소 웅크림(px) · lean = 평소 몸통 기울기(rad) · sc = 크기 배율.
+   · heavy : 어깨 위/뒤로 비스듬히 걸친다(조준 방향과 무관한 어깨걸침 각도)
+   · twin  : 몸 앞쪽 낮게 두 자루를 X자로 엇갈려 쥔다(보조 손 각도 TWIN_OFF_TILT)
+   · thrust: 앞으로 낮고 길게 수평으로 겨눈다(aim + 얕은 각도, 살짝 웅크려 낮게)
+   · gun   : 허리·가슴 높이에서 조준선과 나란히 수평 정조준(aim)
+   · cast  : 지팡이는 몸 옆에 비스듬히 세워들고, 마도서·타로는 가슴 앞에 펼쳐 든다
+   · lash  : 채찍을 몸 옆 낮게 감아 든다
+   · throw : 투척 도끼를 어깨 위로 들어 올려 던질 준비 */
+const TWIN_OFF_TILT = 0.56;
 const WEAPON_POSE = {
-  /* v2.3.1 고퀄 무기 스프라이트 파지 — 시안(대검 어깨걸침 · 할버드/지팡이 대각선 · 쌍단검 양손 역수 · 총기 조준 · 마도서 시전) 각도로 재보정 */
-  greatsword:    { pose: 'heavy', twoHand: true,  tilt: -2.26, px: 8,  py: -46, sc: 1.0,  lean: 0.02 },
-  cleaver:       { pose: 'heavy', twoHand: true,  tilt: -2.36, px: 8,  py: -42, sc: 1.0,  lean: 0.02 },
-  axe:           { pose: 'heavy', twoHand: true,  tilt: -2.26, px: 8,  py: -44, sc: 1.0,  lean: 0.02 },
-  mace:          { pose: 'heavy', twoHand: true,  tilt: -2.26, px: 9,  py: -38, sc: 1.0,  lean: 0.03 },
-  twin_daggers:  { pose: 'twin',  twoHand: false, tilt: -0.34, px: 10, py: -30, sc: 1.0,  lean: 0.06, crouch: 4 },
-  rapier:        { pose: 'pole',  twoHand: false, tilt: -0.26, px: 12, py: -38, sc: 1.0,  lean: 0.02 },
-  halberd:       { pose: 'pole',  twoHand: true,  tilt: -0.80, px: 10, py: -38, sc: 1.0,  lean: 0.02 },
-  harpoon:       { pose: 'pole',  twoHand: true,  tilt: -0.58, px: 10, py: -38, sc: 1.0,  lean: 0.02 },
-  whip:          { pose: 'pole',  twoHand: false, tilt: -0.32, px: 11, py: -35, sc: 1.0,  lean: 0.03 },
-  bone_staff:    { pose: 'pole',  twoHand: true,  tilt: -0.84, px: 11, py: -36, sc: 1.0,  lean: 0.02 },
-  shotgun:       { pose: 'gun',   twoHand: true,  tilt: 0.0,   px: 11, py: -40, sc: 1.0,  lean: 0.0 },
-  musket:        { pose: 'gun',   twoHand: true,  tilt: -0.02, px: 10, py: -41, sc: 1.0,  lean: 0.0 },
-  revolver:      { pose: 'gun',   twoHand: false, tilt: 0.0,   px: 12, py: -40, sc: 1.0,  lean: 0.0 },
-  crossbow:      { pose: 'gun',   twoHand: true,  tilt: -0.08, px: 10, py: -39, sc: 1.0,  lean: 0.0 },
-  flamer:        { pose: 'gun',   twoHand: true,  tilt: 0.02,  px: 11, py: -38, sc: 1.0,  lean: 0.0 },
-  throwing_axes: { pose: 'cast',  twoHand: false, tilt: -1.10, px: 12, py: -42, sc: 1.0,  lean: 0.02 },
-  grimoire:      { pose: 'cast',  twoHand: false, tilt: -0.50, px: 13, py: -34, sc: 1.0,  lean: 0.03 },
-  tarot:         { pose: 'cast',  twoHand: false, tilt: -0.55, px: 13, py: -34, sc: 1.0,  lean: 0.03 }
+  greatsword:    { pose: 'heavy',  twoHand: false, tilt: -2.26, px: 8,  py: -46, sc: 1.0,  lean: 0.02,  crouch: 0 },
+  cleaver:       { pose: 'heavy',  twoHand: false, tilt: -2.38, px: 8,  py: -42, sc: 1.0,  lean: 0.02,  crouch: 0 },
+  axe:           { pose: 'heavy',  twoHand: false, tilt: -2.12, px: 8,  py: -44, sc: 1.0,  lean: 0.02,  crouch: 0 },
+  mace:          { pose: 'heavy',  twoHand: false, tilt: -2.44, px: 9,  py: -38, sc: 1.0,  lean: 0.03,  crouch: 0 },
+  twin_daggers:  { pose: 'twin',   twoHand: false, tilt: -0.36, px: 10, py: -30, sc: 1.0,  lean: 0.06,  crouch: 5 },
+  rapier:        { pose: 'thrust', twoHand: false, tilt: -0.08, px: 12, py: -38, sc: 1.0,  lean: -0.02, crouch: 2 },
+  halberd:       { pose: 'thrust', twoHand: false, tilt: -0.12, px: 10, py: -38, sc: 1.0,  lean: -0.03, crouch: 3 },
+  harpoon:       { pose: 'thrust', twoHand: false, tilt: -0.05, px: 10, py: -38, sc: 1.0,  lean: -0.035,crouch: 2 },
+  whip:          { pose: 'lash',   twoHand: false, tilt: -0.42, px: 11, py: -35, sc: 1.0,  lean: 0.04,  crouch: 1 },
+  bone_staff:    { pose: 'cast',   twoHand: false, tilt: -1.05, px: 11, py: -36, sc: 1.0,  lean: 0.01,  crouch: 0 },
+  shotgun:       { pose: 'gun',    twoHand: false, tilt: 0.0,   px: 11, py: -40, sc: 1.0,  lean: 0.0,   crouch: 0 },
+  musket:        { pose: 'gun',    twoHand: false, tilt: -0.01, px: 10, py: -41, sc: 1.0,  lean: 0.0,   crouch: 0 },
+  revolver:      { pose: 'gun',    twoHand: false, tilt: 0.0,   px: 12, py: -40, sc: 1.0,  lean: 0.0,   crouch: 0 },
+  crossbow:      { pose: 'gun',    twoHand: false, tilt: -0.02, px: 10, py: -39, sc: 1.0,  lean: 0.0,   crouch: 0 },
+  flamer:        { pose: 'gun',    twoHand: false, tilt: 0.01,  px: 11, py: -38, sc: 1.0,  lean: 0.0,   crouch: 0 },
+  throwing_axes: { pose: 'throw',  twoHand: false, tilt: -1.22, px: 12, py: -42, sc: 1.0,  lean: -0.03, crouch: 0 },
+  grimoire:      { pose: 'cast',   twoHand: false, tilt: -0.36, px: 13, py: -34, sc: 1.0,  lean: 0.03,  crouch: 0 },
+  tarot:         { pose: 'cast',   twoHand: false, tilt: -0.42, px: 13, py: -34, sc: 1.0,  lean: 0.03,  crouch: 0 }
 };
 
 /* v2.3.1 고퀄 먹선·셀음영 무기 스프라이트 메타 (art_src/v231/w_<type>.webp, 긴 변 320px)
-   grip = 손으로 쥐는 지점(스프라이트 px), grip2 = 양손 무기 보조 손(자루/전방 손잡이) 위치, len = H=96 캐릭터 기준 화면 길이(등급 0) */
+   grip = 손으로 쥐는 지점(스프라이트 px), grip2 = 원본 양손 파지 시 보조 손 위치(순수 무기 참고 메타),
+   len = H=96 캐릭터 기준 화면 길이(등급 0) — v2.3.4: 2등신 SD 체형에 맞게 전 무기 크기 비율 보정(특히 지팡이·할버드·작살·대검·머스킷·산탄총) */
 const WEAPON_SPRITE = {
-  greatsword:    { key: 'w_greatsword',    w: 320, h: 88,  grip: [62, 46],   grip2: [28, 46],   len: 100 },
-  axe:           { key: 'w_axe',           w: 320, h: 120, grip: [86, 62],   grip2: [40, 62],   len: 96 },
-  mace:          { key: 'w_mace',          w: 320, h: 99,  grip: [84, 62],   grip2: [38, 62],   len: 84 },
-  cleaver:       { key: 'w_cleaver',       w: 320, h: 97,  grip: [78, 50],   grip2: [32, 50],   len: 86 },
+  greatsword:    { key: 'w_greatsword',    w: 320, h: 88,  grip: [62, 46],   grip2: [28, 46],   len: 82 },
+  axe:           { key: 'w_axe',           w: 320, h: 120, grip: [86, 62],   grip2: [40, 62],   len: 80 },
+  mace:          { key: 'w_mace',          w: 320, h: 99,  grip: [84, 62],   grip2: [38, 62],   len: 70 },
+  cleaver:       { key: 'w_cleaver',       w: 320, h: 97,  grip: [78, 50],   grip2: [32, 50],   len: 72 },
   twin_daggers:  { key: 'w_twin_daggers',  w: 320, h: 76,  grip: [68, 46],   grip2: null,       len: 50 },
-  halberd:       { key: 'w_halberd',       w: 320, h: 75,  grip: [162, 39],  grip2: [58, 39],   len: 134 },
-  harpoon:       { key: 'w_harpoon',       w: 320, h: 48,  grip: [142, 26],  grip2: [42, 26],   len: 118 },
-  rapier:        { key: 'w_rapier',        w: 320, h: 77,  grip: [42, 42],   grip2: null,       len: 104 },
+  halberd:       { key: 'w_halberd',       w: 320, h: 75,  grip: [162, 39],  grip2: [58, 39],   len: 102 },
+  harpoon:       { key: 'w_harpoon',       w: 320, h: 48,  grip: [142, 26],  grip2: [42, 26],   len: 90 },
+  rapier:        { key: 'w_rapier',        w: 320, h: 77,  grip: [42, 42],   grip2: null,       len: 84 },
   revolver:      { key: 'w_revolver',      w: 320, h: 149, grip: [58, 105],  grip2: null,       len: 46 },
-  shotgun:       { key: 'w_shotgun',       w: 320, h: 93,  grip: [100, 48],  grip2: [205, 46],  len: 82 },
-  musket:        { key: 'w_musket',        w: 320, h: 73,  grip: [112, 40],  grip2: [198, 34],  len: 122 },
-  crossbow:      { key: 'w_crossbow',      w: 320, h: 173, grip: [112, 108], grip2: [192, 104], len: 80 },
-  flamer:        { key: 'w_flamer',        w: 320, h: 118, grip: [62, 80],   grip2: [168, 78],  len: 90 },
-  bone_staff:    { key: 'w_bone_staff',    w: 320, h: 70,  grip: [75, 33],   grip2: [32, 45],   len: 112 },
-  grimoire:      { key: 'w_grimoire',      w: 320, h: 227, grip: [55, 165],  grip2: null,       len: 64 },
+  shotgun:       { key: 'w_shotgun',       w: 320, h: 93,  grip: [100, 48],  grip2: [205, 46],  len: 64 },
+  musket:        { key: 'w_musket',        w: 320, h: 73,  grip: [112, 40],  grip2: [198, 34],  len: 96 },
+  crossbow:      { key: 'w_crossbow',      w: 320, h: 173, grip: [112, 108], grip2: [192, 104], len: 68 },
+  flamer:        { key: 'w_flamer',        w: 320, h: 118, grip: [62, 80],   grip2: [168, 78],  len: 76 },
+  bone_staff:    { key: 'w_bone_staff',    w: 320, h: 70,  grip: [75, 33],   grip2: [32, 45],   len: 86 },
+  grimoire:      { key: 'w_grimoire',      w: 320, h: 227, grip: [55, 165],  grip2: null,       len: 56 },
   tarot:         { key: 'w_tarot',         w: 320, h: 296, grip: [92, 222],  grip2: null,       len: 52 },
-  whip:          { key: 'w_whip',          w: 320, h: 60,  grip: [55, 36],   grip2: null,       len: 98 },
-  throwing_axes: { key: 'w_throwing_axes', w: 320, h: 129, grip: [82, 44],   grip2: null,       len: 44 }
+  whip:          { key: 'w_whip',          w: 320, h: 60,  grip: [55, 36],   grip2: null,       len: 88 },
+  throwing_axes: { key: 'w_throwing_axes', w: 320, h: 129, grip: [82, 44],   grip2: null,       len: 42 }
 };
 
 /* v2.3.2 '손+무기' 일체형 파츠 메타 (art_src/v232/hw_<type>.webp, 긴 변 320px)
-   손·장갑·손목이 무기 자루를 감싼 한 그림 파츠 — 인게임 들기 무기만 이 파츠로 그리고, 바닥 드롭·투척 투사체·HUD/도감 아이콘은
-   손 없는 순수 무기 w_<type>(WEAPON_SPRITE)를 그대로 쓴다.
-   w/h = 파츠 크기(px), grip = 주 손 파지 피벗(파츠 px — 기존 w_ 그립 좌표를 정렬 변환한 위치),
-   s = w_<type> 대비 파츠의 무기 배율(표시 크기 보정 k = k_w / s), len = w_ 무기 화면 길이(등급 0, 등급 이펙트 기준),
+   v2.3.4: 양손 11종은 두 번째 손을 제거한 '주 손 1개 + 무기' 일체형 파츠(한 손 파지 통일), 쌍단검은 손 1개 + 단검 1자루(양손에 각 1개).
+   grip = 주 손 파지 피벗(파츠 px — 캐릭터 주 손 위치 _handX/_handY 에 그대로 안착),
+   s = w_<type> 대비 파츠의 무기 배율(표시 크기 보정 k = k_w / s), len = w_ 무기 화면 길이(등급 0),
    off = 파츠 캔버스 안에서 w_<type> 이 놓인 픽셀 오프셋(정합 실측 — QA 손 픽셀 검증용) */
 const HAND_WEAPON_SPRITE = {
-  greatsword:    { key: 'hw_greatsword',    w: 320, h: 114, grip: [ 76,  46], s: 1.00, len: 100, off: [-1, 1] },
-  axe:           { key: 'hw_axe',           w: 320, h: 130, grip: [ 62,  58], s: 1.00, len:  96, off: [-1, 1] },
-  mace:          { key: 'hw_mace',          w: 320, h: 138, grip: [ 62,  52], s: 1.00, len:  84, off: [0, 0] },
-  cleaver:       { key: 'hw_cleaver',       w: 320, h: 156, grip: [100,  48], s: 1.00, len:  86, off: [-1, 1] },
-  twin_daggers:  { key: 'hw_twin_daggers',  w: 320, h: 130, grip: [ 60,  46], s: 1.00, len:  50, off: [0, 1] },
-  halberd:       { key: 'hw_halberd',       w: 320, h:  82, grip: [162,  45], s: 1.00, len: 134, off: [0, 6] },
-  harpoon:       { key: 'hw_harpoon',       w: 320, h:  96, grip: [160,  28], s: 1.00, len: 118, off: [0, 1] },
-  rapier:        { key: 'hw_rapier',        w: 320, h:  92, grip: [ 52,  58], s: 0.98, len: 104, off: [8, 16] },
-  revolver:      { key: 'hw_revolver',      w: 320, h: 156, grip: [ 76, 102], s: 0.88, len:  46, off: [38, 1] },
-  shotgun:       { key: 'hw_shotgun',       w: 320, h: 107, grip: [ 86,  62], s: 1.00, len:  82, off: [0, 1] },
-  musket:        { key: 'hw_musket',        w: 320, h:  85, grip: [ 82,  46], s: 0.98, len: 122, off: [2, 2] },
-  crossbow:      { key: 'hw_crossbow',      w: 320, h: 175, grip: [112, 106], s: 1.00, len:  80, off: [0, 1] },
-  flamer:        { key: 'hw_flamer',        w: 320, h: 125, grip: [ 86,  62], s: 0.90, len:  90, off: [32, 1] },
-  bone_staff:    { key: 'hw_bone_staff',    w: 320, h: 123, grip: [ 62,  33], s: 1.00, len: 112, off: [0, 1] },
-  grimoire:      { key: 'hw_grimoire',      w: 320, h: 197, grip: [ 56, 122], s: 0.86, len:  64, off: [44, 1] },
-  tarot:         { key: 'hw_tarot',         w: 253, h: 320, grip: [ 98, 220], s: 0.78, len:  52, off: [2, 2] },
-  whip:          { key: 'hw_whip',          w: 320, h: 111, grip: [ 55,  40], s: 1.00, len:  98, off: [0, 1] },
-  throwing_axes: { key: 'hw_throwing_axes', w: 320, h: 164, grip: [ 86,  48], s: 1.00, len:  44, off: [0, 17] }
+  greatsword:    { key: 'hw_greatsword',    w: 320, h: 114, grip: [ 76,  46], s: 0.995, len: 82,  off: [ 1, 1] },
+  axe:           { key: 'hw_axe',           w: 320, h: 130, grip: [ 62,  58], s: 1.000, len: 80,  off: [-1, 1] },
+  mace:          { key: 'hw_mace',          w: 320, h: 138, grip: [ 62,  52], s: 0.990, len: 70,  off: [ 2, 1] },
+  cleaver:       { key: 'hw_cleaver',       w: 320, h: 156, grip: [100,  48], s: 0.995, len: 72,  off: [ 1, 1] },
+  twin_daggers:  { key: 'hw_twin_daggers',  w: 320, h: 130, grip: [ 60,  46], s: 1.000, len: 50,  off: [ 0, 1] },
+  halberd:       { key: 'hw_halberd',       w: 320, h:  82, grip: [162,  45], s: 0.995, len: 102, off: [ 1, 6] },
+  harpoon:       { key: 'hw_harpoon',       w: 320, h:  96, grip: [160,  28], s: 0.995, len: 90,  off: [ 1, 1] },
+  rapier:        { key: 'hw_rapier',        w: 320, h:  92, grip: [ 52,  58], s: 0.980, len: 84,  off: [ 8, 16] },
+  revolver:      { key: 'hw_revolver',      w: 320, h: 156, grip: [ 76, 102], s: 0.880, len: 46,  off: [38, 1] },
+  shotgun:       { key: 'hw_shotgun',       w: 320, h: 107, grip: [ 86,  62], s: 0.995, len: 64,  off: [ 1, 1] },
+  musket:        { key: 'hw_musket',        w: 320, h:  85, grip: [ 82,  46], s: 0.995, len: 96,  off: [ 1, 1] },
+  crossbow:      { key: 'hw_crossbow',      w: 320, h: 175, grip: [112, 106], s: 1.000, len: 68,  off: [ 0, 1] },
+  flamer:        { key: 'hw_flamer',        w: 320, h: 125, grip: [ 86,  62], s: 0.895, len: 76,  off: [33, 1] },
+  bone_staff:    { key: 'hw_bone_staff',    w: 320, h: 123, grip: [ 62,  33], s: 0.995, len: 86,  off: [ 1, 1] },
+  grimoire:      { key: 'hw_grimoire',      w: 320, h: 197, grip: [ 56, 122], s: 0.860, len: 56,  off: [44, 1] },
+  tarot:         { key: 'hw_tarot',         w: 253, h: 320, grip: [ 98, 220], s: 0.780, len: 52,  off: [ 2, 2] },
+  whip:          { key: 'hw_whip',          w: 320, h: 111, grip: [ 55,  40], s: 1.000, len: 88,  off: [ 0, 1] },
+  throwing_axes: { key: 'hw_throwing_axes', w: 320, h: 164, grip: [ 86,  48], s: 1.000, len: 42,  off: [ 0, 17] }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).
@@ -605,23 +615,38 @@ const WEAPON_FAMILY = {
 const CLASS_FAMILY = { exec: 'heavy', powder: 'gun', flag: 'lash', plague: 'throw', abyss: 'cast', grave: 'twin', wraith: 'gun', inq: 'thrust', iron: 'heavy', fortune: 'cast', hound: 'thrust', bank: 'heavy' };
 function weaponFamily(wtype) { return (typeof WEAPON_FAMILY !== 'undefined' && WEAPON_FAMILY[wtype]) || 'heavy'; }
 
-/* 12프레임 공격 타임라인 — fr[i] = i번 프레임이 시작되는 공격 진행률 k(0..1).
-   windupK(뒤로 젖힘 끝) → impactK(타격 순간: 히트스톱·흔들림·지면 반응) → holdK(버티기 끝 → 회수). */
+/* v2.3.4 베테랑다운 묵직한 공격 타임라인 — fr[i] = i번 프레임이 시작되는 공격 진행률 k(0..1).
+   windupK(뒤로 단단히 젖힘 끝) → impactK(타격 순간: 히트스톱·흔들림·지면 반응) → holdK(굳게 버티기 끝 → 흔들림 없이 복귀).
+   arm = [windup, impact] 메인 손·무기 각도(조준선 기준), arm2 = 쌍단검 보조 손 궤적(반대 사선 X 교차),
+   lungeW = windup 후퇴(음수), lunge = impact 전진, lean = impact 몸통 기울기, leanW = windup 기울기 비율,
+   lift = [windup, impact] 몸통 수직 오프셋(px, 음수 위) — 계열마다 몸통 기울기·스쿼시/스트레치·전진 폭이 뚜렷이 다르다. */
 const FAMILY_MOTION = {
-  heavy:  { name: 'heavy',  ko: '중무기 내려찍기', durMul: 1.12, minDur: 0.42, maxDur: 0.56, lunge: 9.5,  lean: 0.13, windupK: 0.40, impactK: 0.40, holdK: 0.60, hitstop: 0.045, shake: 3.6, step: 'slam',
-            arm: [-1.28, 0.55], fr: [0, .06, .13, .21, .31, .40, .48, .56, .64, .72, .82, .92, 1.01] },
-  twin:   { name: 'twin',   ko: '쌍단검 교차 연격', durMul: 0.80, minDur: 0.26, maxDur: 0.34, lunge: 6.5,  lean: 0.07, windupK: 0.14, impactK: 0.14, holdK: 0.62, hitstop: 0.022, shake: 2.2, step: 'dash',
-            arm: [-0.52, 0.46], fr: [0, .04, .09, .14, .20, .27, .34, .42, .50, .58, .70, .84, 1.01] },
-  thrust: { name: 'thrust', ko: '장창 찌르기', durMul: 1.00, minDur: 0.36, maxDur: 0.46, lunge: 14.0, lean: 0.17, windupK: 0.30, impactK: 0.30, holdK: 0.60, hitstop: 0.034, shake: 3.4, step: 'skid',
-            arm: [-0.30, 0.10], fr: [0, .08, .18, .30, .37, .45, .53, .60, .70, .80, .88, .95, 1.01] },
-  gun:    { name: 'gun',    ko: '총기 사격·반동', durMul: 0.86, minDur: 0.28, maxDur: 0.38, lunge: -1.2, lean: 0.015, windupK: 0.20, impactK: 0.20, holdK: 0.46, hitstop: 0.010, shake: 0.8, step: 'brace',
+  heavy:  { name: 'heavy',  ko: '중무기 내려찍기', durMul: 1.12, minDur: 0.42, maxDur: 0.56, lunge: 10.5, lungeW: -4.2, lean: 0.13, leanW: 0.85, lift: [-2.0, 1.8], windupK: 0.40, impactK: 0.40, holdK: 0.60, hitstop: 0.045, shake: 2.6, step: 'slam',
+            arm: [-1.34, 0.58], fr: [0, .06, .13, .21, .31, .40, .48, .56, .64, .72, .82, .92, 1.01] },
+  twin:   { name: 'twin',   ko: '쌍단검 교차 연격', durMul: 0.80, minDur: 0.26, maxDur: 0.34, lunge: 6.5,  lungeW: -1.6, lean: 0.07, leanW: 0.85, lift: [0.4, 1.6], windupK: 0.16, impactK: 0.16, holdK: 0.62, hitstop: 0.022, shake: 1.4, step: 'dash',
+            arm: [-0.56, 0.52], arm2: [0.56, -0.52], fr: [0, .04, .09, .14, .20, .27, .34, .42, .50, .58, .70, .84, 1.01] },
+  thrust: { name: 'thrust', ko: '장창 찌르기', durMul: 1.00, minDur: 0.36, maxDur: 0.46, lunge: 15.0, lungeW: -4.8, lean: 0.17, leanW: 0.65, lift: [1.2, -0.8], windupK: 0.30, impactK: 0.30, holdK: 0.60, hitstop: 0.034, shake: 2.4, step: 'skid',
+            arm: [-0.34, 0.12], fr: [0, .08, .18, .30, .37, .45, .53, .60, .70, .80, .88, .95, 1.01] },
+  gun:    { name: 'gun',    ko: '총기 사격·반동', durMul: 0.86, minDur: 0.28, maxDur: 0.38, lunge: -1.2, lungeW: -0.3, lean: 0.015, leanW: 0.5, lift: [0, 0], windupK: 0.20, impactK: 0.20, holdK: 0.46, hitstop: 0.010, shake: 0.8, step: 'brace',
             arm: [-0.03, -0.28], fr: [0, .07, .20, .40, .50, .58, .66, .74, .80, .86, .90, .95, 1.01] },
-  cast:   { name: 'cast',   ko: '마법 시전·방출', durMul: 1.08, minDur: 0.40, maxDur: 0.54, lunge: -1.5, lean: 0.05, windupK: 0.46, impactK: 0.46, holdK: 0.72, hitstop: 0.022, shake: 2.4, step: 'plant',
-            arm: [-0.92, 0.24], fr: [0, .08, .16, .24, .34, .46, .54, .60, .66, .72, .82, .90, 1.01] },
-  lash:   { name: 'lash',   ko: '채찍 휘두르기', durMul: 0.98, minDur: 0.32, maxDur: 0.44, lunge: 4.5,  lean: 0.09, windupK: 0.34, impactK: 0.34, holdK: 0.62, hitstop: 0.028, shake: 3.1, step: 'whip',
-            arm: [-1.50, 0.78], fr: [0, .08, .16, .24, .34, .42, .48, .54, .62, .70, .82, .91, 1.01] },
-  throw:  { name: 'throw',  ko: '도끼 투척', durMul: 0.92, minDur: 0.30, maxDur: 0.40, lunge: 3.2,  lean: 0.11, windupK: 0.28, impactK: 0.28, holdK: 0.52, hitstop: 0.024, shake: 2.4, step: 'shift',
-            arm: [-1.02, 0.48], fr: [0, .08, .18, .28, .38, .48, .56, .64, .72, .80, .88, .95, 1.01] }
+  cast:   { name: 'cast',   ko: '마법 시전·방출', durMul: 1.08, minDur: 0.40, maxDur: 0.54, lunge: 1.6,  lungeW: -2.2, lean: 0.05, leanW: 0.9,  lift: [0.5, -3.2], windupK: 0.46, impactK: 0.46, holdK: 0.72, hitstop: 0.022, shake: 1.6, step: 'plant',
+            arm: [-0.98, 0.26], fr: [0, .08, .16, .24, .34, .46, .54, .60, .66, .72, .82, .90, 1.01] },
+  lash:   { name: 'lash',   ko: '채찍 휘두르기', durMul: 0.98, minDur: 0.32, maxDur: 0.44, lunge: 4.5,  lungeW: -2.4, lean: 0.09, leanW: 0.7,  lift: [-1.6, 1.2], windupK: 0.34, impactK: 0.34, holdK: 0.62, hitstop: 0.028, shake: 2.1, step: 'whip',
+            arm: [-1.52, 0.80], fr: [0, .08, .16, .24, .34, .42, .48, .54, .62, .70, .82, .91, 1.01] },
+  throw:  { name: 'throw',  ko: '도끼 투척', durMul: 0.92, minDur: 0.30, maxDur: 0.40, lunge: 3.2,  lungeW: -2.8, lean: 0.11, leanW: 0.8,  lift: [-1.2, 0.9], windupK: 0.28, impactK: 0.28, holdK: 0.52, hitstop: 0.024, shake: 1.6, step: 'shift',
+            arm: [-1.04, 0.50], fr: [0, .08, .18, .28, .38, .48, .56, .64, .72, .80, .88, .95, 1.01] }
+};
+/* v2.3.4 계열별 몸통 반응 — 공격 중 몸통 기울기 회전 배율(rot), 가로 스케일(sx), 세로 스쿼시/스트레치(sy).
+   heavy 묵직하게 찌부러지며 내려찍기 · twin 낮게 파고들기 · thrust 길게 뻗기 · gun 단단히 버티기 ·
+   cast 위로 솟구치며 시전 · lash 허리 회전 · throw 체중 싣기. */
+const FAMILY_BODY = {
+  heavy:  { rot: 0.95, sx: 0.50, sy: 0.32 },
+  twin:   { rot: 0.80, sx: 0.30, sy: 0.45 },
+  thrust: { rot: 1.45, sx: 0.62, sy: 0.16 },
+  gun:    { rot: 0.45, sx: 0.15, sy: 0.05 },
+  cast:   { rot: 0.85, sx: 0.20, sy: -0.35 },
+  lash:   { rot: 1.15, sx: 0.40, sy: 0.25 },
+  throw:  { rot: 1.25, sx: 0.35, sy: 0.20 }
 };
 function familyMotion(wtypeOrFam) {
   if (typeof FAMILY_MOTION === 'undefined') return null;
@@ -629,6 +654,29 @@ function familyMotion(wtypeOrFam) {
   const f = (typeof WEAPON_FAMILY !== 'undefined' && WEAPON_FAMILY[wtypeOrFam]) || 'heavy';
   return FAMILY_MOTION[f] || FAMILY_MOTION.heavy;
 }
+
+/* ---------------- v2.3.4 1·2층 난이도 상향 ----------------
+   입문 구간(1·2층)이라도 방심하면 피가 깎이도록: 보스·중간보스 제외 1·2층 등장 몹 스폰 배율에
+   체력 +27%(1.27배) · 공격력 +2.5(고정 가산)를 적용한다. 3층 이후와 보스는 기존 밸런스 유지. */
+const EARLY_FLOOR_BOOST = { maxFloor: 2, hpMul: 1.27, dmgAdd: 2.5 };
+
+/* ---------------- v2.3.4 1~8층 전 보스 2페이즈 각성 ----------------
+   체력 30% 이하(hp <= maxHp * 0.30) 도달 시 1회 발동: e.p2 = true · 각성 파동 이펙트 · 경고 문구 · 공격 쿨타임/패턴 가속 · 층별 강화 패턴.
+   cols[type] = [주 색, 보조 색, 강조 색] — 1·3·5·6층 붉은/혈진, 2층 역병 녹색, 4·8층 보라·금빛 공허, 7층 금빛 성광. */
+const BOSS_P2 = {
+  hpFrac: 0.30, cdMul: 0.78, patternMul: 0.82,
+  msg: '⚠️ {ko} 2페이즈 각성!',
+  cols: {
+    boss_chain:   ['#ff3a3a', '#c2282f', '#ff7a5a'],
+    boss_flesh:   ['#9bdc4a', '#4a8a20', '#d7ff8a'],
+    boss_eye:     ['#9a5cff', '#5a2aa8', '#c9a0ff'],
+    boss_void:    ['#b48bff', '#ffd76b', '#d9c2ff'],
+    boss_drowned: ['#4fc6d0', '#ff5a4a', '#8fe6ee'],
+    boss_choir:   ['#e0503a', '#8a1a14', '#ff9a7a'],
+    boss_seraph:  ['#ffcf5a', '#ff7a3a', '#fff2c4'],
+    boss_unmaker: ['#b48bff', '#ffd76b', '#e0ceff']
+  }
+};
 
 /* ---------------- v2.1 근접 스윙 투사체 상쇄 (⚔️ A안) ----------------
    한 번 휘두르기로 베어낼 수 있는 적 탄의 상한(max)과 탄 내구도 소모량(power).
