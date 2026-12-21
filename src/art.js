@@ -318,12 +318,64 @@ function _wEtch(ctx, pts, lw, col) {
   ctx.strokeStyle = col || 'rgba(8,6,7,0.72)'; ctx.lineWidth = lw || 1.1; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
   ctx.restore();
 }
+/* v2.3.1 고퀄 무기 스프라이트 — GFX['w_<type>'] (먹선·셀음영 WebP) + WEAPON_SPRITE 그립/길이 메타 */
+function weaponSpriteInfo(type) {
+  const sp = (typeof WEAPON_SPRITE !== 'undefined') ? WEAPON_SPRITE[type] : null;
+  const img = (sp && typeof GFX !== 'undefined') ? GFX[sp.key] : null;
+  if (!sp || !img) return null;
+  return { sp: sp, img: img, k: sp.len / (sp.w * 0.86) };
+}
+function drawWeaponSprite(ctx, type, rarity, t, opt) {
+  const info = weaponSpriteInfo(type);
+  if (!info) return false;
+  const sp = info.sp, img = info.img, k = info.k;
+  opt = opt || {};
+  t = t || 0;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (rarity >= 2) { ctx.shadowColor = rarity === 3 ? '#5a3a9a' : '#7a1616'; ctx.shadowBlur = rarity === 3 ? 10 : 7; }
+  else if (rarity === 1) { ctx.shadowColor = '#2c3c4c'; ctx.shadowBlur = 4; }
+  if (opt.icon) {
+    const s = opt.scale || 0.2;
+    ctx.scale(s, s);
+    ctx.drawImage(img, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
+    ctx.restore();
+    return true;
+  }
+  if (opt.center) {
+    const kc = k * (opt.k || 1);
+    ctx.drawImage(img, -sp.w * kc / 2, -sp.h * kc / 2, sp.w * kc, sp.h * kc);
+  } else {
+    const kk = k * (opt.k || 1);
+    ctx.drawImage(img, -sp.grip[0] * kk, -sp.grip[1] * kk, sp.w * kk, sp.h * kk);
+  }
+  ctx.restore();
+  // 등급별 잔불/파편 (어둡고 절제된 이펙트) — grip 원점, 길이 L 기준 비례 위치 (투사체 center 모드에서는 판정 원 안에 들어오게 축소)
+  const L = sp.len * (opt.k || 1) * (opt.center ? 0.42 : 1);
+  ctx.save();
+  if (rarity === 1) { ctx.shadowColor = '#7f97b0'; ctx.shadowBlur = 5; _circ(ctx, L * 0.34, -L * 0.12, 1.3, '#a9bdd0', 0); }
+  else if (rarity === 2) {
+    ctx.shadowColor = '#7a1616'; ctx.shadowBlur = 7;
+    _circ(ctx, L * 0.26 + Math.sin(t * 4) * 2.5, -L * 0.16, 1.6, '#c2544a', 0);
+    _circ(ctx, L * 0.56 + Math.cos(t * 3) * 2.5, L * 0.1, 1.3, '#a83a32', 0);
+  } else if (rarity === 3) {
+    ctx.shadowColor = '#5a3a9a'; ctx.shadowBlur = 8;
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.6 + i * 2.1, rr = L * 0.34;
+      _poly(ctx, [L * 0.44 + Math.cos(a) * rr, L * 0.06 + Math.sin(a) * rr * 0.6, L * 0.44 + Math.cos(a) * rr + 3, L * 0.06 + Math.sin(a) * rr * 0.6 - 5, L * 0.44 + Math.cos(a) * rr + 6, L * 0.06 + Math.sin(a) * rr * 0.6 + 2], '#8468bc', 1.2);
+    }
+  }
+  ctx.restore();
+  return true;
+}
 function drawWeaponShape(ctx, type, rarity, t, opt) {
   const R = RARITY[rarity], M = WMETAL[rarity] || WMETAL[0];
   const solo = !!(opt && opt.solo);   // 쌍단검을 한 손에 하나씩 따로 그릴 때(들고 있는 손) 한 자루만 그린다
+  t = t || 0;
+  /* v2.3.1 고퀄 스프라이트 우선 — 미로드(초기 프레임)일 때만 아래 절차적 도형 폴백 */
+  if (typeof drawWeaponSprite === 'function' && drawWeaponSprite(ctx, type, rarity, t, opt)) return;
   const metal = _wGrad(ctx, M, -14, 14), wood = _wWood(ctx, M, -6, 8);
   const dark = M.lo, W = 3.2, sd = _seed(type.length * 131 + rarity * 977 + 7);
-  t = t || 0;
   ctx.save();
   if (rarity >= 2) { ctx.shadowColor = rarity === 3 ? '#5a3a9a' : '#7a1616'; ctx.shadowBlur = rarity === 3 ? 10 : 7; }
   switch (type) {
@@ -1050,7 +1102,7 @@ function drawPickup(ctx, p, t) {
     ctx.restore();
     ctx.save(); _glow(ctx, RARITY[p.weapon.rarity].glow, 12);
     ctx.rotate(-Math.PI / 4 + Math.sin(t * 2 + p.seed) * .08); ctx.scale(1.12, 1.12);
-    drawWeaponShape(ctx, p.weapon.type, p.weapon.rarity, t); ctx.restore();
+    drawWeaponShape(ctx, p.weapon.type, p.weapon.rarity, t, { k: 0.78 }); ctx.restore();
     // pedestal ring — 은은한 잔불 테두리
     ctx.save(); ctx.globalAlpha = .38; ctx.strokeStyle = RARITY[p.weapon.rarity].col; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.ellipse(0, 24, 20, 7, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -2012,9 +2064,35 @@ function paintWeaponIcon(cv, weapon) {
   // 다크 던전 아이콘 접지 — 먹빛 웅덩이 + 굳은 핏자국 위에 무기를 얹는다
   c.save();
   _ell(c, W * 0.46, H * 0.74, W * 0.36, H * 0.11, 'rgba(7,5,7,0.72)', 0);
-  _ell(c, W * 0.36, H * 0.77, W * 0.2, H * 0.055, 'rgba(58,10,14,0.8)', 0);
+  _ell(c, W * 0.36, H * 0.77, W * 0.2, H * 0.06, 'rgba(58,10,14,0.8)', 0);
   _circ(c, W * 0.68, H * 0.8, W * 0.035, 'rgba(74,12,16,0.85)', 0);
   c.restore();
+  const sp = (typeof WEAPON_SPRITE !== 'undefined') ? WEAPON_SPRITE[weapon.type] : null;
+  const img = (sp && typeof GFX !== 'undefined') ? GFX[sp.key] : null;
+  if (img) {
+    // v2.3.1 고퀄 무기 스프라이트 아이콘 — 회전(-PI/4.4) 외곽 상자에 맞춰 대각선 배치
+    c.save(); c.translate(W * 0.5, H * 0.47); c.rotate(-Math.PI / 4.4);
+    const ca = Math.abs(Math.cos(Math.PI / 4.4)), sa = Math.abs(Math.sin(Math.PI / 4.4));
+    const rw = sp.w * ca + sp.h * sa, rh = sp.w * sa + sp.h * ca;
+    const fit = Math.min(W * 0.86 / rw, H * 0.78 / rh);
+    drawWeaponShape(c, weapon.type, weapon.rarity, 0.6, { icon: true, scale: fit });
+    c.restore();
+    // 등급별 각인 — 차가운 금속 광(1) · 핏빛 잔불(2) · 심연 파편(3)
+    if (weapon.rarity === 1) {
+      c.save(); _glow(c, '#8fb0cc', 5); _circ(c, W * 0.76, H * 0.22, W * 0.03, '#b9d2e6', 0); _circ(c, W * 0.22, H * 0.5, W * 0.022, '#9fbdd6', 0); c.restore();
+    } else if (weapon.rarity === 2) {
+      c.save(); _glow(c, '#a81c24', 7); _circ(c, W * 0.8, H * 0.24, W * 0.035, '#c2544a', 0); _circ(c, W * 0.18, H * 0.56, W * 0.026, '#a83a32', 0); _circ(c, W * 0.7, H * 0.8, W * 0.024, '#b1483e', 0); c.restore();
+    } else if (weapon.rarity === 3) {
+      c.save(); _glow(c, '#8468bc', 8);
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + 0.4, rx = W * 0.36, ry = H * 0.28;
+        const px = W * 0.5 + Math.cos(a) * rx, py = H * 0.46 + Math.sin(a) * ry;
+        _poly(c, [px - W * 0.035, py, px, py - W * 0.05, px + W * 0.035, py, px, py + W * 0.035], '#b99de6', 1.2);
+      }
+      c.restore();
+    }
+    return;
+  }
   c.save(); c.translate(W * .3, H * .62); c.rotate(-Math.PI / 4.4); c.scale(W / 78, W / 78);
   drawWeaponShape(c, weapon.type, weapon.rarity, 0.6);
   c.restore();

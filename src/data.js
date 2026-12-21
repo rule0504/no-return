@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.3.0' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.3.1' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -471,24 +471,48 @@ const PROJ_SHAPE = {
 /* ---------------- v2.0 무기 유형별 장착 그립/자세 (무기 교체 시 손·자세 반영) ----------------
    pose: heavy(어깨걸침/낮은 양손) · twin(쌍수 낮은 자세) · gun(조준 사격) · pole(긴 자루 대각선 파지) · cast(한 손 원거리 응용) */
 const WEAPON_POSE = {
-  greatsword:    { pose: 'heavy', twoHand: true,  tilt: -0.86, px: 8,  py: -46, sc: 1.02, lean: 0.02 },
-  cleaver:       { pose: 'heavy', twoHand: true,  tilt: -0.62, px: 8,  py: -42, sc: 0.94, lean: 0.02 },
-  axe:           { pose: 'heavy', twoHand: true,  tilt: -0.74, px: 8,  py: -44, sc: 0.98, lean: 0.02 },
-  mace:          { pose: 'heavy', twoHand: true,  tilt: -0.5,  px: 9,  py: -38, sc: 0.94, lean: 0.03 },
-  twin_daggers:  { pose: 'twin',  twoHand: false, tilt: -0.18, px: 10, py: -30, sc: 0.72, lean: 0.06, crouch: 4 },
-  rapier:        { pose: 'pole',  twoHand: false, tilt: -0.16, px: 12, py: -38, sc: 0.9,  lean: 0.02 },
-  halberd:       { pose: 'pole',  twoHand: true,  tilt: -0.52, px: 10, py: -38, sc: 1.0,  lean: 0.02 },
-  harpoon:       { pose: 'pole',  twoHand: true,  tilt: -0.34, px: 10, py: -38, sc: 0.94, lean: 0.02 },
-  whip:          { pose: 'pole',  twoHand: false, tilt: -0.22, px: 11, py: -35, sc: 0.86, lean: 0.03 },
-  bone_staff:    { pose: 'pole',  twoHand: false, tilt: -0.66, px: 11, py: -36, sc: 0.94, lean: 0.02 },
-  shotgun:       { pose: 'gun',   twoHand: true,  tilt: 0.0,   px: 11, py: -40, sc: 0.92, lean: 0.0 },
-  musket:        { pose: 'gun',   twoHand: true,  tilt: -0.02, px: 10, py: -41, sc: 0.98, lean: 0.0 },
-  revolver:      { pose: 'gun',   twoHand: false, tilt: 0.0,   px: 12, py: -40, sc: 0.8,  lean: 0.0 },
-  crossbow:      { pose: 'gun',   twoHand: true,  tilt: -0.02, px: 10, py: -39, sc: 0.86, lean: 0.0 },
-  flamer:        { pose: 'gun',   twoHand: true,  tilt: 0.02,  px: 11, py: -38, sc: 0.9,  lean: 0.0 },
-  throwing_axes: { pose: 'cast',  twoHand: false, tilt: -0.72, px: 12, py: -42, sc: 0.78, lean: 0.02 },
-  grimoire:      { pose: 'cast',  twoHand: false, tilt: -0.36, px: 13, py: -34, sc: 0.84, lean: 0.03 },
-  tarot:         { pose: 'cast',  twoHand: false, tilt: -0.3,  px: 13, py: -34, sc: 0.82, lean: 0.03 }
+  /* v2.3.1 고퀄 무기 스프라이트 파지 — 시안(대검 어깨걸침 · 할버드/지팡이 대각선 · 쌍단검 양손 역수 · 총기 조준 · 마도서 시전) 각도로 재보정 */
+  greatsword:    { pose: 'heavy', twoHand: true,  tilt: -2.26, px: 8,  py: -46, sc: 1.0,  lean: 0.02 },
+  cleaver:       { pose: 'heavy', twoHand: true,  tilt: -2.36, px: 8,  py: -42, sc: 1.0,  lean: 0.02 },
+  axe:           { pose: 'heavy', twoHand: true,  tilt: -2.26, px: 8,  py: -44, sc: 1.0,  lean: 0.02 },
+  mace:          { pose: 'heavy', twoHand: true,  tilt: -2.26, px: 9,  py: -38, sc: 1.0,  lean: 0.03 },
+  twin_daggers:  { pose: 'twin',  twoHand: false, tilt: -0.34, px: 10, py: -30, sc: 1.0,  lean: 0.06, crouch: 4 },
+  rapier:        { pose: 'pole',  twoHand: false, tilt: -0.26, px: 12, py: -38, sc: 1.0,  lean: 0.02 },
+  halberd:       { pose: 'pole',  twoHand: true,  tilt: -0.80, px: 10, py: -38, sc: 1.0,  lean: 0.02 },
+  harpoon:       { pose: 'pole',  twoHand: true,  tilt: -0.58, px: 10, py: -38, sc: 1.0,  lean: 0.02 },
+  whip:          { pose: 'pole',  twoHand: false, tilt: -0.32, px: 11, py: -35, sc: 1.0,  lean: 0.03 },
+  bone_staff:    { pose: 'pole',  twoHand: true,  tilt: -0.84, px: 11, py: -36, sc: 1.0,  lean: 0.02 },
+  shotgun:       { pose: 'gun',   twoHand: true,  tilt: 0.0,   px: 11, py: -40, sc: 1.0,  lean: 0.0 },
+  musket:        { pose: 'gun',   twoHand: true,  tilt: -0.02, px: 10, py: -41, sc: 1.0,  lean: 0.0 },
+  revolver:      { pose: 'gun',   twoHand: false, tilt: 0.0,   px: 12, py: -40, sc: 1.0,  lean: 0.0 },
+  crossbow:      { pose: 'gun',   twoHand: true,  tilt: -0.08, px: 10, py: -39, sc: 1.0,  lean: 0.0 },
+  flamer:        { pose: 'gun',   twoHand: true,  tilt: 0.02,  px: 11, py: -38, sc: 1.0,  lean: 0.0 },
+  throwing_axes: { pose: 'cast',  twoHand: false, tilt: -1.10, px: 12, py: -42, sc: 1.0,  lean: 0.02 },
+  grimoire:      { pose: 'cast',  twoHand: false, tilt: -0.50, px: 13, py: -34, sc: 1.0,  lean: 0.03 },
+  tarot:         { pose: 'cast',  twoHand: false, tilt: -0.55, px: 13, py: -34, sc: 1.0,  lean: 0.03 }
+};
+
+/* v2.3.1 고퀄 먹선·셀음영 무기 스프라이트 메타 (art_src/v231/w_<type>.webp, 긴 변 320px)
+   grip = 손으로 쥐는 지점(스프라이트 px), grip2 = 양손 무기 보조 손(자루/전방 손잡이) 위치, len = H=96 캐릭터 기준 화면 길이(등급 0) */
+const WEAPON_SPRITE = {
+  greatsword:    { key: 'w_greatsword',    w: 320, h: 88,  grip: [62, 46],   grip2: [28, 46],   len: 100 },
+  axe:           { key: 'w_axe',           w: 320, h: 120, grip: [86, 62],   grip2: [40, 62],   len: 96 },
+  mace:          { key: 'w_mace',          w: 320, h: 99,  grip: [84, 62],   grip2: [38, 62],   len: 84 },
+  cleaver:       { key: 'w_cleaver',       w: 320, h: 97,  grip: [78, 50],   grip2: [32, 50],   len: 86 },
+  twin_daggers:  { key: 'w_twin_daggers',  w: 320, h: 76,  grip: [68, 46],   grip2: null,       len: 50 },
+  halberd:       { key: 'w_halberd',       w: 320, h: 75,  grip: [162, 39],  grip2: [58, 39],   len: 134 },
+  harpoon:       { key: 'w_harpoon',       w: 320, h: 48,  grip: [142, 26],  grip2: [42, 26],   len: 118 },
+  rapier:        { key: 'w_rapier',        w: 320, h: 77,  grip: [42, 42],   grip2: null,       len: 104 },
+  revolver:      { key: 'w_revolver',      w: 320, h: 149, grip: [58, 105],  grip2: null,       len: 46 },
+  shotgun:       { key: 'w_shotgun',       w: 320, h: 93,  grip: [100, 48],  grip2: [205, 46],  len: 82 },
+  musket:        { key: 'w_musket',        w: 320, h: 73,  grip: [112, 40],  grip2: [198, 34],  len: 122 },
+  crossbow:      { key: 'w_crossbow',      w: 320, h: 173, grip: [112, 108], grip2: [192, 104], len: 80 },
+  flamer:        { key: 'w_flamer',        w: 320, h: 118, grip: [62, 80],   grip2: [168, 78],  len: 90 },
+  bone_staff:    { key: 'w_bone_staff',    w: 320, h: 70,  grip: [75, 33],   grip2: [32, 45],   len: 112 },
+  grimoire:      { key: 'w_grimoire',      w: 320, h: 227, grip: [55, 165],  grip2: null,       len: 64 },
+  tarot:         { key: 'w_tarot',         w: 320, h: 296, grip: [92, 222],  grip2: null,       len: 52 },
+  whip:          { key: 'w_whip',          w: 320, h: 60,  grip: [55, 36],   grip2: null,       len: 98 },
+  throwing_axes: { key: 'w_throwing_axes', w: 320, h: 129, grip: [82, 44],   grip2: null,       len: 44 }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).

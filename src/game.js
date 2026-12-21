@@ -3602,8 +3602,8 @@ function drawProjectile(c, p) {
         c.beginPath(); c.arc(0, 0, 16.4, p.spin * 2.2, p.spin * 2.2 + TAU); c.stroke();
         c.restore();
       }
-      c.translate(-10 * k, 0); c.scale(k, k);
-      drawWeaponShape(c, 'throwing_axes', rar, p.spin * 0.5);
+      c.scale(k, k);
+      drawWeaponShape(c, 'throwing_axes', rar, p.spin * 0.5, { center: true, k: 1.22 });
       c.restore();
       break;
     }
@@ -4024,20 +4024,86 @@ function drawPlayerLegs(c, p, cls, dir, g) {
   }
 }
 
-/* v2.2.1 무기 쥔 장갑 손 — 시트·hero에 양팔이 이미 그려져 있어 팔을 다시 긋지 않는다. 파지점에 작은 장갑 손만 얹는다 */
-function drawWeaponArm(c, p, cls, dir, hx, hy, ang, twoHand, pal, bx, by) {
-  const glove = (pal && pal.cloak) || '#3a2c24';
+/* v2.3.1 무기 쥔 손 3레이어 — ① 손등(무기 뒤) → ② 무기 스프라이트 → ③ 감싸 쥔 손가락·엄지(무기 앞)
+   손가락이 자루 앞을 덮어 자루가 손가락 안쪽에 꽉 쥐어진 것처럼 보인다. */
+function _mixHex(a, b, k) {
+  const pa = (a || '#3a2c2e').replace('#', ''), pb = (b || '#d9c8b2').replace('#', '');
+  if (pa.length < 6 || pb.length < 6) return a || '#3a2c2e';
+  const r = Math.round(parseInt(pa.slice(0, 2), 16) * (1 - k) + parseInt(pb.slice(0, 2), 16) * k);
+  const g = Math.round(parseInt(pa.slice(2, 4), 16) * (1 - k) + parseInt(pb.slice(2, 4), 16) * k);
+  const bl = Math.round(parseInt(pa.slice(4, 6), 16) * (1 - k) + parseInt(pb.slice(4, 6), 16) * k);
+  return 'rgb(' + r + ',' + g + ',' + bl + ')';
+}
+function _handCapsule(c, x, y, w, h, r) {
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, r);
+  else { c.rect(x, y, w, h); }
+  c.closePath();
+}
+function wHandBack(c, x, y, ang, r, pal) {
+  const glove = (pal && pal.cloak) || '#3a2c2e';
+  const dark = (pal && pal.cloak2) || '#1d1418';
   const trim = (pal && pal.trim) || '#8a2a2e';
-  const hand = (x, y, r) => {
-    c.save(); c.translate(x, y); c.rotate(ang);
-    c.fillStyle = '#0a0709'; c.beginPath(); c.ellipse(0.2, 0.2, r * 5.4 / 4.2, r * 4.6 / 4.2, 0, 0, TAU); c.fill();
-    c.fillStyle = glove; c.beginPath(); c.ellipse(0.2, 0.1, r * 4.0 / 4.2, r * 3.2 / 4.2, 0, 0, TAU); c.fill();
-    c.strokeStyle = trim; c.globalAlpha = 0.85; c.lineWidth = 1.1; c.beginPath(); c.arc(0.6, 0.2, r * 0.62, -1.1, 1.25); c.stroke();
-    c.globalAlpha = 0.5; c.fillStyle = '#d9c8b8'; c.beginPath(); c.ellipse(-r * 0.1, -r * 0.36, r * 0.42, r * 0.2, 0, 0, TAU); c.fill();
-    c.restore();
-  };
-  hand(hx, hy, 4.2);
-  if (twoHand) hand(hx + Math.cos(ang) * 9.0, hy + Math.sin(ang) * 9.0, 3.6);
+  const flip = Math.cos(ang) < 0 ? -1 : 1;
+  c.save(); c.translate(x, y); c.rotate(ang); c.scale(1, flip);
+  // 먹 외곽 — 손등·손바닥 실루엣 (무기 뒤에서 자루를 받치는 손)
+  c.fillStyle = '#0a0709'; c.beginPath(); c.ellipse(0.3, 0.4, r * 1.30, r * 1.20, 0, 0, TAU); c.fill();
+  c.fillStyle = dark; c.beginPath(); c.ellipse(0.1, 0.25, r * 1.04, r * 0.95, 0, 0, TAU); c.fill();
+  c.fillStyle = glove; c.beginPath(); c.ellipse(0.0, 0.1, r * 1.0, r * 0.86, 0, 0, TAU); c.fill();
+  // 셀 음영(아래) + 손등 하이라이트(위)
+  c.save(); c.beginPath(); c.ellipse(0.0, 0.1, r * 1.0, r * 0.86, 0, 0, TAU); c.clip();
+  c.fillStyle = 'rgba(6,4,6,0.42)'; c.beginPath(); c.ellipse(0.4, r * 0.9, r * 1.25, r * 0.68, 0, 0, TAU); c.fill();
+  c.fillStyle = 'rgba(228,206,178,0.18)'; c.beginPath(); c.ellipse(-r * 0.2, -r * 0.46, r * 0.5, r * 0.24, -0.2, 0, TAU); c.fill();
+  c.restore();
+  // 팔 쪽(-x) 손목 가죽끈 (은은한 색)
+  c.fillStyle = '#0a0709'; c.beginPath(); c.ellipse(-r * 1.04, 0.2, r * 0.38, r * 0.9, 0, 0, TAU); c.fill();
+  c.fillStyle = _mixHex(trim, '#0a0709', 0.45); c.beginPath(); c.ellipse(-r * 1.04, 0.2, r * 0.22, r * 0.66, 0, 0, TAU); c.fill();
+  c.restore();
+}
+function wHandFront(c, x, y, ang, r, pal) {
+  const base = (pal && pal.cloak) || '#3a2c2e';
+  const glove = _mixHex(base, '#c9b49c', 0.16);
+  const gloveHi = _mixHex(base, '#d9c8b2', 0.30);
+  const flip = Math.cos(ang) < 0 ? -1 : 1;
+  c.save(); c.translate(x, y); c.rotate(ang); c.scale(1, flip);
+  // 네 손가락 — 자루 축을 따라 나란히 세로로 감싼 마디 (자루 앞을 덮는다)
+  const fw = r * 0.50, gap = r * 0.58, len = r * 1.62;
+  for (let i = 0; i < 4; i++) {
+    const fx = (i - 1.5) * gap;
+    c.fillStyle = '#0a0709'; _handCapsule(c, fx - fw / 2 - 0.75, -len / 2 - 0.5, fw + 1.5, len + 1.0, fw / 2 + 0.8); c.fill();
+    c.fillStyle = (i === 1 || i === 2) ? gloveHi : glove; _handCapsule(c, fx - fw / 2, -len / 2, fw, len, fw / 2); c.fill();
+    c.fillStyle = 'rgba(6,4,6,0.38)'; _handCapsule(c, fx - fw / 2, len * 0.16, fw, len * 0.32, fw / 2); c.fill();
+    c.fillStyle = 'rgba(236,220,196,0.24)'; _handCapsule(c, fx - fw * 0.30, -len * 0.38, fw * 0.38, len * 0.24, fw * 0.2); c.fill();
+  }
+  // 손가락 사이 먹 구분선
+  c.strokeStyle = 'rgba(10,7,9,0.72)'; c.lineWidth = 0.8;
+  for (let i = 0; i < 3; i++) { const fx = (i - 1) * gap; c.beginPath(); c.moveTo(fx, -len * 0.42); c.lineTo(fx, len * 0.42); c.stroke(); }
+  // 엄지 — 자루 위(위쪽 -y)를 비스듬히 누르는 손가락 (장갑과 같은 색 + 하이라이트)
+  c.save(); c.translate(r * 0.18, -r * 0.72); c.rotate(0.36);
+  c.fillStyle = '#0a0709'; _handCapsule(c, -r * 0.92 - 0.75, -r * 0.32 - 0.6, r * 1.84 + 1.5, r * 0.64 + 1.2, r * 0.36); c.fill();
+  c.fillStyle = gloveHi; _handCapsule(c, -r * 0.92, -r * 0.32, r * 1.84, r * 0.64, r * 0.36); c.fill();
+  c.fillStyle = 'rgba(6,4,6,0.30)'; _handCapsule(c, -r * 0.80, r * 0.04, r * 1.6, r * 0.22, r * 0.11); c.fill();
+  c.fillStyle = 'rgba(244,230,208,0.28)'; _handCapsule(c, -r * 0.66, -r * 0.22, r * 0.8, r * 0.16, r * 0.08); c.fill();
+  c.restore();
+  // 손가락 끝(아래쪽) 은은한 먹 그림자
+  c.fillStyle = 'rgba(6,4,6,0.28)'; c.beginPath(); c.ellipse(0.2, len * 0.42, r * 1.08, r * 0.24, 0, 0, TAU); c.fill();
+  c.restore();
+}
+/* v2.3.1 양손 무기 보조 손 위치 — 스프라이트 grip2 를 주 손 변환(회전·좌우 반전·스케일)에 맞춰 월드 좌표로 */
+function weaponGrip2World(type, hx, hy, ang, sc) {
+  const info = (typeof weaponSpriteInfo === 'function') ? weaponSpriteInfo(type) : null;
+  if (!info || !info.sp.grip2) return null;
+  const kk = info.k * (sc || 1);
+  let dx = (info.sp.grip2[0] - info.sp.grip[0]) * kk;
+  let dy = (info.sp.grip2[1] - info.sp.grip[1]) * kk;
+  if (Math.cos(ang) < 0) dy = -dy;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  return { x: hx + dx * ca - dy * sa, y: hy + dx * sa + dy * ca };
+}
+
+/* v2.3.1 무기 쥔 장갑 손(뒤 레이어: 손등) — 시트·hero에 양팔이 이미 그려져 있어 팔을 다시 긋지 않는다. 파지점에 손등만 받친다 */
+function drawWeaponArm(c, p, cls, dir, hx, hy, ang, twoHand, pal, bx, by) {
+  wHandBack(c, hx, hy, ang, 4.0, pal);
 }
 
 function drawPlayer(c) {
@@ -4196,8 +4262,19 @@ function drawPlayerWeapon(c, p, dir) {
     hy = by + WP.py + walkBob * 0.3 - Math.sin(p.aim) * kick;
   }
 
-  // ---- 무기 쥔 장갑 손 (무기 뒤) ----
-  drawWeaponArm(c, p, cls, dir, hx, hy, ang, !!WP.twoHand, pal, bx, by);
+  // ---- v2.3.1 무기 파지 3레이어: ① 손등(무기 뒤) → ② 무기 스프라이트 → ③ 감싸 쥔 손가락·엄지(무기 앞) ----
+  const wsc = WP.sc * (0.86 + w.rarity * 0.04);
+  drawWeaponArm(c, p, cls, dir, hx, hy, ang, !!WP.twoHand, pal, bx, by);        // 주 손: 손등(뒤 레이어)
+  const g2 = WP.twoHand ? weaponGrip2World(w.type, hx, hy, ang, wsc) : null;     // 양손 무기: 보조 손(자루 앞쪽/전방 손잡이)
+  if (g2) wHandBack(c, g2.x, g2.y, ang, 3.7, pal);
+  // 쌍단검 반대 손: 손등(뒤 레이어)
+  let ox = 0, oy = 0, oa = 0;
+  if (w.type === 'twin_daggers') {
+    if (p._hand2X != null) { ox = p._hand2X; oy = p._hand2Y; }
+    else { ox = bx - dir * 9 - Math.cos(p.aim) * 2; oy = by - 31 + walkBob * 0.5 + (p.atkAnim ? ap.arm * 4 * dir : 0); }
+    oa = p.atkAnim ? (p.atkAnim.aim + 0.62 - ap.arm * (ap.dir || 1) * 0.8) : (p.aim + 0.55 * dir + sway * 1.4);
+    drawWeaponArm(c, p, cls, dir, ox, oy, oa, false, pal, bx, by);
+  }
 
   // ---- 희귀도 오라 + 궤도 파편 ----
   if (w.rarity >= 1) {
@@ -4223,7 +4300,7 @@ function drawPlayerWeapon(c, p, dir) {
       c.restore();
     }
   }
-  // ---- 공격 중 무기 잔상 제거 (v2.1.1: 궤적 잔상이 무기 완전체를 1~3겹 더 그려 '무기가 여러 개 겹쳐 보이던' 문제 수정)
+  // ---- 공격 중 무기 잔상 제거 (v2.1.1: 궤적 잔상이 무기 완전체를 1~2겹 더 그려 '무기가 여러 개 겹쳐 보이던' 문제 수정)
   // 휘두름은 팔·손 관절 회전 + 몸통 런지 + 검기 호(fx slash) 만으로 표현하고, 들고 있는 무기는 항상 한 자루만 그린다.
   const drawHeld = (x, y, a, scMul, solo) => {
     c.save(); c.translate(x, y); c.rotate(a); if (Math.cos(a) < 0) c.scale(1, -1);
@@ -4234,16 +4311,14 @@ function drawPlayerWeapon(c, p, dir) {
     else drawWeaponShape(c, w.type, w.rarity, App.time, opt);
     c.restore();
   };
-  // 쌍단검은 양손에 각각 한 자루씩(solo) — 손마다 정확히 1자루만 그린다
+  // 주 손 무기 → ③ 손가락·엄지가 자루 앞을 감싸 쥔다 (쌍단검은 양손에 각각 한 자루 solo)
   drawHeld(hx, hy, ang, 1, w.type === 'twin_daggers');
-  // 쌍단검 — 낮은 쌍수 자세: 반대 손에도 역수 단검 하나 더 (양팔은 시트에 이미 그려져 있다)
+  wHandFront(c, hx, hy, ang, 4.0, pal);
+  if (g2) wHandFront(c, g2.x, g2.y, ang, 3.7, pal);
+  // 쌍단검 — 반대 손에도 역수 단검 하나 더 + 그 손의 손가락
   if (w.type === 'twin_daggers') {
-    let ox, oy;
-    if (p._hand2X != null) { ox = p._hand2X; oy = p._hand2Y; }
-    else { ox = bx - dir * 9 - Math.cos(p.aim) * 2; oy = by - 31 + walkBob * 0.5 + (p.atkAnim ? ap.arm * 4 * dir : 0); }
-    const oa = p.atkAnim ? (p.atkAnim.aim + 0.62 - ap.arm * (ap.dir || 1) * 0.8) : (p.aim + 0.55 * dir + sway * 1.4);
-    drawWeaponArm(c, p, cls, dir, ox, oy, oa, false, pal, bx, by);
     drawHeld(ox, oy, oa, 0.92, true);
+    wHandFront(c, ox, oy, oa, 3.9, pal);
   }
 }
 

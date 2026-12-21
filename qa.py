@@ -1375,7 +1375,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.3.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.3.0 캐시 갱신)', '')
+        ok('no-return-v2.3.1' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.3.1 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3282,7 +3282,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.3.0' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.3.1' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3435,7 +3435,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.3.0', 'V1a GAME.ver 2.3.0', vdata['ver'])
+        ok(vdata['ver'] == '2.3.1', 'V1a GAME.ver 2.3.1', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3808,9 +3808,9 @@ def main():
         # ---- X1. 버전·캐시 ----
         x1ctx, px1, errx1 = new_page(browser)
         px1.wait_for_timeout(400)
-        ok(px1.evaluate("GAME.ver") == '2.3.0', 'X1a GAME.ver 2.3.0', px1.evaluate("GAME.ver"))
+        ok(px1.evaluate("GAME.ver") == '2.3.1', 'X1a GAME.ver 2.3.1', px1.evaluate("GAME.ver"))
         swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
-        ok("no-return-v2.3.0" in swx, 'X1b sw.js 캐시 no-return-v2.3.0', '')
+        ok("no-return-v2.3.1" in swx, 'X1b sw.js 캐시 no-return-v2.3.1', '')
         # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
         px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
         px1.wait_for_timeout(180)
@@ -4018,7 +4018,7 @@ def main():
           for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM[f])? HAND_ANCHOR_FAM[f].length : 0; }
           return out;
         }""")
-        ok(y1['ver'] == '2.3.0', 'Y1a GAME.ver 2.3.0', y1['ver'])
+        ok(y1['ver'] == '2.3.1', 'Y1a GAME.ver 2.3.1', y1['ver'])
         ok(len(y1['sheets']) == 12 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 12직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
         ok(len(y1['famSheets']) == 4 and all(v and v[1] >= 250 and v[0] % 6 == 0 and v[1] % 2 == 0 for v in y1['famSheets'].values()), 'Y1c 집행관 무기 계열 변형 공격 시트 atk12_exec_{twin,thrust,gun,cast} 로드 (6×2)', y1['famSheets'])
         ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 12직업 원본 유지 (대기 idle 은 hero 그대로)', '')
@@ -4214,6 +4214,260 @@ def main():
         shot(py, '_qa_v230_atk12_exec.png')
         ok(len(erry) == 0, 'Y7 v2.3.0 24프레임·무기 계열 검증 전체 콘솔/페이지 에러 0', erry[:5])
         yctx.close()
+
+        # ================= Z. v2.3.1 고퀄 먹선·셀음영 무기 스프라이트 18종 + 손 파지 3레이어 교정 =================
+        print('-- Z. v2.3.1 고퀄 무기 스프라이트 · 손 파지 3레이어')
+        zctx, pz, errz = new_page(browser)
+        pz.wait_for_timeout(1500)
+        # ---- Z1. 에셋·메타 구조 (18종 스프라이트 내장 · 그립 피벗/보조 손/길이 메타 · 시안 보정 포즈) ----
+        z1 = pz.evaluate(r"""()=>{
+          const out={ver:GAME.ver, sprites:{}, meta:{}, opaque:{}, poses:{}, tilts:[], count:0};
+          const cv=document.createElement('canvas'); const c=cv.getContext('2d');
+          for (const t of Object.keys(WTYPES)) {
+            const sp=WEAPON_SPRITE[t], img=sp? GFX[sp.key] : null, WP=WEAPON_POSE[t];
+            out.count++;
+            out.sprites[t]= img? [img.naturalWidth, img.naturalHeight] : null;
+            out.meta[t]= sp? { key: sp.key, w: sp.w, h: sp.h, grip: sp.grip.slice(), grip2: sp.grip2? sp.grip2.slice():null, len: sp.len, pose: WP.pose, twoHand: !!WP.twoHand, tilt: WP.tilt, sc: WP.sc } : null;
+            if (img) {
+              cv.width=img.naturalWidth; cv.height=img.naturalHeight; c.clearRect(0,0,cv.width,cv.height); c.drawImage(img,0,0);
+              const d=c.getImageData(0,0,cv.width,cv.height).data; let n=0;
+              for (let i=3;i<d.length;i+=4) if (d[i]>110) n++;
+              out.opaque[t]=n;
+            }
+            if (WP) { out.poses[WP.pose]=1; out.tilts.push(+WP.tilt.toFixed(2)); }
+          }
+          return out;
+        }""")
+        ok(z1['ver'] == '2.3.1' and z1['count'] == 18, 'Z1a GAME.ver 2.3.1 · 무기 18종', (z1['ver'], z1['count']))
+        ok(len(z1['sprites']) == 18 and all(v and max(v) == 320 and min(v) >= 45 and v[0] == 320 for v in z1['sprites'].values()), 'Z1b 18종 고퀄 무기 스프라이트 GFX[w_<type>] 로드 — 긴 변 320px WebP', {k: v for k, v in z1['sprites'].items() if not (v and max(v) == 320)})
+        ok(all(z1['opaque'].get(t, 0) > 2500 for t in z1['sprites']), 'Z1c 18종 스프라이트 모두 실제 비투명 픽셀 보유(먹선·셀음영 본체)', {k: v for k, v in z1['opaque'].items() if v <= 2500})
+        zmeta = z1['meta']
+        two_hand_set = {t for t, m in zmeta.items() if m and m['twoHand']}
+        grip_ok = all(m and 0 <= m['grip'][0] <= m['w'] and 0 <= m['grip'][1] <= m['h'] and 40 <= m['len'] <= 140 for m in zmeta.values() if m)
+        ok(len(zmeta) == 18 and grip_ok and len(set(m['len'] for m in zmeta.values() if m)) == 18
+           and two_hand_set == {'greatsword', 'cleaver', 'axe', 'mace', 'halberd', 'harpoon', 'bone_staff', 'shotgun', 'musket', 'crossbow', 'flamer'}
+           and all((m['grip2'] is not None) == m['twoHand'] and (m['grip2'] is None or (0 <= m['grip2'][0] <= m['w'] and 0 <= m['grip2'][1] <= m['h'])) for m in zmeta.values() if m),
+           'Z1d WEAPON_SPRITE 18종 — 그립 피벗 grip·양손 보조 손 grip2(11종: 대검·도살도·도끼·철퇴·할버드·작살·지팡이·산탄총·머스켓·석궁·화염방사기)·길이 len', {t: (m['grip'], m['grip2'], m['twoHand']) for t, m in zmeta.items() if not m or (m['grip2'] is not None) != m['twoHand']})
+        ok(set(z1['poses'].keys()) == {'heavy', 'twin', 'gun', 'pole', 'cast'} and len(set(z1['tilts'])) >= 10
+           and zmeta['greatsword']['pose'] == 'heavy' and -2.6 <= zmeta['greatsword']['tilt'] <= -2.0
+           and zmeta['halberd']['pose'] == 'pole' and zmeta['halberd']['twoHand'] and -1.1 <= zmeta['halberd']['tilt'] <= -0.6
+           and zmeta['bone_staff']['pose'] == 'pole' and zmeta['bone_staff']['twoHand'] and -1.1 <= zmeta['bone_staff']['tilt'] <= -0.6
+           and zmeta['twin_daggers']['pose'] == 'twin' and zmeta['revolver']['pose'] == 'gun' and zmeta['grimoire']['pose'] == 'cast'
+           and all(abs(zmeta[t]['sc'] - 1.0) < 1e-9 for t in zmeta),
+           'Z1e WEAPON_POSE 시안 보정 — 대검 어깨걸침(heavy -2.26) · 쌍단검 twin · 할버드/해골 지팡이 대각선 양손 파지(pole, twoHand) · 총기 gun · 마도서/타로 cast · 각도 10종+', {t: (m['pose'], m['tilt'], m['twoHand']) for t, m in zmeta.items() if m})
+
+        # ---- Z2. 그립 피벗 실측 — 피벗/보조 손이 실제 자루 위 알파 픽셀에 있고, 인게임 렌더 원점 = 손 좌표 ----
+        z2 = pz.evaluate(r"""()=>{
+          const T=__NR.test, cv=document.createElement('canvas'), c=cv.getContext('2d');
+          const res={pivot:{}, grip2:{}, origin:{}};
+          const hasOpaque=(img,x,y,rad)=>{ cv.width=img.naturalWidth; cv.height=img.naturalHeight; c.clearRect(0,0,cv.width,cv.height); c.drawImage(img,0,0);
+            const d=c.getImageData(0,0,cv.width,cv.height).data; let n=0;
+            for (let yy=Math.max(0,y-rad); yy<=Math.min(cv.height-1,y+rad); yy++) for (let xx=Math.max(0,x-rad); xx<=Math.min(cv.width-1,x+rad); xx++) if (d[(yy*cv.width+xx)*4+3]>110) n++;
+            return n; };
+          for (const t of Object.keys(WTYPES)) {
+            const sp=WEAPON_SPRITE[t], img=GFX[sp.key];
+            res.pivot[t]=hasOpaque(img, sp.grip[0], sp.grip[1], 5);
+            if (sp.grip2) res.grip2[t]=hasOpaque(img, sp.grip2[0], sp.grip2[1], 5);
+          }
+          // 인게임 렌더 원점 = player._handX/_handY (우향·좌향)
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; run.room.type='battle';
+          player.x=480; player.y=430; player.rollT=0; player.recoilT=0; player.hitFlash=0; player.moving=false; player.atkAnim=null; player.gait={moving:false,phase:0,bob:0,sway:0}; App.paused=true; App.time=1.0;
+          const tc=document.createElement('canvas'); tc.width=900; tc.height=800; const ctx=tc.getContext('2d');
+          for (const aim of [0, Math.PI]) {
+            player.aim=aim;
+            for (const t of Object.keys(WTYPES)) {
+              T.equip(t, 0, null);
+              let first=null; const oS=window.drawWeaponShape;
+              window.drawWeaponShape=function(cc,type,rar,tt,opt){ if(!first){ const m=cc.getTransform(); first={e:m.e, f:m.f}; } return oS.apply(this,arguments); };
+              __NR.drawPlayer(ctx);
+              window.drawWeaponShape=oS;
+              const err=Math.max(Math.abs(first.e-player._handX), Math.abs(first.f-player._handY));
+              res.origin[t + '|' + (aim? 'L':'R')] = +err.toFixed(3);
+            }
+          }
+          return res;
+        }""")
+        ok(all(v >= 2 for v in z2['pivot'].values()) and len(z2['pivot']) == 18, 'Z2a 18종 그립 피벗(grip)이 실제로 무기 자루/손잡이 알파 픽셀 위(±5px 내 비투명 2px+) — 허공 파지 0', {k: v for k, v in z2['pivot'].items() if v < 2})
+        ok(len(z2['grip2']) == 11 and all(v >= 2 for v in z2['grip2'].values()), 'Z2b 양손 무기 11종 보조 손 위치(grip2)도 실제 자루/앞 손잡이 알파 픽셀 위', {k: v for k, v in z2['grip2'].items() if v < 2})
+        ok(len(z2['origin']) == 36 and all(v <= 0.06 for v in z2['origin'].values()), 'Z2c 18종 × 우향·좌향 대기 렌더 — 무기 스프라이트 원점이 그립 피벗에 정확히 안착(손 좌표 오차 0.06px 이내)', {k: v for k, v in z2['origin'].items() if v > 0.06})
+
+        # ---- Z3. 손 3레이어 (손등 뒤 → 무기 → 손가락·엄지 앞) + 양손 보조 손 ----
+        z3 = pz.evaluate(r"""()=>{
+          const T=__NR.test, out={order:{}, overlap:{}, twoHand:{}};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; run.room.type='battle';
+          player.x=480; player.y=430; player.aim=0; player.rollT=0; player.recoilT=0; player.hitFlash=0; player.moving=false; player.atkAnim=null; player.gait={moving:false,phase:0,bob:0,sway:0}; App.paused=true; App.time=1.0;
+          const tc=document.createElement('canvas'); tc.width=900; tc.height=800; const ctx=tc.getContext('2d');
+          const oB=window.wHandBack, oF=window.wHandFront, oS=window.drawWeaponShape, oA=window.drawWeaponArm;
+          let seq=[];
+          window.wHandBack=function(){ seq.push('back'); return oB.apply(this,arguments); };
+          window.wHandFront=function(){ seq.push('front'); return oF.apply(this,arguments); };
+          window.drawWeaponShape=function(){ seq.push('weapon'); return oS.apply(this,arguments); };
+          for (const t of ['greatsword','revolver','twin_daggers','halberd','grimoire']) {
+            T.equip(t, 0, null); seq=[]; __NR.drawPlayer(ctx); out.order[t]=seq.slice();
+          }
+          window.wHandBack=oB; window.wHandFront=oF; window.drawWeaponShape=oS;
+          // 레이어 순서 판정
+          const ord={}; for (const t in out.order) { const s=out.order[t]; const b=s.map((v,i)=>v==='back'?i:-1), w=s.map((v,i)=>v==='weapon'?i:-1), f=s.map((v,i)=>v==='front'?i:-1);
+            const bMax=Math.max(...b), wMin=Math.min(...w.filter(v=>v>=0)), wMax=Math.max(...w), fMin=Math.min(...f.filter(v=>v>=0));
+            ord[t]={ n:s.length, backs:s.filter(v=>v==='back').length, weapons:s.filter(v=>v==='weapon').length, fronts:s.filter(v=>v==='front').length, backBefore: bMax < wMin, frontAfter: wMax < fMin }; }
+          out.ord=ord;
+          // 픽셀 겹침: 손가락이 무기 위를 덮는가(무기 단독 vs 무기+손가락), 손등이 무기 뒤에 가리는가(손등 단독 vs 손등+무기)
+          const S=120, pal=CLASS_MAP.exec.pal;
+          const snap=(fn)=>{ const cv=document.createElement('canvas'); cv.width=cv.height=S; const c=cv.getContext('2d'); c.translate(S/2,S/2); fn(c); return c.getImageData(0,0,S,S).data; };
+          const wOnly=snap(c=>{ c.save(); c.rotate(-0.9); c.scale(0.6,0.6); drawWeaponShape(c,'greatsword',0,0.6); c.restore(); });
+          const wF=snap(c=>{ c.save(); c.rotate(-0.9); c.scale(0.6,0.6); drawWeaponShape(c,'greatsword',0,0.6); c.restore(); wHandFront(c,0,0,-0.9,4.0,pal); });
+          let onWeapon=0, changedOnWeapon=0;
+          for (let i=0;i<wOnly.length;i+=4){ if (wOnly[i+3]>140) { onWeapon++; if (Math.abs(wF[i]-wOnly[i])+Math.abs(wF[i+1]-wOnly[i+1])+Math.abs(wF[i+2]-wOnly[i+2])>24) changedOnWeapon++; } }
+          const bOnly=snap(c=>{ wHandBack(c,0,0,-0.9,4.0,pal); });
+          const bW=snap(c=>{ wHandBack(c,0,0,-0.9,4.0,pal); c.save(); c.rotate(-0.9); c.scale(0.6,0.6); drawWeaponShape(c,'greatsword',0,0.6); c.restore(); });
+          let backVisible=0, backCovered=0;
+          for (let i=0;i<bOnly.length;i+=4){ if (bOnly[i+3]>140) { backVisible++; if (wOnly[i+3]>140) { if (Math.abs(bW[i]-wOnly[i])+Math.abs(bW[i+1]-wOnly[i+1])+Math.abs(bW[i+2]-wOnly[i+2])<12 || true) backCovered++; } } }
+          // 손등+무기 결과가 무기 단독과 거의 같은 픽셀(가려짐) 수
+          let coveredSame=0; for (let i=0;i<bW.length;i+=4){ if (bOnly[i+3]>140 && wOnly[i+3]>140) { if (Math.abs(bW[i]-wOnly[i])<10 && Math.abs(bW[i+1]-wOnly[i+1])<10 && Math.abs(bW[i+2]-wOnly[i+2])<10) coveredSame++; } }
+          out.overlap={ onWeapon, changedOnWeapon, backVisible, backCovered, coveredSame, frontRatio:+(changedOnWeapon/onWeapon).toFixed(3), coverRatio:+(coveredSame/Math.max(1,backCovered)).toFixed(3) };
+          // 양손 보조 손 위치 — 주 손에서 각도 방향으로 일직선 + 거리 6~46px
+          for (const t of Object.keys(WTYPES)) { const sp=WEAPON_SPRITE[t]; if (!sp.grip2) continue;
+            const ang=-0.7, hx=100, hy=100, sc=1.0, k=sp.len/(sp.w*0.86);
+            const g2=weaponGrip2World(t,hx,hy,ang,sc);
+            const dx=g2.x-hx, dy=g2.y-hy, dist=Math.hypot(dx,dy), perp=Math.abs(dx*Math.sin(ang)-dy*Math.cos(ang));
+            const expDist=Math.hypot(sp.grip2[0]-sp.grip[0], sp.grip2[1]-sp.grip[0])*0;
+            out.twoHand[t]={ dist:+dist.toFixed(2), perp:+perp.toFixed(3) };
+          }
+          return out;
+        }""")
+        o3 = z3['ord']
+        ok(all(o3[t]['backBefore'] and o3[t]['frontAfter'] for t in ['greatsword', 'revolver', 'halberd', 'grimoire'])
+           and z3['order']['greatsword'] == ['back', 'back', 'weapon', 'front', 'front']
+           and z3['order']['revolver'] == ['back', 'weapon', 'front']
+           and z3['order']['twin_daggers'] == ['back', 'back', 'weapon', 'front', 'weapon', 'front']
+           and z3['order']['halberd'] == ['back', 'back', 'weapon', 'front', 'front']
+           and z3['order']['grimoire'] == ['back', 'weapon', 'front'],
+           'Z3a 손 3레이어 순서 — 손등(뒤) → 무기 스프라이트 → 손가락·엄지(앞) (대검/할버드: 손등2·무기1·손가락2, 리볼버/마도서: 1·1·1, 쌍단검: 손마다 손등→무기→손가락)', z3['order'])
+        ok(z3['overlap']['onWeapon'] > 200 and z3['overlap']['changedOnWeapon'] >= 30 and z3['overlap']['frontRatio'] >= 0.02 and z3['overlap']['coveredSame'] >= 20 and z3['overlap']['coverRatio'] >= 0.25,
+           'Z3b 손가락·엄지가 무기 본체 픽셀 위를 실제로 덮고(무기 앞 레이어) · 손등은 무기 뒤에 가려진다(뒤 레이어) — 픽셀 실측', z3['overlap'])
+        ok(len(z3['twoHand']) == 11 and all(6 <= v['dist'] <= 56 and v['perp'] <= 5.5 for v in z3['twoHand'].values()), 'Z3c 양손 무기 11종 보조 손 — 주 손에서 무기 축 방향(스프라이트 자루 곡선 포함 수직 이탈 5.5px 이내) 6~56px 자루/앞 손잡이 위에 배치', {k: v for k, v in z3['twoHand'].items() if not (6 <= v['dist'] <= 56 and v['perp'] <= 5.5)})
+
+        # ---- Z4. 18종 인게임 적용 — 대기·공격·투사체·픽업·아이콘 전부 고퀄 스프라이트 ----
+        z4 = pz.evaluate(r"""()=>{
+          const T=__NR.test, out={idle:{}, atk:{}, proj:null, pickup:null, icons:{}};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; run.room.type='battle';
+          player.x=480; player.y=430; player.aim=0; player.rollT=0; player.recoilT=0; player.hitFlash=0; player.moving=false; player.atkAnim=null; player.gait={moving:false,phase:0,bob:0,sway:0}; App.paused=true; App.time=1.0;
+          const tc=document.createElement('canvas'); tc.width=900; tc.height=800; const ctx=tc.getContext('2d');
+          let sprCalls=0; const oSpr=window.drawWeaponSprite, oS=window.drawWeaponShape;
+          window.drawWeaponSprite=function(c,t){ sprCalls++; return oSpr.apply(this,arguments); };
+          for (const t of Object.keys(WTYPES)) {
+            T.equip(t, 1, null);
+            let n=0, solo=true; window.drawWeaponShape=function(c,type,rar,tt,opt){ n++; if (!(opt&&opt.solo)) solo=false; return oS.apply(this,arguments); };
+            player.moving=false; player.atkAnim=null; sprCalls=0; __NR.drawPlayer(ctx);
+            out.idle[t]={ n, solo, spr:sprCalls };
+            player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; player.aim=0; doAttack();
+            if (player.atkAnim) player.atkAnim.t=player.atkAnim.dur*0.44;
+            fx.length=0; projectiles.length=0; parts.length=0; n=0; sprCalls=0; __NR.drawPlayer(ctx);
+            out.atk[t]={ n, spr:sprCalls, fam: player.atkAnim? player.atkAnim.fam : null };
+            player.atkAnim=null;
+          }
+          window.drawWeaponShape=oS;
+          // 투사체 — center 모드 스프라이트
+          const pj={type:'throwing_axes', team:'p', x:0, y:0, ang:0, spin:0.4, col:'#d9cdb2', rarity:1, life:1, maxLife:1, vx:100, vy:0, r:18, dmg:10};
+          let pcall=null; window.drawWeaponShape=function(c,t,r,tt,opt){ pcall={ t, center: !!(opt&&opt.center) }; return oS.apply(this,arguments); };
+          const pcv=document.createElement('canvas'); pcv.width=pcv.height=160; const pctx=pcv.getContext('2d'); pctx.translate(80,80);
+          sprCalls=0; drawProjectile(pctx, pj); window.drawWeaponShape=oS;
+          const pd=pcv.getContext('2d').getImageData(0,0,160,160).data; let pn=0; for (let i=3;i<pd.length;i+=4) if (pd[i]>140) pn++;
+          out.proj={ call: pcall, spr: sprCalls, px: pn };
+          // 픽업 — 스프라이트 사용
+          let ucall=null; window.drawWeaponShape=function(c,t,r,tt,opt){ ucall={ t, k: opt&&opt.k }; return oS.apply(this,arguments); };
+          const ucv=document.createElement('canvas'); ucv.width=ucv.height=160; const uctx=ucv.getContext('2d'); uctx.translate(80,80);
+          sprCalls=0; drawPickup(uctx, {kind:'weapon', x:0, y:0, seed:1, weapon:{type:'greatsword', rarity:1, curse:null}}, 1.0);
+          window.drawWeaponShape=oS; window.drawWeaponSprite=oSpr;
+          out.pickup={ call: ucall, spr: sprCalls };
+          // 아이콘 — 18종 × 4등급 고유 외형 + 스프라이트 사용
+          const cv=document.createElement('canvas'); cv.width=cv.height=96;
+          for (const t of Object.keys(WTYPES)) {
+            const urls=new Set(); let ink=0;
+            for (let r=0;r<4;r++){ paintWeaponIcon(cv,{type:t,rarity:r,curse:null}); urls.add(cv.toDataURL()); if(r===0){ const d=cv.getContext('2d').getImageData(0,0,96,96).data; for(let i=3;i<d.length;i+=4) if(d[i]>110) ink++; } }
+            out.icons[t]={ variants: urls.size, ink };
+          }
+          return out;
+        }""")
+        tw = {'twin_daggers'}
+        ok(all(v['n'] == (2 if t in tw else 1) and v['spr'] == (2 if t in tw else 1) for t, v in z4['idle'].items()) and all(v['n'] == (2 if t in tw else 1) and v['spr'] == (2 if t in tw else 1) for t, v in z4['atk'].items()),
+           'Z4a 18종 인게임 대기·공격(타격 순간) — 모두 고퀄 스프라이트로 그려짐(폴백 0 · 쌍단검만 손마다 1자루=2회)', {'idle': {k: v for k, v in z4['idle'].items() if v['spr'] != v['n']}, 'atk': {k: v for k, v in z4['atk'].items() if v['spr'] != v['n']}})
+        ok(z4['proj']['call'] and z4['proj']['call']['t'] == 'throwing_axes' and z4['proj']['call']['center'] and z4['proj']['spr'] >= 1 and z4['proj']['px'] > 100, 'Z4b 투척 도끼 투사체 — 고퀄 도끼 스프라이트가 중심 기준으로 회전하며 날아간다', z4['proj'])
+        ok(z4['pickup']['call'] and z4['pickup']['call']['t'] == 'greatsword' and z4['pickup']['spr'] >= 1, 'Z4c 바닥 드랍 무기(픽업) — 절차적 도형 대신 고퀄 스프라이트(축소 배율 포함)', z4['pickup'])
+        ok(len(z4['icons']) == 18 and all(v['variants'] == 4 and v['ink'] > 120 for v in z4['icons'].values()), 'Z4d 무기 아이콘 18종 × 4등급 — 고퀄 스프라이트 아이콘 + 등급별 각인으로 전부 다른 외형(4종 고유)', {k: v for k, v in z4['icons'].items() if not (v['variants'] == 4 and v['ink'] > 120)})
+
+        # ---- Z5. 시안 보정 포즈·각도 — 시안 4종(대검·쌍단검·할버드·지팡이) + 12직업 기본 무기 각도·파지 정합 ----
+        z5 = pz.evaluate(r"""()=>{
+          const T=__NR.test, out={preview:{}, classes:{}, mirror:{}};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; run.room.type='battle';
+          player.rollT=0; player.recoilT=0; player.hitFlash=0; player.moving=false; player.atkAnim=null; player.gait={moving:false,phase:0,bob:0,sway:0}; App.paused=true; App.time=1.0;
+          const tc=document.createElement('canvas'); tc.width=900; tc.height=800; const ctx=tc.getContext('2d');
+          const angs=()=>{ const list=[]; const oS=window.drawWeaponShape; window.drawWeaponShape=function(c,t,r,tt,opt){ const m=c.getTransform(); list.push({ t, ang: Math.atan2(m.b, m.a), flip: (m.a*m.d-m.b*m.c) < 0, e:m.e, f:m.f }); return oS.apply(this,arguments); }; __NR.drawPlayer(ctx); window.drawWeaponShape=oS; return list; };
+          player.x=480; player.y=430; player.aim=0;
+          for (const [cls,t] of [['exec','greatsword'],['exec','twin_daggers'],['exec','halberd'],['abyss','bone_staff'],['exec','revolver'],['exec','grimoire']]) {
+            if (player.cls !== cls) { App.curClass=cls; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; run.room.type='battle'; }
+            T.equip(t,0,null); player.x=480; player.y=430; player.aim=0; player.rollT=0; player.recoilT=0; player.hitFlash=0; player.moving=false; player.atkAnim=null; player.gait={moving:false,phase:0,bob:0,sway:0};
+            const a=angs(); out.preview[cls+':'+t]={ n:a.length, ang:a.map(x=>+x.ang.toFixed(3)), flip:a.map(x=>x.flip), tilt:+WEAPON_POSE[t].tilt.toFixed(3), e:a.map(x=>+Math.abs(x.e-player._handX).toFixed(3)), f:a.map(x=>+Math.abs(x.f-player._handY).toFixed(3)) };
+          }
+          // 12직업 기본 무기 — 원점=손 좌표, 시야 좌우 반전 미러 각도
+          for (const c of CLASSES) {
+            App.curClass=c.id; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; run.room.type='battle';
+            T.equip(c.weapon,0,null); player.x=480; player.y=430; player.rollT=0; player.recoilT=0; player.hitFlash=0; player.moving=false; player.atkAnim=null; player.gait={moving:false,phase:0,bob:0,sway:0};
+            player.aim=0; const R=angs(); const hxR=player._handX, hyR=player._handY; player.aim=Math.PI; const L=angs(); const hxL=player._handX, hyL=player._handY;
+            // 미러: 좌향 각도 aL 은 π - aR (mod 2π) 로 접힌 값과 같아야(수직 성분 부호만 반대)
+            const aR=R[0].ang, aL=L[0].ang; const norm=(x)=>Math.atan2(Math.sin(x),Math.cos(x)); const d=Math.abs(norm((Math.PI - aR) - aL));
+            const eR=Math.max(Math.abs(R[0].e-hxR), Math.abs(R[0].f-hyR)), eL=Math.max(Math.abs(L[0].e-hxL), Math.abs(L[0].f-hyL));
+            out.classes[c.id]={ w:c.weapon, n:R.length, nL:L.length, eR:+eR.toFixed(3), eL:+eL.toFixed(3) };
+            out.mirror[c.id]={ d:+Math.min(d, Math.abs(2*Math.PI-d)).toFixed(3) };
+          }
+          return out;
+        }""")
+        pv5 = z5['preview']
+        ok(pv5['exec:greatsword']['n'] == 1 and abs(pv5['exec:greatsword']['ang'][0] + 2.26) < 0.06
+           and pv5['exec:twin_daggers']['n'] == 2 and abs(pv5['exec:twin_daggers']['ang'][0] + 0.34) < 0.06 and abs(pv5['exec:twin_daggers']['ang'][1] - 0.55) < 0.06
+           and pv5['exec:halberd']['n'] == 1 and abs(pv5['exec:halberd']['ang'][0] + 0.80) < 0.06
+           and pv5['abyss:bone_staff']['n'] == 1 and abs(pv5['abyss:bone_staff']['ang'][0] + 0.84) < 0.06
+           and pv5['exec:revolver']['n'] == 1 and abs(pv5['exec:revolver']['ang'][0]) < 0.03
+           and pv5['exec:grimoire']['n'] == 1 and abs(pv5['exec:grimoire']['ang'][0] + 0.25) < 0.06
+           and all(v['e'][0] <= 0.06 and v['f'][0] <= 0.06 for v in pv5.values()),
+           'Z5a 시안 보정 포즈 — 집행관 대검 어깨걸침(-2.26rad) · 쌍단검 두 자루(주 -0.34 / 보조 +0.55) · 할버드 대각선(-0.80) · 심연술사 지팡이(-0.84) · 리볼버 조준(0) · 마도서 시전(-0.25) + 전부 손 좌표 안착', pv5)
+        cl5 = z5['classes']; mr5 = z5['mirror']
+        ok(len(cl5) == 12 and all(v['n'] == (2 if v['w'] == 'twin_daggers' else 1) and v['nL'] == v['n'] and v['eR'] <= 0.06 and v['eL'] <= 0.06 for v in cl5.values())
+           and all(v['d'] <= 0.05 for v in mr5.values()),
+           'Z5b 12직업 기본 무기 — 우향·좌향 모두 그립 원점이 손 좌표와 일치하고 좌향은 정확한 좌우 미러 각도', {'cls': cl5, 'mirror': {k: v for k, v in mr5.items() if v['d'] > 0.05}})
+
+        # ---- Z6. 육안 검수 스크린샷 (_qa_v231_*.png) ----
+        pz.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.cleared=true; run.doors=null; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps(); T.setTorch(100); player.x=480; player.y=470; player.aim=0; player.moving=false; player.atkAnim=null; App.paused=true; App.time=2.0; document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn) bn.classList.remove('show'); }""")
+
+        def _z_clip(name, cls_id, wt, rar=0, frac=None, zoom=2.4, left=False, aim=None):
+            pz.evaluate("""([clsId, wt, rar, frac, zoom, left, aim])=>{ const T=__NR.test;
+              const need = player.cls !== clsId || !run || !run.room;
+              if (need) { App.curClass=clsId; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.cleared=true; run.doors=null; enemies.splice(0); T.clearTraps(); T.setTorch(100); }
+              T.equip(wt, rar, null); fx.length=0; projectiles.length=0; texts.length=0; parts.length=0;
+              player.x=480; player.y=470; player.aim = (aim != null)? aim : (left? Math.PI : 0); player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; player.rollT=0; player.recoilT=0; App.hitstop=0; App.shake=0; App.paused=true;
+              if (frac != null) { doAttack(); const at=player.atkAnim; if(at) at.t=at.dur*frac; }
+              App.zoom=zoom; App.cam.x=480; App.cam.y=470-44; App.camT.x=480; App.camT.y=470-44; App.time=2.0;
+              fx.length=0; projectiles.length=0; parts.length=0; render();
+            }""", [cls_id, wt, rar, frac, zoom, left, aim])
+            pz.wait_for_timeout(90)
+            vp = pz.viewport_size
+            clip = {'x': vp['width'] / 2 - 220, 'y': vp['height'] / 2 - 210, 'width': 440, 'height': 420}
+            pz.screenshot(path=os.path.join(SHOTS, name), clip=clip)
+            print('  [shot]', name)
+
+        _z_clip('_qa_v231_exec_greatsword.png', 'exec', 'greatsword', rar=1)
+        _z_clip('_qa_v231_exec_twin_daggers.png', 'exec', 'twin_daggers', rar=1)
+        _z_clip('_qa_v231_exec_halberd.png', 'exec', 'halberd', rar=1)
+        _z_clip('_qa_v231_exec_revolver.png', 'exec', 'revolver', rar=1)
+        _z_clip('_qa_v231_exec_bone_staff.png', 'exec', 'bone_staff', rar=1)
+        _z_clip('_qa_v231_abyss_bone_staff.png', 'abyss', 'bone_staff', rar=1)
+        _z_clip('_qa_v231_powder_shotgun.png', 'powder', 'shotgun', rar=1)
+        _z_clip('_qa_v231_exec_grimoire.png', 'exec', 'grimoire', rar=1)
+        _z_clip('_qa_v231_exec_axe.png', 'exec', 'axe', rar=2)
+        _z_clip('_qa_v231_exec_greatsword_atk.png', 'exec', 'greatsword', rar=2, frac=0.44)
+        _z_clip('_qa_v231_abyss_bone_staff_left.png', 'abyss', 'bone_staff', rar=1, left=True)
+        ok(len(errz) == 0, 'Z7 v2.3.1 고퀄 무기 스프라이트·손 파지 교정 검증 전체 콘솔/페이지 에러 0', errz[:5])
+        zctx.close()
 
         browser.close()
     srv.shutdown()
