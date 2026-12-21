@@ -1,5 +1,5 @@
-/* 돌이킬 수 없는 길 (NO RETURN) v2.3.2 — 오프라인 PWA 서비스 워커 */
-const CACHE = 'no-return-v2.3.2';
+/* 돌이킬 수 없는 길 (NO RETURN) v2.3.3 — 오프라인 PWA 서비스 워커 */
+const CACHE = 'no-return-v2.3.3';
 const CORE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png'];
 self.addEventListener('install', (e) => {
   self.skipWaiting();

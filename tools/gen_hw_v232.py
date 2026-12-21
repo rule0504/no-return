@@ -15,6 +15,11 @@ from PIL import Image
 import numpy as np
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(BASE, 'tools'))
+try:
+    from trim_hw_v233 import trim_wrist as _trim_wrist_v233   # v2.3.3 손목 선 밖 아래팔·커프스 정리 후처리
+except Exception:
+    _trim_wrist_v233 = None
 SRC231 = os.path.join(BASE, 'art_src', 'v231')
 ART = os.path.join(BASE, 'art_src', 'v232')
 RAWDIR = os.path.join(ART, 'raw')
@@ -134,7 +139,10 @@ def process(name, force=False):
     im = key_image(raw)
     if im is None:
         return 'EMPTY'
-    im.save(dst, 'WEBP', quality=88, method=6)
+    # v2.3.3: 손목 선 밖으로 길게 삐져나온 아래팔·소매 끝을 잘라 단면에 먹선 마감
+    if _trim_wrist_v233 is not None:
+        im = _trim_wrist_v233(im, name)
+    im.save(dst, 'WEBP', quality=92, method=6)
     return '%s %dKB' % (im.size, os.path.getsize(dst) // 1024)
 
 

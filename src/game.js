@@ -546,7 +546,7 @@ function spawnEnemy(type, pos, opts) {
   const e = {
     uid: ++uid, type, def, x: pos.x, y: pos.y, r: def.r, hp: Math.round(def.hp * hpMul), maxHp: Math.round(def.hp * hpMul),
     dmg: def.dmg * dmgMul, spd: def.spd, atkCd: rand(0.4, 1.2), atkAnim: 0, face: 1, seed: rand(0, 9), moving: false,
-    elite: !!def.elite, boss: !!def.boss, miniboss: !!def.miniboss, hitFlash: 0, kbx: 0, kby: 0, slow: 0, poison: 0, poisonT: 0, root: 0, weak: 0, marked: 0,
+    elite: !!def.elite, boss: !!def.boss, miniboss: !!def.miniboss, hitFlash: 0, kbx: 0, kby: 0, slow: 0, poison: 0, poisonT: 0, burn: 0, burnT: 0, burnAcc: 0, burnFx: 0, root: 0, weak: 0, marked: 0,
     dead: false, patternT: rand(1.5, 3), pattern: 0, chargeT: 0, chargeDir: { x: 0, y: 0 }, summonDone: false, spawnT: 0.4
   };
   if (opts && opts.elite) e.elite = true;
@@ -1299,7 +1299,7 @@ function doAttack() {
     fx.push(muzzleFx('shotgun', ox, oy, aim));
     smokePuff(ox + Math.cos(aim) * 8, oy + Math.sin(aim) * 8, 2, '#4a4038', 8);
     sparks(ox + Math.cos(aim) * 8, oy + Math.sin(aim) * 8, 4, '#ffd76b', aim, 0.5, 1.0);
-    App.shake = Math.max(App.shake, 4.5);
+    App.shake = Math.max(App.shake, 1.6);
     player.recoilT = player.recoilDur = 0.17;
     shellEject(pc.x, pc.y, aim);
   } else if (w.type === 'flamer') {
@@ -1334,7 +1334,7 @@ function doAttack() {
       fx.push(muzzleFx('bone', bx, by, aim));
       sparks(bx, by, 3, '#c59bff', aim, 0.6, 0.9);
     } else if (w.type === 'musket') {
-      const ma = aim + rand(-.012, .012); mk(ma); App.shake = Math.max(App.shake, 7); App.hitstop = Math.max(App.hitstop, 0.03);
+      const ma = aim + rand(-.012, .012); mk(ma); App.shake = Math.max(App.shake, 2.6); App.hitstop = Math.max(App.hitstop, 0.016);
       const bx = pc.x + Math.cos(ma) * barrel, by = pc.y + Math.sin(ma) * barrel;
       fx.push(muzzleFx('musket', bx, by, ma));
       smokePuff(bx + Math.cos(ma) * 6, by + Math.sin(ma) * 6, 4, '#6a5a48', 11);
@@ -1342,11 +1342,13 @@ function doAttack() {
       shellEject(pc.x, pc.y, ma);
     } else if (w.type === 'crossbow') {
       const ca = aim + rand(-.015, .015); mk(ca);
+      App.shake = Math.max(App.shake, 0.5);
       const bx = pc.x + Math.cos(ca) * barrel, by = pc.y + Math.sin(ca) * barrel;
       fx.push(muzzleFx('crossbow', bx, by, ca));
       sparks(bx, by, 2, '#c59bff', ca, 0.35, 0.7);
     } else if (w.type === 'revolver') {
       const ra = aim + rand(-.025, .025); mk(ra);
+      App.shake = Math.max(App.shake, 0.7);
       const bx = pc.x + Math.cos(ra) * barrel, by = pc.y + Math.sin(ra) * barrel;
       fx.push(muzzleFx('revolver', bx, by, ra));
       smokePuff(bx + Math.cos(ra) * 4, by + Math.sin(ra) * 4, 1, '#5a4c40', 6);
@@ -1442,7 +1444,7 @@ function damageEnemy(e, amount, opts) {
   if (e.boss) { const cap = Math.max(1, Math.round(e.maxHp * BOSS_HIT_CAP)); if (dmg > cap) dmg = cap; }
   e.hp -= dmg; e.hitFlash = 0.12;
   if (!opts.fromDot) sfx('hit');
-  addText(e.x + rand(-8, 8), e.y - e.r - 22, dmg, opts.crit ? '#ffd76b' : '#fff3e0', opts.crit);
+  addText(e.x + rand(-8, 8), e.y - e.r - 22, dmg, opts.crit ? '#ffd76b' : (opts.dotCol || '#fff3e0'), opts.crit);
   const hk = (opts.wfx && opts.wfx.hit) || opts.hit || 'slash';
   fx.push({ type: 'hit', x: e.x + rand(-6, 6), y: e.y - e.r - 8 + rand(-6, 6), t: 0, dur: opts.crit ? 0.26 : 0.2, col: opts.col || '#ffd0c0', s: opts.crit ? 1.45 : 0.9, crit: !!opts.crit, k: hk });
   // blood / ichor splatter + ink-rimmed sparks
@@ -1457,6 +1459,8 @@ function damageEnemy(e, amount, opts) {
     e.kbx += Math.cos(a) * opts.kb * res; e.kby += Math.sin(a) * opts.kb * res;
   }
   if (!opts.fromDot && hasRelic('viper') && !e.boss && Math.random() < 0.15) { e.poison = Math.max(e.poison || 0, 2); e.poisonT = Math.max(e.poisonT || 0, 3); }
+  /* v2.3.3 유황 화염방사기 — 적중 시 연소(burn) 부여·갱신: 0.5초마다 BURN_DOT.dps 피해, 지속 BURN_DOT.dur */
+  if (!opts.fromDot && opts.wtype === 'flamer' && typeof BURN_DOT !== 'undefined') { e.burn = Math.max(e.burn || 0, BURN_DOT.dps); e.burnT = Math.max(e.burnT || 0, BURN_DOT.dur); }
   /* v2.2 잔혹한 계약(치명타 시 광기 +2) · 굶주린 대가(적중 시 10% HP -1) */
   if (opts.crit && !opts.fromDot && activeCurse() === 'cruel') addMadness(2);
   if (!opts.fromDot && !opts.fromSyn && activeCurse() === 'hunger' && Math.random() < 0.10) {
@@ -2229,8 +2233,12 @@ function updateRun(dt) {
     if (!player.atkAnim.impact && player.atkAnim.t / player.atkAnim.dur >= (_FM.impactK || 0.43)) {
       player.atkAnim.impact = true;
       const _ax = Math.cos(player.atkAnim.aim), _ay = Math.sin(player.atkAnim.aim);
-      App.shake = Math.max(App.shake, (_FM.shake || 2.2) * 0.6);
-      App.hitstop = Math.max(App.hitstop, _FM.hitstop || 0.018);
+      /* v2.3.3 화염방사기(연속 분사)는 발마다 화면 흔들림·히트스톱을 넣지 않는다 — 누적 진동으로 찌그러지지 않게 */
+      const _held = player.atkAnim.wtype === 'flamer';
+      if (!_held) {
+        App.shake = Math.max(App.shake, (_FM.shake || 2.2) * 0.6);
+        App.hitstop = Math.max(App.hitstop, _FM.hitstop || 0.018);
+      }
       if (_FM.step === 'slam') {
         App.shake = Math.max(App.shake, _FM.shake || 2.2);
         dustPuff(player.x + _ax * 12, player.y + 1, 3, { ang: player.atkAnim.aim + Math.PI, power: 0.85, size: 6.5 });
@@ -2495,6 +2503,18 @@ function updateEnemies(dt) {
     if (e.marked > 0) e.marked -= dt;
     if (e.revealed > 0) e.revealed -= dt;
     if (e.poisonT > 0) { e.poisonT -= dt; e.poisonAcc = (e.poisonAcc || 0) + dt; if (e.poisonAcc >= 0.5) { e.poisonAcc = 0; damageEnemy(e, e.poison * (hasSynergy('blood_rite') ? 1.35 : 1), { crit: false, col: '#9be27a', fromDot: true }); if (e.dead) continue; } }
+    /* v2.3.3 연소(burn) 도트 — 0.5초마다 불길 틱 피해 + 불티 이펙트 (보스 단발 7% 상한은 damageEnemy 가 그대로 적용) */
+    if (e.burnT > 0) {
+      e.burnT -= dt; e.burnAcc = (e.burnAcc || 0) + dt;
+      e.burnFx = (e.burnFx || 0) + dt;
+      if (e.burnFx >= 0.11) { e.burnFx = 0; embers(e.x + rand(-e.r * 0.55, e.r * 0.55), e.y - e.r * 0.7 - rand(0, e.r * 0.7), 1, '#ff9a2e', 14); }
+      if (e.burnAcc >= (BURN_DOT.tick || 0.5)) {
+        e.burnAcc = 0;
+        damageEnemy(e, e.burn || BURN_DOT.dps, { crit: false, col: BURN_DOT.col, dotCol: BURN_DOT.col, hit: 'flame', fromDot: true });
+        if (e.dead) continue;
+      }
+      if (e.burnT <= 0) { e.burnT = 0; e.burn = 0; e.burnAcc = 0; }
+    }
     // knockback — 보스는 넉백 속도를 항상 0으로 고정해 어떤 경로로도 밀리지 않는다
     if (e.boss) { e.kbx = 0; e.kby = 0; }
     else { e.x += e.kbx * dt; e.y += e.kby * dt; e.kbx *= Math.pow(0.002, dt); e.kby *= Math.pow(0.002, dt); }
@@ -3873,14 +3893,19 @@ function playerAtkPhase(p) {
   const back = (e) => 1 - Math.pow(1 - clamp(e, 0, 1), 2);   // 빠르게 나갔다가 끝에서 감속
   let arm = 0, lunge = 0, lean = 0;
   if (fam === 'gun') {
-    /* 조준 유지 → 발사 순간 총구가 위로 튀고(반동) 점점 잦아들며 안정 → 내림 */
-    const post = clamp((k - W) / Math.max(0.001, 1 - W), 0, 1);
-    if (k < W) { arm = A0 * wind; lunge = F.lunge * 0.25 * wind; lean = -0.025 * wind; }
-    else {
-      const damp = Math.pow(1 - post, 2.1);
-      arm = A1 * damp * (0.55 + 0.45 * Math.cos(post * Math.PI * 3.2));
-      lunge = F.lunge * Math.pow(1 - post, 1.5) * (0.6 + 0.4 * Math.cos(post * Math.PI * 4));
-      lean = F.lean * Math.pow(1 - post, 1.8) * (0.5 + 0.5 * Math.cos(post * Math.PI * 3.2));
+    /* v2.3.3 — 총구 축 방향 직선 반동만 묵직하고 깔끔하게: 발사 순간 한 번 튀고 단조 감쇠(왕복 코사인 진동 제거).
+       화염방사기(연속 분사)는 발마다 흔들지 않고 굳게 버틴 자세를 유지한다. */
+    if (a.wtype === 'flamer') {
+      arm = A1 * 0.5; lunge = 0; lean = 0;
+    } else {
+      const post = clamp((k - W) / Math.max(0.001, 1 - W), 0, 1);
+      if (k < W) { arm = A0 * wind; lunge = F.lunge * 0.22 * wind; lean = F.lean * 0.5 * wind; }
+      else {
+        const damp = Math.pow(1 - post, 2.6);
+        arm = A1 * damp;
+        lunge = F.lunge * Math.pow(1 - post, 1.7);
+        lean = F.lean * Math.pow(1 - post, 2.0);
+      }
     }
   } else if (fam === 'twin') {
     /* 쌍단검 — 낮게 웅크려 좌우 교차 연격, 빠른 리듬으로 연달아 벤다 */
@@ -4153,7 +4178,7 @@ function drawPlayer(c) {
     // 무게감 있는 돌진/후퇴 (공격 모션) + 원거리 반동
     let lunge = p.atkAnim ? ap.lunge : 0;
     let kick = 0;
-    if (p.recoilT > 0 && curW) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (curW.type === 'musket' ? 4.2 : curW.type === 'shotgun' ? 3.4 : 2.0) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
+    if (p.recoilT > 0 && curW) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (curW.type === 'musket' ? 2.6 : curW.type === 'shotgun' ? 2.0 : curW.type === 'revolver' ? 1.1 : curW.type === 'crossbow' ? 0.9 : 0.7) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
     // v2.0 묵직한 3박자 보행: 체중 이동 박자에서 몸이 가라앉고 좌우로 쏠린다 (촐싹거리지 않는 저주파)
     const walkBob = (p.moving && g.moving) ? (g.bob || 0) * 0.5 : Math.sin(App.time * 1.6) * 0.25;
     const lean = (p.moving && g.moving && !rolling) ? (g.sway || 0) * 0.007 : 0;
@@ -4257,7 +4282,7 @@ function drawPlayerWeapon(c, p, dir) {
   if (p._handX != null) { hx = p._handX; hy = p._handY; }
   else {
     let kick = 0;
-    if (p.recoilT > 0) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (w.type === 'musket' ? 5.5 : w.type === 'shotgun' ? 4.5 : w.type === 'revolver' ? 3.2 : 2.2) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
+    if (p.recoilT > 0) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (w.type === 'musket' ? 3.2 : w.type === 'shotgun' ? 2.6 : w.type === 'revolver' ? 1.5 : w.type === 'crossbow' ? 1.2 : 1.0) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
     hx = bx + dir * WP.px + Math.cos(p.aim) * 2 - Math.cos(p.aim) * kick;
     hy = by + WP.py + walkBob * 0.3 - Math.sin(p.aim) * kick;
   }
