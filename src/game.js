@@ -1199,8 +1199,10 @@ function doAttack() {
   /* v2.0 무게감 있는 공격 관절 모션 — 무기 유형별 그립/자세 + 뒤로 젖혔다 묵직하게 휘두르고 회수 */
   {
     const wp = (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[w.type]) || { pose: 'heavy', twoHand: true };
-    player.atkAnim = { t: 0, dur: clamp(W.cd * 0.95, 0.34, 0.48), wtype: w.type, pose: wp.pose, twoHand: !!wp.twoHand, dir: player.swingDir || 1, arc: W.arc || 0, aim };
-    if (wp.pose === 'heavy' && player.gait) { player.gait.bob = Math.min(player.gait.bob + 1.1, 2.6); dustPuff(player.x + Math.cos(aim) * 6, player.y + 1, 2, { ang: aim + Math.PI, power: 0.65, size: 5.5 }); }
+    const _fam = (typeof weaponFamily === 'function') ? weaponFamily(w.type) : 'heavy';
+    const _FM = (typeof familyMotion === 'function' && familyMotion(_fam)) || { durMul: 1, minDur: 0.34, maxDur: 0.48, impactK: 0.43, step: 'slam' };
+    player.atkAnim = { t: 0, dur: clamp(W.cd * 0.95 * (_FM.durMul || 1), _FM.minDur || 0.34, _FM.maxDur || 0.48), wtype: w.type, fam: _fam, pose: wp.pose, twoHand: !!wp.twoHand, dir: player.swingDir || 1, arc: W.arc || 0, aim, impactK: _FM.impactK || 0.43 };
+    if (_FM.step === 'slam' && player.gait) { player.gait.bob = Math.min(player.gait.bob + 1.1, 2.6); dustPuff(player.x + Math.cos(aim) * 6, player.y + 1, 2, { ang: aim + Math.PI, power: 0.65, size: 5.5 }); }
   }
   if (W.mag != null) player.ammo--;
   if (w.curse === 'madness') { addMadness(MAD_CFG.curseAttack); }
@@ -2222,13 +2224,27 @@ function updateRun(dt) {
   if (player.madGrace > 0) player.madGrace = Math.max(0, player.madGrace - dt);
   if (player.atkAnim) {
     player.atkAnim.t += dt;
-    /* v2.2 묵직한 모션 — 내려찍기(strike, 진행률 43%) 순간 미세 히트스톺·카메라 펀치 + 발밑 먼지 */
-    if (!player.atkAnim.impact && player.atkAnim.t / player.atkAnim.dur >= 0.43) {
+    /* v2.3.0 무기 7계열 타격 순간(impactK) — 계열마다 다른 히트스톱·화면 흔들림·지면 반응(내려찍기/활주/잔발/스냅/굳게 딛기/체중 이동) */
+    const _FM = (typeof playerAtkFamily === 'function' && playerAtkFamily(player)) || { impactK: 0.43, hitstop: 0.018, shake: 2.2, step: 'slam' };
+    if (!player.atkAnim.impact && player.atkAnim.t / player.atkAnim.dur >= (_FM.impactK || 0.43)) {
       player.atkAnim.impact = true;
-      App.shake = Math.max(App.shake, 2.2);
-      if (player.atkAnim.pose === 'heavy' || player.atkAnim.pose === 'pole') {
-        App.hitstop = Math.max(App.hitstop, 0.018);
-        dustPuff(player.x + Math.cos(player.atkAnim.aim) * 10, player.y + 1, 2, { ang: player.atkAnim.aim + Math.PI, power: 0.7, size: 6 });
+      const _ax = Math.cos(player.atkAnim.aim), _ay = Math.sin(player.atkAnim.aim);
+      App.shake = Math.max(App.shake, (_FM.shake || 2.2) * 0.6);
+      App.hitstop = Math.max(App.hitstop, _FM.hitstop || 0.018);
+      if (_FM.step === 'slam') {
+        App.shake = Math.max(App.shake, _FM.shake || 2.2);
+        dustPuff(player.x + _ax * 12, player.y + 1, 3, { ang: player.atkAnim.aim + Math.PI, power: 0.85, size: 6.5 });
+      } else if (_FM.step === 'skid') {
+        dustPuff(player.x + _ax * 10, player.y + 1, 2, { ang: player.atkAnim.aim + Math.PI, power: 0.8, size: 5.5 });
+        spawnFootstep(player.faceDir || 1);
+      } else if (_FM.step === 'dash') {
+        dustPuff(player.x + _ax * 6, player.y + 1, 1, { ang: player.atkAnim.aim + Math.PI, power: 0.55, size: 4.5 });
+      } else if (_FM.step === 'whip') {
+        dustPuff(player.x + _ax * 16, player.y - 14, 1, { ang: player.atkAnim.aim, power: 0.6, size: 4.2 });
+      } else if (_FM.step === 'plant') {
+        dustPuff(player.x, player.y + 1, 2, { ang: Math.PI / 2, power: 0.45, size: 5 });
+      } else if (_FM.step === 'shift') {
+        dustPuff(player.x + _ax * 7, player.y + 1, 1, { ang: player.atkAnim.aim + Math.PI, power: 0.55, size: 4.6 });
       }
     }
     if (player.atkAnim.t >= player.atkAnim.dur) player.atkAnim = null;
@@ -3828,47 +3844,130 @@ function drawFx(c, f) {
   c.restore();
 }
 
-/* v2.0 플레이어 관절 모션 — 무게감 있는 공격 타임라인(뒤로 젖힘 → 휘두름 → 회수) + 무기 유형별 그립 자세 */
+/* v2.3.0 플레이어 공격 모션 — 무기 7계열별 12프레임 타임라인
+   (힘 모으기 → 폭발 전진/찌르기/내려찍기/발사/시전 → 잔심 버티기 → 묵직한 회수) + 계열별 무기 궤적(arm) */
+function playerAtkFamily(p) {
+  const a = p && p.atkAnim; if (!a) return null;
+  if (a.fam && typeof FAMILY_MOTION !== 'undefined' && FAMILY_MOTION[a.fam]) return FAMILY_MOTION[a.fam];
+  return (typeof familyMotion === 'function') ? familyMotion(a.wtype || 'greatsword') : null;
+}
+function playerAtkFrameIndex(F, k) {
+  const fr = (F && F.fr) || [0, .09, .18, .27, .36, .43, .5, .58, .66, .74, .82, .9, 1.01];
+  let idx = 0;
+  for (let i = 1; i < 12; i++) { if (k >= fr[i]) idx = i; else break; }
+  return idx;
+}
 function playerAtkPhase(p) {
   const a = p.atkAnim;
-  if (!a) return { phase: 'idle', k: 0, arm: 0, lean: 0, lunge: 0, pose: null, dir: 1, frame: 0 };
+  if (!a) return { phase: 'idle', k: 0, arm: 0, lean: 0, lunge: 0, pose: null, dir: 1, arc: 0, frame: 0, fam: null };
+  const F = playerAtkFamily(p) || { name: 'heavy', windupK: 0.28, impactK: 0.43, holdK: 0.58, lunge: 9.0, lean: 0.12, arm: [-0.72, 0.40] };
+  const fam = F.name || 'heavy';
   const k = clamp(a.t / a.dur, 0, 1);
-  const heavy = a.pose === 'heavy' || a.pose === 'twin' || a.pose === 'pole';
-  let phase = 'windup', wind = 0, swing = 0, rec = 0;
-  if (k < 0.28) { phase = 'windup'; wind = Math.sin((k / 0.28) * Math.PI * 0.5); }
-  else if (k < 0.58) { phase = 'strike'; const q = (k - 0.28) / 0.30; swing = q * q * (3 - 2 * q); }
-  else { phase = 'recover'; rec = (k - 0.58) / 0.42; swing = 1; }
-  let arm = 0;
-  if (a.pose === 'gun') {
-    arm = phase === 'windup' ? -0.18 * wind : phase === 'strike' ? lerp(-0.18, 0.24, swing) : lerp(0.24, 0, Math.pow(rec, 0.6));
-  } else if (a.pose === 'cast') {
-    arm = phase === 'windup' ? -0.38 * wind : phase === 'strike' ? lerp(-0.38, 0.24, swing) : lerp(0.24, 0, Math.pow(rec, 0.55));
+  const W = F.windupK, H = F.holdK;
+  let phase = 'windup', wind = 0, rec = 0;
+  if (k < W) { phase = 'windup'; wind = Math.sin(clamp(k / Math.max(0.001, W), 0, 1) * Math.PI * 0.5); }
+  else if (k < H) { phase = 'strike'; wind = 1; }
+  else { phase = 'recover'; wind = 1; rec = clamp((k - H) / Math.max(0.001, 1 - H), 0, 1); }
+  const A0 = F.arm[0], A1 = F.arm[1];
+  const smooth = (e) => { e = clamp(e, 0, 1); return e * e * (3 - 2 * e); };
+  const back = (e) => 1 - Math.pow(1 - clamp(e, 0, 1), 2);   // 빠르게 나갔다가 끝에서 감속
+  let arm = 0, lunge = 0, lean = 0;
+  if (fam === 'gun') {
+    /* 조준 유지 → 발사 순간 총구가 위로 튀고(반동) 점점 잦아들며 안정 → 내림 */
+    const post = clamp((k - W) / Math.max(0.001, 1 - W), 0, 1);
+    if (k < W) { arm = A0 * wind; lunge = F.lunge * 0.25 * wind; lean = -0.025 * wind; }
+    else {
+      const damp = Math.pow(1 - post, 2.1);
+      arm = A1 * damp * (0.55 + 0.45 * Math.cos(post * Math.PI * 3.2));
+      lunge = F.lunge * Math.pow(1 - post, 1.5) * (0.6 + 0.4 * Math.cos(post * Math.PI * 4));
+      lean = F.lean * Math.pow(1 - post, 1.8) * (0.5 + 0.5 * Math.cos(post * Math.PI * 3.2));
+    }
+  } else if (fam === 'twin') {
+    /* 쌍단검 — 낮게 웅크려 좌우 교차 연격, 빠른 리듬으로 연달아 벤다 */
+    if (phase === 'windup') { arm = A0 * wind; lunge = -1.6 * wind; lean = -0.06 * wind; }
+    else if (phase === 'strike') {
+      const q = clamp((k - W) / Math.max(0.001, H - W), 0, 1);
+      const osc = Math.sin(q * Math.PI * 2.35) * (1 - q * 0.38);
+      arm = lerp(A0, 0, Math.min(1, q * 4)) + (A1 - A0) * 0.95 * osc;
+      lunge = lerp(-1.6, F.lunge, Math.min(1, q * 2.6)) * (1 - 0.22 * q);
+      lean = lerp(-0.06, F.lean, Math.min(1, q * 2.2)) * (1 - 0.25 * q);
+    } else { const e = smooth(rec); arm = 0; lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
+  } else if (fam === 'thrust') {
+    /* 장창·할버드 — 뒤로 깊게 당겨 웅크렸다가 폭발적으로 찌르고 길게 버틴 뒤 당기며 회수 */
+    if (phase === 'windup') { arm = A0 * wind; lunge = -3.2 * wind; lean = -F.lean * 0.6 * wind; }
+    else if (phase === 'strike') {
+      const th = smooth(clamp((k - W) / 0.06, 0, 1));            // 찌르기는 순식간
+      arm = lerp(A0, A1, th) + Math.sin(k * 120) * 0.010; lunge = lerp(-3.2, F.lunge, th); lean = lerp(-F.lean * 0.6, F.lean, th);
+    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
+  } else if (fam === 'cast') {
+    /* 마법 — 두 손을 들어 힘을 모아 위로 쓸어올린 뒤 앞으로 방출, 잔향을 남기며 내림 */
+    if (phase === 'windup') { arm = A0 * Math.pow(wind, 0.8); lunge = -2.2 * wind; lean = -0.06 * wind; }
+    else if (phase === 'strike') {
+      const ps = smooth(clamp((k - W) / 0.10, 0, 1));
+      arm = lerp(A0, A1, ps); lunge = lerp(-2.2, 1.9, ps); lean = lerp(-0.06, F.lean, ps);
+    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(1.9, 0, e); lean = lerp(F.lean, 0, e); }
+  } else if (fam === 'lash') {
+    /* 채찍 — 머리 위로 크게 젖혔다가 손목 스냅으로 내리채고, 반동으로 다시 감아올린다 */
+    if (phase === 'windup') { arm = A0 * wind; lunge = -2.4 * wind; lean = -F.lean * 0.7 * wind; }
+    else if (phase === 'strike') {
+      const q = clamp((k - W) / Math.max(0.001, H - W), 0, 1), s = Math.pow(q, 0.7);
+      arm = lerp(A0, A1, s); lunge = lerp(-2.4, F.lunge, Math.min(1, q * 2.4)); lean = lerp(-F.lean * 0.7, F.lean, q);
+    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
+  } else if (fam === 'throw') {
+    /* 투척 — 허리에서 도끼를 꺼내 귀 뒤로 당겼다가 채찍처럼 휘둘러 던지고, 체중이 앞으로 실린다 */
+    if (phase === 'windup') { arm = A0 * wind; lunge = -2.8 * wind; lean = -0.09 * wind; }
+    else if (phase === 'strike') {
+      const q = clamp((k - W) / Math.max(0.001, H - W), 0, 1), s = back(Math.min(1, q * 1.7));
+      arm = lerp(A0, A1, s); lunge = lerp(-2.8, F.lunge, s); lean = lerp(-0.09, F.lean, s);
+    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
   } else {
-    arm = phase === 'windup' ? -0.72 * wind : phase === 'strike' ? lerp(-0.72, 0.40, swing) : lerp(0.40, 0, Math.pow(rec, 0.55));
+    /* heavy — 어깨 위로 크게 젖혔다가(무게가 실려 가속) 내려찍기 → 착지 잔심을 버티고 묵직하게 회수 */
+    if (phase === 'windup') { arm = A0 * Math.pow(wind, 0.85); lunge = -4.0 * wind; lean = -F.lean * 0.85 * wind; }
+    else if (phase === 'strike') {
+      const q = clamp((k - W) / Math.max(0.001, H - W), 0, 1), s = Math.pow(q, 1.55);
+      arm = lerp(A0, A1, s); lunge = lerp(-4.0, F.lunge, Math.pow(q, 0.8)); lean = lerp(-F.lean * 0.85, F.lean, s);
+    } else { const e = smooth(rec); arm = lerp(A1, 0, e); lunge = lerp(F.lunge, 0, e); lean = lerp(F.lean, 0, e); }
   }
-  let lean = 0, lunge = 0;
-  const fw = heavy ? 9.0 : 3.5;
-  if (phase === 'windup') { lean = -0.12 * wind; lunge = -4.2 * wind; }
-  else if (phase === 'strike') { lean = lerp(-0.12, 0.10, swing); lunge = lerp(-4.2, fw, swing); }
-  else { const e = Math.pow(rec, 0.6); lean = lerp(0.10, 0, e); lunge = lerp(fw, 0, e); }
-  /* v2.2 멀티 프레임 — 0 windup · 1 lunge · 2 strike · 3 recover */
-  const frame = phase === 'windup' ? 0 : phase === 'strike' ? (k < 0.43 ? 1 : 2) : 3;
-  return { phase, k, arm, lean, lunge, pose: a.pose, dir: a.dir || 1, arc: a.arc || 0, frame };
+  const frame = playerAtkFrameIndex(F, k);
+  return { phase, k, arm, lean, lunge, pose: a.pose, dir: a.dir || 1, arc: a.arc || 0, frame, fam };
 }
 
-/* v2.2 멀티 프레임 스프라이트 시트 프레임 선택 — 윗줄 row 0: 걷기 4프레임 / 아랫줄 row 1: 공격 4프레임(windup·lunge·strike·recover) */
+/* v2.3.0 24프레임 시트 프레임 선택 — 걷기 12프레임(rows 0-1) · 공격 12프레임(rows 2-3) */
 function playerSheetFrame(p) {
   if (p.atkAnim) {
-    const k = clamp(p.atkAnim.t / p.atkAnim.dur, 0, 1);
-    return { row: 1, col: k < 0.28 ? 0 : (k < 0.43 ? 1 : (k < 0.58 ? 2 : 3)), part: 'atk' };
+    const ap = playerAtkPhase(p);
+    const idx = clamp(ap.frame | 0, 0, 11);
+    return { row: 2 + (idx >= 6 ? 1 : 0), col: idx % 6, part: 'atk', idx: idx, fam: ap.fam || null };
   }
   const g = p.gait || {};
-  if (p.moving && g.moving) return { row: 0, col: Math.min(3, Math.floor((g.phase || 0) * 4)), part: 'walk' };
-  return { row: 0, col: 0, part: 'idle' };
+  if (p.moving && g.moving) {
+    const idx = ((Math.floor((g.phase || 0) * 12) % 12) + 12) % 12;
+    return { row: idx >= 6 ? 1 : 0, col: idx % 6, part: 'walk', idx: idx };
+  }
+  return { row: 0, col: 0, part: 'idle', idx: 0 };
 }
+/* 현재 프레임에 그릴 시트 결정 — 집행관이 계열 전용 공격 시트(twin/thrust/gun/cast) 무기를 들면 그 12프레임을 쓴다 */
+function playerFrameSheet(p, fr) {
+  fr = fr || playerSheetFrame(p);
+  const base = (typeof GFX !== 'undefined') ? GFX['sheet24_' + p.cls] : null;
+  const w = p.weapons ? p.weapons[p.slot] : null;
+  const fam = w ? weaponFamily(w.type) : (fr.fam || 'heavy');
+  if (fr.part === 'atk') {
+    if (p.cls === 'exec' && typeof GFX !== 'undefined' && fam !== 'heavy' && fam !== 'lash' && fam !== 'throw' && GFX['atk12_exec_' + fam]) {
+      const im = GFX['atk12_exec_' + fam];
+      return { img: im, fw: im.width / 6, fh: im.height / 2, row: fr.idx >= 6 ? 1 : 0, col: fr.idx % 6, fam: fam, variant: true };
+    }
+    if (base) return { img: base, fw: base.width / 6, fh: base.height / 4, row: 2 + (fr.idx >= 6 ? 1 : 0), col: fr.idx % 6, fam: fam, variant: false };
+    return null;
+  }
+  if (base) return { img: base, fw: base.width / 6, fh: base.height / 4, row: fr.row, col: fr.col, fam: fam, variant: false };
+  return null;
+}
+/* 시트 셀 높이 fh 를 인게임 렌더 높이로 — v2.2.1 기준(셀 152px → 96)과 같은 픽셀 비율 유지 */
+function sheetRenderH(fh) { return 96 * fh / 152; }
 function drawPlayerSheetFrame(c, img, p, W, H, bob, flash, extra) {
   extra = extra || {};
-  const fr = playerSheetFrame(p), fw = img.width / 4, fh = img.height / 2;
+  const fr = playerSheetFrame(p);
   const dy = -bob;
   // v2.2.1 — 대기(idle)는 로비 초상(hero)과 완전히 같은 이미지를 그대로 그린다 (로비↔인게임 100% 일치)
   const hero = (fr.part === 'idle' && typeof GFX !== 'undefined' && GFX[p.cls]) ? GFX[p.cls] : null;
@@ -3878,19 +3977,29 @@ function drawPlayerSheetFrame(c, img, p, W, H, bob, flash, extra) {
     if (flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45; c.drawImage(hero, -hw / 2, -H + dy, hw, H); c.restore(); }
     return fr;
   }
-  const sx = fr.col * fw, sy = fr.row * fh;
-  c.drawImage(img, sx, sy, fw, fh, -W / 2, -H + dy, W, H);
-  if (flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45; c.drawImage(img, sx, sy, fw, fh, -W / 2, -H + dy, W, H); c.restore(); }
+  const sh = playerFrameSheet(p, fr);
+  if (!sh) return fr;
+  const h2 = sheetRenderH(sh.fh), w2 = h2 * sh.fw / sh.fh;
+  const sx = sh.col * sh.fw, sy = sh.row * sh.fh;
+  c.drawImage(sh.img, sx, sy, sh.fw, sh.fh, -w2 / 2, -h2 + dy, w2, h2);
+  if (flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45; c.drawImage(sh.img, sx, sy, sh.fw, sh.fh, -w2 / 2, -h2 + dy, w2, h2); c.restore(); }
   return fr;
 }
 
-/* v2.2.1 무기 쥔 손 — 프레임별 실제 손 좌표 (H=96 렌더 기준) */
+/* v2.3.0 무기 쥔 손 — 24프레임(걷기 0..11 · 공격 0..11) 손 좌표. 집행관 계열 변형 시트는 HAND_ANCHOR_FAM */
 function playerHandAnchor(p, fr) {
   const A = (typeof HAND_ANCHOR !== 'undefined') ? HAND_ANCHOR[p.cls] : null;
   if (!A) return { x: 14, y: 32 };
   const f = fr || playerSheetFrame(p);
-  if (f.part === 'atk' && A.a && A.a[f.col]) return { x: A.a[f.col][0], y: A.a[f.col][1] };
-  if (f.part === 'walk' && A.w && A.w[f.col]) return { x: A.w[f.col][0], y: A.w[f.col][1] };
+  if (f.part === 'atk') {
+    const w = p.weapons ? p.weapons[p.slot] : null;
+    const fam = w ? weaponFamily(w.type) : (f.fam || 'heavy');
+    if (p.cls === 'exec' && typeof HAND_ANCHOR_FAM !== 'undefined' && fam !== 'heavy' && fam !== 'lash' && fam !== 'throw' && HAND_ANCHOR_FAM[fam] && HAND_ANCHOR_FAM[fam][f.idx]) {
+      const q = HAND_ANCHOR_FAM[fam][f.idx]; return { x: q[0], y: q[1] };
+    }
+    if (A.a && A.a[f.idx]) return { x: A.a[f.idx][0], y: A.a[f.idx][1] };
+  }
+  if (f.part === 'walk' && A.w && A.w[f.idx]) return { x: A.w[f.idx][0], y: A.w[f.idx][1] };
   const i = A.idle || A.w[0];
   return { x: i[0], y: i[1] };
 }
@@ -3898,7 +4007,7 @@ function playerHandAnchor(p, fr) {
 /* v2.0 걷기 다리·발 오버레이 — 왼발 딛기 → 체중 이동 → 오른발 끌며 내딛기 (묵직한 3박자) */
 function drawPlayerLegs(c, p, cls, dir, g) {
   if (!g || !g.moving || p.rollT > 0) return;
-  if (GFX['sheet_' + p.cls]) return;   // v2.2 멀티 프레임 시트에서는 다리·장화가 프레임 안에 들어 있다
+  if (GFX['sheet24_' + p.cls] || GFX['sheet_' + p.cls]) return;   // v2.3 24프레임 시트에서는 다리·장화가 프레임 안에 들어 있다
   const pal = (cls && cls.pal) || { cloak: '#3a2c33', cloak2: '#1d1418', trim: '#8a2a2e' };
   const legs = [{ side: -1, s: g.strideL || 0, l: g.liftL || 0 }, { side: 1, s: g.strideR || 0, l: g.liftR || 0 }];
   for (const L of legs) {
@@ -3954,12 +4063,13 @@ function drawPlayer(c) {
 
   const dir = Math.cos(p.aim) >= 0 ? 1 : -1;
   const pImg = GFX[p.cls];
-  const pSheet = GFX['sheet_' + p.cls];
+  const pSheet = GFX['sheet24_' + p.cls] || GFX['sheet_' + p.cls];
   const curW = p.weapons[p.slot];
   const WP = (curW && typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[curW.type]) || (typeof WEAPON_POSE !== 'undefined' ? WEAPON_POSE.greatsword : { pose: 'heavy', lean: 0 });
   if (pImg) {
-    // ---- high-quality raster survivor sprite (v2.2: 12직업 4×2 8프레임 멀티 프레임 스프라이트 시트) ----
-    const H = pSheet ? 96 : 84, W = pSheet ? H * (pSheet.width / 4) / (pSheet.height / 2) : H * pImg.width / pImg.height;
+    // ---- high-quality raster survivor sprite (v2.3: 12직업 24프레임 — 걷기 12 + 공격 12, 계열 변형 시트 포함) ----
+    const _fs0 = pSheet ? playerFrameSheet(p, playerSheetFrame(p)) : null;
+    const H = _fs0 ? sheetRenderH(_fs0.fh) : 84, W = _fs0 ? H * _fs0.fw / _fs0.fh : H * pImg.width / pImg.height;
     // 1) 구르기 고스트 잔상
     if (p.ghosts && p.ghosts.length) {
       for (let i = 0; i < p.ghosts.length; i++) {
@@ -4056,8 +4166,14 @@ function drawPlayerWeapon(c, p, dir) {
   // ---- 자세별 무기 각도 ----
   let ang;
   if (p.atkAnim) {
-    const amp = WP.pose === 'gun' ? 1 : (p.atkAnim.arc ? clamp(p.atkAnim.arc / 1.5, 0.45, 1.15) : 1);
-    ang = p.atkAnim.aim + ap.arm * (ap.dir || 1) * amp;
+    const fam = ap.fam || 'heavy';
+    if (fam === 'gun') ang = p.atkAnim.aim + ap.arm;                                  // 조준선 고정 + 총구 반동
+    else if (fam === 'thrust') ang = p.atkAnim.aim + ap.arm * 0.62 + sway * 0.2;       // 창끝은 조준선 유지, 미세한 떨림
+    else if (fam === 'cast') ang = p.atkAnim.aim + ap.arm * 0.85;                      // 시전 시 매개체를 들어올렸다 앞으로 방출
+    else {
+      const amp = p.atkAnim.arc ? clamp(p.atkAnim.arc / 1.5, 0.45, 1.15) : 1;
+      ang = p.atkAnim.aim + ap.arm * (ap.dir || 1) * amp;                              // heavy · twin · lash · throw 휘두름 궤적
+    }
   } else if (WP.pose === 'heavy') {
     ang = dir > 0 ? WP.tilt + sway : Math.PI - WP.tilt - sway;      // 어깨에 걸친 대각선
   } else if (WP.pose === 'pole') {

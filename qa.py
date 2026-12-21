@@ -1375,7 +1375,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.2.2' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.2.2 캐시 갱신)', '')
+        ok('no-return-v2.3.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.3.0 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3282,7 +3282,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.2.2' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.3.0' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3435,7 +3435,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.2.2', 'V1a GAME.ver 2.2.2', vdata['ver'])
+        ok(vdata['ver'] == '2.3.0', 'V1a GAME.ver 2.3.0', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3446,7 +3446,7 @@ def main():
         ok(vdata['mageKeys'][1]['h'] >= 400 or vdata['mageKeys'][0]['h'] >= 400, 'V1f 마법사 3종 고해상도 스프라이트(높이 400+)', vdata['mageKeys'])
         ok(len(vdata['events']) == 6 and len(set(e['id'] for e in vdata['events'])) == 6 and vdata['roomsKo'] == '중간보스' and vdata['mini'] and vdata['miniCol'], 'V1g 기묘 이벤트 6종 · 중간보스 방/미니맵 글리프', vdata['events'])
         ok(len(vdata['curses']) == 9 and all(k in vdata['curses'] for k in ('madness', 'torch', 'greed', 'leech', 'double', 'terror', 'cruel', 'hunger', 'brittle')) and len(vdata['cursesFromRoll']) >= 7, 'V1h 무기 저주 9종(기존 3 + 신규 6) · rollWeapon 저주 풀 확대', (vdata['curseKo'], vdata['cursesFromRoll']))
-        ok(len(vdata['sheets']) == 12 and all(sh['ok'] and sh['w'] >= 400 and sh['h'] >= 280 for sh in vdata['sheets']), 'V1i 12직업 멀티 프레임 스프라이트 시트 12종 로드 (4×2 시트)', [(s['c'], s['w'], s['h']) for s in vdata['sheets']])
+        ok(len(vdata['sheets']) == 12 and all(sh['ok'] and sh['w'] >= 400 and sh['h'] >= 280 for sh in vdata['sheets']), 'V1i 12직업 멀티 프레임 스프라이트 시트 12종 로드 (v2.2.1 4×2 + v2.3.0 sheet24 24프레임)', [(s['c'], s['w'], s['h']) for s in vdata['sheets']])
 
         # ---- V2. 보스의 축복 12종 효과 수치 ----
         print('-- V2. 축복 12종 효과 수치')
@@ -3579,21 +3579,21 @@ def main():
         pv.wait_for_timeout(200)
         pv.keyboard.down('KeyD')
         wcols = []
-        for _ in range(12):
-            pv.wait_for_timeout(95)
-            sh = st(pv)['player']['sheet']; wcols.append((sh['part'], sh['row'], sh['col']))
+        for _ in range(26):
+            pv.wait_for_timeout(45)
+            sh = st(pv)['player']['sheet']; wcols.append((sh['part'], sh['idx'], sh['row'], sh['col']))
         pv.keyboard.up('KeyD')
-        walk_cols = sorted(set(c for (pt, r, c) in wcols if pt == 'walk'))
-        ok(all(pt == 'walk' and r == 0 for (pt, r, c) in wcols) and len(walk_cols) >= 3, 'V4b 걷기 멀티 프레임 — 윗줄(row 0) walk_0..3 프레임이 보행 리듬에 따라 전환', wcols)
+        walk_idx = sorted(set(c[1] for c in wcols if c[0] == 'walk'))
+        ok(all(pt == 'walk' and r == (0 if i < 6 else 1) and c == i % 6 for (pt, i, r, c) in wcols) and len(walk_idx) >= 8, 'V4b 걷기 12프레임 — 6×2 걷기 줄(rows 0-1)에서 idx 0..11 이 보행 리듬에 따라 순환', (len(walk_idx), wcols[:6]))
         pv.evaluate("(()=>{ __NR.test.equip('greatsword',2,null); player.atkCd=0; player.aim=-Math.PI/2; doAttack(); })()")
         asheet = []
-        for k in [0.10, 0.36, 0.51, 0.80]:
+        for k in [0.10, 0.34, 0.45, 0.60, 0.88]:
             pv.evaluate(f"(()=>{{ if(player.atkAnim) player.atkAnim.t = player.atkAnim.dur * {k}; App.paused=true; render(); }})()")
             pv.wait_for_timeout(70)
             pl = st(pv)['player']
             asheet.append((pl['atkMotion']['phase'], pl['atkMotion']['frame'], pl['sheet']['row'], pl['sheet']['col']))
         pg = pv
-        ok([(a[0], a[1], a[2], a[3]) for a in asheet] == [('windup', 0, 1, 0), ('strike', 1, 1, 1), ('strike', 2, 1, 2), ('recover', 3, 1, 3)], 'V4c 공격 멀티 프레임 — 아랫줄(row 1) atk_0 windup → atk_1 lunge → atk_2 strike → atk_3 recover 순서로 전환', asheet)
+        ok([(a[0], a[1], a[2], a[3]) for a in asheet] == [('windup', 1, 2, 1), ('windup', 4, 2, 4), ('strike', 5, 2, 5), ('recover', 7, 3, 1), ('recover', 10, 3, 4)], 'V4c 공격 12프레임 — rows 2-3 공격 줄에서 계열 타임라인 순서대로 idx 1 → 4 → 5(타격) → 7 → 10 전환', asheet)
         ok(pg.evaluate("drawPlayer.toString().includes('drawPlayerSheetFrame') && drawPlayer.toString().includes('playerAtkPhase') && typeof drawPlayerSheetFrame==='function' && typeof playerSheetFrame==='function'"), 'V4d drawPlayer — 멀티 프레임 시트 렌더 연결 (무기 레이어 drawPlayerWeapon 유지)')
         # 스크린샷: 걷기 프레임 / 공격 프레임
         pv.evaluate("(()=>{ App.paused=false; player.atkAnim=null; __NR.test.equip('greatsword',2,null); player.x=430; player.y=440; player.aim=0; })()")
@@ -3720,8 +3720,8 @@ def main():
         print('-- W. v2.2.1 로비↔인게임 일치 · 무기 파지')
         wctx, pw, errw = new_page(browser)
         pw.wait_for_timeout(900)
-        winfo = pw.evaluate(r"""()=>{ const out={}; for(const c of CLASSES){ const s=GFX['sheet_'+c.id], h=GFX[c.id]; out[c.id]={ sheet: s?[s.naturalWidth,s.naturalHeight]:null, hero: h?[h.naturalWidth,h.naturalHeight]:null }; } return out; }""")
-        ok(len(winfo) == 12 and all(v['sheet'] and v['hero'] and v['sheet'][1] == 304 and v['sheet'][0] % 4 == 0 and v['sheet'][0] >= 480 and v['hero'][1] >= 550 for v in winfo.values()), 'W1 12직업 v2.2.1 로비 일치 4×2 시트·hero 로드 (시트 높이 304=152×2 · 셀 폭 120+ · hero 550+)', {k: v for k, v in winfo.items() if not (v['sheet'] and v['hero'])})
+        winfo = pw.evaluate(r"""()=>{ const out={}; for(const c of CLASSES){ const s=GFX['sheet24_'+c.id], h=GFX[c.id]; out[c.id]={ sheet: s?[s.naturalWidth,s.naturalHeight]:null, hero: h?[h.naturalWidth,h.naturalHeight]:null }; } return out; }""")
+        ok(len(winfo) == 12 and all(v['sheet'] and v['hero'] and v['sheet'][0] % 6 == 0 and v['sheet'][1] % 4 == 0 and v['sheet'][1] >= 600 and v['sheet'][0] >= 600 and v['hero'][1] >= 550 for v in winfo.values()), 'W1 12직업 v2.3.0 24프레임 시트(sheet24, 6×4)·hero 로드 (셀 높이 150+ · hero 550+)', {k: v for k, v in winfo.items() if not (v['sheet'] and v['hero'])})
         widle = pw.evaluate(r"""()=>{
           const T=__NR.test, out={};
           T.clearSave(); T.unlockAll();
@@ -3731,31 +3731,31 @@ def main():
             App.curClass=c.id; startRun(); closeModals(); player.god=true;
             player.moving=false; player.atkAnim=null; player.rollT=0; player.gait={moving:false,phase:0,bob:0,sway:0};
             const fr=playerSheetFrame(player);
-            const s=GFX['sheet_'+c.id], h=GFX[c.id];
+            const s=GFX['sheet24_'+c.id], h=GFX[c.id];
             cx.clearRect(0,0,150,130); cx.save(); cx.translate(75,120);
             drawPlayerSheetFrame(cx, s, player, 96*s.width/s.height, 96, 0, false); cx.restore();
             cx2.clearRect(0,0,150,130); cx2.save(); cx2.translate(75,120);
             const hw=96*h.width/h.height; cx2.drawImage(h,-hw/2,-96,hw,96); cx2.restore();
             const a=cx.getImageData(0,0,150,130).data, b=cx2.getImageData(0,0,150,130).data; let inter=0, uni=0, diff=0;
             for(let i=3;i<a.length;i+=4){ const ma=a[i]>32, mb=b[i]>32; if(ma||mb) uni++; if(ma&&mb) inter++; if(Math.abs(a[i]-b[i])>8) diff++; }
-            out[c.id]={ part: fr.part, row: fr.row, col: fr.col, iou: +(inter/uni).toFixed(4), diff };
+            out[c.id]={ part: fr.part, idx: fr.idx, row: fr.row, col: fr.col, iou: +(inter/uni).toFixed(4), diff };
           }
           return out;
         }""")
-        ok(all(v['part'] == 'idle' and v['row'] == 0 and v['col'] == 0 and v['iou'] >= 0.999 and v['diff'] == 0 for v in widle.values()), 'W2 12직업 인게임 대기(idle) = 로비 hero 이미지를 그대로 렌더 (알파 마스크 IoU 1.0 · 픽셀 차 0)', {k: v for k, v in widle.items() if v['iou'] < 0.999})
+        ok(all(v['part'] == 'idle' and v['idx'] == 0 and v['row'] == 0 and v['col'] == 0 and v['iou'] >= 0.999 and v['diff'] == 0 for v in widle.values()), 'W2 12직업 인게임 대기(idle) = 로비 hero 이미지를 그대로 렌더 (알파 마스크 IoU 1.0 · 픽셀 차 0)', {k: v for k, v in widle.items() if v['iou'] < 0.999})
         wanc = pw.evaluate(r"""()=>{ const out={}; if(typeof HAND_ANCHOR==='undefined') return null; for(const c of CLASSES){ const A=HAND_ANCHOR[c.id]; out[c.id]= A? { idle:!!A.idle, w:(A.w||[]).length, a:(A.a||[]).length, rng: [A.idle[0], A.idle[1], Math.min(...A.w.concat(A.a).map(p=>p[0])), Math.max(...A.w.concat(A.a).map(p=>p[0])), Math.min(...A.w.concat(A.a).map(p=>p[1])), Math.max(...A.w.concat(A.a).map(p=>p[1]))] } : null; } return out; }""")
-        ok(wanc and len(wanc) == 12 and all(v and v['idle'] and v['w'] == 4 and v['a'] == 4 and 5 <= v['rng'][0] <= 30 and 18 <= v['rng'][1] <= 42 and v['rng'][2] >= 7 and v['rng'][3] <= 32 and v['rng'][4] >= 20 and v['rng'][5] <= 44 for v in wanc.values()), 'W3 HAND_ANCHOR 12직업 — idle + 걷기 4 + 공격 4 프레임별 무기 쥔 손 좌표 정의', wanc)
+        ok(wanc and len(wanc) == 12 and all(v and v['idle'] and v['w'] == 12 and v['a'] == 12 and 5 <= v['rng'][0] <= 30 and 18 <= v['rng'][1] <= 42 and -10 <= v['rng'][2] <= 18 and 18 <= v['rng'][3] <= 36 and 4 <= v['rng'][4] <= 30 and 44 <= v['rng'][5] <= 80 for v in wanc.values()), 'W3 HAND_ANCHOR 12직업 — idle + 걷기 12 + 공격 12 프레임별 무기 쥔 손 좌표 정의', wanc)
         wgrasp = pw.evaluate(r"""()=>{
           const T=__NR.test, out={};
           T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps();
           T.equip('greatsword', 2, null); player.x=480; player.y=430; player.aim=0; player.atkCd=0; player.rollT=0; player.recoilT=0; App.paused=true; App.zoom=1; App.cam.x=480; App.cam.y=300;
           const ctx=document.getElementById('game').getContext('2d'); const A=HAND_ANCHOR.exec;
-          out.walk=[]; for(let col=0;col<4;col++){ player.moving=true; player.atkAnim=null; player.gait={moving:true,phase:(col+0.5)/4,beat:col,bob:0,sway:0,strideL:0,strideR:0,liftL:0,liftR:0}; __NR.drawPlayer(ctx); out.walk.push([ +(player._handX-480).toFixed(2), +(430-player._handY).toFixed(2), A.w[col][0], A.w[col][1] ]); }
-          out.atk=[]; const ks=[0.12,0.36,0.51,0.86];
-          for(let col=0;col<4;col++){ player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.atkAnim=null; doAttack(); if(player.atkAnim) player.atkAnim.t=player.atkAnim.dur*ks[col]; __NR.drawPlayer(ctx); const fr=playerSheetFrame(player); const ap=playerAtkPhase(player); const a=ap.lean*0.9, sx=1+Math.abs(ap.lean)*0.35, wb=Math.sin(App.time*1.6)*0.25; const lx=A.a[col][0]*sx, ly=(-A.a[col][1]-wb); const ex=480+ap.lunge + (lx*Math.cos(a)-ly*Math.sin(a)); const ey=430 + (lx*Math.sin(a)+ly*Math.cos(a)); out.atk.push({ col:fr.col, part:fr.part, dx:+(player._handX-ex).toFixed(2), dy:+(player._handY-ey).toFixed(2) }); }
+          out.walk=[]; for(let idx=0;idx<12;idx++){ player.moving=true; player.atkAnim=null; player.gait={moving:true,phase:(idx+0.5)/12,beat:idx%3,bob:0,sway:0,strideL:0,strideR:0,liftL:0,liftR:0}; __NR.drawPlayer(ctx); out.walk.push([ +(player._handX-480).toFixed(2), +(430-player._handY).toFixed(2), A.w[idx][0], A.w[idx][1] ]); }
+          out.atk=[]; const F=FAMILY_MOTION.heavy;
+          for(let idx=0;idx<12;idx++){ player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; doAttack(); if(player.atkAnim) player.atkAnim.t=player.atkAnim.dur*Math.min(0.999,((F.fr[idx]+(F.fr[idx+1]||1))/2)); __NR.drawPlayer(ctx); const fr=playerSheetFrame(player); const ap=playerAtkPhase(player); const a=ap.lean*0.9, sx=1+Math.abs(ap.lean)*0.35, wb=Math.sin(App.time*1.6)*0.25; const lx=A.a[idx][0]*sx, ly=(-A.a[idx][1]-wb); const ex=480+ap.lunge + (lx*Math.cos(a)-ly*Math.sin(a)); const ey=430 + (lx*Math.sin(a)+ly*Math.cos(a)); out.atk.push({ idx:fr.idx, row:fr.row, col:fr.col, part:fr.part, dx:+(player._handX-ex).toFixed(2), dy:+(player._handY-ey).toFixed(2) }); }
           return out; }""")
-        ok(all(abs(h[0] - h[2]) < 0.05 and abs(h[1] - h[3]) < 0.05 for h in wgrasp['walk']), 'W4a 걷기 4프레임 — 무기 파지점이 HAND_ANCHOR 걷기 손 좌표와 정확히 일치', wgrasp['walk'])
-        ok([a['part'] for a in wgrasp['atk']] == ['atk'] * 4 and [a['col'] for a in wgrasp['atk']] == [0, 1, 2, 3] and all(abs(a['dx']) < 0.05 and abs(a['dy']) < 0.05 for a in wgrasp['atk']), 'W4b 공격 4프레임 — 파지점이 atk_0..3 손 좌표(기울기·전진 변환 포함)와 정확히 일치', wgrasp['atk'])
+        ok(len(wgrasp['walk']) == 12 and all(abs(h[0] - h[2]) < 0.05 and abs(h[1] - h[3]) < 0.05 for h in wgrasp['walk']), 'W4a 걷기 12프레임 — 무기 파지점이 HAND_ANCHOR 걷기 손 좌표와 정확히 일치', wgrasp['walk'])
+        ok([a['part'] for a in wgrasp['atk']] == ['atk'] * 12 and [a['idx'] for a in wgrasp['atk']] == list(range(12)) and all(a['row'] == 2 + (a['idx'] >= 6) and a['col'] == a['idx'] % 6 for a in wgrasp['atk']) and all(abs(a['dx']) < 0.05 and abs(a['dy']) < 0.05 for a in wgrasp['atk']), 'W4b 공격 12프레임 — 파지점이 atk 0..11 손 좌표(기울기·전진 변환 포함)와 정확히 일치', wgrasp['atk'])
         wpose = pw.evaluate(r"""()=>{
           const T=__NR.test, out={}; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.equip('greatsword',2,null);
           player.x=480; player.y=430; player.aim=0; player.rollT=0; player.recoilT=0; player.atkAnim=null; App.paused=true;
@@ -3808,9 +3808,9 @@ def main():
         # ---- X1. 버전·캐시 ----
         x1ctx, px1, errx1 = new_page(browser)
         px1.wait_for_timeout(400)
-        ok(px1.evaluate("GAME.ver") == '2.2.2', 'X1a GAME.ver 2.2.2', px1.evaluate("GAME.ver"))
+        ok(px1.evaluate("GAME.ver") == '2.3.0', 'X1a GAME.ver 2.3.0', px1.evaluate("GAME.ver"))
         swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
-        ok("no-return-v2.2.2" in swx, 'X1b sw.js 캐시 no-return-v2.2.2', '')
+        ok("no-return-v2.3.0" in swx, 'X1b sw.js 캐시 no-return-v2.3.0', '')
         # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
         px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
         px1.wait_for_timeout(180)
@@ -3999,6 +3999,221 @@ def main():
         ok(len(zerr) == 0, 'X8f 문 검증 콘솔/페이지 에러 0', zerr[:3])
         zctx.close()
 
+
+
+        # ================= Y. v2.3.0 전 12직업 24프레임(걷기 12 + 공격 12) · 무기 7계열 모션 차별화 =================
+        print('-- Y. v2.3.0 24프레임 · 무기 7계열 모션')
+        yctx, py, erry = new_page(browser)
+        py.wait_for_timeout(1500)
+        # ---- Y1. 버전·에셋 구조 (24프레임 시트 12 · 계열 변형 시트 4 · HAND_ANCHOR 24프레임) ----
+        y1 = py.evaluate(r"""()=>{
+          const CLS=['exec','powder','flag','plague','abyss','grave','wraith','inq','iron','fortune','hound','bank'];
+          const out={ver:GAME.ver, sheets:{}, famSheets:{}, hero:{}, anchors:{}, famAnchors:{}};
+          for(const c of CLS){
+            const s=GFX['sheet24_'+c], h=GFX[c];
+            out.sheets[c]= s? [s.naturalWidth,s.naturalHeight] : null;
+            out.hero[c]= h? [h.naturalWidth,h.naturalHeight] : null;
+            out.anchors[c]= HAND_ANCHOR[c]? {w:HAND_ANCHOR[c].w.length, a:HAND_ANCHOR[c].a.length, idle:HAND_ANCHOR[c].idle} : null;
+          }
+          for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM[f])? HAND_ANCHOR_FAM[f].length : 0; }
+          return out;
+        }""")
+        ok(y1['ver'] == '2.3.0', 'Y1a GAME.ver 2.3.0', y1['ver'])
+        ok(len(y1['sheets']) == 12 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 12직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
+        ok(len(y1['famSheets']) == 4 and all(v and v[1] >= 250 and v[0] % 6 == 0 and v[1] % 2 == 0 for v in y1['famSheets'].values()), 'Y1c 집행관 무기 계열 변형 공격 시트 atk12_exec_{twin,thrust,gun,cast} 로드 (6×2)', y1['famSheets'])
+        ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 12직업 원본 유지 (대기 idle 은 hero 그대로)', '')
+        ok(len(y1['anchors']) == 12 and all(v and v['w'] == 12 and v['a'] == 12 and 5 <= v['idle'][0] <= 30 and 18 <= v['idle'][1] <= 42 for v in y1['anchors'].values()), 'Y1e HAND_ANCHOR 12직업 — idle + 걷기 12 + 공격 12 프레임 손 좌표', {k: v for k, v in y1['anchors'].items() if not v})
+        ok(all(y1['famAnchors'][f] == 12 for f in ['twin','thrust','gun','cast']), 'Y1f HAND_ANCHOR_FAM — 집행관 계열 변형 시트 4종 × 12프레임 손 좌표', y1['famAnchors'])
+
+        # ---- Y2. 무기 7계열 매핑 (18종 전수 · 12직업 기본 계열) ----
+        y2 = py.evaluate(r"""()=>{ const out={map:{},clsf:{},motion:{}}; for(const k of Object.keys(WTYPES)) out.map[k]=weaponFamily(k); for(const c of CLASSES) out.clsf[c.id]=CLASS_FAMILY[c.id]; for(const f of Object.keys(FAMILY_MOTION)){ const F=FAMILY_MOTION[f]; out.motion[f]={durMul:F.durMul,impactK:F.impactK,windupK:F.windupK,holdK:F.holdK,lunge:F.lunge,lean:F.lean,hitstop:F.hitstop,shake:F.shake,step:F.step,arm0:F.arm[0],arm1:F.arm[1],frN:F.fr.length}; } return out; }""")
+        fam_of = y2['map']
+        ok(set(fam_of.values()) == {'heavy','twin','thrust','gun','cast','lash','throw'} and len(fam_of) == 18, 'Y2a 18종 무기 → 7계열(heavy·twin·thrust·gun·cast·lash·throw) 전수 매핑', fam_of)
+        ok(fam_of['greatsword'] == 'heavy' and fam_of['twin_daggers'] == 'twin' and fam_of['halberd'] == 'thrust' and fam_of['harpoon'] == 'thrust' and fam_of['rapier'] == 'thrust' and fam_of['revolver'] == 'gun' and fam_of['shotgun'] == 'gun' and fam_of['grimoire'] == 'cast' and fam_of['bone_staff'] == 'cast' and fam_of['tarot'] == 'cast' and fam_of['whip'] == 'lash' and fam_of['throwing_axes'] == 'throw', 'Y2b 대표 무기 계열 매핑 정확 (대검 heavy · 쌍단검 twin · 할버드/작살/레이피어 thrust · 총기 gun · 마법 cast · 채찍 lash · 투척도끼 throw)', fam_of)
+        ok(y2['clsf'] == {'exec':'heavy','powder':'gun','flag':'lash','plague':'throw','abyss':'cast','grave':'twin','wraith':'gun','inq':'thrust','iron':'heavy','fortune':'cast','hound':'thrust','bank':'heavy'}, 'Y2c 12직업 기본 무기 계열', y2['clsf'])
+        ok(len(y2['motion']) == 7 and all(v['frN'] == 13 and 0 < v['windupK'] <= v['impactK'] < v['holdK'] < 1 and v['hitstop'] > 0 and v['durMul'] > 0 for v in y2['motion'].values()), 'Y2d FAMILY_MOTION 7계열 — 12프레임 타임라인(13구간) · windup<impact<hold · 계열별 히트스톱/흔들림/전진/궤적 상이', y2['motion'])
+
+        # ---- Y3. 걷기 12프레임 순환 (실제 이동) ----
+        py.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.cleared=true; run.doors=null; enemies.splice(0); T.clearTraps(); T.teleport(480,430); player.aim=0; App.paused=false; document.getElementById('toast').innerHTML=''; }""")
+        py.wait_for_timeout(250)
+        py.keyboard.down('KeyD')
+        ywalk = []
+        for _ in range(26):
+            py.wait_for_timeout(42)
+            sh = st(py)['player']['sheet']; ywalk.append((sh['part'], sh['idx'], sh['row'], sh['col']))
+        py.keyboard.up('KeyD')
+        widx = sorted(set(w[1] for w in ywalk if w[0] == 'walk'))
+        ok(all(w[0] == 'walk' and w[2] == (0 if w[1] < 6 else 1) and w[3] == w[1] % 6 for w in ywalk) and len(widx) >= 8, 'Y3a 걷기 12프레임 — 이동 중 idx 0..11 이 6×2 걷기 줄(rows 0-1)에서 순서대로 순환', (len(widx), ywalk[:6]))
+        py.wait_for_timeout(320)
+        yidle = st(py)['player']['sheet']
+        ok(yidle['part'] == 'idle' and yidle['idx'] == 0 and yidle['row'] == 0 and yidle['col'] == 0, 'Y3b 정지 시 대기(idle) — hero 원본 그대로(row 0 · idx 0)', yidle)
+
+        # ---- Y4. 공격 12프레임 순서 — 7계열(집행관) + 12직업 기본 무기 시트 ----
+        y4 = py.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps();
+          player.x=480; player.y=430; player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; App.paused=true;
+          for (const wt of ['greatsword','twin_daggers','halberd','revolver','grimoire','whip','throwing_axes']) {
+            T.equip(wt,1,null); player.reloadT=0; player.ammo=99; player.atkCd=0; player.atkAnim=null; player.aim=0; doAttack();
+            const at=player.atkAnim, F=FAMILY_MOTION[at.fam];
+            const seq=[]; let good=true;
+            for (let i=0;i<12;i++) {
+              at.t = at.dur * Math.min(0.999, (F.fr[i]+(F.fr[i+1]||1))/2);
+              const sh=playerSheetFrame(player), fs=playerFrameSheet(player, sh);
+              const variant = !!fs.variant;
+              const expRow = variant ? (i<6?0:1) : (2 + (i<6?0:1));
+              const okI = sh.part==='atk' && sh.idx===i && fs.col===i%6 && fs.row===expRow && fs.fam===at.fam;
+              if (!okI) good=false;
+              seq.push([sh.idx, fs.row, fs.col, variant?1:0]);
+            }
+            out[wt]={fam:at.fam, dur:+at.dur.toFixed(3), good, variant:seq[0][3], row0:seq[0][1], row6:seq[6][1], col5:seq[5][2], idxEnd:seq[11][0]};
+          }
+          return out;
+        }""")
+        ok(all(v['good'] for v in y4.values()) and all(v['idxEnd'] == 11 and v['col5'] == 5 for v in y4.values()), 'Y4a 공격 12프레임 — 7계열 모두 idx 0..11 이 계열 타임라인 fr[i] 구간마다 행·열 순서대로 전환', y4)
+        ok(y4['greatsword']['variant'] == 0 and y4['greatsword']['row0'] == 2 and y4['greatsword']['row6'] == 3 and y4['whip']['variant'] == 0 and y4['throwing_axes']['variant'] == 0 and all(y4[w]['variant'] == 1 and y4[w]['row0'] == 0 and y4[w]['row6'] == 1 for w in ['twin_daggers','halberd','revolver','grimoire']), 'Y4b 집행관 — 기본 heavy/lash/throw 는 24프레임 시트 공격 줄(rows 2-3), twin/thrust/gun/cast 는 계열 변형 시트(atk12_exec_*, rows 0-1) 사용', {k: (v['variant'], v['row0'], v['row6']) for k, v in y4.items()})
+        y4c = py.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          for (const c of CLASSES) {
+            App.curClass=c.id; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps();
+            player.x=480; player.y=430; App.paused=true; player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0};
+            T.equip(c.weapon,1,null); player.reloadT=0; player.ammo=99; player.atkCd=0; player.atkAnim=null; player.aim=0; doAttack();
+            const at=player.atkAnim, F=FAMILY_MOTION[at.fam]; at.t=at.dur*F.fr[5]+0.002;
+            const sh=playerSheetFrame(player), fs=playerFrameSheet(player,sh);
+            out[c.id]={w:c.weapon, fam:at.fam, clsFam:CLASS_FAMILY[c.id], img: fs.img===GFX['sheet24_'+c.id], variant: !!fs.variant, idx:sh.idx, row:fs.row, col:fs.col, anchor:(fs.variant? HAND_ANCHOR_FAM[fs.fam]:HAND_ANCHOR[c.id].a)[sh.idx]};
+          }
+          return out;
+        }""")
+        ok(len(y4c) == 12 and all(v['fam'] == v['clsFam'] and v['img'] and not v['variant'] and v['idx'] == 5 and v['row'] == 2 and v['col'] == 5 and v['anchor'] for v in y4c.values()), 'Y4c 12직업 기본 무기 — 각 직업의 24프레임 시트(sheet24_<cls>) 공격 줄에서 계열 타임라인대로 동작', y4c)
+
+        # ---- Y5. 무기 7계열 모션 차별화 — 타이밍(공격시간·타격시점)·전진/반동·무기 궤적·히트스톱/흔들림/지면 반응 ----
+        y5 = py.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps();
+          player.x=480; player.y=430; player.aim=0; App.paused=true;
+          for (const wt of ['greatsword','twin_daggers','halberd','revolver','grimoire','whip','throwing_axes']) {
+            T.equip(wt,1,null); player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.reloadT=0; player.ammo=99; player.atkCd=0; player.atkAnim=null; doAttack();
+            const at=player.atkAnim, F=FAMILY_MOTION[at.fam];
+            let minArm=9,maxArm=-9,maxL=0,minL=0,armFlips=0,prevArm=0,lungeAtMax=0,firstLungeK=0,ph={};
+            for (let i=0;i<=80;i++) { at.t=at.dur*i/80; const ap=playerAtkPhase(player); ph[ap.phase]=1; minArm=Math.min(minArm,ap.arm); maxArm=Math.max(maxArm,ap.arm); if (ap.lunge>maxL){maxL=ap.lunge;lungeAtMax=ap.k;} if (ap.lunge>0.5 && !firstLungeK) firstLungeK=ap.k; minL=Math.min(minL,ap.lunge); if (i>0 && Math.sign(ap.arm)!==Math.sign(prevArm) && Math.abs(ap.arm-prevArm)>0.02) armFlips++; prevArm=ap.arm; }
+            fx.length=0; parts.length=0; App.hitstop=0; App.shake=0; at.impact=false; at.t = at.dur*F.impactK - 0.004; updateRun(0.012);
+            out[wt]={fam:at.fam, dur:+at.dur.toFixed(3), minArm:+minArm.toFixed(2), maxArm:+maxArm.toFixed(2), armRange:+(maxArm-minArm).toFixed(2), maxLunge:+maxL.toFixed(1), minLunge:+minL.toFixed(1), lungeAtMax:+lungeAtMax.toFixed(2), firstLungeK:+firstLungeK.toFixed(2), armFlips, phases:Object.keys(ph).sort().join(','), impactK:F.impactK, impact:!!at.impact, hitstop:+App.hitstop.toFixed(3), shake:+App.shake.toFixed(2), fp:fx.filter(f=>f.type==='footprint').length, dust:parts.length, step:F.step};
+          }
+          return out;
+        }""")
+        f5 = {v['fam']: v for v in y5.values()}
+        ok(all(v['phases'] == 'recover,strike,windup' for v in y5.values()), 'Y5a 7계열 모두 뒤로 젖힘(windup) → 휘두름/발사/시전(strike) → 회수(recover) 3단계 공격 모션', {v['fam']: v['phases'] for v in y5.values()})
+        ok(f5['heavy']['minArm'] <= -1.0 and f5['heavy']['maxArm'] >= 0.4 and f5['heavy']['maxLunge'] >= 8.5, 'Y5b heavy(중무기) — 어깨 위로 크게 젖혔다 내려찍으며 몸이 길게 전진(+9.5)', f5['heavy'])
+        ok(f5['twin']['dur'] <= 0.345 and f5['twin']['armFlips'] >= 3 and f5['twin']['maxLunge'] >= 5 and f5['twin']['minArm'] >= -0.75, 'Y5c twin(쌍단검) — 가장 빠른 공격 시간에 좌우 교차 연격(팔 좌우 진동 3회+) + 낮게 파고드는 전진', f5['twin'])
+        ok(f5['thrust']['maxLunge'] >= 13.0 and f5['thrust']['firstLungeK'] <= 0.34 and abs(f5['thrust']['minArm']) <= 0.45 and f5['thrust']['armRange'] <= 0.6, 'Y5d thrust(장창) — 뒤로 당겼다(팔각 작음) 폭발적으로 가장 멀리 찌르기(+14) 후 회수', f5['thrust'])
+        ok(f5['gun']['minLunge'] <= -0.5 and f5['gun']['maxLunge'] <= 0.6 and f5['gun']['minArm'] <= -0.25 and f5['gun']['dur'] <= 0.385, 'Y5e gun(총기) — 전진 없이 제자리에서 총구가 위로 튀는 반동(음수 후퇴·음수 궤적)', f5['gun'])
+        ok(f5['cast']['impactK'] >= 0.44 and f5['cast']['minArm'] <= -0.7 and f5['cast']['maxLunge'] <= 3.0, 'Y5f cast(마법) — 늦게 발동하는 시전(impactK 0.46)·매개체를 위로 들어올렸다 앞으로 방출', f5['cast'])
+        ok(f5['lash']['minArm'] <= -1.2 and f5['lash']['maxArm'] >= 0.5 and f5['lash']['armRange'] >= 1.8, 'Y5g lash(채찍) — 머리 위까지 크게 젖혔다 내리채는 가장 큰 궤적(각 폭 1.8+)', f5['lash'])
+        ok(f5['throw']['minArm'] <= -0.8 and f5['throw']['maxLunge'] >= 2.5 and f5['throw']['maxLunge'] <= 4.5, 'Y5h throw(투척 도끼) — 귀 뒤로 당겼다 휘둘러 던지고 체중이 앞발로 실리는 중간 전진', f5['throw'])
+        sig = [(v['dur'], v['impactK'], v['maxLunge'], round(v['minArm'], 1), round(v['maxArm'], 1)) for v in y5.values()]
+        ok(len(set(sig)) == 7, 'Y5i 7계열 모션 시그니처(공격시간·타격시점·전진거리·무기 궤적) 7종 전부 서로 다름', sig)
+        ok(all(v['impact'] for v in y5.values()) and f5['heavy']['hitstop'] >= 0.045 and f5['twin']['hitstop'] <= 0.022 and f5['thrust']['hitstop'] >= 0.034 and f5['gun']['hitstop'] <= 0.02 and f5['thrust']['fp'] >= 1 and f5['heavy']['dust'] >= 1 and f5['cast']['dust'] >= 1, 'Y5j 타격 순간 계열별 히트스톱(heavy 0.045 > thrust 0.034 > twin 0.022 > gun 0.020)·흔들림·지면 반응(heavy 먼지·thrust 발자국 활주·cast 딛기) 실제 발동', {v['fam']: (v['hitstop'], v['shake'], v['fp'], v['dust']) for v in y5.values()})
+
+        # ---- Y6. 무기 파지 정밀 정합 — 12직업 × 24프레임(걷기 12 + 공격 12) 손 좌표 일치 + 집행관 계열 변형 ----
+        y6 = py.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const ctx=document.getElementById('game').getContext('2d');
+          App.time=2.0;
+          for (const c of CLASSES) {
+            App.curClass=c.id; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); player.x=480; player.y=430; player.aim=0; player.atkCd=0; player.rollT=0; player.recoilT=0; player.hitFlash=0; App.paused=true; App.zoom=1; App.cam.x=480; App.cam.y=300;
+            T.equip(c.weapon,2,null);
+            const A=HAND_ANCHOR[c.id], WP=WEAPON_POSE[c.weapon];
+            let wBad=0, aBad=0, wN=0, aN=0, wMaxErr=0, aMaxErr=0;
+            for (let idx=0;idx<12;idx++){
+              player.moving=true; player.atkAnim=null; player.gait={moving:true,phase:(idx+0.5)/12,beat:idx%3,bob:0,sway:0};
+              __NR.drawPlayer(ctx);
+              const crouch=(WP && WP.crouch)? WP.crouch*(0.7+0.3*Math.sin(player.gait.phase*Math.PI*2)) : 0;
+              const lx=A.w[idx][0], ly=(-A.w[idx][1]-crouch); const ex=480+lx, ey=430+crouch*0.5+ly;
+              const err=Math.max(Math.abs(player._handX-ex), Math.abs(player._handY-ey)); wMaxErr=Math.max(wMaxErr,err); if (err>0.06) wBad++; wN++;
+            }
+            const fam=CLASS_FAMILY[c.id], F=FAMILY_MOTION[fam];
+            for (let idx=0;idx<12;idx++){
+              player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; doAttack(); player.recoilT=0;
+              if (!player.atkAnim) continue;
+              player.atkAnim.t=player.atkAnim.dur*Math.min(0.999,((F.fr[idx]+(F.fr[idx+1]||1))/2));
+              __NR.drawPlayer(ctx);
+              const fr=playerSheetFrame(player), ap=playerAtkPhase(player), an=playerHandAnchor(player, fr);
+              const crouch=(WP && WP.crouch)? WP.crouch*0.7 : 0;
+              const wb=Math.sin(App.time*1.6)*0.25;
+              const al=ap.lean*0.9, sx=1+Math.abs(ap.lean)*0.35;
+              const lx=an.x*sx, ly=(-an.y-(wb+crouch));
+              const tx=480+ap.lunge, ty=430+crouch*0.5;
+              const ex=tx+(lx*Math.cos(al)-ly*Math.sin(al)), ey=ty+(lx*Math.sin(al)+ly*Math.cos(al));
+              const err=Math.max(Math.abs(player._handX-ex), Math.abs(player._handY-ey)); aMaxErr=Math.max(aMaxErr,err); if (err>0.06) aBad++; aN++;
+            }
+            out[c.id]={wBad, aBad, wN, aN, wMaxErr:+wMaxErr.toFixed(3), aMaxErr:+aMaxErr.toFixed(3)};
+          }
+          return out;
+        }""")
+        ok(len(y6) == 12 and all(v['wN'] == 12 and v['wBad'] == 0 and v['aN'] == 12 and v['aBad'] == 0 for v in y6.values()), 'Y6a 12직업 × 24프레임(걷기 0..11 + 공격 0..11) — 무기 파지점이 HAND_ANCHOR 실측 손 좌표와 전부 일치(오차 0.06px 이내)', y6)
+        y6b = py.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const ctx=document.getElementById('game').getContext('2d');
+          App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); player.x=480; player.y=430; player.aim=0; App.paused=true; App.time=2.0;
+          for (const wt of ['twin_daggers','halberd','revolver','grimoire']) {
+            T.equip(wt,1,null); const fam=weaponFamily(wt); const F=FAMILY_MOTION[fam];
+            let bad=0, maxErr=0, variantAll=true;
+            for (let idx=0;idx<12;idx++){
+              player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; doAttack(); player.recoilT=0;
+              player.atkAnim.t=player.atkAnim.dur*Math.min(0.999,((F.fr[idx]+(F.fr[idx+1]||1))/2));
+              __NR.drawPlayer(ctx);
+              const fr=playerSheetFrame(player), fs=playerFrameSheet(player, fr), an=playerHandAnchor(player, fr);
+              if (!fs.variant) variantAll=false;
+              const q=HAND_ANCHOR_FAM[fam][idx]; const isQ=(an.x===q[0] && an.y===q[1]);
+              const wb=Math.sin(App.time*1.6)*0.25, ap=playerAtkPhase(player), al=ap.lean*0.9, sx=1+Math.abs(ap.lean)*0.35;
+              const cr=(WEAPON_POSE[wt] && WEAPON_POSE[wt].crouch)? WEAPON_POSE[wt].crouch*0.7 : 0;
+              const lx=an.x*sx, ly=(-an.y-(wb+cr)); const ex=480+ap.lunge+(lx*Math.cos(al)-ly*Math.sin(al)), ey=430+cr*0.5+(lx*Math.sin(al)+ly*Math.cos(al));
+              const err=Math.max(Math.abs(player._handX-ex), Math.abs(player._handY-ey)); maxErr=Math.max(maxErr,err);
+              if (!isQ || err>0.06) bad++;
+            }
+            out[fam]={variantAll, bad, maxErr:+maxErr.toFixed(3)};
+          }
+          return out;
+        }""")
+        ok(len(y6b) == 4 and all(v['variantAll'] and v['bad'] == 0 for v in y6b.values()), 'Y6b 집행관 계열 변형 공격(twin/thrust/gun/cast) — 변형 시트를 쓰고 HAND_ANCHOR_FAM 12프레임 손 좌표에 정확히 파지', y6b)
+        y6c = py.evaluate("({armStroke: drawWeaponArm.toString().includes('quadraticCurveTo') || drawWeaponArm.toString().includes('moveTo'), usesHand: drawPlayerWeapon.toString().includes('p._handX') && drawPlayerWeapon.toString().includes('p._hand2X'), famInWeapon: drawPlayerWeapon.toString().includes('ap.fam'), heroIdle: drawPlayerSheetFrame.toString().includes('GFX[p.cls]') && drawPlayerSheetFrame.toString().includes(\"'idle'\"), famFn: typeof playerFrameSheet==='function' && typeof playerHandAnchor==='function' && typeof playerAtkFamily==='function' && typeof sheetRenderH==='function'})")
+        ok(y6c['armStroke'] == False and y6c['usesHand'] and y6c['famInWeapon'] and y6c['heroIdle'] and y6c['famFn'], 'Y6c 소스 가드 — 팔 중복 긋기 없음(장갑 손만) · 파지점 p._hand · 계열별 무기 궤적 · idle hero', y6c)
+
+        # ---- Y7. 육안 검수 스크린샷 (_qa_v230_*.png) ----
+        py.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.cleared=true; run.doors=null; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps(); T.setTorch(100); player.x=480; player.y=470; player.aim=0; player.moving=false; player.atkAnim=null; App.paused=false; App.time=2.0; document.getElementById('toast').innerHTML=''; }""")
+        py.wait_for_timeout(250)
+        py.keyboard.down('KeyD'); py.wait_for_timeout(520)
+        py.evaluate("window.__NR.App.paused=true; render();"); py.wait_for_timeout(80)
+        shot(py, '_qa_v230_walk12_exec.png')
+        py.keyboard.up('KeyD')
+
+        def _y_clip(name, wt, cls_id, idx_frac=0.5, zoom=2.6):
+            py.evaluate("""([wt, clsId, frac, zoom])=>{ const T=__NR.test;
+              if (player.cls !== clsId) { App.curClass=clsId; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.cleared=true; run.doors=null; enemies.splice(0); T.clearTraps(); T.setTorch(100); }
+              T.equip(wt,1,null); fx.length=0; projectiles.length=0; texts.length=0; parts.length=0;
+              player.x=480; player.y=470; player.aim=0; player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; player.rollT=0; player.recoilT=0; App.hitstop=0; App.shake=0; App.paused=true;
+              doAttack(); const at=player.atkAnim; if(at) at.t=at.dur*frac;
+              App.zoom=zoom; App.cam.x=480; App.cam.y=470-44; App.camT.x=480; App.camT.y=470-44; App.time=2.0;
+              fx.length=0; projectiles.length=0; render();
+            }""", [wt, cls_id, idx_frac, zoom])
+            py.wait_for_timeout(90)
+            vp = py.viewport_size
+            clip = {'x': vp['width'] / 2 - 190, 'y': vp['height'] / 2 - 190, 'width': 380, 'height': 380}
+            py.screenshot(path=os.path.join(SHOTS, name), clip=clip)
+            print('  [shot]', name)
+
+        # 무기 7계열 (집행관): heavy 는 24프레임 시트, twin/thrust/gun/cast 는 계열 변형 시트, lash/throw 는 24프레임 시트
+        for fam, wt, fr_k in [('heavy', 'greatsword', 0.44), ('twin', 'twin_daggers', 0.36), ('thrust', 'halberd', 0.34), ('gun', 'revolver', 0.30), ('cast', 'grimoire', 0.52), ('lash', 'whip', 0.42), ('throw', 'throwing_axes', 0.36)]:
+            _y_clip(f'_qa_v230_fam_{fam}.png', wt, 'exec', fr_k)
+        # 12직업 기본 무기 공격 프레임 (집행관 제외 11직업)
+        for cls_id, wt, fr_k in [('powder', 'shotgun', 0.30), ('flag', 'whip', 0.42), ('plague', 'throwing_axes', 0.36), ('abyss', 'bone_staff', 0.52), ('grave', 'twin_daggers', 0.30), ('wraith', 'revolver', 0.30), ('inq', 'halberd', 0.34), ('iron', 'axe', 0.44), ('fortune', 'tarot', 0.52), ('hound', 'harpoon', 0.34), ('bank', 'mace', 0.44)]:
+            _y_clip(f'_qa_v230_cls_{cls_id}.png', wt, cls_id, fr_k)
+        # 집행관 대검 내려찍기(타격 프레임) 전체 화면
+        py.evaluate("""()=>{ const T=__NR.test; App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.cleared=true; run.doors=null; enemies.splice(0); T.clearTraps(); T.setTorch(100); T.equip('greatsword',2,null); player.x=480; player.y=470; player.aim=0; player.atkCd=0; player.atkAnim=null; doAttack(); player.atkAnim.t=player.atkAnim.dur*0.44; App.zoom=2.0; App.cam.x=480; App.cam.y=470-44; App.camT.x=480; App.camT.y=470-44; App.paused=true; App.time=2.0; render(); }""")
+        py.wait_for_timeout(120)
+        shot(py, '_qa_v230_atk12_exec.png')
+        ok(len(erry) == 0, 'Y7 v2.3.0 24프레임·무기 계열 검증 전체 콘솔/페이지 에러 0', erry[:5])
+        yctx.close()
 
         browser.close()
     srv.shutdown()
