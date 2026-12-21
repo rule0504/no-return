@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.1.3' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.2.0' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -103,8 +103,26 @@ const RARITY = [
 const CURSES = {
   madness: { ko: '광기 각인', desc: '공격마다 광기 +0.5. 세 번째 공격마다 추가 참격.', col: '#c58bff', dmgMul: 1.25 },
   torch: { ko: '횃불 포식', desc: '횃불 소모 2배. 어둠 속 적에게 피해 2배.', col: '#ffb14a', dmgMul: 1.0 },
-  greed: { ko: '탐욕의 피', desc: '처치 코인 +30%. 받는 피해 +15%.', col: '#ffd76b', dmgMul: 1.1 }
+  greed: { ko: '탐욕의 피', desc: '처치 코인 +30%. 받는 피해 +15%.', col: '#ffd76b', dmgMul: 1.1 },
+  /* v2.2 개성 있는 저주 6종 추가 (총 9종) */
+  leech:  { ko: '흡혈의 갈증', desc: '처치 시 HP +2 흡혈. 대신 5초마다 HP -1.', col: '#c2282f', dmgMul: 1.1 },
+  double: { ko: '쌍둥이 칼날', desc: '25% 확률로 2연타. 대신 공격 속도 -15% · 탄창 -1.', col: '#d9c2ff', dmgMul: 1.0, cdMul: 1.15, magSub: 1 },
+  terror: { ko: '공포의 속삭임', desc: '공포 1%당 피해 +0.35%. 대신 공포 상승량 +20%.', col: '#b48bff', dmgMul: 1.15 },
+  cruel:  { ko: '잔혹한 계약', desc: '치명타 피해 +30%. 대신 치명타 시 광기 +2.', col: '#ff7a6a', dmgMul: 1.15 },
+  hunger: { ko: '굶주린 대가', desc: '적중 시 10% 확률로 HP -1. 대신 공격 속도 +12%.', col: '#e0503a', dmgMul: 1.1, cdMul: 0.88 },
+  brittle:{ ko: '유리 심장', desc: '피해 +25%. 대신 받는 피해 +15%.', col: '#ffe08a', dmgMul: 1.25 }
 };
+const CURSE_IDS = Object.keys(CURSES);
+/* v2.2 무기 저주 확대 — 등급별 저주 확률 */
+const CURSE_CHANCE = { common: 0.14, rare: 0.32 };
+/* v2.2 보스·중간보스 노히트/속전 보너스 */
+const BONUS_CFG = {
+  miniboss: { nohit: 4, nohitCoin: 30, speed: 3, speedCoin: 25 },
+  boss:     { nohit: 5, nohitCoin: 50, speed: 3, speedCoin: 40 },
+  speedSec: 30
+};
+/* v2.2 중간보스 처치 보상 */
+const MINIBOSS_CFG = { gemMin: 3, gemMax: 5, weaponMinRarity: 2, curseChance: 0.4 };
 
 /* ---------------- 18 weapon types ---------------- */
 const WTYPES = {
@@ -186,6 +204,73 @@ const SYNERGIES = [
 const SYNERGY_MAP = {};
 SYNERGIES.forEach(s => SYNERGY_MAP[s.id] = s);
 
+/* ---------------- v2.2 보스의 축복 12종 ----------------
+   층 보스(1·2·3층, 해금 이후 4층, 5~7층) 처치 시 축복 3택 중 1개를 고른다. 이미 얻은 축복은 후보에서 제외된다. */
+const BLESSINGS = [
+  { id: 'blood_butcher', ko: '피의 도살자', en: 'BLOOD BUTCHER', icon: 'bless_blood_butcher', col: '#d6453a', stat: { STR: 2 }, dmg: 0.08,
+    effect: '근력 +2 · 근접/원거리 피해 +8%', desc: '근력 +2 · 근접/원거리 피해 +8%' },
+  { id: 'gale_step', ko: '질풍의 발걸음', en: 'GALE STRIDE', icon: 'bless_gale_step', col: '#8fd6e8', stat: { SPD: 2 }, move: 0.08, rollCd: 0.12,
+    effect: '공속 +2 · 이동속도 +8% · 구르기 쿨 -12%', desc: '공속 +2 · 이동속도 +8% · 구르기 쿨 -12%' },
+  { id: 'iron_heart', ko: '강철 심장', en: 'IRON HEART', icon: 'bless_iron_heart', col: '#c9d2dc', stat: { VIT: 2 }, maxHp: 25, shield: 15,
+    effect: '생명 +2 (최대 HP +25 & 즉시 25 회복) · 보호막 +15', desc: '생명 +2 (최대 HP +25 & 즉시 25 회복) · 보호막 +15' },
+  { id: 'gold_grace', ko: '금화의 축복', en: 'GILDED GRACE', icon: 'bless_gold_grace', col: '#ffd76b', stat: { GREED: 2 }, crit: 0.06, coin: 0.20,
+    effect: '탐욕 +2 · 치명타 +6% · 코인 획득 +20%', desc: '탐욕 +2 · 치명타 +6% · 코인 획득 +20%' },
+  { id: 'third_eye', ko: '심연의 제3의 눈', en: 'ABYSSAL THIRD EYE', icon: 'bless_third_eye', col: '#b48bff', stat: { SANITY: 2 }, fearMadDown: 0.18, overcome: 0.12, frenzy: 0.10,
+    effect: '정신 +2 · 공포/광기 상승량 -18% · 극복/광폭 보정↑', desc: '정신 +2 · 공포/광기 상승량 -18% · 극복/광폭 보정↑' },
+  { id: 'blood_chalice', ko: '피의 성배', en: 'BLOOD CHALICE', icon: 'bless_blood_chalice', col: '#e0503a', lifesteal: { normal: 2, elite: 12 },
+    effect: '적 처치 시 HP +2 흡혈 (보스·엘리트 +12)', desc: '적 처치 시 HP +2 흡혈 (보스·엘리트 +12)' },
+  { id: 'chain_bulwark', ko: '사슬 철벽', en: 'CHAIN BULWARK', icon: 'bless_chain_bulwark', col: '#c9c2b0', barrier: { cd: 18, invuln: 1.2 }, dr: 0.10,
+    effect: '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%', desc: '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%' },
+  { id: 'undying_lamp', ko: '꺼지지 않는 등불', en: 'UNDYING LAMP', icon: 'bless_undying_lamp', col: '#ffb14a', torchDrain: 0.35, darkDmg: 0.15,
+    effect: '횃불 소모 속도 -35% · 어둠 속 피해 +15%', desc: '횃불 소모 속도 -35% · 어둠 속 피해 +15%' },
+  { id: 'twin_hourglass', ko: '쌍둥이 모래시계', en: 'TWIN HOURGLASS', icon: 'bless_twin_hourglass', col: '#e6c27a', skillCd: 0.18, reload: 0.20,
+    effect: 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%', desc: 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%' },
+  { id: 'thorn_crown', ko: '가시 면류관', en: 'THORN CROWN', icon: 'bless_thorn_crown', col: '#ffcf5a', thorns: 18, madDmg: 0.04,
+    effect: '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%', desc: '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%' },
+  { id: 'cursed_dice', ko: '저주받은 주사위', en: 'CURSED DICE', icon: 'bless_cursed_dice', col: '#ff8a6a', critDmgMul: 2.25, maxHpPct: -0.10,
+    effect: '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)', desc: '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)' },
+  { id: 'abyss_gauntlet', ko: '심연의 건틀릿', en: 'ABYSSAL GAUNTLET', icon: 'bless_abyss_gauntlet', col: '#9a6bff', bossEliteDmg: 0.18, pierce: 1,
+    effect: '보스·엘리트 대상 피해 +18% · 투사체 관통 +1', desc: '보스·엘리트 대상 피해 +18% · 투사체 관통 +1' }
+];
+const BLESSING_MAP = {};
+BLESSINGS.forEach(b => BLESSING_MAP[b.id] = b);
+
+/* ---------------- v2.2 중간보스 16종 (층당 2종 중 1종 랜덤 출몰) ---------------- */
+const MINIBOSS_BY_FLOOR = {
+  1: ['mb_iron_maiden', 'mb_bone_necro'],
+  2: ['mb_plague_pus', 'mb_rat_chimera'],
+  3: ['mb_blood_zealot', 'mb_flayed_cerb'],
+  4: ['mb_gold_exec', 'mb_vault_gargoyle'],
+  5: ['mb_anchor_diver', 'mb_kraken_jailer'],
+  6: ['mb_bone_weaver', 'mb_leech_queen'],
+  7: ['mb_iron_torturer', 'mb_brazier_golem'],
+  8: ['mb_void_exec', 'mb_eye_herald']
+};
+/* v2.2 기묘 이벤트 6종 — 비전투/탐험 방에 가끔 등장하는 선택지 오브젝트 */
+const EVENT_CFG = { chance: 0.32, rooms: ['treasure', 'camp', 'altar', 'confession'] };
+const EVENTS = [
+  { id: 'blood_pact', ko: '피의 계약', en: 'BLOOD PACT', glyph: '🩸', col: '#c2282f',
+    desc: '벽에 박힌 핏빛 문서가 속삭인다 — “최대 체력의 15%를 바치면, 이번 판 내내 피해가 15% 커진다.”',
+    accept: '계약을 맺는다', acceptSub: '최대 HP -15% · 이번 판 피해 +15%', decline: '무시하고 지나간다' },
+  { id: 'dark_candle', ko: '어둠의 촛불', en: 'DARK CANDLE', glyph: '🕯️', col: '#ffb14a',
+    desc: '검은 촛농이 흐르는 촛불이 꺼져 가고 있다. 불을 손에 옮기면 어둠이 잠시 물러난다.',
+    accept: '불을 옮긴다', acceptSub: '횃불 +45 · 광휘 6초 · 공포 +12%', decline: '그냥 둔다' },
+  { id: 'cursed_chalice', ko: '저주받은 성배', en: 'CURSED CHALICE', glyph: '🏆', col: '#e0503a',
+    desc: '핏빛으로 반쯤 찬 성배가 놓여 있다. 마시면 살이 차오르지만, 머릿속에 무언가가 깃든다.',
+    accept: '성배를 마신다', acceptSub: 'HP 30% 회복 · 코인 +30 · 광기 +18%', decline: '지나간다' },
+  { id: 'whispering_mirror', ko: '속삭이는 거울', en: 'WHISPERING MIRROR', glyph: '🪞', col: '#b48bff',
+    desc: '깨진 거울 속 얼굴이 웃는다. 손을 대면 잊고 있던 유물 하나가 손에 쥐어진다.',
+    accept: '거울에 손을 댄다', acceptSub: '유물 1종 획득 · 공포 +20%', decline: '돌아선다' },
+  { id: 'greed_scale', ko: '탐욕의 저울', en: 'SCALE OF GREED', glyph: '⚖️', col: '#ffd76b',
+    desc: '금화가 수북이 쌓인 저울이 기울어져 있다. 50코인을 걸면 운이 좋으면 두 배로 돌아온다.',
+    accept: '50코인을 건다', acceptSub: '성공 시 +50코인 · 실패 시 50코인 잃고 광기 +10%', decline: '지나간다' },
+  { id: 'bleeding_altar', ko: '피 흘리는 제단', en: 'BLEEDING ALTAR', glyph: '🩸', col: '#9a6bff',
+    desc: '작은 제단 위로 피가 흐른다. 코인 90개와 피 조금을 바치면 GEM 3개를 정제할 수 있다.',
+    accept: '제물을 바친다', acceptSub: '코인 -90 · HP -8% → +3 GEM', decline: '지나간다' }
+];
+const EVENT_MAP = {};
+EVENTS.forEach(e => EVENT_MAP[e.id] = e);
+
 /* ---------------- room types ---------------- */
 const ROOMS = {
   battle:    { ko: '전투', en: 'BATTLE', tag: 't-battle', desc: '몬스터가 도사린다. 처치하면 코인과 아이템이 떨어진다.', icon: 'skull' },
@@ -194,7 +279,8 @@ const ROOMS = {
   confession:{ ko: '피의 고해소', en: 'CONFESSION', tag: 't-confession', desc: '광기를 씻어 HP 8% 회복, 또는 HP 10%·공포 +10%의 대가로 코인·힘과 치환한다.', icon: 'confession' },
   altar:     { ko: '젬 추출 제단', en: 'GEM ALTAR', tag: 't-altar', desc: '300 코인을 바쳐 10 GEM을 추출한다.', icon: 'altar' },
   rift:      { ko: '공허 균열', en: 'VOID RIFT', tag: 't-rift', desc: '고위험 엘리트 전투. 살아남으면 8~15 GEM.', icon: 'rift' },
-  boss:      { ko: '층 보스', en: 'FLOOR BOSS', tag: 't-boss', desc: '층의 주인이 기다린다.', icon: 'boss' }
+  boss:      { ko: '층 보스', en: 'FLOOR BOSS', tag: 't-boss', desc: '층의 주인이 기다린다.', icon: 'boss' },
+  miniboss:  { ko: '중간보스', en: 'MINIBOSS', tag: 't-boss', desc: '층의 절반 — 강력한 수문장이 기다린다. 처치하면 유물·고등급 무기·GEM을 확정 획득.', icon: 'boss' }
 };
 const BOSSES = {
   1: { id: 'boss_chain', ko: '사슬 집행자', en: 'CHAIN EXECUTIONER', gem: 10 },
@@ -225,7 +311,7 @@ const FLOOR_ENEMY_POOLS = {
   3: [['cultist', 0.50], ['zealot', 0.50]],
   4: [['brute', 0.50], ['coin_specter', 0.50]],
   5: [['drowned_crawler', 0.55], ['barnacle_leech', 0.45]],
-  6: [['blood_leech', 0.50], ['flayed_torso', 0.50]],
+  6: [['blood_leech', 0.45], ['bone_warlock', 0.55]],
   7: [['iron_penitent', 0.50], ['saw_puppet', 0.50]],
   8: [['void_shade', 0.50], ['rift_stalker', 0.50]]
 };
@@ -292,6 +378,33 @@ const ENEMIES = {
   void_shade:   { ko: '공허의 망령', hp: 136, spd: 112, dmg: 23, r: 17, atkCd: 1.0, windup: 0.3, reach: 54, coins: [15, 21], kind: 'melee' },
   rift_stalker: { ko: '얼굴 없는 균열 추적자', hp: 150, spd: 108, dmg: 25, r: 18, atkCd: 0.95, windup: 0.28, reach: 56, coins: [15, 22], kind: 'melee' },
   bell_herald:  { ko: '심연의 종 선구자', hp: 660, spd: 54, dmg: 34, r: 28, atkCd: 1.5, windup: 0.55, reach: 260, coins: [48, 64], kind: 'ranged', bspd: 235, proj: 'voidorb', fan: 5, elite: true },
+  /* v2.2 다크 마법사형 몹 3종 — A 피의 광신도(cultist 스프라이트 교체) · B 해골 흑마술사(신규) · C 저주 동전망령(coin_specter 스프라이트 교체) */
+  bone_warlock: { ko: '해골 흑마술사', hp: 112, spd: 74, dmg: 19, r: 17, atkCd: 1.7, windup: 0.46, reach: 270, coins: [13, 19], kind: 'ranged', bspd: 250, proj: 'ebolt', fan: 3 },
+  /* ============ v2.2 중간보스 16종 (층당 2종 중 1종 랜덤 출몰) ============ */
+  /* 1층 — 철처녀 관지기 / 뼈종 네크로맨서 */
+  mb_iron_maiden: { ko: '철처녀 관지기', en: 'IRON-MAIDEN COFFIN WARDEN', hp: 480, spd: 66, dmg: 20, r: 28, atkCd: 1.2, windup: 0.5, reach: 86, coins: [36, 48], kind: 'miniboss', miniboss: true, ai: ['slam', 'dash', 'zone'], proj: 'chain', bspd: 250, zone: 'flesh', zcol: '#c2282f', col: '#d6453a' },
+  mb_bone_necro:  { ko: '뼈종 네크로맨서', en: 'BONE-BELL NECROMANCER', hp: 440, spd: 56, dmg: 18, r: 26, atkCd: 1.25, windup: 0.5, reach: 250, coins: [36, 48], kind: 'miniboss', miniboss: true, ai: ['fan', 'summon', 'ring'], proj: 'ebolt', bspd: 235, col: '#8fe0a0' },
+  /* 2층 — 역병 종기 거수 / 하수구 쥐 키메라 */
+  mb_plague_pus:  { ko: '역병 종기 거수', en: 'PLAGUE PUS COLOSSUS', hp: 660, spd: 50, dmg: 24, r: 30, atkCd: 1.3, windup: 0.52, reach: 92, coins: [46, 60], kind: 'miniboss', miniboss: true, ai: ['slam', 'zone', 'fan'], proj: 'acid', bspd: 240, zone: 'plague', zcol: '#9bdc4a', col: '#9bdc4a' },
+  mb_rat_chimera: { ko: '하수구 쥐 키메라', en: 'SEWER RAT CHIMERA', hp: 600, spd: 96, dmg: 22, r: 27, atkCd: 1.1, windup: 0.46, reach: 80, coins: [46, 60], kind: 'miniboss', miniboss: true, ai: ['dash', 'fan', 'summon'], proj: 'acid', bspd: 250, col: '#c9b46a' },
+  /* 3층 — 피의 제단 대광신자 / 가죽 벗겨진 삼두견 */
+  mb_blood_zealot: { ko: '피의 제단 대광신자', en: 'BLOOD ALTAR HIGH-ZEALOT', hp: 820, spd: 76, dmg: 28, r: 27, atkCd: 1.25, windup: 0.5, reach: 260, coins: [56, 72], kind: 'miniboss', miniboss: true, ai: ['fan', 'ring', 'zone'], proj: 'ebolt', bspd: 250, zone: 'flesh', zcol: '#e0503a', col: '#ff5a4a' },
+  mb_flayed_cerb:  { ko: '가죽 벗겨진 삼두견', en: 'FLAYED CERBERUS HOUND', hp: 780, spd: 112, dmg: 27, r: 28, atkCd: 1.05, windup: 0.42, reach: 84, coins: [56, 72], kind: 'miniboss', miniboss: true, ai: ['dash', 'slam', 'fan'], proj: 'blade', bspd: 265, col: '#e0503a' },
+  /* 4층 — 황금 가시 집행자 / 저주받은 금고 가고일 */
+  mb_gold_exec:    { ko: '황금 가시 집행자', en: 'GOLDEN SPIKE EXECUTIONER', hp: 1040, spd: 70, dmg: 32, r: 29, atkCd: 1.2, windup: 0.52, reach: 92, coins: [66, 84], kind: 'miniboss', miniboss: true, ai: ['slam', 'ring', 'line'], col: '#ffd76b' },
+  mb_vault_gargoyle:{ ko: '저주받은 금고 가고일', en: 'CURSED VAULT GARGOYLE', hp: 980, spd: 58, dmg: 30, r: 30, atkCd: 1.3, windup: 0.5, reach: 250, coins: [66, 84], kind: 'miniboss', miniboss: true, ai: ['fan', 'summon', 'ring'], proj: 'gold', bspd: 245, col: '#b48bff' },
+  /* 5층 — 심해 닻 잠수부 / 익사한 크라켄 간수 */
+  mb_anchor_diver: { ko: '심해 닻 잠수부', en: 'ABYSSAL ANCHOR DIVER', hp: 1280, spd: 64, dmg: 38, r: 30, atkCd: 1.2, windup: 0.52, reach: 94, coins: [80, 100], kind: 'miniboss', miniboss: true, ai: ['dash', 'slam', 'fan'], proj: 'brine', bspd: 250, col: '#5ad6e0' },
+  mb_kraken_jailer: { ko: '익사한 크라켄 간수', en: 'DROWNED KRAKEN JAILER', hp: 1220, spd: 60, dmg: 36, r: 29, atkCd: 1.3, windup: 0.5, reach: 250, coins: [80, 100], kind: 'miniboss', miniboss: true, ai: ['fan', 'zone', 'ring'], proj: 'brine', bspd: 240, zone: 'brine', zcol: '#4fc6d0', col: '#4fc6d0' },
+  /* 6층 — 뼈 거미 직공 / 진홍 거머리 여왕 */
+  mb_bone_weaver: { ko: '뼈 거미 직공', en: 'FLAYED BONE WEAVER', hp: 1520, spd: 104, dmg: 43, r: 28, atkCd: 1.05, windup: 0.42, reach: 250, coins: [92, 114], kind: 'miniboss', miniboss: true, ai: ['ring', 'dash', 'fan'], proj: 'blade', bspd: 260, col: '#e6d8c0' },
+  mb_leech_queen: { ko: '진홍 거머리 여왕', en: 'CRIMSON LEECH MATRIARCH', hp: 1600, spd: 62, dmg: 42, r: 31, atkCd: 1.25, windup: 0.5, reach: 96, coins: [92, 114], kind: 'miniboss', miniboss: true, ai: ['slam', 'zone', 'summon'], proj: 'ebolt', bspd: 240, zone: 'flesh', zcol: '#e0503a', col: '#c2282f' },
+  /* 7층 — 철톱 고문관 / 타오르는 화로 골렘 */
+  mb_iron_torturer: { ko: '철톱 고문관', en: 'IRON SAW TORTURER', hp: 1860, spd: 78, dmg: 48, r: 30, atkCd: 1.15, windup: 0.48, reach: 92, coins: [104, 128], kind: 'miniboss', miniboss: true, ai: ['dash', 'slam', 'fan'], proj: 'blade', bspd: 270, col: '#d99a4a' },
+  mb_brazier_golem: { ko: '타오르는 화로 골렘', en: 'BLAZING BRAZIER GOLEM', hp: 1940, spd: 54, dmg: 47, r: 32, atkCd: 1.3, windup: 0.52, reach: 250, coins: [104, 128], kind: 'miniboss', miniboss: true, ai: ['ring', 'zone', 'slam'], proj: 'ebolt', bspd: 245, zone: 'flesh', zcol: '#ff8a3a', col: '#ff8a3a' },
+  /* 8층 — 공허 균열 집행자 / 심연의 눈 전령 */
+  mb_void_exec:    { ko: '공허 균열 집행자', en: 'VOID RIFT EXECUTIONER', hp: 2260, spd: 86, dmg: 54, r: 30, atkCd: 1.1, windup: 0.46, reach: 92, coins: [118, 146], kind: 'miniboss', miniboss: true, ai: ['line', 'dash', 'ring'], proj: 'voidorb', bspd: 255, col: '#b48bff' },
+  mb_eye_herald:   { ko: '심연의 눈 전령', en: 'ELDRITCH EYE HERALD', hp: 2200, spd: 60, dmg: 52, r: 30, atkCd: 1.3, windup: 0.5, reach: 260, coins: [118, 146], kind: 'miniboss', miniboss: true, ai: ['fan', 'ring', 'summon'], proj: 'voidorb', bspd: 240, col: '#b48bff' },
   /* 어둠의 추적자 */
   stalker:  { ko: '추적자', hp: 120, spd: 104, dmg: 17, r: 17, atkCd: 1.05, windup: 0.3, reach: 48, coins: [10, 17], kind: 'stalker' },
   /* 보스 1~4층 */

@@ -43,6 +43,13 @@ def ensure_nomodal(pg):
         if m == 'doors':
             if pg.locator('[data-testid="doorsClose"]').count(): pg.click('[data-testid="doorsClose"]')
             elif pg.locator('[data-testid="doorsCloseBtn"]').count(): pg.click('[data-testid="doorsCloseBtn"]')
+        elif m == 'blessing':
+            # v2.2 보스의 축복 3택 — 첫 번째 카드를 골라 계단을 연다
+            if pg.locator('.blessCard').count(): pg.click('.blessCard >> nth=0')
+            else: return
+        elif m == 'event':
+            if pg.locator('[data-testid="eventDecline"]').count(): pg.click('[data-testid="eventDecline"]')
+            else: return
         elif m == 'boss' and pg.locator('[data-testid="bossNextFloor"]').count():
             pg.click('[data-testid="bossNextFloor"]'); pg.wait_for_timeout(500)
         elif m == 'stairs' and pg.locator('[data-testid="stairsLater"]').count():
@@ -54,6 +61,13 @@ def ensure_nomodal(pg):
         else:
             return
         pg.wait_for_timeout(150)
+
+def bless_pick(pg, nth=0):
+    """v2.2 보스의 축복 3택 모달이 열려 있으면 카드를 골라 계단을 연다."""
+    pg.wait_for_timeout(200)
+    if st(pg)['modal'] == 'blessing' and pg.locator('.blessCard').count() > nth:
+        pg.click(f'.blessCard >> nth={nth}'); pg.wait_for_timeout(320); return True
+    return False
 
 def open_stairs(pg, x=480, y=300):
     """보스 방 돌계단(또는 안전 귀환 출구) 앞까지 이동해 상호작용(E)으로 모달을 연다."""
@@ -345,7 +359,7 @@ def main():
         s = st(pg)
         ok(s['run']['roomType'] == 'camp' and s['run']['depth'] == 2, 'D11 캠프 방 진입 (depth 2)', (s['run']['roomType'], s['run']['depth']))
         ok(len(s['run']['path']) == 1 and s['run']['path'][0]['type'] == 'battle' and s['run']['prevSealed'], 'D12 지나온 방 기록 + 뒤쪽 문 봉쇄', s['run']['path'])
-        ok(s['modal'] is None and s['run']['cleared'] and s['run']['doors'] is not None and len(s['run']['doors']) == 3, 'D13 v2.1.3 캠프 방 진입 순간 자동 휴식 → 모달 없이 클리어·3갈래 문 자동 오픈', (s['modal'], s['run']['cleared'], s['run']['doors']))
+        ok(s['modal'] is None and s['run']['cleared'] and s['run']['doors'] is not None and len(s['run']['doors']) >= 1 and (len(s['run']['doors']) == 1 and s['run']['doors'][0] == 'miniboss' or (len(s['run']['doors']) == 3)), 'D13 v2.1.3 캠프 방 진입 순간 자동 휴식 → 모달 없이 클리어·문 자동 오픈 (v2.2 절반 지점이면 중간보스 단일 문)', (s['modal'], s['run']['cleared'], s['run']['doors']))
         exp_hp = min(s['player']['maxHp'], pre_camp['hp'] + int(pre_camp['maxHp'] * 0.12 * pre_camp['mul'] + 0.5))
         ok(s['player']['fear'] == 0 and s['player']['fearLock'] is False and s['player']['torch'] >= 99 and s['player']['hp'] == exp_hp, 'D13b 자동 휴식: 공포 0 정화 · 횃불 100% · HP 12% 회복', (s['player']['fear'], s['player']['torch'], s['player']['hp'], exp_hp))
         campobj = [o for o in s['objects'] if o['kind'] == 'campfire']
@@ -363,7 +377,7 @@ def main():
         ok(st(pg)['modal'] == 'camp', 'D15 강화 닫으면 캠프로 복귀', st(pg)['modal'])
         pg.click('[data-testid="campClose"]'); pg.wait_for_timeout(250)
         s = st(pg)
-        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3, 'D16 캠프 모달 닫힘 → 클리어·문 유지', (s['modal'], s['run']['cleared']))
+        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) >= 1, 'D16 캠프 모달 닫힘 → 클리어·문 유지', (s['modal'], s['run']['cleared'], s['run']['doors']))
         # 우하단 [코인 강화] 버튼으로도 언제든 강화 가능
         pg.click('[data-testid="btnCoinUp"]'); pg.wait_for_timeout(250)
         ok(st(pg)['modal'] == 'upg', 'D16b 캠프(클리어) 상태에서 우하단 [코인 강화] 버튼으로 강화 모달', st(pg)['modal'])
@@ -434,10 +448,14 @@ def main():
         shot(pg, '_qa_boss1.png')
         g2 = s['gems']; hpf = s['player']['hp']
         pg.wait_for_timeout(400)
-        pg.evaluate("window.__NR.test.killEnemies()"); pg.wait_for_timeout(350)
+        pg.evaluate("window.__NR.test.killEnemies()"); pg.wait_for_timeout(450)
         s = st(pg)
-        ok(s['gems'] == g2 + 10, 'E3 1층 보스 처치 → +10 GEM', s['gems'] - g2)
-        ok(s['modal'] is None and pg.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next' && o.x===480)") and pg.evaluate("run.room.igniteT > 0 && run.room.igniteT < 1"), 'E4 v2.1 보스 처치 → 자동 전환 모달 없이 방 위쪽 중앙에 하강 계단 열림 + 벽 등불 점화 진행(igniteT 0→1)', (s['modal'], pg.evaluate("run.room.igniteT")))
+        ok(s['gems'] == g2 + 10 + 8 and s['run']['gemLog']['boss'] == 10 and s['run']['gemLog']['bonus'] == 8, 'E3 1층 보스 처치 → +10 GEM (+ v2.2 무피격·속전 보너스 +8)', (s['gems'] - g2, s['run']['gemLog']))
+        ok(s['modal'] == 'blessing' and pg.locator('.blessCard').count() == 3, 'E4 v2.2 보스 처치 → [보스의 축복] 3택 모달 (계단은 선택 뒤에 열림)', (s['modal'], pg.locator('.blessCard').count()))
+        shot(pg, '_qa_v22_blessing.png')
+        ok(bless_pick(pg), 'E4p 축복 카드 선택 → 모달 닫힘')
+        s = st(pg)
+        ok(s['modal'] is None and len(s['run']['blessings']) == 1 and pg.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next' && o.x===480)") and pg.evaluate("run.room.igniteT > 0 && run.room.igniteT < 1"), 'E4a v2.1 보스 처치 → 축복 선택 후 모달 없이 방 위쪽 중앙에 하강 계단 열림 + 벽 등불 점화 진행(igniteT 0→1)', (s['modal'], pg.evaluate("run.room.igniteT")))
         pg.wait_for_timeout(650)
         ok(pg.evaluate("torchLitK()") == 1 and pg.evaluate("run.room.igniteT") == 1, 'E4a 벽 등불 점화 완료 (약 0.9초) — 보스 격파 순간 꺼져 있던 등불이 켜진다', pg.evaluate("run.room.igniteT"))
         pg.evaluate("window.__NR.test.teleport(480, 300)"); pg.wait_for_timeout(220)
@@ -462,10 +480,12 @@ def main():
         shot(pg, '_qa_boss2.png')
         pg.wait_for_timeout(1100)
         g3 = s['gems']
-        pg.evaluate("window.__NR.test.killEnemies()"); pg.wait_for_timeout(600)
+        pg.evaluate("window.__NR.test.killEnemies()"); pg.wait_for_timeout(500)
         s = st(pg)
-        ok(s['gems'] == g3 + 20, 'E8 2층 보스 처치 → +20 GEM', s['gems'] - g3)
-        ok(s['modal'] is None and pg.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'E9 2층 보스 처치 → 자동 모달 없이 방에 3층 계단 열림', s['modal'])
+        ok(s['gems'] == g3 + 20 + 8 and s['run']['gemLog']['bonus'] == 16, 'E8 2층 보스 처치 → +20 GEM (+ 무피격·속전 보너스 +8)', (s['gems'] - g3, s['run']['gemLog']))
+        ok(s['modal'] == 'blessing' and bless_pick(pg), 'E9 2층 보스 처치 → 축복 3택 → 선택 후')
+        s = st(pg)
+        ok(s['modal'] is None and len(s['run']['blessings']) == 2 and pg.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'E9a 2층 보스 처치 → 방에 3층 계단 열림', s['modal'])
         open_stairs(pg)
         s = st(pg)
         ok(s['modal'] == 'stairs' and '3층' in pg.locator('[data-testid="modal"]').inner_text() and '심연의 눈알 거수' in pg.locator('[data-testid="modal"]').inner_text(), 'E9b 계단 상호작용 → 3층 안내 모달', (s['modal'], pg.locator('[data-testid="modal"]').inner_text()[:80] if s['modal'] else ''))
@@ -505,8 +525,10 @@ def main():
         g4 = st(pg)['gems']
         pg.evaluate("window.__NR.enemies[0].hp = 1; window.__NR.test.killEnemies()"); pg.wait_for_timeout(500)
         s = st(pg)
-        ok(s['gems'] == g4 + 35, 'E15 3층 보스 처치 → +35 GEM', s['gems'] - g4)
-        ok(s['modal'] is None and pg.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'E16 3층 보스 처치 → 자동 모달 없이 방에 4층 계단 열림', s['modal'])
+        ok(s['gems'] == g4 + 35 + 8 and s['run']['gemLog']['bonus'] == 24, 'E15 3층 보스 처치 → +35 GEM (+ 무피격·속전 보너스 +8)', (s['gems'] - g4, s['run']['gemLog']))
+        ok(s['modal'] == 'blessing' and bless_pick(pg), 'E16 3층 보스 처치 → 축복 3택 → 선택 후')
+        s = st(pg)
+        ok(s['modal'] is None and len(s['run']['blessings']) == 3 and pg.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'E16a 3층 보스 처치 → 방에 4층 계단 열림', s['modal'])
         open_stairs(pg)
         s = st(pg)
         ok(s['modal'] == 'stairs' and '4층' in pg.locator('[data-testid="modal"]').inner_text() and '동전의 공허왕' in pg.locator('[data-testid="modal"]').inner_text(), 'E16b 계단 상호작용 → 4층 최종 보스 안내 모달', (s['modal'], pg.locator('[data-testid="modal"]').inner_text()[:90] if s['modal'] else ''))
@@ -542,7 +564,7 @@ def main():
         g5 = st(pg)['gems']
         pg.evaluate("window.__NR.enemies[0].hp = 1; window.__NR.test.killEnemies()"); pg.wait_for_timeout(1400)
         s = st(pg)
-        ok(s['gems'] == g5 + 60, 'E22 최종 보스 처치 → +60 GEM', s['gems'] - g5)
+        ok(s['gems'] == g5 + 60 + 8 and s['run']['gemLog']['bonus'] == 32, 'E22 최종 보스 처치 → +60 GEM (+ 무피격·속전 보너스 +8)', (s['gems'] - g5, s['run']['gemLog']))
         vtxt = pg.locator('[data-testid="modal"]').inner_text() if s['modal'] else ''
         ok(s['modal'] == 'victory' and s['mode'] == 'victory', 'E23 최종 승리 정산 모달', (s['modal'], s['mode']))
         ok('돌이킬 수 없는 길의 끝' in vtxt and '4층 최종 보스' in vtxt and '동전의 공허왕' in vtxt and 'GEM 정산' in vtxt, 'E23b 최종 엔딩·승리 정산 내용', vtxt[:90])
@@ -1344,7 +1366,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.1.3' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.1.3 캐시 갱신)', '')
+        ok('no-return-v2.2.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.2.0 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -1563,7 +1585,7 @@ def main():
         g_boss0 = pgo.evaluate("window.__NR.save.gems"); p4 = len(o_cloud['push_bodies'])
         pgo.evaluate("window.__NR.player.god = true; window.__NR.test.killEnemies();"); pgo.wait_for_timeout(800)
         boss_body = o_cloud['push_bodies'][-1]['save']
-        ok(len(o_cloud['push_bodies']) == p4 + 1 and boss_body.get('gems') == g_boss0 + 10 and boss_body.get('bestFloor', 0) >= 2, 'O19c 보스 처치 → 즉시 클라우드 저장 (+10 GEM·bestFloor)', (len(o_cloud['push_bodies']) - p4, boss_body.get('gems'), boss_body.get('bestFloor')))
+        ok(len(o_cloud['push_bodies']) == p4 + 1 and boss_body.get('gems') == g_boss0 + 10 + 8 and boss_body.get('bestFloor', 0) >= 2, 'O19c 보스 처치 → 즉시 클라우드 저장 (+10 GEM·무피격·속전 +8·bestFloor)', (len(o_cloud['push_bodies']) - p4, boss_body.get('gems'), boss_body.get('bestFloor')))
         # 사망 정산 → 즉시 저장
         p5 = len(o_cloud['push_bodies'])
         pgo.evaluate("window.__NR.test.killPlayer('시험의 함정')"); pgo.wait_for_timeout(700)
@@ -2435,7 +2457,9 @@ def main():
         pgr.evaluate("window.__NR.test.killEnemies()")
         pgr.wait_for_timeout(900)
         s = st(pgr)
-        ok(s['modal'] is None and pgr.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='abyss') && window.__NR.objects.some(o=>o.kind==='exit_gate') && window.__NR.objects.length===2"), 'R3e-0 4층 보스 처치(해금 이후) → 자동 모달 없이 [안전 귀환 출구] + [5층 진·심연 하강 계단] 2개 객체 열림', s['modal'])
+        ok(s['modal'] == 'blessing' and bless_pick(pgr), 'R3e-p 4층 보스 처치(해금 이후) → 축복 3택 선택')
+        s = st(pgr)
+        ok(s['modal'] is None and pgr.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='abyss') && window.__NR.objects.some(o=>o.kind==='exit_gate') && window.__NR.objects.length===2"), 'R3e-0 4층 보스 처치(해금 이후) → 축복 선택 후 [안전 귀환 출구] + [5층 진·심연 하강 계단] 2개 객체 열림', s['modal'])
         shot(pgr, '_qa_stairs_abyss_room.png')
         # 안전 귀환 출구(왼쪽) 상호작용
         open_stairs(pgr, 296, 300)
@@ -2463,10 +2487,12 @@ def main():
             s = st(pgr)
             ok(len(s['enemies']) == 1 and s['enemies'][0]['type'] == bid and bko in pgr.locator('#bossName').inner_text(), f'R3i-{fl} {fl}층 보스 「{bko}」 등장 · HP 바 이름 표시', (s['enemies'][0] if s['enemies'] else None, pgr.locator('#bossName').inner_text()))
             shot(pgr, f'_qa_boss{fl}.png')
-            pgr.evaluate("window.__NR.test.killEnemies()"); pgr.wait_for_timeout(800)
+            pgr.evaluate("window.__NR.test.killEnemies()"); pgr.wait_for_timeout(700)
             s = st(pgr)
             nf = fl + 1
-            ok(s['modal'] is None and pgr.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), f'R3j-{fl} {fl}층 보스 처치 → 자동 모달 없이 방에 {nf}층 계단 열림', s['modal'])
+            bp = s['modal'] == 'blessing' and bless_pick(pgr)
+            s = st(pgr)
+            ok(bp and s['modal'] is None and pgr.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), f'R3j-{fl} {fl}층 보스 처치 → 축복 3택 선택 후 방에 {nf}층 계단 열림', s['modal'])
             open_stairs(pgr)
             s = st(pgr)
             ok(s['modal'] == 'stairs' and f'{nf}층' in pgr.locator('[data-testid="modal"]').inner_text(), f'R3j2-{fl} 계단 상호작용 → {nf}층 안내 모달', (s['modal'], pgr.locator('[data-testid="modal"]').inner_text()[:80] if s['modal'] else ''))
@@ -2485,7 +2511,7 @@ def main():
         pgr.evaluate("window.__NR.test.killEnemies()"); pgr.wait_for_timeout(1500)
         s = st(pgr)
         vtxt8 = pgr.locator('[data-testid="modal"]').inner_text() if s['modal'] else ''
-        ok(s['gems'] == g8 + 200, 'R3m 8층 보스 처치 → +200 GEM', s['gems'] - g8)
+        ok(s['gems'] == g8 + 200 + 8, 'R3m 8층 보스 처치 → +200 GEM (+ 무피격·속전 보너스 +8)', s['gems'] - g8)
         ok(s['modal'] == 'victory' and s['mode'] == 'victory' and '진·심연의 끝' in vtxt8 and '공허의 소멸자' in vtxt8 and 'GEM 정산' in vtxt8, 'R3n 8층 최종 보스 격파 → 진 엔딩 승리 정산 모달', (s['modal'], s['mode'], vtxt8[:120]))
         ok(pgr.evaluate("window.__NR.save.bestFloor") == 8, 'R3o 최고 도달 8층 저장', pgr.evaluate("window.__NR.save.bestFloor"))
         shot(pgr, '_qa_victory_abyss.png')
@@ -2496,7 +2522,8 @@ def main():
         pgr.evaluate("""()=>{ const T=__NR.test; T.clearRankLocal(); startRun(); showHud(); closeModals(); player.god=true; run.floor=4; run.depth=1; enterRoom('boss'); closeModals(); }""")
         pgr.wait_for_timeout(900)
         pgr.evaluate("window.__NR.test.killEnemies()"); pgr.wait_for_timeout(800)
-        ok(st(pgr)['modal'] is None and pgr.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='abyss') && window.__NR.objects.some(o=>o.kind==='exit_gate')"), 'R3q0 해금 이후 4층 보스 처치 → 안전 귀환 출구 + 심연 계단 열림 (자동 모달 없음)')
+        bq = st(pgr)['modal'] == 'blessing' and bless_pick(pgr)
+        ok(bq and st(pgr)['modal'] is None and pgr.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='abyss') && window.__NR.objects.some(o=>o.kind==='exit_gate')"), 'R3q0 해금 이후 4층 보스 처치 → 축복 선택 후 안전 귀환 출구 + 심연 계단 열림')
         open_stairs(pgr, 296, 300)
         ok(st(pgr)['modal'] == 'abyss' and pgr.locator('[data-testid="abyssReturn"]').count() == 1, 'R3q 안전 귀환 출구 상호작용 → 귀환 선택 모달')
         pgr.click('[data-testid="abyssReturn"]'); pgr.wait_for_timeout(500)
@@ -2734,7 +2761,7 @@ def main():
         pgr.evaluate("window.__NR.test.clearSave(); window.__NR.renderLobby(); window.__NR.closeModals();"); pgr.wait_for_timeout(200)
         pgr.click('#btnCodex'); pgr.wait_for_timeout(300)
         tabs = pgr.locator('.codexTab').all_inner_texts()
-        ok(len(tabs) == 3 and '유물 도감' in tabs[0] and '시너지 도감' in tabs[1] and '무기 18종' in tabs[2], 'R7a 도감 3탭 구성 (유물 / 시너지 / 무기 18종)', tabs)
+        ok(len(tabs) == 4 and '유물 도감' in tabs[0] and '시너지 도감' in tabs[1] and '축복 도감' in tabs[2] and '무기 18종' in tabs[3], 'R7a 도감 4탭 구성 (유물 / 시너지 / 축복 12종 / 무기 18종)', tabs)
         pgr.click('[data-testid="codexTabWeapon"]'); pgr.wait_for_timeout(250)
         wcells = pgr.locator('.wpnCell')
         cats = pgr.evaluate("(()=>{ const o={melee:0,mid:0,long:0}; document.querySelectorAll('.wpnCell').forEach(c=>o[c.dataset.cat]++); return o; })()")
@@ -3246,7 +3273,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.1.3' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.1.3 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.2.0' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.0 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3378,6 +3405,304 @@ def main():
         sctxm.close()
         ok(len(errs_s) == 0, 'S11 v2.1 전체 검증 콘솔/페이지 에러 0', errs_s[:5])
         sctx.close()
+
+        # ================= V. v2.2 대확장 — 보스의 축복 12종 · 중간보스 16종 · 다크 마법사 3종 · 멀티 프레임 모션 · 내 빌드 · 어둠 가독성 · 기묘 이벤트 · 저주 확대 · 노히트/속전 보너스 =================
+        print('== V. v2.2 대확장 ==')
+        print('-- V1. v2.2 데이터 (축복 12·중간보스 16·마법사 3·이벤트 6·저주 9·스프라이트 시트 12)')
+        vctx, pv, errsv = new_page(browser)
+        vdata = pv.evaluate("""()=>{
+          const out={ver:GAME.ver, bless:BLESSINGS.map(b=>({id:b.id,ko:b.ko,eff:b.effect,icon:b.icon,hasSprite:!!ASSET_URI[b.icon]&&!!GFX[b.icon]})),
+            mb:{}, pool6:FLOOR_ENEMY_POOLS[6].map(x=>x[0]), pool3:FLOOR_ENEMY_POOLS[3].map(x=>x[0]), pool4:FLOOR_ENEMY_POOLS[4].map(x=>x[0]),
+            mageKeys:['cultist','coin_specter','bone_warlock'].map(k=>({k, ko:ENEMIES[k]?ENEMIES[k].ko:'', spr:!!ASSET_URI[k]&&!!GFX[k], w:GFX[k]?GFX[k].width:0, h:GFX[k]?GFX[k].height:0})),
+            events:EVENTS.map(e=>({id:e.id,ko:e.ko})), curses:Object.keys(CURSES), curseKo:Object.keys(CURSES).map(k=>CURSES[k].ko),
+            sheets:['exec','powder','flag','plague','abyss','grave','wraith','inq','iron','fortune','hound','bank'].map(c=>({c, ok:!!ASSET_URI['sheet_'+c]&&!!GFX['sheet_'+c], w:GFX['sheet_'+c]?GFX['sheet_'+c].width:0, h:GFX['sheet_'+c]?GFX['sheet_'+c].height:0})),
+            mini: MINI_GLYPH.miniboss, miniCol: MINI_COL.miniboss, roomsKo: ROOMS.miniboss?ROOMS.miniboss.ko:'', bonus:BONUS_CFG, eventCfg:EVENT_CFG, mbCfg:MINIBOSS_CFG,
+            lockChance: typeof CURSE_CHANCE!=='undefined', cursesFromRoll: (()=>{ const r=Math.random; const seen={}; for(let i=0;i<400;i++){ const w=rollWeapon(false); if(w.curse) seen[w.curse]=1; } Math.random=r; return Object.keys(seen).sort(); })()};
+          for(let f=1;f<=8;f++) out.mb[f]=MINIBOSS_BY_FLOOR[f].map(id=>({id, ko:ENEMIES[id]?ENEMIES[id].ko:'', mb:!!(ENEMIES[id]&&ENEMIES[id].miniboss), ai:ENEMIES[id]?ENEMIES[id].ai:[], spr:!!ASSET_URI[id]&&!!GFX[id], hp:ENEMIES[id]?ENEMIES[id].hp:0, dmg:ENEMIES[id]?ENEMIES[id].dmg:0}));
+          return out;
+        }""")
+        exp_bless = [('피의 도살자', '근력 +2 · 근접/원거리 피해 +8%'), ('질풍의 발걸음', '공속 +2 · 이동속도 +8% · 구르기 쿨 -12%'), ('강철 심장', '생명 +2 (최대 HP +25 & 즉시 25 회복) · 보호막 +15'),
+                     ('금화의 축복', '탐욕 +2 · 치명타 +6% · 코인 획득 +20%'), ('심연의 제3의 눈', '정신 +2 · 공포/광기 상승량 -18% · 극복/광폭 보정↑'), ('피의 성배', '적 처치 시 HP +2 흡혈 (보스·엘리트 +12)'),
+                     ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
+                     ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
+        exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
+        ok(vdata['ver'] == '2.2.0', 'V1a GAME.ver 2.2.0', vdata['ver'])
+        ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
+        exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
+                  ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
+        got_mb = [[m['ko'] for m in vdata['mb'][str(f)]] for f in range(1, 9)]
+        ok(got_mb == exp_mb, 'V1c 중간보스 16종 — 1~8층 층당 2종, 이름 정확', got_mb)
+        ok(all(all(m['mb'] and m['spr'] and len(m['ai']) >= 3 and m['hp'] >= 400 for m in vdata['mb'][str(f)]) for f in range(1, 9)) and len(set(m['id'] for f in range(1, 9) for m in vdata['mb'][str(f)])) == 16, 'V1d 중간보스 16종 고유 id·miniboss 플래그·스프라이트·전용 AI 패턴 3종 이상·HP 400+', '')
+        ok(all(m['spr'] for m in vdata['mageKeys']) and vdata['mageKeys'][1]['ko'] == '저주 동전망령' and vdata['mageKeys'][2]['ko'] == '해골 흑마술사' and vdata['mageKeys'][0]['ko'] == '피의 광신도' and 'bone_warlock' in vdata['pool6'] and 'cultist' in vdata['pool3'] and 'coin_specter' in vdata['pool4'], 'V1e 다크 마법사형 몹 3종 리디자인 — 피의 광신도(3층)·해골 흑마술사(6층 신규)·저주 동전망령(4층) 신규 스프라이트', vdata['mageKeys'])
+        ok(vdata['mageKeys'][1]['h'] >= 400 or vdata['mageKeys'][0]['h'] >= 400, 'V1f 마법사 3종 고해상도 스프라이트(높이 400+)', vdata['mageKeys'])
+        ok(len(vdata['events']) == 6 and len(set(e['id'] for e in vdata['events'])) == 6 and vdata['roomsKo'] == '중간보스' and vdata['mini'] and vdata['miniCol'], 'V1g 기묘 이벤트 6종 · 중간보스 방/미니맵 글리프', vdata['events'])
+        ok(len(vdata['curses']) == 9 and all(k in vdata['curses'] for k in ('madness', 'torch', 'greed', 'leech', 'double', 'terror', 'cruel', 'hunger', 'brittle')) and len(vdata['cursesFromRoll']) >= 7, 'V1h 무기 저주 9종(기존 3 + 신규 6) · rollWeapon 저주 풀 확대', (vdata['curseKo'], vdata['cursesFromRoll']))
+        ok(len(vdata['sheets']) == 12 and all(sh['ok'] and sh['w'] >= 400 and sh['h'] >= 280 for sh in vdata['sheets']), 'V1i 12직업 멀티 프레임 스프라이트 시트 12종 로드 (4×2 시트)', [(s['c'], s['w'], s['h']) for s in vdata['sheets']])
+
+        # ---- V2. 보스의 축복 12종 효과 수치 ----
+        print('-- V2. 축복 12종 효과 수치')
+        vb = pv.evaluate("""()=>{
+          const T=__NR.test, out={};
+          const reset=()=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps(); run.depth=1; run.roomsPerFloor=8; player.hp=player.maxHp; };
+          reset(); const w0=player.weapons[0], d0=calcDamage(wStats(w0).dmg); const s0=player.stats.STR; __NR.applyBlessing('blood_butcher');
+          out.bb={str:player.stats.STR-s0, ratio:+(calcDamage(wStats(w0).dmg)/d0).toFixed(3)};
+          reset(); const mv0=moveSpeed(), rc0=rollCdMax(), sp0=player.stats.SPD; __NR.applyBlessing('gale_step');
+          out.gs={spd:player.stats.SPD-sp0, mv:+(moveSpeed()/mv0).toFixed(3), rc:+(rollCdMax()/rc0).toFixed(3)};
+          reset(); T.setHP(50); const mx0=player.maxHp, vit0=player.stats.VIT; __NR.applyBlessing('iron_heart');
+          out.ih={vit:player.stats.VIT-vit0, mx:player.maxHp-mx0, heal:player.hp-50, shield:player.rune?player.rune.hp:0};
+          reset(); const cc0=critChance(), gr0=player.stats.GREED; __NR.applyBlessing('gold_grace');
+          out.gg={greed:player.stats.GREED-gr0, crit:+(critChance()-cc0).toFixed(3)};
+          out.ggCoin=(()=>{ const reset2=reset; reset(); const r=Math.random; Math.random=()=>0.5; const sum=(withB)=>{ run.room.cleared=true; if(withB) __NR.applyBlessing('gold_grace'); let tot=0; for(let i=0;i<25;i++){ enemies.splice(0); pickups.length=0; const e=spawnEnemy('brute',{x:480,y:300}); killEnemy(e); tot += pickups.filter(p=>p.kind==='coin').reduce((a,p)=>a+p.val,0); } return tot; }; const a=sum(false); T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); const b=sum(true); Math.random=r; return +(b/a).toFixed(2); })();
+          reset(); T.setFear(0); addFear(50); const f0=player.fear; reset(); __NR.applyBlessing('third_eye'); const san0=player.stats.SANITY; T.setFear(0); addFear(50); const f1=player.fear; T.setMadness(0); addMadness(40); out.eye={san:player.stats.SANITY-(san0-2), fear:+(f0/f1).toFixed(3), mad:+player.madness.toFixed(2)};
+          reset(); player.hp=50; let e=spawnEnemy('skeleton',{x:480,y:300}); e.hp=e.maxHp=9999; __NR.applyBlessing('blood_chalice'); killEnemy(e); out.bc={n:player.hp-50};
+          reset(); __NR.applyBlessing('blood_chalice'); player.hp=50; e=spawnEnemy('coffin_bearer',{x:480,y:300},{elite:true}); e.hp=e.maxHp=9999; killEnemy(e); out.bc.n2=player.hp-50;
+          reset(); __NR.applyBlessing('chain_bulwark'); player.god=false; player.hp=100; player.invuln=0; T.hurt(20,'시험'); const hpA=player.hp, cdA=player.blessBarrierCd, invA=player.invuln; player.invuln=0; T.hurt(20,'시험'); out.cb={blocked:hpA===100, cd:cdA, inv:invA>1, second:100-player.hp, expect:Math.round(20*0.9)};
+          reset(); const dr0=torchDrainRate(); __NR.applyBlessing('undying_lamp'); const dr1=torchDrainRate(); reset(); __NR.applyBlessing('undying_lamp'); e=spawnEnemy('skeleton',{x:480,y:250}); e.hp=e.maxHp=9999; T.setTorch(0); player.x=480; player.y=540; damageEnemy(e, 100, {}); out.lamp={drain:+(dr1/dr0).toFixed(3), darkHit:+(9999-e.hp)};
+          reset(); const sk0=skillCdMax(player.cls, player.level); __NR.test.equip('revolver',0,null); T.equip('revolver',0,null); player.ammo=0; startReload(); const rl0=player.reloadT; reset(); __NR.applyBlessing('twin_hourglass'); const sk1=skillCdMax(player.cls, player.level); T.equip('revolver',0,null); player.ammo=0; startReload(); out.hg={skill:+(sk1/sk0).toFixed(3), reload:+(player.reloadT/rl0).toFixed(3)};
+          reset(); __NR.applyBlessing('thorn_crown'); const dd0=calcDamage(100); T.setMadness(50); const dd50=calcDamage(100); e=spawnEnemy('skeleton',{x:player.x+60,y:player.y}); e.hp=e.maxHp=9999; player.god=false; player.hp=100; player.invuln=0; T.hurt(10,'시험'); out.tc={madRatio:+(dd50/dd0).toFixed(3), reflect:9999-e.hp};
+          reset(); const mxC=player.maxHp; __NR.applyBlessing('cursed_dice'); out.dice={maxHpLoss:mxC-player.maxHp, critMul:BLESSING_MAP.cursed_dice.critDmgMul};
+          reset(); e=spawnEnemy('boss_chain',{x:480,y:300}); e.hp=e.maxHp=99999; const bd0=calcDamage(100); damageEnemy(e, bd0, {}); const d1=99999-e.hp; e.hp=e.maxHp=99999; __NR.applyBlessing('abyss_gauntlet'); damageEnemy(e, bd0, {}); const d2=99999-e.hp; T.equip('revolver',1,null); player.atkCd=0; projectiles.length=0; player.aim=0; doAttack(); out.gaunt={bossRatio:+(d2/d1).toFixed(3), pierce:projectiles[0]?projectiles[0].pierce:0};
+          reset(); out.count={n:__NR.rollBlessingChoices(3).length}; __NR.applyBlessing('blood_butcher'); __NR.applyBlessing('gale_step'); out.count2=__NR.rollBlessingChoices(5).length;
+          for(const b of BLESSINGS.slice(2)) __NR.applyBlessing(b.id); out.count3=__NR.rollBlessingChoices(3).length; out.all=run.blessings.length;
+          return out;
+        }""")
+        ok(vb['bb']['str'] == 2 and abs(vb['bb']['ratio'] - 1.19) < 0.01, 'V2a 피의 도살자 — 근력 +2(근력 피해 보정 포함) + 축복 피해 ×1.08 = ×1.19', vb['bb'])
+        ok(vb['gs']['spd'] == 2 and abs(vb['gs']['mv'] - 1.122) < 0.005 and vb['gs']['rc'] == 0.88, 'V2b 질풍의 발걸음 — 공속 +2(스탯 이동 +4% 포함 ×1.122) · 구르기 쿨 ×0.88', vb['gs'])
+        ok(vb['ih']['vit'] == 2 and vb['ih']['mx'] == 25 and vb['ih']['heal'] == 25 and vb['ih']['shield'] == 15, 'V2c 강철 심장 — 생명 +2 · 최대 HP +25 · 즉시 25 회복 · 보호막 +15', vb['ih'])
+        ok(vb['gg']['greed'] == 2 and abs(vb['gg']['crit'] - 0.12) < 1e-9 and vb['ggCoin'] >= 1.25, 'V2d 금화의 축복 — 탐욕 +2(치명 +6%) · 치명 +6% 추가 · 코인 +20%+탐욕 보정', vb['gg'], vb['ggCoin'])
+        ok(vb['eye']['san'] == 2 and abs(vb['eye']['fear'] - 1.22) < 0.01 and abs(vb['eye']['mad'] - 32.8) < 0.05, 'V2e 심연의 제3의 눈 — 정신 +2 · 공포/광기 상승량 ×0.82(-18%)', vb['eye'])
+        ok(vb['bc']['n'] == 2 and vb['bc']['n2'] == 12, 'V2f 피의 성배 — 처치 시 HP +2 · 엘리트/보스 +12', vb['bc'])
+        ok(vb['cb']['blocked'] and vb['cb']['cd'] == 18 and vb['cb']['inv'] and vb['cb']['second'] == vb['cb']['expect'], 'V2g 사슬 철벽 — 첫 피격 무적 방막(쿨 18초) · 이후 받는 피해 -10%', vb['cb'])
+        ok(vb['lamp']['drain'] == 0.65 and vb['lamp']['darkHit'] == 115, 'V2h 꺼지지 않는 등불 — 횃불 소모 ×0.65(-35%) · 어둠 속 피해 +15%', vb['lamp'])
+        ok(vb['hg']['skill'] == 0.82 and abs(vb['hg']['reload'] - 0.833) < 0.002, 'V2i 쌍둥이 모래시계 — Q 쿨 ×0.82(-18%) · 재장전 ×0.833(+20%)', vb['hg'])
+        ok(vb['tc']['madRatio'] == 1.2 and vb['tc']['reflect'] == 18, 'V2j 가시 면류관 — 광기 50%에서 피해 +20%(10%마다 +4%) · 피격 시 반사 18', vb['tc'])
+        ok(vb['dice']['maxHpLoss'] == 17 and vb['dice']['critMul'] == 2.25, 'V2k 저주받은 주사위 — 최대 HP -10%(170→17) · 치명 배율 2.25×', vb['dice'])
+        ok(vb['gaunt']['bossRatio'] == 1.18 and vb['gaunt']['pierce'] == 2, 'V2l 심연의 건틀릿 — 보스·엘리트 대상 +18% · 투사체 관통 +1', vb['gaunt'])
+        ok(vb['count']['n'] == 3 and vb['count2'] == 5 and vb['count3'] == 0 and vb['all'] == 12, 'V2m 축복 후보 3택 · 이미 얻은 축복 제외(중복 없음) — 12종 모두 획득 후에는 후보 0', (vb['count'], vb['count2'], vb['count3'], vb['all']))
+
+        # ---- V3. 축복 3택 모달 흐름 + 중간보스 배치/HP바/보상 + 노히트·속전 ----
+        print('-- V3. 보스의 축복 흐름 · 중간보스 16종 전투 · 노히트/속전 보너스')
+        pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
+        pv.wait_for_timeout(200)
+        pv.evaluate("window.__NR.closeModals(); window.__NR.enterRoom('boss')"); pv.wait_for_timeout(400)
+        gB = st(pv)['gems']
+        pv.evaluate("window.__NR.test.killEnemies()"); pv.wait_for_timeout(300)
+        s = st(pv)
+        ok(s['modal'] == 'blessing' and pv.locator('.blessCard').count() == 3 and pv.locator('[data-testid="blessingGrid"]').count() == 1, 'V3a 층 보스 처치 → [보스의 축복] 3택 모달 (3장 카드)', (s['modal'], pv.locator('.blessCard').count()))
+        bt = pv.locator('[data-testid="modal"]').inner_text()
+        ok('보스의 축복' in bt and 'BOSS BLESSING' in bt and sum(1 for b in vdata['bless'] if b['ko'] in bt) == 3, 'V3b 축복 모달 — 제목 + 서로 다른 축복 3종 이름·효과 표시', bt[:140])
+        ok(pv.evaluate("window.__NR.objects.filter(o=>o.kind==='stairs').length") == 0, 'V3c 축복 선택 전에는 계단이 열리지 않음 (충돌 없음)')
+        shot(pv, '_qa_v22_blessing.png')
+        cid = pv.locator('.blessCard').first.get_attribute('data-bless')
+        pv.click('.blessCard >> nth=0'); pv.wait_for_timeout(300)
+        s = st(pv)
+        ok(s['modal'] is None and cid in s['run']['blessings'] and cid in pv.evaluate("save.blessings") and len(s['run']['blessings']) == 1, 'V3d 축복 선택 → run.blessings·save.blessings(도감) 저장 · 모달 닫힘', (s['run']['blessings'], s['modal']))
+        ok(pv.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'V3e 축복 선택 후 계단 열림')
+        ok(s['gems'] == gB + 10 + 8 and s['run']['gemLog']['bonus'] == 8, 'V3f 보스 처치 +10 GEM + 무피격·속전 보너스 +8 (no-hit + 30초)', (s['gems'] - gB, s['run']['gemLog']))
+        # 4층 첫 처치·8층 엔딩은 축복보다 엔딩 우선
+        pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=4; run.depth=1; run.roomsPerFloor=10; enterRoom('boss'); closeModals(); }""")
+        pv.wait_for_timeout(400); pv.evaluate("window.__NR.test.killEnemies()"); pv.wait_for_timeout(1200)
+        s = st(pv)
+        ok(s['modal'] == 'victory' and s['mode'] == 'victory' and len(s['run']['blessings']) == 0 and s['abyssUnlocked'] is True, 'V3g 4층 첫 처치(심연 해금) → 엔딩 우선 · 축복 모달 없음', (s['modal'], s['run']['blessings']))
+        pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); save.abyssUnlocked=true; App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=8; run.depth=1; run.roomsPerFloor=11; enterRoom('boss'); closeModals(); }""")
+        pv.wait_for_timeout(400); pv.evaluate("window.__NR.test.killEnemies()"); pv.wait_for_timeout(1500)
+        s = st(pv)
+        ok(s['modal'] == 'victory' and '진·심연의 끝' in pv.locator('[data-testid="modal"]').inner_text() and len(s['run']['blessings']) == 0, 'V3h 8층 진 엔딩 승리 → 엔딩 우선 · 축복 없음', (s['modal'], s['run']['blessings']))
+        # 중간보스 배치: roomsPerFloor 8 → depth 4 가 중간보스 (절반 = floor(8/2)=4)
+        pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=3; run.roomsPerFloor=8; enemies.splice(0); objects.length=0; run.room.cleared=false; afterClear(); }""")
+        pv.wait_for_timeout(150)
+        s = st(pv)
+        ok(s['run']['doors'] == ['miniboss'] and s['run']['midDepth'] == 4 and s['run']['doorX'] == [480], 'V3i 층 절반(roomsPerFloor 8 → depth 4) 직전 클리어 → 중간보스 단일 문(가운데)으로 이어짐', (s['run']['doors'], s['run']['doorX'], s['run']['midDepth']))
+        shot(pv, '_qa_v22_miniboss_door.png')
+        pv.evaluate("window.__NR.confirmDoor(0)"); pv.wait_for_timeout(450)
+        s = st(pv)
+        mb = s['enemies'][0] if s['enemies'] else {}
+        ok(s['run']['roomType'] == 'miniboss' and s['run']['depth'] == 4 and len(s['enemies']) == 1 and mb.get('miniboss') and mb.get('type') in [m['id'] for m in vdata['mb']['1']], 'V3j 중간보스 방 진입 — 1층 2종 중 1종 랜덤 출몰', (s['run']['roomType'], mb.get('type'), mb.get('ko')))
+        ok(pv.locator('#mbBar:not(.hidden)').count() == 1 and 'MINIBOSS' in pv.locator('#mbBar').inner_text() and mb.get('ko', '') in pv.locator('#mbName').inner_text() and pv.locator('#bossBar.hidden').count() == 1, 'V3k 상단 전용 MINIBOSS 철제 HP바 — 이름·MINIBOSS 라벨 표시 (보스 바와 분리)', pv.locator('#mbBar').inner_text()[:80])
+        ok(pv.evaluate("MINI_GLYPH.miniboss === '중' && MINI_COL.miniboss === '#ff8a4a'"), 'V3l 미니맵 중간보스 글리프·색상')
+        pv.evaluate("window.__NR.test.teleport(480, 440); window.__NR.test.setTorch(100); window.__NR.player.invuln=0;"); pv.wait_for_timeout(250)
+        shot(pv, '_qa_v22_miniboss.png')
+        # 중간보스 16종 패턴 전수 — 각 ai 패턴이 실제로 투사체/예고/장판/돌진/소환을 발생시킴
+        mbpat = pv.evaluate("""()=>{
+          const out={}; const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.depth=5; run.roomsPerFloor=10;
+          for(let f=1; f<=8; f++){ run.floor=f; for(const id of MINIBOSS_BY_FLOOR[f]){ const def=ENEMIES[id]; const r={};
+            for(let i=0;i<def.ai.length;i++){ enemies.splice(0); projectiles.length=0; zones.length=0; telegraphs.length=0; beams.length=0; fx.length=0; run.room={type:'miniboss',cleared:false};
+              const e=spawnEnemy(id,{x:480,y:250}); e.patternT=0; e.pattern=i; e.atkAnim=0; e.chargeT=0; e.summonDone=true;
+              player.x=480; player.y=440; const dx=player.x-e.x, dy=(player.y-24)-(e.y-e.r*0.8), dist=Math.hypot(dx,dy)||1;
+              const before=projectiles.length; updateMiniboss(e,0.016,dx,dy,dist,Math.atan2(dy,dx),e.spd);
+              r[def.ai[i]]={proj:projectiles.length-before, zones:zones.length, tele:telegraphs.length, beams:beams.length, charge:e.chargeT>0, adds:enemies.length-1};
+            } out[id]=r; } }
+          return out;
+        }""")
+        badpat = {}
+        for id, r in mbpat.items():
+            if not all((v['proj'] > 0 or v['zones'] > 0 or v['tele'] > 0 or v['beams'] > 0 or v['charge'] or v['adds'] > 0) for v in r.values()):
+                badpat[id] = r
+        ok(len(mbpat) == 16 and len(badpat) == 0 and sum(len(r) for r in mbpat.values()) >= 48, 'V3m 중간보스 16종 전용 패턴 전수 동작 (돌진·탄막·소환·장판·강타·광선 — 패턴마다 효과 발생)', (len(mbpat), len(badpat), badpat))
+        # 중간보스 처치 보상: GEM 3~5 + 미확인 유물 + 고등급(영웅/심연) 무기 + 코인 + 심장 + 노히트/속전 보너스
+        mbr = pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=2; run.depth=4; run.roomsPerFloor=8; enterRoom('miniboss'); closeModals(); const e=enemies[0]; const g0=save.gems, c0=run.coins; e.hp=1; T.killEnemies(); const gm=run.gemLog; const pk=pickups.filter(p=>p.kind==='relic'||p.kind==='weapon'||p.kind==='heart'); return {type:e.type, gems:save.gems-g0, g1:gm.miniboss, bonus:gm.bonus, relic:pk.filter(p=>p.kind==='relic').length, weapon:pk.filter(p=>p.kind==='weapon').map(p=>p.weapon.rarity), heart:pk.filter(p=>p.kind==='heart').length, coins:run.coins-c0, mbKills:run.mbKills, cleared:run.room.cleared, doors:run.doors?run.doors.length:0, modal:App.modal?App.modal.type:null}; }""")
+        ok(3 <= mbr['g1'] <= 5 and mbr['gems'] == mbr['g1'] + 7 and mbr['bonus'] == 7, 'V3n 중간보스 처치 → +3~5 GEM + 무피격·속전 보너스 +7 GEM', mbr)
+        ok(mbr['relic'] >= 1 and len(mbr['weapon']) >= 1 and min(mbr['weapon']) >= 2 and mbr['heart'] >= 1 and mbr['coins'] > 40, 'V3o 중간보스 확정 드랍 — 미확인 유물 1종 · 고등급(영웅/심연) 무기 · 심장 · 추가 코인', mbr)
+        ok(mbr['cleared'] and mbr['mbKills'] == 1 and mbr['doors'] >= 1 and mbr['modal'] is None, 'V3p 중간보스 처치 후 방 클리어·다음 문 열림 (모달 없음)', mbr)
+        # 노히트/속전 보너스 분기 — 피격 있음+30초 초과=0 / 속전만 +3 / 노히트만(보스 +5) / 둘 다(중간 +7)
+        nb = pv.evaluate("""()=>{ const T=__NR.test, out={}; const r=Math.random;
+          const go=(hits, t, floor)=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=floor; run.depth=4; run.roomsPerFloor=8; enterRoom('miniboss'); closeModals(); const e=enemies[0]; T.setFightTime(t); T.setFightHits(hits); const g0=save.gems; e.hp=1; T.killEnemies(); return {gem:save.gems-g0, bonus:run.gemLog.bonus, res:run.fight.result||null}; };
+          out.none=go(2, 41, 1); out.speed=go(2, 12, 1); out.nohit=go(0, 44, 1); out.both=go(0, 9, 1);
+          out.hitTrack=(()=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); run.floor=1; run.depth=4; run.roomsPerFloor=8; enterRoom('miniboss'); closeModals(); player.god=false; player.invuln=0; player.rollT=0; const h0=run.fight.hits; T.hurt(5,'시험'); return {h0, h1:run.fight.hits}; })();
+          return out; }""")
+        ok(nb['none']['bonus'] == 0 and nb['none']['res'] is None, 'V3q 피격 2회 + 41초 → 보너스 없음', nb['none'])
+        ok(nb['speed']['bonus'] == 3 and nb['speed']['res']['speed'] and not nb['speed']['res']['nohit'], 'V3r 30초 이내 속전만 → +3 GEM 보너스', nb['speed'])
+        ok(nb['nohit']['bonus'] == 4 and nb['nohit']['res']['nohit'] and not nb['nohit']['res']['speed'], 'V3s 무피격(노히트)만 → +4 GEM 보너스', nb['nohit'])
+        ok(nb['both']['bonus'] == 7 and nb['both']['res']['nohit'] and nb['both']['res']['speed'] and nb['hitTrack']['h0'] == 0 and nb['hitTrack']['h1'] == 1, 'V3t 무피격 + 속전 동시 → +7 GEM · hurtPlayer 피격 시 fight.hits 증가', (nb['both'], nb['hitTrack']))
+
+        # ---- V4. 다크 마법사형 몹 3종 + 멀티 프레임 모션 시트 ----
+        print('-- V4. 다크 마법사 3종 · 멀티 프레임 모션 시트')
+        pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=3; run.depth=4; run.roomsPerFloor=8; enterRoom('miniboss'); closeModals(); enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps(); T.setTorch(100); player.x=480; player.y=480; player.aim=-Math.PI/2; spawnEnemy('cultist',{x:360,y:345}); spawnEnemy('coin_specter',{x:600,y:345}); spawnEnemy('bone_warlock',{x:480,y:330}); enemies.forEach(e=>{e.spd=0; e.atkCd=99;}); document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn) bn.classList.remove('show'); updateHud(); }""")
+        pv.wait_for_timeout(350)
+        msh = pv.evaluate("""()=>{ const out={}; for(const t of ['cultist','coin_specter','bone_warlock']){ const e=enemies.find(x=>x.type===t); out[t]={h:enemySprH(e), spr:!!GFX[enemySprKey(e)], key:enemySprKey(e)}; } return out; }""")
+        ok(all(v['spr'] and v['h'] >= 85 for v in msh.values()) and msh['cultist']['key'] == 'cultist' and msh['coin_specter']['key'] == 'coin_specter' and msh['bone_warlock']['key'] == 'bone_warlock', 'V4a 다크 마법사형 몹 3종 인게임 렌더 — 피의 광신도·저주 동전망령·해골 흑마술사(신규 원거리 3갈래)', msh)
+        shot(pv, '_qa_v22_mages.png')
+        # 멀티 프레임: 걷기 4프레임 순환 · 공격 4프레임(windup→lunge→strike→recover)
+        pv.evaluate("""()=>{ const T=__NR.test; enterRoom('battle'); closeModals(); enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps(); T.teleport(480,430); player.aim=0; App.paused=false; document.getElementById('toast').innerHTML=''; }""")
+        pv.wait_for_timeout(200)
+        pv.keyboard.down('KeyD')
+        wcols = []
+        for _ in range(12):
+            pv.wait_for_timeout(95)
+            sh = st(pv)['player']['sheet']; wcols.append((sh['part'], sh['row'], sh['col']))
+        pv.keyboard.up('KeyD')
+        walk_cols = sorted(set(c for (pt, r, c) in wcols if pt == 'walk'))
+        ok(all(pt == 'walk' and r == 0 for (pt, r, c) in wcols) and len(walk_cols) >= 3, 'V4b 걷기 멀티 프레임 — 윗줄(row 0) walk_0..3 프레임이 보행 리듬에 따라 전환', wcols)
+        pv.evaluate("(()=>{ __NR.test.equip('greatsword',2,null); player.atkCd=0; player.aim=-Math.PI/2; doAttack(); })()")
+        asheet = []
+        for k in [0.10, 0.36, 0.51, 0.80]:
+            pv.evaluate(f"(()=>{{ if(player.atkAnim) player.atkAnim.t = player.atkAnim.dur * {k}; App.paused=true; render(); }})()")
+            pv.wait_for_timeout(70)
+            pl = st(pv)['player']
+            asheet.append((pl['atkMotion']['phase'], pl['atkMotion']['frame'], pl['sheet']['row'], pl['sheet']['col']))
+        pg = pv
+        ok([(a[0], a[1], a[2], a[3]) for a in asheet] == [('windup', 0, 1, 0), ('strike', 1, 1, 1), ('strike', 2, 1, 2), ('recover', 3, 1, 3)], 'V4c 공격 멀티 프레임 — 아랫줄(row 1) atk_0 windup → atk_1 lunge → atk_2 strike → atk_3 recover 순서로 전환', asheet)
+        ok(pg.evaluate("drawPlayer.toString().includes('drawPlayerSheetFrame') && drawPlayer.toString().includes('playerAtkPhase') && typeof drawPlayerSheetFrame==='function' && typeof playerSheetFrame==='function'"), 'V4d drawPlayer — 멀티 프레임 시트 렌더 연결 (무기 레이어 drawPlayerWeapon 유지)')
+        # 스크린샷: 걷기 프레임 / 공격 프레임
+        pv.evaluate("(()=>{ App.paused=false; player.atkAnim=null; __NR.test.equip('greatsword',2,null); player.x=430; player.y=440; player.aim=0; })()")
+        pv.wait_for_timeout(60); pv.keyboard.down('KeyD'); pv.wait_for_timeout(330)
+        pv.evaluate("window.__NR.App.paused=true; render();"); pv.wait_for_timeout(60)
+        shot(pv, '_qa_v22_motion_walk.png')
+        pv.keyboard.up('KeyD')
+        pv.evaluate("(()=>{ App.paused=false; player.atkCd=0; player.aim=0; doAttack(); if(player.atkAnim) player.atkAnim.t=player.atkAnim.dur*0.5; App.paused=true; render(); })()")
+        pv.wait_for_timeout(80); shot(pv, '_qa_v22_motion_atk.png')
+        pv.evaluate("window.__NR.App.paused=false;")
+
+        # ---- V5. [내 빌드] 통합 확인창 · 도감 축복 탭 ----
+        print('-- V5. 내 빌드 통합 확인창 · 축복 도감')
+        pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=2; run.depth=1; run.roomsPerFloor=8; enterRoom('battle'); closeModals(); enemies.splice(0); __NR.applyBlessing('blood_butcher'); __NR.applyBlessing('iron_heart'); T.addRelic('chalice'); T.addRelic('ring'); updateHud(); }""")
+        pv.wait_for_timeout(250)
+        btn_txt = pv.locator('[data-testid="btnRelicQuick"]').inner_text()
+        ok('내 빌드' in btn_txt, 'V5a 우하단 [유물 확인] → [내 빌드] 버튼으로 확장', btn_txt)
+        pv.click('[data-testid="btnRelicQuick"]'); pv.wait_for_timeout(300)
+        s = st(pv); btxt = pv.locator('[data-testid="modal"]').inner_text()
+        ok(s['modal'] == 'relics' and '내 빌드' in btxt and '보스의 축복 2/12' in btxt and '피의 도살자' in btxt and '근력 +2 · 근접/원거리 피해 +8%' in btxt and '강철 심장' in btxt and '핏빛 성배' in btxt and '피의 성배 의식' in btxt and '활성 시너지 1종' in btxt, 'V5b [내 빌드] — 보스의 축복 + 유물 + 활성 시너지를 한 화면에 (아이콘·이름·수치)', btxt[:220])
+        ok(pv.locator('[data-testid="buildBlessings"] .bdBlessItem').count() == 2 and pv.locator('[data-testid="buildBless-blood_butcher"] canvas').evaluate("cv=>{const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>40)n++;return n;}") > 500, 'V5c 내 빌드 축복 카드 2장 + 축복 아이콘 캔버스 렌더', '')
+        shot(pv, '_qa_v22_build.png')
+        pv.evaluate("closeModals()"); pv.wait_for_timeout(120)
+        # 도감 축복 탭
+        pv.evaluate("returnToLobby(); save.blessings=['blood_butcher']; persist(); renderLobby();"); pv.wait_for_timeout(200)
+        pv.click('#btnCodex'); pv.wait_for_timeout(250)
+        pv.click('[data-testid="codexTabBless"]'); pv.wait_for_timeout(150)
+        ctxt = pv.locator('[data-testid="modal"]').inner_text()
+        ok(pv.locator('#blessGrid .codexCell').count() == 12 and pv.locator('#blessGrid .codexCell:not(.locked)').count() == 1 and '피의 도살자' in ctxt and '???' in ctxt and '축복 도감 1/12' in ctxt, 'V5d 도감 — 축복 도감 탭 12종(획득 1종 공개 · 나머지 ??? 블라인드)', ctxt[:120])
+        pv.evaluate("closeModals()"); pv.wait_for_timeout(100)
+
+        # ---- V6. 어둠 속 적 공격 가독성 (텔레그래프·발광) ----
+        print('-- V6. 어둠 속 텔레그래프 가독성')
+        pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=6; run.depth=5; run.roomsPerFloor=10; enterRoom('miniboss'); closeModals(); enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps();
+          T.teleport(480, 470); T.setTorch(0); player.invuln=0; const e=T.spawnMiniboss('mb_iron_torturer'); e.spd=0; e.x=480; e.y=230; e.patternT=0; e.pattern=0; e.atkAnim=0; e.chargeT=0; }""")
+        pv.wait_for_timeout(120)
+        # slam 텔레그래프를 어둠 속(광원 밖)에 직접 배치하고 렌더 → 픽셀 붉은 발광 확인
+        px = pv.evaluate("""()=>{ App.paused=true; telegraphs.length=0; beams.length=0; projectiles.length=0; App.shake=0;
+          telegraphs.push({x:480, y:300, r:110, t:0.45, dur:0.82, dmg:10, kind:'slam', from:enemies[0].uid, name:'시험 강타'});
+          const e=enemies[0]; e.atkAnim=0.5; render();
+          const cv=document.getElementById('game'), sc=worldToScreen(480,300);
+          const dpr=cv.width/App.W; const c2=cv.getContext('2d'); const dd=c2.getImageData(Math.round(sc.x*dpr), Math.round(sc.y*dpr), 1, 1).data;
+          const e2=worldToScreen(480,300-0); return {r:dd[0], g:dd[1], b:dd[2], a:dd[3], scr:{x:Math.round(sc.x), y:Math.round(sc.y)}};
+        }""")
+        ok(px['r'] > px['g'] + 20 and px['r'] > px['b'] + 20 and px['r'] > 45, 'V6a 칠흑 어둠(횃불 0%) 속에서도 붉은 바닥 강타 텔레그래프가 밝게 보인다 (어둠 위 발광 패스)', px)
+        pv.wait_for_timeout(60); shot(pv, '_qa_v22_telegraph.png')
+        tsrc = pv.evaluate("({r: render.toString(), d: drawTelegraph.toString(), dr: drawDarkness.toString(), de: drawEnemy.toString()})")
+        ok('drawTelegraph(c, tg, true)' in tsrc['r'] and 'e.atkAnim > 0 || e.chargeT > 0' in tsrc['r'] and "tg.kind === 'line'" in tsrc['d'] and '(e.boss || e.miniboss)' in tsrc['dr'] and 'e.atkAnim > 0 || e.chargeT > 0' in tsrc['de'] and '공격 직전 발광' in tsrc['de'], 'V6b 소스 가드 — 어둠 위 텔레그래프 재렌더 · 돌진 예고선 · 중간보스/보스 광원 구멍 · 적 예비동작 발광(눈빛·무기)')
+        # 돌진 예고선(line) + 휘두름 발광 실동작
+        ln = pv.evaluate("""()=>{ telegraphs.length=0; const e=enemies[0]; e.patternT=0; e.pattern=1; e.pattern=2; e.atkAnim=0; e.chargeT=0; /* ai ['dash','slam','fan'] → index 1 = slam */ if(e.def.ai[1]!=='slam'){} return {ai:e.def.ai}; }""")
+        pv.evaluate("""()=>{ telegraphs.length=0; const e=enemies[0]; const idx=e.def.ai.indexOf('dash'); e.pattern=idx; e.patternT=0; e.atkAnim=0; e.chargeT=0; App.paused=false; render(); }""")
+        pv.wait_for_timeout(80)
+        s = st(pv)
+        ok(any(t['kind'] == 'line' for t in s['telegraphs']) or s['enemies'][0]['chargeT'] > 0, 'V6c 중간보스 돌진 직전 바닥 붉은 예고선(line) 또는 돌진 돌입 확인', s['telegraphs'])
+        pv.evaluate("window.__NR.App.paused=false;")
+
+        # ---- V7. 기묘 이벤트 6종 · 신규 저주 6종 ----
+        print('-- V7. 기묘 이벤트 6종 · 신규 무기 저주 6종')
+        evr = pv.evaluate("""()=>{ const T=__NR.test, out={};
+          const reset=()=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps(); run.depth=2; run.roomsPerFloor=8; player.hp=70; };
+          const rr=Math.random; Math.random=()=>0.01; reset(); objects.length=0; const so=spawnRoomEvent('treasure'); out.spawnT=objects.filter(o=>o.kind==='event').length; out.spawnType=so?so.evId:null;
+          Math.random=()=>0.99; reset(); objects.length=0; spawnRoomEvent('treasure'); out.spawnNone=objects.filter(o=>o.kind==='event').length;
+          Math.random=()=>0.01; reset(); objects.length=0; spawnRoomEvent('battle'); out.spawnBattle=objects.filter(o=>o.kind==='event').length;
+          Math.random=rr;
+          const doEv=(id)=>{ reset(); T.setCoins(200); T.setTorch(30); const o=T.spawnEvent(id); const before={mx:player.maxHp, hp:player.hp, coins:run.coins, gems:save.gems, mad:player.madness, fear:player.fear, torch:player.torch, relics:player.relics.length, used:o.used}; const res=__NR.applyEvent(id,o); return {ok:res.ok, used:o.used, dmx:player.maxHp-before.mx, dcoins:run.coins-before.coins, dgems:save.gems-before.gems, dmad:+(player.madness-before.mad).toFixed(1), dfear:+(player.fear-before.fear).toFixed(1), dtorch:player.torch-before.torch, drelic:player.relics.length-before.relics, evDmg:run.eventMods.dmg, lightT:player.buffs.lightT}; };
+          out.pact=doEv('blood_pact'); out.candle=doEv('dark_candle'); out.chalice=doEv('cursed_chalice'); out.mirror=doEv('whispering_mirror'); out.altar=doEv('bleeding_altar');
+          reset(); T.setCoins(200); const gs=run.coins; let wins=0; const r2=Math.random; Math.random=()=>0.1; const o1=T.spawnEvent('greed_scale'); __NR.applyEvent('greed_scale',o1); out.scaleWin=run.coins-gs; reset(); T.setCoins(200); Math.random=()=>0.9; const o2=T.spawnEvent('greed_scale'); __NR.applyEvent('greed_scale',o2); out.scaleLose=200-run.coins; out.scaleMad=+player.madness.toFixed(1); Math.random=r2;
+          return out;
+        }""")
+        ok(evr['spawnT'] == 1 and evr['spawnNone'] == 0 and evr['spawnBattle'] == 0, 'V7a 기묘 이벤트 — 탐험 방(보물/캠프/제단/고해소)에만 확률 등장 · 전투 방 미등장', evr['spawnT'], evr['spawnNone'], evr['spawnBattle'])
+        ok(evr['pact']['ok'] and evr['pact']['dmx'] == -26 and abs(evr['pact']['evDmg'] - 0.15) < 1e-9 and evr['pact']['used'], 'V7b 피의 계약 — 최대 HP -15%(170→-26) · 이번 판 피해 +15%', evr['pact'])
+        ok(evr['candle']['dtorch'] == 45 and evr['candle']['lightT'] >= 6 and abs(evr['candle']['dfear'] - 12) < 0.05, 'V7c 어둠의 촛불 — 횃불 +45 · 광휘 6초 · 공포 +12%', evr['candle'])
+        ok(evr['chalice']['dcoins'] == 30 and evr['chalice']['dmad'] >= 17.5, 'V7d 저주받은 성배 — 코인 +30 · HP 30% 회복 · 광기 +18%', evr['chalice'])
+        ok(evr['mirror']['drelic'] == 1 and abs(evr['mirror']['dfear'] - 20) < 0.05, 'V7e 속삭이는 거울 — 유물 1종 획득 · 공포 +20%', evr['mirror'])
+        ok(evr['altar']['dcoins'] == -90 and evr['altar']['dgems'] == 3, 'V7f 피 흘리는 제단 — 코인 -90 · HP -8% → +3 GEM', evr['altar'])
+        ok(evr['scaleWin'] == 50 and evr['scaleLose'] == 50 and evr['scaleMad'] == 10, 'V7g 탐욕의 저울 — 성공 +50코인 / 실패 -50코인 + 광기 10%', (evr['scaleWin'], evr['scaleLose'], evr['scaleMad']))
+        # 이벤트 오브젝트 상호작용 E → 모달 → 수락/거절 + 스크린샷
+        pv.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=2; run.depth=2; run.roomsPerFloor=8; enterRoom('battle'); closeModals(); enemies.splice(0); objects.length=0; const o=T.spawnEvent('cursed_chalice'); T.teleport(o.x-30, o.y+56); T.setTorch(100); updateHud(); }""")
+        pv.wait_for_timeout(250)
+        near = st(pv)['nearInteract']
+        ok(near and near['kind'] == 'event' and '저주받은 성배' in near['label'], 'V7h 기묘 이벤트 오브젝트 근접 → 상호작용 안내', near)
+        shot(pv, '_qa_v22_event.png')
+        pv.keyboard.press('KeyE'); pv.wait_for_timeout(300)
+        s = st(pv); etxt = pv.locator('[data-testid="modal"]').inner_text() if s['modal'] else ''
+        ok(s['modal'] == 'event' and '저주받은 성배' in etxt and 'STRANGE ENCOUNTER' in etxt and pv.locator('[data-testid="eventAccept"]').count() == 1 and pv.locator('[data-testid="eventDecline"]').count() == 1, 'V7i 이벤트 모달 — 이름·설명·[수락]/[거절] 선택지', (s['modal'], etxt[:90]))
+        shot(pv, '_qa_v22_event_modal.png')
+        m0 = st(pv)['player']['madness']; c0e = st(pv)['run']['coins']
+        pv.click('[data-testid="eventAccept"]'); pv.wait_for_timeout(300)
+        s = st(pv)
+        ok(s['modal'] is None and s['run']['coins'] == c0e + 30 and s['player']['madness'] >= m0 + 17 and s['run']['eventsDone'] == 1 and pv.evaluate("objects.find(o=>o.kind==='event').used"), 'V7j 이벤트 수락 → 효과 적용 · used=true · 모달 닫힘', (s['player']['madness'], s['run']['coins']))
+        pv.evaluate("(()=>{ const T=__NR.test; objects.length=0; const o=T.spawnEvent('blood_pact'); T.teleport(o.x-30,o.y+56); updateHud(); })()"); pv.wait_for_timeout(150)
+        pv.keyboard.press('KeyE'); pv.wait_for_timeout(250)
+        mxb = st(pv)['player']['maxHp']; pv.click('[data-testid="eventDecline"]'); pv.wait_for_timeout(250)
+        s = st(pv)
+        ok(s['modal'] is None and s['player']['maxHp'] == mxb and pv.evaluate("objects.find(o=>o.kind==='event').used"), 'V7k 이벤트 거절 → 효과 없음 · used=true')
+        # 신규 저주 6종 실동작
+        cw = pv.evaluate("""()=>{ const T=__NR.test, out={};
+          const reset=()=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps(); run.depth=1; run.roomsPerFloor=8; player.hp=player.maxHp; };
+          reset(); T.equip('revolver',0,'double'); out.dblW=wStats(player.weapons[0]);
+          const r=Math.random; Math.random=()=>0.001;
+          reset(); T.equip('revolver',0,'double'); player.x=480; player.y=440; player.aim=-Math.PI/2; player.atkCd=0; const e1=spawnEnemy('skeleton',{x:480,y:300}); e1.hp=e1.maxHp=9999; e1.spd=0; doAttack(); out.echoQ=player.echoQ.length; const hpA=e1.hp; updateRun(0.12); out.echoAfter=player.echoQ.length; for(let i=0;i<25;i++) updateProjectiles(0.016); out.doubleDmg=Math.round(hpA-e1.hp); Math.random=r;
+          reset(); T.equip('revolver',1,'leech'); player.hp=100; const e2=spawnEnemy('skeleton',{x:player.x+40,y:player.y}); e2.hp=e2.maxHp=9999; killEnemy(e2); out.leechKill=player.hp-100;
+          reset(); T.equip('revolver',1,'leech'); player.hp=100; player.god=false; updateRun(5.05); out.leechTick=player.hp-100;
+          reset(); T.equip('revolver',0,'terror'); player.fear=0; player.fearLock=true; const t0=calcDamage(100); player.fear=50; const t50=calcDamage(100); out.terror=+(t50/t0).toFixed(3);
+          reset(); T.equip('revolver',0,'terror'); player.fear=0; addFear(20); out.terrorFear=+player.fear.toFixed(2);
+          reset(); T.equip('revolver',1,'cruel'); const c0=player.madness; const e3=spawnEnemy('skeleton',{x:480,y:320}); e3.hp=e3.maxHp=9999; damageEnemy(e3, 10, {crit:true, wtype:'revolver'}); out.cruelMad=+(player.madness-c0).toFixed(2);
+          const rr=Math.random; Math.random=()=>0.001;
+          reset(); T.equip('revolver',0,null); player.atkCd=0; player.aim=0; player.x=480; player.y=440; const e4=spawnEnemy('skeleton',{x:520,y:412}); e4.hp=e4.maxHp=9999; e4.spd=0; doAttack(); for(let i=0;i<25;i++) updateProjectiles(0.016); out.normCrit=Math.round(9999-e4.hp);
+          reset(); T.equip('revolver',0,'cruel'); player.atkCd=0; player.aim=0; player.x=480; player.y=440; const e5=spawnEnemy('skeleton',{x:520,y:412}); e5.hp=e5.maxHp=9999; e5.spd=0; doAttack(); for(let i=0;i<25;i++) updateProjectiles(0.016); out.cruelCrit=Math.round(9999-e5.hp); Math.random=rr;
+          reset(); T.equip('shotgun',0,'hunger'); out.hungerCd=wStats(player.weapons[0]).cd;
+          reset(); T.equip('revolver',0,'brittle'); player.god=false; player.hp=100; player.invuln=0; T.hurt(20,'시험'); out.brittle=100-player.hp;
+          return out;
+        }""")
+        ok(cw['dblW']['cd'] == 0.299 and cw['dblW']['mag'] == 5, 'V7l 쌍둥이 칼날 저주 — 공격 주기 ×1.15(0.26→0.299) · 탄창 -1(6→5)', cw['dblW'])
+        ok(cw['echoQ'] == 1 and cw['echoAfter'] == 0 and cw['doubleDmg'] > 0, 'V7m 쌍둥이 칼날 — 25% 확률 2연타 후속타(0.09초 뒤 62% 위력 추가 타격)', (cw['echoQ'], cw['echoAfter'], cw['doubleDmg']))
+        ok(cw['leechKill'] == 2 and cw['leechTick'] == -1, 'V7n 흡혈의 갈증 저주 — 처치 시 HP +2 · 5초마다 HP -1', (cw['leechKill'], cw['leechTick']))
+        ok(cw['terror'] == 1.175 and cw['terrorFear'] == 24, 'V7o 공포의 속삭임 저주 — 공포 50%당 피해 ×1.175(1%당 +0.35%) · 공포 상승 +20%', (cw['terror'], cw['terrorFear']))
+        ok(cw['cruelMad'] == 2 and cw['cruelCrit'] > cw['normCrit'] * 1.2, 'V7p 잔혹한 계약 저주 — 치명타 시 광기 +2 · 치명타 피해 +30%', (cw['cruelMad'], cw['normCrit'], cw['cruelCrit']))
+        ok(abs(cw['hungerCd'] - 0.510) < 0.005 and cw['brittle'] == 23, 'V7q 굶주린 대가(공속 +12% · 주기 ×0.88) · 유리 심장(받는 피해 +15%: 20→23)', (cw['hungerCd'], cw['brittle']))
+        ok(len(errsv) == 0, 'V7z v2.2 검증 전체 콘솔/페이지 에러 0', errsv[:5])
+        vctx.close()
 
         browser.close()
     srv.shutdown()

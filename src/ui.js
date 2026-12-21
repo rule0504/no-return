@@ -225,11 +225,13 @@ function openUnlockModal(id) {
 /* ---- relic codex + synergy codex ---- */
 function openCodex() {
   if (!Array.isArray(save.synergies)) save.synergies = [];
+  if (!Array.isArray(save.blessings)) save.blessings = [];
   const synKnown = save.synergies.length;
+  const blKnown = save.blessings.length;
   const m = openModal(`
     <button class="closeX" data-testid="codexClose">✕</button>
-    <h3>도감</h3><div class="mSub">CODEX · 유물 ${save.codex.length}/${RELICS.length} · 시너지 ${synKnown}/${SYNERGIES.length} · 무기 ${WT_IDS.length}종</div>
-    <div class="codexTabs"><button class="codexTab on" data-testid="codexTabRelic">유물 도감</button><button class="codexTab" data-testid="codexTabSyn">시너지 도감 ${synKnown}/${SYNERGIES.length}</button><button class="codexTab" data-testid="codexTabWeapon">무기 18종</button></div>
+    <h3>도감</h3><div class="mSub">CODEX · 유물 ${save.codex.length}/${RELICS.length} · 시너지 ${synKnown}/${SYNERGIES.length} · 축복 ${blKnown}/${BLESSINGS.length} · 무기 ${WT_IDS.length}종</div>
+    <div class="codexTabs"><button class="codexTab on" data-testid="codexTabRelic">유물 도감</button><button class="codexTab" data-testid="codexTabSyn">시너지 도감 ${synKnown}/${SYNERGIES.length}</button><button class="codexTab" data-testid="codexTabBless">축복 도감 ${blKnown}/${BLESSINGS.length}</button><button class="codexTab" data-testid="codexTabWeapon">무기 18종</button></div>
     <div id="codexPaneRelic">
       <p style="text-align:center;font-size:12.5px;color:#a48c6f">한 번도 먹어보지 않은 유물은 <b>???</b> 실루엣으로 남는다. 먹어야만 이름과 효과가 기록된다.</p>
       <div id="codexGrid"></div><div class="codexInfo" id="codexInfo">유물을 눌러 설명을 확인하라.</div>
@@ -241,6 +243,10 @@ function openCodex() {
     <div id="codexPaneWeapon" class="hidden">
       <p style="text-align:center;font-size:12.5px;color:#a48c6f">근거리 · 중거리 · 원거리 3분류 <b>18종 무기</b>. 다크 아이콘과 스탯·특성을 확인하라.</p>
       <div id="weaponCodex"></div><div class="codexInfo" id="weaponInfo">무기를 눌러 스탯과 특성을 확인하라.</div>
+    </div>
+    <div id="codexPaneBless" class="hidden">
+      <p style="text-align:center;font-size:12.5px;color:#a48c6f">층 보스 처치 후 세 가지 중 하나를 고르는 <b>보스의 축복 12종</b>. 한 번이라도 얻으면 영구히 기록된다.</p>
+      <div id="blessGrid" data-testid="codexBlessGrid"></div><div class="codexInfo" id="blessInfo">축복을 눌러 정확한 효과를 확인하라.</div>
     </div>`);
   const grid = m.querySelector('#codexGrid');
   RELICS.forEach(r => {
@@ -295,23 +301,70 @@ function openCodex() {
       row.appendChild(cell);
     });
   });
-  const tabR = m.querySelector('[data-testid="codexTabRelic"]'), tabS = m.querySelector('[data-testid="codexTabSyn"]'), tabW = m.querySelector('[data-testid="codexTabWeapon"]');
-  const paneR = m.querySelector('#codexPaneRelic'), paneS = m.querySelector('#codexPaneSyn'), paneW = m.querySelector('#codexPaneWeapon');
+  /* v2.2 축복 도감 12종 */
+  const bgrid = m.querySelector('#blessGrid');
+  BLESSINGS.forEach(b => {
+    const kn = save.blessings.indexOf(b.id) >= 0;
+    const cell = document.createElement('div'); cell.className = 'codexCell blessCell' + (kn ? '' : ' locked'); cell.dataset.bless = b.id;
+    cell.innerHTML = kn
+      ? `<canvas width="92" height="58" style="width:92px;height:58px"></canvas><div class="cxName" style="color:${b.col}">${b.ko}</div><div class="cxDesc">${b.effect}</div>`
+      : `<div class="synIco">?</div><div class="cxName">???</div><div class="cxDesc">층 보스를 처치해 얻으면 공개된다</div>`;
+    if (kn) paintBlessIcon(cell.querySelector('canvas'), b.id);
+    cell.addEventListener('click', () => {
+      m.querySelector('#blessInfo').innerHTML = kn ? `<b style="color:${b.col}">${b.ko}</b> <small style="color:#b69ed6">${b.en}</small><br>${b.effect}` : `<b>???</b> — 아직 얻어보지 못한 축복이다. 층 보스를 쓰러뜨리면 세 가지 중 하나를 고를 수 있다.`;
+    });
+    bgrid.appendChild(cell);
+  });
+  const tabR = m.querySelector('[data-testid="codexTabRelic"]'), tabS = m.querySelector('[data-testid="codexTabSyn"]'), tabW = m.querySelector('[data-testid="codexTabWeapon"]'), tabB = m.querySelector('[data-testid="codexTabBless"]');
+  const paneR = m.querySelector('#codexPaneRelic'), paneS = m.querySelector('#codexPaneSyn'), paneW = m.querySelector('#codexPaneWeapon'), paneB = m.querySelector('#codexPaneBless');
   const showTab = (which) => {
-    [tabR, tabS, tabW].forEach(t => t.classList.remove('on'));
-    [paneR, paneS, paneW].forEach(p => p.classList.add('hidden'));
+    [tabR, tabS, tabW, tabB].forEach(t => t.classList.remove('on'));
+    [paneR, paneS, paneW, paneB].forEach(p => p.classList.add('hidden'));
     if (which === 'weapon') { tabW.classList.add('on'); paneW.classList.remove('hidden'); }
     else if (which === 'syn') { tabS.classList.add('on'); paneS.classList.remove('hidden'); }
+    else if (which === 'bless') { tabB.classList.add('on'); paneB.classList.remove('hidden'); }
     else { tabR.classList.add('on'); paneR.classList.remove('hidden'); }
   };
   tabR.addEventListener('click', () => showTab('relic'));
   tabS.addEventListener('click', () => showTab('syn'));
   tabW.addEventListener('click', () => showTab('weapon'));
+  tabB.addEventListener('click', () => showTab('bless'));
   m.querySelector('[data-testid="codexClose"]').addEventListener('click', () => { requestCloseModal(); });
   modalOpen('codex');
 }
 
-/* ---- v1.3 인런 보유 유물 · 활성 시너지 즉시 확인 ---- */
+/* ---- v2.2 보스의 축복 3택 — 층 보스 처치 직후 등장. 선택을 마쳐야 계단(then)이 열린다 ---- */
+function openBlessingModal(choices, then) {
+  const _tt = $('toast'); if (_tt) _tt.innerHTML = '';
+  const cards = (choices || []).map((id, i) => {
+    const b = BLESSING_MAP[id]; if (!b) return '';
+    return `<button type="button" class="blessCard" data-bless="${b.id}" data-testid="blessing-${i}" style="--bcol:${b.col}">
+      <span class="blessFrame"><canvas width="176" height="112"></canvas></span>
+      <span class="blessName" style="color:${b.col}">${b.ko}</span>
+      <span class="blessEn">${b.en}</span>
+      <span class="blessEff">${b.effect}</span>
+      <span class="blessPick">선 택</span>
+    </button>`;
+  }).join('');
+  const m = openModal(`
+    <div class="blessHead"><div class="blessSkull">☠</div><h3>보스의 축복</h3><div class="mSub">BOSS BLESSING · 세 가지 축복 중 하나를 고른다</div></div>
+    <div class="bloodRule"></div>
+    <p style="text-align:center;font-size:13px;color:#d8c4a4">층 보스를 쓰러뜨린 대가 — 이미 얻은 축복은 다시 나오지 않으며, <b style="color:#ffd76b">이번 판 내내</b> 효과가 이어진다.</p>
+    <div class="blessGrid" data-testid="blessingGrid">${cards}</div>`, 'blessing');
+  m.querySelectorAll('.blessCard').forEach((el, i) => {
+    const id = el.dataset.bless;
+    paintBlessIcon(el.querySelector('canvas'), id);
+    el.addEventListener('click', () => {
+      if (!applyBlessing(id)) return;
+      closeModals(); App.modal = null;
+      if (typeof then === 'function') then();
+      updateHud();
+    });
+  });
+  modalOpen('blessing');
+}
+
+/* ---- v1.3 인런 보유 유물 · 활성 시너지 즉시 확인 (v2.2: [내 빌드] 통합 확인창으로 확장) ---- */
 function relicTipHtml() {
   if (!player) return '';
   const syns = (typeof activeSynergies === 'function') ? activeSynergies() : [];
@@ -323,18 +376,65 @@ function relicTipHtml() {
   return head + synHtml + relHtml;
 }
 function renderRelicTip() { const tip = $('relicTip'); if (tip) tip.innerHTML = relicTipHtml(); }
-function openRelicQuickModal() {
+function openBuildModal() {
   if (!player) return;
   const owned = player.relics, syns = activeSynergies();
+  const bless = (run && run.blessings) ? run.blessings.slice() : [];
+  const blessHtml = `<div class="bdSec"><div class="bdHead">🎲 보스의 축복 ${bless.length}/${BLESSINGS.length}</div>${
+    bless.length ? `<div class="bdBlessGrid" data-testid="buildBlessings">${bless.map(id => {
+      const b = BLESSING_MAP[id];
+      return `<div class="bdBlessItem" data-bless="${id}" data-testid="buildBless-${id}" style="--bcol:${b.col}"><canvas width="132" height="84"></canvas><div class="bdBlessTxt"><b style="color:${b.col}">${b.ko}</b><span>${b.effect}</span></div></div>`;
+    }).join('')}</div>` : `<p class="bdEmpty">아직 얻은 보스의 축복이 없다. 층 보스를 쓰러뜨리면 세 가지 축복 중 하나를 고를 수 있다.</p>`}</div>`;
   const synHtml = syns.length ? `<div class="rqSyn" data-testid="rqSynergies"><div class="rqSynHead">✦ 활성 시너지 ${syns.length}종</div>${syns.map(s => `<div class="rqSynItem" data-testid="rqSyn-${s.id}"><b>${s.icon || '✦'} ${s.ko}</b> <small>(${s.relics.map(id => RELIC_MAP[id].ko).join(' + ')})</small><br>${s.desc}</div>`).join('')}</div>` : '';
   const body = owned.length
     ? `<div id="relicQuickGrid">${owned.map(id => { const r = RELIC_MAP[id]; return `<div class="rqItem" data-relic="${id}" data-testid="rq-${id}"><canvas width="64" height="64"></canvas><div class="rqTxt"><b>${r.ko}</b><span>${r.desc}</span></div></div>`; }).join('')}</div>`
-    : `<p style="text-align:center;color:#a48c6f">아직 가진 유물이 없다. 상자·유물 제단·저주받은 엘리트를 노려라.</p>`;
+    : `<p class="bdEmpty">아직 가진 유물이 없다. 상자·유물 제단·중간보스를 노려라.</p>`;
+  const mods = (run && run.eventMods && run.eventMods.dmg) ? `<div class="bdMods">기묘 이벤트 보정 — 피해 +${Math.round(run.eventMods.dmg * 100)}%</div>` : '';
   const m = openModal(`
-    <h3>보유 유물</h3><div class="mSub">OWNED RELICS · ${owned.length}/${RELICS.length} · 시너지 ${syns.length}/${SYNERGIES.length}</div>
-    ${synHtml}${body}`, 'relics');
+    <h3>📜 내 빌드</h3><div class="mSub">MY BUILD · 축복 ${bless.length}/${BLESSINGS.length} · 유물 ${owned.length}/${RELICS.length} · 시너지 ${syns.length}/${SYNERGIES.length}</div>
+    ${mods}${blessHtml}
+    <div class="bdSec"><div class="bdHead">🕯️ 유물 ${owned.length}종 · 활성 시너지 ${syns.length}종</div>${synHtml}${body}</div>
+    <div class="mBtns"><button class="ironBtn small" data-testid="buildClose"><span>닫기</span></button></div>`, 'relics build');
+  m.querySelectorAll('.bdBlessItem canvas').forEach(cv => paintBlessIcon(cv, cv.parentElement.dataset.bless));
   m.querySelectorAll('.rqItem canvas').forEach(cv => paintRelicIcon(cv, cv.parentElement.dataset.relic, false));
+  m.querySelector('[data-testid="buildClose"]').addEventListener('click', () => requestCloseModal());
   modalOpen('relics');
+}
+function openRelicQuickModal() { if (typeof openBuildModal === 'function') openBuildModal(); }
+
+/* ---- v2.2 기묘 이벤트 선택 모달 ---- */
+function openEventModal(o) {
+  if (!o || o.used) return;
+  const ev = EVENT_MAP[o.evId]; if (!ev) return;
+  const need = ev.id === 'greed_scale' ? (run.coins < 50) : ev.id === 'bleeding_altar' ? (run.coins < 90) : false;
+  const m = openModal(`
+    <h3>${ev.glyph} ${ev.ko}</h3><div class="mSub">${ev.en} · STRANGE ENCOUNTER</div>
+    <div class="mIconRow"><div class="eventGlyph" style="--ecol:${ev.col}">${ev.glyph}</div></div>
+    <p style="text-align:center">${ev.desc}</p>
+    <div class="mStatRow">
+      <div class="mStat">보유 코인<b>${run.coins}</b></div>
+      <div class="mStat">HP<b>${Math.max(0, Math.round(player.hp))}/${player.maxHp}</b></div>
+      <div class="mStat">공포<b>${Math.round(player.fear)}%</b></div>
+      <div class="mStat">광기<b>${Math.round(player.madness)}%</b></div>
+    </div>
+    <p style="text-align:center;font-size:13px;color:#ffd8a0"><b>${ev.accept}</b> — ${ev.acceptSub}</p>
+    ${need ? '<p style="text-align:center;font-size:12px;color:#ff8a80">코인이 부족해 이 선택지는 고를 수 없다.</p>' : ''}
+    <div class="mBtns">
+      <button class="ironBtn purple" data-testid="eventAccept" ${need ? 'disabled' : ''}><span class="btnMain">${ev.accept}</span><span class="btnSub">${ev.acceptSub}</span></button>
+      <button class="ironBtn" data-testid="eventDecline"><span class="btnMain">${ev.decline}</span><span class="btnSub">아무 일도 일어나지 않는다</span></button>
+    </div>`, 'event');
+  m.querySelector('[data-testid="eventDecline"]').addEventListener('click', () => {
+    o.used = true; closeModals(); App.modal = null; toast(`${ev.ko} — 그냥 지나쳤다`, 'violet'); updateHud();
+  });
+  m.querySelector('[data-testid="eventAccept"]').addEventListener('click', () => {
+    const res = applyEvent(ev.id, o);
+    if (!res.ok) return;
+    closeModals(); App.modal = null;
+    toast(res.msg, res.kind || 'gold');
+    addText(player.x, player.y - 96, ev.ko, ev.col, true);
+    updateHud();
+  });
+  modalOpen('event');
 }
 
 /* ---- doors ---- */
@@ -611,6 +711,9 @@ function summaryHtml(s) {
     <div class="sumHead">GEM 정산 내역</div>
     <ul class="sumList">
       <li><span>층 보스 처치</span><b>+${s.gemLog.boss || 0}</b></li>
+      <li><span>중간보스 처치</span><b>+${s.gemLog.miniboss || 0}</b></li>
+      <li><span>무피격 · 속전 보너스</span><b>+${s.gemLog.bonus || 0}</b></li>
+      <li><span>기묘 이벤트</span><b>+${s.gemLog.event || 0}</b></li>
       <li><span>공허 균열</span><b>+${s.gemLog.rift || 0}</b></li>
       <li><span>젬 추출 제단</span><b>+${s.gemLog.altar || 0}</b></li>
       <li><span>남은 코인 ${s.coins}개 → 100:1 환전</span><b>+${s.gemLog.coins || 0}</b></li>
@@ -766,6 +869,7 @@ function openGameGuideModal() {
       <section class="guideCard"><h4>⑤ 보호막 & 근접 탄 상쇄</h4><p><b>보호막 성물</b>(푸른 룬)을 밟으면 즉시 <b>보호막 +10</b> 충전(최대 <b>90</b>). 근접 무기 스윙은 적 탄을 <b>베어낼 수 있다</b> — 무거운 무기(대검·도살도·도끼·철퇴) 1스윙 <b>3발</b>·내구도 2씩, 할버드·채찍 <b>2발</b>, 쌍단검·레이피어 <b>1발</b>. 잡몹 탄 1~2타, 엘리트 탄 2~3타, <b>보스 탄막·광선은 상쇄 불가</b>(구르기 회피).</p></section>
       <section class="guideCard"><h4>⑥ 캠프 · 피의 고해소</h4><p><b>캠프</b>에 들어서는 순간 <b>공포 0 정화 · 횃불 100% · HP 12% 회복</b>이 자동 발동하고 세 갈래 문이 열린다. <b>피의 고해소</b>는 ① <b>광기를 씻어낸다</b> → 광기 0% + <b>HP 8% 회복</b>(양초·침묵의 성소로 증폭) / ② <b>피의 대가로 치환</b> → 광기 0% + 코인 + 12초 피해 +15% 버프, 대가로 <b>HP 10% 희생 · 공포 +10%</b>(HP 최소 1).</p></section>
       <section class="guideCard wide"><h4>⑦ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
+      <section class="guideCard wide"><h4>⑧ 보스의 축복 · 중간보스 · 기묘 이벤트 (v2.2)</h4><p>층의 <b>절반 지점</b>에는 <b>중간보스</b>(층당 2종 중 1종)가 기다린다 — 쓰러뜨리면 유물·고등급 무기·GEM을 확정 획득. 층 보스를 처치하면 <b>보스의 축복 3택</b>(12종) 중 하나를 고른다(이미 얻은 축복은 다시 안 나온다). 탐험 방에는 <b>기묘 이벤트</b> 6종이 가끔 나타난다. 보스·중간보스를 <b>무피격(노히트)</b> 또는 <b>30초 이내</b>에 격파하면 추가 GEM·코인 보너스. 우하단 <b>[내 빌드]</b>에서 축복·유물·시너지를 한눈에 확인하라.</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/Tab</b> 무기 교체. 무기 슬롯 1·2는 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
@@ -892,13 +996,21 @@ function updateHud() {
   updateAttackButton();
   // doors button — 3갈래 문 중앙 모달 자동 오픈은 폐지 (문 앞 접근 안내로 대체)
   EL.btnDoors.classList.add('hidden');
-  // boss bar
-  const boss = enemies.find(e => e.boss && !e.dead);
-  if (boss) {
+  // boss / miniboss bar (v2.2: 중간보스는 전용 MINIBOSS 철제 HP바)
+  const boss = enemies.find(e => (e.boss || e.miniboss) && !e.dead);
+  if (boss && boss.miniboss) {
+    EL.bossBar.classList.add('hidden');
+    if (EL.mbBar) {
+      EL.mbBar.classList.remove('hidden');
+      EL.mbName.textContent = boss.def.ko; EL.mbSub.textContent = 'MINIBOSS · ' + (boss.def.en || '');
+      EL.mbFill.style.width = clamp(boss.hp / boss.maxHp * 100, 0, 100) + '%';
+    }
+  } else if (boss) {
+    if (EL.mbBar) EL.mbBar.classList.add('hidden');
     EL.bossBar.classList.remove('hidden');
     EL.bossName.textContent = boss.def.ko; EL.bossSub.textContent = boss.def.en || '';
     EL.bossFill.style.width = clamp(boss.hp / boss.maxHp * 100, 0, 100) + '%';
-  } else EL.bossBar.classList.add('hidden');
+  } else { EL.bossBar.classList.add('hidden'); if (EL.mbBar) EL.mbBar.classList.add('hidden'); }
   // interact hint — target = items/chest, objects (campfire/confession/altar), or door
   let hint = '';
   let hintKey = 'E';
@@ -907,6 +1019,7 @@ function updateHud() {
     if (it) {
       hint = it.kind === 'chest' ? '상자 열기' : it.kind === 'weapon' ? `[${wFullName(it.ref.weapon)}] 비교하기` : it.kind === 'relic' ? '정체불명의 유물 확인' : it.kind === 'remains' ? '유해 회수'
         : it.kind === 'campfire' ? '캠프 모닥불 — 코인 강화' : it.kind === 'confession' ? '피의 고해소 — 광기를 다룬다' : it.kind === 'altar' ? '젬 추출 제단 — 300 코인 → 10 GEM'
+        : it.kind === 'event' ? `기묘한 이벤트 — ${(EVENT_MAP[it.ref.evId] || {}).ko || '?'}`
         : it.kind === 'door' ? `${ROOMS[it.ref.type].ko} 문으로 진입`
         : it.kind === 'stairs' ? (it.ref && it.ref.mode === 'abyss' ? '5층 진·심연 하강 계단 · 되돌아갈 수 없음' : '다음 층으로 내려가기 · 되돌아갈 수 없음')
         : it.kind === 'exit_gate' ? '안전 귀환 출구 · 지금까지의 기록을 정산하고 돌아간다' : '상호작용';
@@ -967,8 +1080,8 @@ function updateAttackButton() {
 }
 
 /* ---- parchment minimap ---- */
-const MINI_GLYPH = { battle: '전', treasure: '보', camp: '캠', confession: '고', altar: '제', rift: '균', boss: '왕', '?': '?' };
-const MINI_COL = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30' };
+const MINI_GLYPH = { battle: '전', treasure: '보', camp: '캠', confession: '고', altar: '제', rift: '균', boss: '왕', miniboss: '중', '?': '?' };
+const MINI_COL = { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30', miniboss: '#ff8a4a' };
 function renderMini() {
   const cv = EL.miniCv; if (!cv || !run) return;
   const c = cv.getContext('2d'), W = cv.width, H = cv.height;
@@ -1389,6 +1502,11 @@ function boot() {
   bossBar.innerHTML = `<div class="bName" id="bossName"></div><div class="bSub" id="bossSub"></div><div class="bTrack"><div class="bFill" id="bossFill"></div></div>`;
   hud.appendChild(bossBar);
   EL.bossBar = bossBar; EL.bossName = bossBar.querySelector('#bossName'); EL.bossSub = bossBar.querySelector('#bossSub'); EL.bossFill = bossBar.querySelector('#bossFill');
+  /* v2.2 중간보스 전용 MINIBOSS 철제 HP바 */
+  const mbBar = document.createElement('div'); mbBar.id = 'mbBar'; mbBar.className = 'hidden'; mbBar.dataset.testid = 'mbBar';
+  mbBar.innerHTML = `<div class="mbTag">☠ MINIBOSS ☠</div><div class="mbName" id="mbName"></div><div class="mbSub" id="mbSub"></div><div class="mbTrack"><div class="mbFill" id="mbFill"></div><i class="mbRivet l"></i><i class="mbRivet r"></i></div>`;
+  hud.appendChild(mbBar);
+  EL.mbBar = mbBar; EL.mbName = mbBar.querySelector('#mbName'); EL.mbSub = mbBar.querySelector('#mbSub'); EL.mbFill = mbBar.querySelector('#mbFill');
   const hint = document.createElement('div'); hint.id = 'interactHint'; hint.className = 'hidden'; hint.dataset.testid = 'interactHint';
   hud.appendChild(hint); EL.interactHint = hint;
   const btnDoors = document.createElement('button'); btnDoors.id = 'btnDoors'; btnDoors.className = 'ironBtn small hidden'; btnDoors.dataset.testid = 'btnDoors';
@@ -1477,26 +1595,30 @@ window.__NR = {
   get MAD_CFG() { return MAD_CFG; }, get HEAL_CFG() { return HEAL_CFG; }, get CURSED_CFG() { return CURSED_CFG; }, get CURSED_PREFIX() { return CURSED_PREFIX; }, get SYNERGIES() { return SYNERGIES; }, get SYNERGY_MAP() { return SYNERGY_MAP; }, get SFX() { return SFX; },
   App,
   state() {
-    const snap = { mode: App.mode, modal: App.modal ? App.modal.type : null, gems: save ? save.gems : 0, curClass: App.curClass, time: App.time, abyssUnlocked: save ? !!save.abyssUnlocked : false };
+      const snap = { mode: App.mode, modal: App.modal ? App.modal.type : null, gems: save ? save.gems : 0, curClass: App.curClass, time: App.time, abyssUnlocked: save ? !!save.abyssUnlocked : false };
     if (run && player) {
-      snap.run = { floor: run.floor, depth: run.depth, roomsPerFloor: run.roomsPerFloor, roomType: run.room ? run.room.type : null, cleared: run.room ? run.room.cleared : false,
+      snap.run = { floor: run.floor, depth: run.depth, roomsPerFloor: run.roomsPerFloor, midDepth: (typeof minibossDepth === 'function' ? minibossDepth() : 0), roomType: run.room ? run.room.type : null, cleared: run.room ? run.room.cleared : false,
         coins: run.coins, gemsEarned: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), kills: run.kills, upg: Object.assign({}, run.upg), path: run.path.slice(), prevSealed: run.prevSealed,
-        doors: run.doors ? run.doors.map(d => d.type) : null, doorX: run.doors ? run.doors.map(d => d.x) : null, newCodex: run.newCodex.slice(), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), victory: run.victory, summary: run.summary || null, abyssChosen: run.abyssChosen || null, clearedCause: run.clearedCause || null, rankRecorded: !!run.rankRecorded };
+        doors: run.doors ? run.doors.map(d => d.type) : null, doorX: run.doors ? run.doors.map(d => d.x) : null, newCodex: run.newCodex.slice(), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), victory: run.victory, summary: run.summary || null, abyssChosen: run.abyssChosen || null, clearedCause: run.clearedCause || null, rankRecorded: !!run.rankRecorded,
+        blessings: (run.blessings || []).slice(), eventMods: run.eventMods ? Object.assign({}, run.eventMods) : null, eventsDone: run.eventsDone || 0, mbKills: run.mbKills || 0, bonusGems: run.bonusGems || 0, noHitWins: run.noHitWins || 0, speedWins: run.speedWins || 0, mbType: run.mbType || null,
+        fight: run.fight ? { kind: run.fight.kind, name: run.fight.name, t: +run.fight.t.toFixed(2), hits: run.fight.hits, active: !!run.fight.active, result: run.fight.result || null } : null };
       snap.player = { cls: player.cls, level: player.level, x: Math.round(player.x), y: Math.round(player.y), hp: player.hp, maxHp: player.maxHp, fear: +player.fear.toFixed(2), madness: +player.madness.toFixed(2), torch: +player.torch.toFixed(2), skillCdMax: skillCdMax(player.cls, player.level), shieldMax: SHIELD_MAX,
         coins: run.coins, slot: player.slot, skillCd: +player.skillCd.toFixed(2), rollCd: +player.rollCd.toFixed(2), rollT: +player.rollT.toFixed(2), invuln: +player.invuln.toFixed(2),
         weapons: player.weapons.map(w => w ? { type: w.type, rarity: w.rarity, curse: w.curse } : null), relics: player.relics.slice(), ammo: player.ammo, reloadT: +player.reloadT.toFixed(2),
         slotStates: (player.slotState || []).map(s => ({ ammo: s.ammo, reloadT: +s.reloadT.toFixed(2), reloadMax: +(s.reloadMax || 0).toFixed(2) })),
         buffs: Object.assign({}, player.buffs), madGrace: +(player.madGrace || 0).toFixed(2), madLock: !!player.madLock, fearLock: !!player.fearLock, swingDir: player.swingDir || 1, rune: player.rune ? player.rune.hp : 0, stats: Object.assign({}, player.stats), alloc: save.classes[player.cls] ? Object.assign({}, save.classes[player.cls].alloc) : null, guillotineMark: player.guillotineMark || 0, ghosts: (player.ghosts || []).length, recoilT: +player.recoilT.toFixed(2), rollCdMax: +rollCdMax().toFixed(2),
+        blessBarrierCd: +(player.blessBarrierCd || 0).toFixed(2), echoQ: (player.echoQ || []).length, leechT: +(player.leechT || 0).toFixed(2), sheet: (typeof playerSheetFrame === 'function' && player) ? playerSheetFrame(player) : null,
         gait: player.gait ? { phase: +player.gait.phase.toFixed(3), beat: player.gait.beat, moving: player.gait.moving, stepCount: player.gait.stepCount, liftL: +player.gait.liftL.toFixed(2), liftR: +player.gait.liftR.toFixed(2), strideL: +player.gait.strideL.toFixed(2), strideR: +player.gait.strideR.toFixed(2), bob: +player.gait.bob.toFixed(2), sway: +player.gait.sway.toFixed(2) } : null,
-        atkMotion: player.atkAnim ? (() => { const ap = playerAtkPhase(player); return { active: true, phase: ap.phase, k: +ap.k.toFixed(3), arm: +ap.arm.toFixed(3), lean: +ap.lean.toFixed(3), lunge: +ap.lunge.toFixed(2), pose: ap.pose, dur: +player.atkAnim.dur.toFixed(3) }; })() : { active: false, phase: 'idle', k: 0, arm: 0, lean: 0, lunge: 0, pose: null },
+        atkMotion: player.atkAnim ? (() => { const ap = playerAtkPhase(player); return { active: true, phase: ap.phase, k: +ap.k.toFixed(3), arm: +ap.arm.toFixed(3), lean: +ap.lean.toFixed(3), lunge: +ap.lunge.toFixed(2), pose: ap.pose, dur: +player.atkAnim.dur.toFixed(3), frame: ap.frame }; })() : { active: false, phase: 'idle', k: 0, arm: 0, lean: 0, lunge: 0, pose: null, frame: null },
         grip: (() => { const w = player.weapons[player.slot]; const WP = (w && typeof WEAPON_POSE !== 'undefined') ? WEAPON_POSE[w.type] : null; return { type: w ? w.type : null, pose: WP ? WP.pose : null, twoHand: WP ? !!WP.twoHand : false, tilt: WP ? WP.tilt : 0 }; })(), faceDir: player.faceDir || 1 };
       snap.light = +lightRadius().toFixed(1);
       snap.beams = beams ? beams.length : 0;
       snap.traps = (traps || []).map(t => ({ id: t.id, kind: t.kind, ko: t.ko, x: Math.round(t.x), y: Math.round(t.y), r: t.r, state: t.state, k: +t.k.toFixed(2), dmg: t.dmg }));
       snap.bossRings = bossRings ? bossRings.length : 0;
-      snap.enemies = enemies.filter(e => !e.dead).map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, boss: e.boss, elite: e.elite, cursed: !!e.cursed, name: e.name || '', prefix: e.prefix || '', r: e.r, dmg: e.dmg, kind: e.cursedKind || '', pattern: e.pattern }));
+      snap.enemies = enemies.filter(e => !e.dead).map(e => ({ uid: e.uid, type: e.type, ko: e.def.ko, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, boss: e.boss, elite: e.elite, miniboss: !!e.miniboss, cursed: !!e.cursed, name: e.name || '', prefix: e.prefix || '', r: e.r, dmg: e.dmg, kind: e.cursedKind || '', pattern: e.pattern, lastPattern: e.lastPattern || '', atkAnim: +(e.atkAnim || 0).toFixed(2), chargeT: +(e.chargeT || 0).toFixed(2) }));
       snap.pickups = pickups.map(p => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y), weapon: p.weapon ? { type: p.weapon.type, rarity: p.weapon.rarity, curse: p.weapon.curse } : undefined, id: p.id }));
-      snap.objects = objects.map(o => ({ kind: o.kind, x: o.x, y: o.y, opened: !!o.opened, used: !!o.used }));
+      snap.objects = objects.map(o => ({ kind: o.kind, x: o.x, y: o.y, opened: !!o.opened, used: !!o.used, evId: o.evId || null }));
+      snap.telegraphs = (typeof telegraphs !== 'undefined' ? telegraphs : []).map(t => ({ kind: t.kind, x: Math.round(t.x), y: Math.round(t.y), r: t.r || 0, dur: t.dur, t: +t.t.toFixed(2), len: t.len || 0, ang: t.ang != null ? +t.ang.toFixed(2) : null, name: t.name || '' }));
       const nd = (typeof nearestDoor === 'function') ? nearestDoor() : null;
       snap.nearDoor = nd ? { idx: nd.idx, type: nd.type, x: nd.x } : null;
       snap.doorPanel = nd ? true : false;
@@ -1510,7 +1632,8 @@ window.__NR = {
     return snap;
   },
   startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
-  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, updateSlotIcons, updateSlotText, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssStairsModal, openExitGateModal, openStairsModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, spawnTraps, recordRunResult,
+  returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, updateSlotIcons, updateSlotText, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssStairsModal, openExitGateModal, openStairsModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, spawnTraps, recordRunResult, openBlessingModal, openBuildModal, openEventModal, applyBlessing, rollBlessingChoices, fightClearBonus, replayBonusBanner, spawnRoomEvent, applyEvent, updateMiniboss, drawTelegraph, drawEventObj, paintBlessIcon, playerSheetFrame, drawPlayerSheetFrame, applyCurseEcho,
+  get BLESSINGS() { return BLESSINGS; }, get BLESSING_MAP() { return BLESSING_MAP; }, get MINIBOSS_BY_FLOOR() { return MINIBOSS_BY_FLOOR; }, get EVENTS() { return EVENTS; }, get EVENT_MAP() { return EVENT_MAP; }, get CURSES() { return CURSES; }, get CURSE_IDS() { return CURSE_IDS; }, get BONUS_CFG() { return BONUS_CFG; }, get MINIBOSS_CFG() { return MINIBOSS_CFG; }, get EVENT_CFG() { return EVENT_CFG; },
   cloud: {
     get session() { return sbRead(); }, get name() { return sbName(); }, get status() { return sbStatus; }, get dbg() { return sbDbg; }, get meta() { return sbMetaRead(); },
     get pending() { return !!sbTimer; },
@@ -1562,6 +1685,15 @@ window.__NR = {
     spawnElite() { const id = FLOOR_ELITES[run.floor]; return id ? spawnEnemy(id, spawnPosAway(220), { elite: true }) : null; },
     spawnTrap(kind, dx, dy) { const cfg = FLOOR_TRAPS[run.floor]; if (!cfg) return null; const tr = { id: ++uid, kind: kind || cfg.kind, ko: cfg.ko, x: clamp(player.x + (dx == null ? 60 : dx), ROOM.F.x1 + 40, ROOM.F.x2 - 40), y: clamp(player.y + (dy == null ? -20 : dy), ROOM.F.y1 + 60, ROOM.F.y2 - 30), r: cfg.r, dmg: cfg.dmg, col: cfg.col, floor: run.floor, cycle: cfg.cycle, warn: cfg.warn, activeDur: cfg.active, fear: cfg.fear || 0, pull: cfg.pull || 0, t: cfg.cycle - cfg.warn - cfg.active, state: 'idle', k: 0, hitDone: false, seed: 1 }; traps.push(tr); return tr; },
     clearTraps() { traps.length = 0; },
+    /* v2.2 테스트 훅 — 축복 · 중간보스 · 기묘 이벤트 */
+    giveBlessing(id) { return applyBlessing(id); },
+    offerBlessings(ids, then) { openBlessingModal(ids || rollBlessingChoices(3), then || function () { }); },
+    spawnEvent(id) { const ev = id && EVENT_MAP[id] ? EVENT_MAP[id] : pick(EVENTS); const o = { kind: 'event', evId: ev.id, x: player.x + 42, y: player.y - 10, r: 26, used: false, seed: 1, t: 0 }; objects.push(o); return o; },
+    clearEvents() { objects = objects.filter(o => o.kind !== 'event'); },
+    spawnMiniboss(id) { const ids = MINIBOSS_BY_FLOOR[run.floor] || MINIBOSS_BY_FLOOR[1]; const mid = id || pick(ids); run.mbType = mid; const e = spawnEnemy(mid, { x: 480, y: 230 }); startFightTracking('miniboss', e.def.ko); return e; },
+    setFightTime(t) { if (run && run.fight) run.fight.t = t; },
+    setFightHits(n) { if (run && run.fight) run.fight.hits = n; },
+    skipBlessing() { if (App.modal && App.modal.type === 'blessing') { const b = document.querySelector('.blessCard'); if (b) b.click(); } },
     addRankLocal(e) { const list = rankLocalRead(); list.unshift(e); rankLocalWrite(list); },
     clearRankLocal() { rankLocalWrite([]); }
   }

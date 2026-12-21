@@ -505,3 +505,69 @@ body.compact .wpnCatHead{font-size:9.5px;margin:3px 0 2px}
 body.compact .wpnCatRow{gap:3px}
 body.compact .wpnCell canvas{width:30px;height:30px}
 body.compact .wpnCell .wpnStats{display:none}
+
+/* ============================================================
+   v2.2 — 보스의 축복 3택 · 중간보스 MINIBOSS 바 · 내 빌드 · 기묘 이벤트
+   ============================================================ */
+/* ---- 중간보스 전용 MINIBOSS 철제 HP바 ---- */
+#mbBar{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:14;width:min(470px,56vw);pointer-events:none;text-align:center;
+  background:linear-gradient(180deg,#2e2628f2,#161012f5 60%,#0a0709f5);border:3px solid #0a0709;border-radius:5px;padding:4px 14px 7px;
+  box-shadow:0 4px 14px #000c, inset 0 0 0 1px #6a5a4a55, inset 0 0 18px #000a}
+#mbBar:before{content:"";position:absolute;inset:-7px;border-radius:8px;pointer-events:none;
+  background:linear-gradient(90deg,#8a7a68,#3a302c 18%,#8a7a68 50%,#3a302c 82%,#8a7a68);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;padding:5px;opacity:.85}
+#mbBar.hidden{display:none}
+#mbBar .mbTag{font-family:var(--title);font-size:10px;letter-spacing:5px;color:#f2d8a8;text-shadow:0 1px 0 #000,0 0 10px #ff7a3acc;line-height:1.1}
+#mbBar .mbName{font-family:var(--serif);font-weight:800;font-size:14px;letter-spacing:2px;color:#ffe2c8;text-shadow:0 2px 0 #000}
+#mbBar .mbSub{font-family:var(--title);font-size:8px;letter-spacing:2.5px;color:#b09274;margin-bottom:2px}
+#mbBar .mbTrack{position:relative;height:15px;background:#070506;border:2px solid #4a3e36;border-radius:3px;overflow:hidden;box-shadow:inset 0 2px 6px #000}
+#mbBar .mbFill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,rgba(255,230,200,.5),rgba(255,255,255,0) 38%,rgba(0,0,0,.3)),linear-gradient(180deg,#ff9a5a 0%,#d6452f 48%,#5a1410 100%);box-shadow:0 0 9px #ff6a3a99;transition:width .12s linear}
+#mbBar .mbTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 28px,#0008 28px 30px)}
+#mbBar .mbRivet{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d8c8b0,#5a4a3c 60%,#1a1210);transform:translateY(-50%);z-index:2}
+#mbBar .mbRivet.l{left:-6px}#mbBar .mbRivet.r{right:-6px}
+body.compact #mbBar{top:3px;width:46%;padding:2px 10px 4px}
+body.compact #mbBar .mbName{font-size:11px} body.compact #mbBar .mbTag{font-size:8px;letter-spacing:3px} body.compact #mbBar .mbTrack{height:11px}
+
+/* ---- 보스의 축복 3택 모달 ---- */
+.modal.blessing{width:min(780px,94vw);max-width:780px}
+.blessHead{text-align:center;position:relative}
+.blessHead h3{margin-bottom:0}
+.blessSkull{font-size:22px;color:#f2d8a8;text-shadow:0 0 12px #ff7a3acc;line-height:1}
+.blessGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+.blessCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 10px;cursor:pointer;
+  background:radial-gradient(circle at 20% 12%,#f0e2c2 0%,#d9c49a 42%,#b99c6c 78%,#8f7248 100%);border:3px solid #1a0f0a;border-radius:4px;
+  box-shadow:0 4px 0 #0a0709, inset 0 0 0 2px #7a1a1655, inset 0 0 26px #6a3a1a55;color:#2a1608;font-family:"Noto Serif CJK KR",Georgia,serif;
+  transition:transform .12s ease, box-shadow .12s ease;min-width:0}
+.blessCard:hover,.blessCard:focus-visible{transform:translateY(-4px);box-shadow:0 8px 0 #0a0709, 0 0 22px var(--bcol), inset 0 0 0 2px var(--bcol)}
+.blessCard:active{transform:translateY(-1px)}
+.blessFrame{display:block;border:2px solid #1a0f0a;background:#0e0a0c;padding:2px;border-radius:3px;box-shadow:inset 0 0 8px #000}
+.blessFrame canvas{display:block;width:100%;height:auto;max-width:184px;aspect-ratio:176/112}
+.blessName{font-size:18px;font-weight:900;letter-spacing:1px;text-shadow:0 1px 0 #fff5,0 0 1px #000;line-height:1.15;margin-top:2px}
+.blessEn{font-family:var(--title);font-size:8.5px;letter-spacing:2px;color:#6a4a2a}
+.blessEff{font-size:12.5px;font-weight:700;color:#241208;text-align:center;line-height:1.35;min-height:34px;word-break:keep-all}
+.blessPick{font-family:var(--title);font-size:9px;letter-spacing:4px;color:#8a1c14;border-top:1px solid #7a5a3a66;padding-top:4px;width:78%;text-align:center}
+body.compact .blessGrid{gap:8px}
+body.compact .blessCard{padding:6px 6px 6px}
+body.compact .blessName{font-size:14px}
+body.compact .blessEff{font-size:10.5px;min-height:26px}
+
+/* ---- 내 빌드 통합 모달 ---- */
+.bdSec{margin-top:8px}
+.bdHead{font-family:var(--serif);font-weight:800;font-size:13px;letter-spacing:1px;color:#ffd9a8;border-bottom:1px solid #6a4a2a66;padding-bottom:4px;margin-bottom:6px}
+.bdBlessGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bdBlessItem{display:flex;gap:8px;align-items:center;background:linear-gradient(180deg,#241a18ee,#120c0ecc);border:2px solid #0a0709;border-radius:5px;padding:6px 8px;box-shadow:inset 0 0 0 1px #6a5a4a44}
+.bdBlessItem canvas{width:96px;height:61px;flex:0 0 auto;border-radius:4px}
+.bdBlessTxt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bdBlessTxt b{font-family:var(--serif);font-size:13.5px;letter-spacing:.5px}
+.bdBlessTxt span{font-size:11.5px;color:#d8c8b4;line-height:1.35}
+.bdEmpty{margin:4px 0 2px;text-align:center;font-size:12px;color:#a48c6f}
+.bdMods{text-align:center;font-size:12px;color:#ffd76b;margin:2px 0 4px}
+body.compact .bdBlessGrid{grid-template-columns:1fr 1fr}
+body.compact .bdBlessTxt span{font-size:10.5px}
+
+/* ---- 기묘 이벤트 모달 ---- */
+.eventGlyph{width:88px;height:88px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:42px;background:radial-gradient(circle at 40% 30%,#3a2e32,#140e12 70%);border:3px solid #0a0709;box-shadow:0 0 22px var(--ecol), inset 0 0 14px #000}
+.mStatRow .mStat b{display:block}
+
+/* ---- 축복 도감 셀 ---- */
+.codexCell.blessCell{min-width:150px}
+.codexCell.blessCell canvas{width:92px!important;height:58px!important;border-radius:4px}

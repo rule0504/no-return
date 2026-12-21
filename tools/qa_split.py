@@ -1,0 +1,49 @@
+# -*- coding: utf-8 -*-
+"""qa.py 를 구간별로 나눠 실행하는 러너 (단일 셸 명령 300초 제한 대응).
+usage: ./run_qa.sh tools/qa_split.py p1 [p2 ...]
+  p1 = A~N (로비~PWA) / p2 = O~R (로그인~v2.0) / p3 = S (v2.1~v2.2 신규)
+"""
+import os, sys, textwrap, traceback
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import qa
+from playwright.sync_api import sync_playwright
+
+src = open(qa.__file__, encoding='utf-8').read()
+PARTS = {
+    'p1': ('        ctx, pg, errs = new_page(browser)', '        # ================= O. v1.1.0'),
+    'p2': ('        # ================= O. v1.1.0', '        # ================= S. v2.1'),
+    'p3': ('        # ================= S. v2.1', '\n        browser.close()\n    srv.shutdown()'),
+    'p23': ('        # ================= O. v1.1.0', '\n        browser.close()\n    srv.shutdown()'),
+    'pv': ('        # ================= V. v2.2', '\n        browser.close()\n    srv.shutdown()'),
+}
+
+
+def main():
+    names = sys.argv[1:] or ['p1', 'p2', 'p3']
+    for name in names:
+        a, b = PARTS[name]
+        ia = src.index(a); ib = src.index(b, ia)
+        block = textwrap.dedent(src[ia:ib])
+        qa.results.clear()
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, args=['--no-sandbox', '--force-color-profile=srgb'])
+            ns = {k: v for k, v in vars(qa).items() if not k.startswith('__')}
+            ns['browser'] = browser
+            print('\n########## %s ##########' % name, flush=True)
+            try:
+                exec(compile(block, 'qa_' + name, 'exec'), ns)
+            except Exception:
+                traceback.print_exc()
+            finally:
+                try: browser.close()
+                except Exception: pass
+        fails = [r for r in qa.results if not r[0]]
+        print('\n==== %s SUMMARY: %d checks, %d PASS, %d FAIL ====' % (name, len(qa.results), len(qa.results) - len(fails), len(fails)), flush=True)
+        for f in fails:
+            print('  FAILED:', f[1], '::', str(f[2])[:400], flush=True)
+    qa.srv.shutdown()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

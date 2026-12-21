@@ -743,15 +743,20 @@ function drawBossFlesh(ctx, t, o) {
   if (o.atk) { ctx.save(); _glow(ctx, '#a0e04a', 24); ctx.strokeStyle = '#c2f05a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -52, 74, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
 }
 
-const SPR_H = { skeleton: 68, ghoul: 62, cultist: 74, stalker: 88, brute: 96, boss_chain: 188, boss_flesh: 168, boss_eye: 236, boss_void: 248,
+const SPR_H = { skeleton: 68, ghoul: 62, cultist: 88, stalker: 88, brute: 96, boss_chain: 188, boss_flesh: 168, boss_eye: 236, boss_void: 248,
   /* v2.0 1~8층 층별 몹·엘리트·심연 보스 */
-  grave_wraith: 70, coffin_bearer: 104, maggot: 66, pus_abomination: 104, zealot: 74, flesh_hound: 92, coin_specter: 78, gold_exec: 106,
+  grave_wraith: 70, coffin_bearer: 104, maggot: 66, pus_abomination: 104, zealot: 74, flesh_hound: 92, coin_specter: 92, gold_exec: 106,
   drowned_crawler: 70, barnacle_leech: 74, abyss_diver: 108, boss_drowned: 190,
-  blood_leech: 68, flayed_torso: 68, meat_choir: 106, boss_choir: 204,
+  blood_leech: 68, flayed_torso: 68, meat_choir: 106, boss_choir: 204, bone_warlock: 92,
   iron_penitent: 76, saw_puppet: 78, iron_maiden: 106, boss_seraph: 232,
-  void_shade: 74, rift_stalker: 76, bell_herald: 110, boss_unmaker: 244 };
+  void_shade: 74, rift_stalker: 76, bell_herald: 110, boss_unmaker: 244,
+  /* v2.2 중간보스 16종 */
+  mb_iron_maiden: 124, mb_bone_necro: 124, mb_plague_pus: 128, mb_rat_chimera: 118,
+  mb_blood_zealot: 124, mb_flayed_cerb: 122, mb_gold_exec: 128, mb_vault_gargoyle: 124,
+  mb_anchor_diver: 130, mb_kraken_jailer: 126, mb_bone_weaver: 124, mb_leech_queen: 128,
+  mb_iron_torturer: 130, mb_brazier_golem: 130, mb_void_exec: 130, mb_eye_herald: 128 };
 function enemySprKey(e) { if (e.type === 'brute') return GFX['flesh_giant'] ? 'flesh_giant' : 'skeleton'; return e.type; }
-function enemySprH(e) { const h = SPR_H[e.type] || 68; return e.cursed ? h * 1.35 : (e.elite && !e.boss && e.type !== 'brute' ? h * 1.13 : h); }
+function enemySprH(e) { const h = SPR_H[e.type] || 68; if (e.miniboss) return h; return e.cursed ? h * 1.35 : (e.elite && !e.boss && e.type !== 'brute' ? h * 1.13 : h); }
 
 function drawEnemy(ctx, e, t) {
   const dir = (e.face || 1) < 0 ? -1 : 1;
@@ -779,9 +784,9 @@ function drawEnemy(ctx, e, t) {
       _noGlow(ctx); ctx.restore();
     }
     // elite / boss aura ring
-    if (e.elite || e.boss) {
+    if (e.elite || e.boss || e.miniboss) {
       ctx.save(); ctx.translate(e.x, e.y);
-      const col = e.cursed ? '#ff3a8a' : (e.type === 'boss_flesh' ? '#b6e04a' : e.type === 'boss_eye' ? '#9a5cff' : e.type === 'boss_void' ? '#ffcf4a'
+      const col = e.cursed ? '#ff3a8a' : (e.miniboss && e.def.col) ? e.def.col : (e.type === 'boss_flesh' ? '#b6e04a' : e.type === 'boss_eye' ? '#9a5cff' : e.type === 'boss_void' ? '#ffcf4a'
         : e.type === 'boss_drowned' ? '#5ad6e0' : e.type === 'boss_choir' ? '#e0503a' : e.type === 'boss_seraph' ? '#ffcf5a' : e.type === 'boss_unmaker' ? '#b48bff' : e.boss ? '#ff3a2a' : '#ff7a3a');
       ctx.globalAlpha = 0.26 + Math.sin(t * 4 + e.uid) * 0.07;
       const g = ctx.createRadialGradient(0, -h * 0.46, h * 0.1, 0, -h * 0.46, h * 0.7);
@@ -789,9 +794,22 @@ function drawEnemy(ctx, e, t) {
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -h * 0.46, w * 0.68, h * 0.6, 0, 0, TAU); ctx.fill();
       ctx.restore();
       if (!e.boss) {
-        ctx.save(); ctx.translate(e.x, e.y); _glow(ctx, col, 12); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.globalAlpha = .8;
-        ctx.beginPath(); ctx.ellipse(0, -6, w * 0.42, 8, 0, 0, TAU); ctx.stroke(); ctx.restore(); _noGlow(ctx);
+        ctx.save(); ctx.translate(e.x, e.y); _glow(ctx, col, 12); ctx.strokeStyle = col; ctx.lineWidth = e.miniboss ? 3 : 2; ctx.globalAlpha = .8;
+        ctx.beginPath(); ctx.ellipse(0, -6, w * (e.miniboss ? 0.52 : 0.42), e.miniboss ? 11 : 8, 0, 0, TAU); ctx.stroke(); ctx.restore(); _noGlow(ctx);
       }
+    }
+    // v2.2 공격 직전 발광 — 어둠 속에서도 예비 동작(눈빛·무기 발광)이 뚜렷이 보인다
+    if (e.atkAnim > 0 || e.chargeT > 0) {
+      const wk = e.chargeT > 0 ? 1 : clamp(1 - e.atkAnim / (e.def.windup || 0.4), 0, 1);
+      ctx.save(); ctx.translate(e.x, e.y);
+      _glow(ctx, '#ff3a2a', 16 + wk * 10);
+      ctx.globalAlpha = 0.5 + wk * 0.4;
+      ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = e.miniboss || e.boss ? 4 : 2.6;
+      ctx.beginPath(); ctx.ellipse(0, -h * 0.62, w * 0.4, h * 0.1, 0, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#ff5a4a';
+      ctx.beginPath(); ctx.arc(-w * 0.12, -h * 0.72, 2.6 + wk * 2.2, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(w * 0.12, -h * 0.72, 2.6 + wk * 2.2, 0, TAU); ctx.fill();
+      ctx.restore(); _noGlow(ctx);
     }
     // ground shadow
     ctx.save(); ctx.translate(e.x, e.y + 1);
@@ -2186,5 +2204,89 @@ function paintDoorIcon(cv, type) {
     case 'rift': c.scale(.78, .78); drawRift(c, 0.6); break;
     case 'boss': c.scale(.4, .4); c.translate(0, -30); drawBossChain(c, 0.5, {}); break;
   }
+  c.restore();
+}
+
+/* ============================================================
+   v2.2 — 보스의 축복 아이콘 · 기묘 이벤트 오브젝트
+   ============================================================ */
+function paintBlessIcon(cv, id) {
+  if (!cv) return;
+  const b = (typeof BLESSING_MAP !== 'undefined') ? BLESSING_MAP[id] : null;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height;
+  c.clearRect(0, 0, W, H);
+  c.save();
+  // iron backing
+  c.fillStyle = '#120d10'; c.beginPath(); c.roundRect(0, 0, W, H, 10); c.fill();
+  const img = b ? GFX[b.icon] : null;
+  if (img) {
+    // cover-crop into the rounded frame
+    const ir = img.width / img.height, r = W / H;
+    let sw = img.width, sh = img.height, sx = 0, sy = 0;
+    if (ir > r) { sw = img.height * r; sx = (img.width - sw) / 2; } else { sh = img.width / r; sy = (img.height - sh) / 2; }
+    c.save(); c.beginPath(); c.roundRect(2, 2, W - 4, H - 4, 8); c.clip();
+    c.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    c.restore();
+  } else if (b) {
+    c.fillStyle = b.col + '44'; c.fillRect(2, 2, W - 4, H - 4);
+    c.fillStyle = b.col; c.font = `bold ${Math.round(H * 0.5)}px Georgia`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('✦', W / 2, H / 2); c.textBaseline = 'alphabetic';
+  }
+  c.strokeStyle = '#070508'; c.lineWidth = Math.max(2, W * 0.035); c.beginPath(); c.roundRect(1.5, 1.5, W - 3, H - 3, 9); c.stroke();
+  if (b) { c.save(); _glow(c, b.col, 6); c.strokeStyle = b.col; c.globalAlpha = 0.75; c.lineWidth = 1.4; c.beginPath(); c.roundRect(3.5, 3.5, W - 7, H - 7, 7); c.stroke(); c.restore(); }
+  c.restore();
+}
+
+/* 기묘 이벤트 오브젝트 — 비전투·탐험 방에 가끔 등장하는 선택지 (원점 = 바닥 중심) */
+function drawEventObj(c, o, t) {
+  if (!o || o.used) return;
+  const ev = (typeof EVENTS !== 'undefined') ? EVENTS.find(e => e.id === o.evId) : null;
+  const col = ev ? ev.col : '#b48bff';
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 + (o.seed || 0));
+  c.save(); c.translate(o.x, o.y);
+  // ground shadow + pulsing ritual ring
+  _ell(c, 0, 4, 34, 11, '#000000aa', 0);
+  c.save(); _glow(c, col, 14 + pulse * 10); c.globalAlpha = 0.55 + pulse * 0.3; c.strokeStyle = col; c.lineWidth = 2.4;
+  c.beginPath(); c.ellipse(0, 2, 30 + pulse * 4, 12 + pulse * 2, 0, 0, TAU); c.stroke(); c.restore();
+  // little stone pedestal
+  _rr(c, -22, -8, 44, 14, 3, '#2c2628', 3.2);
+  _rr(c, -17, -13, 34, 6, 2, '#4a4246', 2.4);
+  const bob = Math.sin(t * 2.2 + (o.seed || 0)) * 2;
+  c.translate(0, -30 + bob);
+  c.save(); _glow(c, col, 16);
+  switch (o.evId) {
+    case 'blood_pact':
+      _rr(c, -17, -24, 34, 42, 3, '#d8c8a0', 3.2); _rr(c, -12, -19, 24, 32, 2, '#b9a47c', 0);
+      c.strokeStyle = '#8c1418'; c.lineWidth = 3; c.beginPath(); c.moveTo(-6, -10); c.lineTo(6, 10); c.moveTo(6, -10); c.lineTo(-6, 10); c.stroke();
+      _circ(c, 0, 0, 4.2, '#c2282f', 1.8); break;
+    case 'dark_candle':
+      _rr(c, -9, -6, 18, 34, 4, '#d9d0b8', 3.2); _rr(c, -9, 22, 18, 8, 3, '#8a7a5a', 2);
+      _glow(c, '#ffb14a', 20); _poly(c, [0, -30, 9, -14, 0, -8, -9, -14], '#ff8a2a', 2.6); _poly(c, [0, -23, 4, -14, 0, -11, -4, -14], '#fff2c4', 0); break;
+    case 'cursed_chalice':
+      _poly(c, [-17, -20, 17, -20, 11, -4, 5, 0, -5, 0, -11, -4], '#8a8f96', 3); _ell(c, 0, -18, 15, 4, '#c2282f', 2);
+      _rr(c, -3.5, 0, 7, 16, 2, '#6a6e78', 2.4); _rr(c, -12, 15, 24, 7, 3, '#8a8f96', 2.8);
+      _ell(c, 0, 22, 14, 4, '#3a0a10', 2); break;
+    case 'whispering_mirror':
+      c.save(); c.rotate(Math.sin(t * 1.3) * 0.06);
+      _rr(c, -17, -26, 34, 48, 16, '#3a3448', 3.4); _rr(c, -11, -20, 22, 36, 11, '#9a8fd0', 2);
+      c.strokeStyle = '#120c18'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-4, -18); c.lineTo(3, -6); c.lineTo(-3, 2); c.lineTo(4, 12); c.stroke();
+      _circ(c, 0, 16, 4, '#b48bff', 1.4); c.restore(); break;
+    case 'greed_scale':
+      _rr(c, -2.5, -24, 5, 44, 2, '#c9a45c', 2.6); _rr(c, -22, -26, 44, 5, 2, '#e0b44a', 2.8);
+      c.strokeStyle = '#e0b44a'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-20, -22); c.lineTo(-29, -4); c.moveTo(-20, -22); c.lineTo(-11, -4); c.stroke();
+      _ell(c, -20, -3, 11, 4, '#ffd76b', 2.6);
+      c.beginPath(); c.moveTo(20, -22); c.lineTo(12, -10); c.moveTo(20, -22); c.lineTo(28, -10); c.stroke(); _ell(c, 20, -9, 9, 3.4, '#9c6c1c', 2.4);
+      _rr(c, -14, 18, 28, 6, 3, '#8a6a2c', 2.6); break;
+    case 'bleeding_altar':
+    default:
+      _rr(c, -24, -6, 48, 16, 3, '#3a3236', 3.2); _rr(c, -17, -20, 34, 16, 3, '#5a4e52', 2.8);
+      _poly(c, [0, -30, 8, -18, 0, -12, -8, -18], '#ff5a5a', 2.4); _circ(c, 0, -18, 3.2, '#fff0e8', 0);
+      _circ(c, 0, 2, 5, '#c2282f', 1.8); break;
+  }
+  c.restore();
+  // glyph badge above
+  c.save(); _glow(c, col, 10); _circ(c, 0, -56, 13, '#120c10ee', 2.6);
+  c.fillStyle = '#ffe6a8'; c.font = 'bold 15px "Noto Serif CJK KR",Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('?', 0, -55); c.textBaseline = 'alphabetic'; c.restore(); _noGlow(c);
   c.restore();
 }

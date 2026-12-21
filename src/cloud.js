@@ -224,6 +224,7 @@ function sbNormSave(raw) {
   });
   s.codex = Array.isArray(s.codex) ? Array.from(new Set(s.codex.filter(x => typeof x === 'string'))) : [];
   s.synergies = Array.isArray(s.synergies) ? Array.from(new Set(s.synergies.filter(x => typeof x === 'string' && x && (typeof SYNERGY_MAP === 'undefined' || !!SYNERGY_MAP[x])))) : [];
+  s.blessings = Array.isArray(s.blessings) ? Array.from(new Set(s.blessings.filter(x => typeof x === 'string' && x && (typeof BLESSING_MAP === 'undefined' || !!BLESSING_MAP[x])))) : [];
   const remains = [];
   const seenFloor = {};
   (Array.isArray(s.remains) ? s.remains : []).forEach(r => {
@@ -260,6 +261,9 @@ function sbMergeSaves(localRaw, cloudRaw, localTime, cloudTime) {
   const syn = [];
   (a.synergies || []).concat(b.synergies || []).forEach(id => { if (syn.indexOf(id) < 0) syn.push(id); });
   out.synergies = syn;
+  const bls = [];
+  (a.blessings || []).concat(b.blessings || []).forEach(id => { if (bls.indexOf(id) < 0) bls.push(id); });
+  out.blessings = bls;
   const remByFloor = {}, rem = [];
   a.remains.concat(b.remains).forEach(r => {
     if (!r || typeof r !== 'object') return;
