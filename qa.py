@@ -1315,7 +1315,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.1.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.1.0 캐시 갱신)', '')
+        ok('no-return-v2.1.2' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.1.2 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3084,6 +3084,136 @@ def main():
         }""")
         ok(light_stab['ptRange'] <= 0.6 and 250 <= light_stab['ptMean'] <= 292, 'S12d 플레이어 횃불 시야 원 — 반경 고정(변동 ≤0.6px), 춤추지 않음 (밝기만 은은하게 호흡)', (light_stab['ptRange'], light_stab['ptMean']))
         ok(light_stab['wtRange'] <= 3.2 and light_stab['srcFastGone'] and light_stab['srcSlow'], 'S12e 벽 횃불·모닥불·보스/엘리트 광원 안정화 — 빠른 고주파 흔들림 제거, 미세·저주파 숨쉬기만 (벽 횃불 변동 ≤3.2px · 기존 약 8px)', {'wtRange': light_stab['wtRange'], 'wt': light_stab['wt'][:6], 'fastGone': light_stab['srcFastGone'], 'slow': light_stab['srcSlow']})
+
+        # ---- S13. v2.1.1 회귀 — 보스 넉백/작살 끌기 무효 · 공격 시 무기 1자루/검기 1개 ----
+        print('-- S13. v2.1.1 보스 넉백 면역 · 무기 겹침 수정')
+        boss_kb = pgs.evaluate(r"""()=>{
+          const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true;
+          run.floor=1; run.depth=1; run.room.type='boss'; run.room.cleared=false; run.doors=null;
+          enemies.splice(0); projectiles.length=0; fx.length=0; zones.length=0; telegraphs.length=0; bossRings.length=0; beams.length=0; parts.length=0; texts.length=0; pickups.length=0; objects.length=0; traps.length=0;
+          document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn) bn.classList.remove('show');
+          player.x=300; player.y=430; player.aim=0; App.paused=true; App.shake=0; App.hitstop=0;
+          const freeze=(e)=>{ e.spd=0; e.atkCd=999; e.patternT=999; e.atkAnim=0; e.chargeT=0; e.spawnT=0; e.summonDone=true; e.summonDone2=true; return e; };
+          const out={};
+          // (1) damageEnemy 직접 넉백 — 보스 4종(1~4층) 모두 kbx/kby 0 · 위치 변화 0 · 피해는 정상
+          out.boss = {};
+          for (const bt of ['boss_chain','boss_flesh','boss_eye','boss_void']) {
+            enemies.splice(0); const b=freeze(spawnEnemy(bt,{x:700,y:430})); const x0=b.x, y0=b.y; const hp0=b.hp;
+            damageEnemy(b, 40, {crit:false, kb:260, kbA:Math.PI, col:'#fff'});
+            const k0=+Math.hypot(b.kbx,b.kby).toFixed(3);
+            for (let i=0;i<24;i++) updateEnemies(0.05);
+            out.boss[bt] = { kb0:k0, moved:+Math.hypot(b.x-x0,b.y-y0).toFixed(3), hit: b.hp<hp0 };
+          }
+          // (2) 대조군: 일반 몹은 기존처럼 넉백됨
+          enemies.splice(0); const m=freeze(spawnEnemy('skeleton',{x:700,y:430})); const mx0=m.x;
+          damageEnemy(m, 10, {crit:false, kb:200, kbA:Math.PI});
+          for (let i=0;i<16;i++) updateEnemies(0.05);
+          out.mobKb = +(mx0-m.x).toFixed(1);
+          // (3) 실제 작살창 → 보스 타격: 피해는 들어가지만 넉백·끌기(위치 변화) 전혀 없음
+          enemies.splice(0); projectiles.length=0; fx.length=0; texts.length=0;
+          T.equip('harpoon', 0, null); player.x=300; player.y=430; player.aim=0; player.atkCd=0;
+          const b2=freeze(spawnEnemy('boss_chain',{x:560,y:422})); b2.hp=b2.maxHp=5000; const bx0=b2.x, by0=b2.y; const hp0=b2.hp;
+          doAttack();
+          const proj0=projectiles.filter(p=>p.type==='harpoon').length; let hitStep=-1;
+          for (let i=0;i<90;i++){ updateProjectiles(0.02); updateEnemies(0.02); if (b2.hp<hp0){ hitStep=i; break; } }
+          const dmgHit=hp0-b2.hp; let kbAtHit=0;
+          for (let i=0;i<40;i++){ updateProjectiles(0.02); updateEnemies(0.02); kbAtHit=Math.max(kbAtHit, Math.hypot(b2.kbx,b2.kby)); }
+          out.harpoonBoss = { proj0, hitStep, dmg:Math.round(dmgHit), kbMax:+kbAtHit.toFixed(3), moved:+Math.hypot(b2.x-bx0,b2.y-by0).toFixed(3) };
+          // (4) 대조군: 같은 작살이 일반 몹에게는 기존처럼 강하게 밀림
+          enemies.splice(0); projectiles.length=0; player.x=300; player.y=430; player.aim=0; player.atkCd=0;
+          const mob2=freeze(spawnEnemy('skeleton',{x:480,y:411})); mob2.hp=mob2.maxHp=9999; const hx0=mob2.x, hy0=mob2.y; const mh0=mob2.hp; doAttack();
+          for (let i=0;i<90;i++){ updateProjectiles(0.02); updateEnemies(0.02); if (mob2.hp<mh0) break; }
+          for (let i=0;i<30;i++){ updateProjectiles(0.02); updateEnemies(0.02); }
+          out.harpoonMob = { dmg:Math.round(mh0-mob2.hp), pushed:+Math.hypot(mob2.x-hx0,mob2.y-hy0).toFixed(1) };
+          // (5) 소스 가드: 보스 제외 조건·물리 가드가 코드에 존재
+          const dsrc=damageEnemy.toString(), usrc=updateEnemies.toString(), psrc=updateProjectiles.toString();
+          out.srcGuard = dsrc.includes('opts.kb && !e.boss') && usrc.includes('if (e.boss) { e.kbx = 0; e.kby = 0; }') && psrc.includes("p.type === 'harpoon' && p.pull && !e.boss");
+          return out;
+        }""")
+        ok(all(v['hit'] and v['kb0'] == 0 and v['moved'] == 0 for v in boss_kb['boss'].values()), 'S13a 보스 넉백 면역 — damageEnemy kb 260으로 때려도 보스 4종 모두 kbx/kby 0 · 위치 변화 0px (피해는 정상)', boss_kb['boss'])
+        ok(boss_kb['mobKb'] > 5, 'S13b 대조군 — 일반 몹은 기존처럼 넉백됨(200kb → 위치 이동)', boss_kb['mobKb'])
+        ok(boss_kb['harpoonBoss']['proj0'] == 1 and boss_kb['harpoonBoss']['hitStep'] >= 0 and boss_kb['harpoonBoss']['dmg'] > 0 and boss_kb['harpoonBoss']['kbMax'] == 0 and boss_kb['harpoonBoss']['moved'] == 0, 'S13c 작살창 → 보스 타격: 피해는 들어가지만 끌기/넉백 0 · 보스 위치 변화 0px', boss_kb['harpoonBoss'])
+        ok(boss_kb['harpoonMob']['dmg'] > 0 and boss_kb['harpoonMob']['pushed'] > 20, 'S13d 대조군 — 같은 작살이 일반 몹에게는 기존처럼 밀어냄', boss_kb['harpoonMob'])
+        ok(boss_kb['srcGuard'], 'S13e 소스 가드 — damageEnemy(!e.boss kb) · updateEnemies(보스 kbx/kby 0 고정) · harpoon pull(!e.boss)')
+
+        wdraw = pgs.evaluate(r"""()=>{
+          const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true;
+          run.floor=1; run.depth=1; run.room.type='battle'; run.room.cleared=true; run.doors=null;
+          enemies.splice(0); projectiles.length=0; fx.length=0; zones.length=0; telegraphs.length=0; bossRings.length=0; beams.length=0; parts.length=0; texts.length=0; pickups.length=0; objects.length=0; traps.length=0;
+          player.x=480; player.y=430; player.aim=0.3; App.paused=true; App.shake=0; App.hitstop=0; App.zoom=2.0; App.cam.x=480; App.cam.y=410; App.camT.x=480; App.camT.y=410;
+          const orig = window.drawWeaponShape; let calls=null;
+          window.drawWeaponShape = function(c, type, rarity, t, opt){ if (calls) calls.push({ type, rarity, alpha:+c.globalAlpha.toFixed(3), solo: !!(opt && opt.solo) }); return orig.apply(this, arguments); };
+          const draws={}; const WT=Object.keys(WTYPES);
+          for (const rar of [0,1,2,3]) for (const wt of WT) {
+            fx.length=0; projectiles.length=0; player.atkAnim=null; player.recoilT=0; T.equip(wt, rar, null); player.atkCd=0; doAttack();
+            const row={ maxN:0, minAlpha:1, bad:[] };
+            for (const k of [0.12, 0.3, 0.45, 0.6, 0.8]) {
+              if (player.atkAnim) player.atkAnim.t = player.atkAnim.dur * k;
+              calls=[]; __NR.drawPlayer(ctx); const n=calls.length; row.maxN=Math.max(row.maxN, n);
+              for (const cc of calls) row.minAlpha=Math.min(row.minAlpha, cc.alpha);
+              if (wt === 'twin_daggers') { if (!(n === 2 && calls.every(cc => cc.alpha === 1 && cc.solo))) row.bad.push([k, n, calls.map(cc=>cc.alpha)]); }
+              else if (!(n === 1 && calls[0].alpha === 1)) row.bad.push([k, n, calls.map(cc=>cc.alpha)]);
+            }
+            row.minAlpha=+row.minAlpha.toFixed(3); draws[wt+'|'+rar]=row;
+          }
+          // 휘두르는 근접 8종: 등급 0~3 모두 한 번 베기에 검기 호(slash) 정확히 1개 — echo/over 중복 호 없음
+          const slashes={}; const ARC=['greatsword','cleaver','twin_daggers','mace','axe','rapier','whip','halberd'];
+          for (const rar of [0,1,2,3]) for (const wt of ARC) {
+            fx.length=0; player.atkAnim=null; T.equip(wt, rar, null); player.atkCd=0; doAttack();
+            const s=fx.filter(f=>f.type==='slash'); slashes[wt+'|'+rar]={ n:s.length, echo:s.filter(f=>f.echo||f.over).length, dur:+(s[0]?s[0].dur:0).toFixed(3) };
+          }
+          // 연속 공격: 검기 지속시간 < 공격 주기 → 다음 스윙 전에 이전 호가 사라져 두 호가 겹치지 않는다
+          const rapid={};
+          for (const wt of ARC) {
+            fx.length=0; player.atkAnim=null; T.equip(wt, 3, null); player.atkCd=0; doAttack();
+            const s=fx.find(f=>f.type==='slash'); updateFx(s.dur); const left=fx.filter(f=>f.type==='slash').length;
+            rapid[wt]={ dur:+s.dur.toFixed(3), cd:WTYPES[wt].cd, left };
+          }
+          window.drawWeaponShape = orig;
+          return { draws, slashes, rapid, src:{ ghostGone: !drawPlayerWeapon.toString().includes('1 + Math.min(2, w.rarity)'), echoGone: !doAttack.toString().includes('echo: true') } };
+        }""")
+        bad_draws = {k:v for k,v in wdraw['draws'].items() if v['maxN'] > (2 if k.startswith('twin_daggers|') else 1) or v['minAlpha'] < 1 or v['bad']}
+        ok(len(wdraw['draws']) == 72 and len(bad_draws) == 0, 'S13f 공격 모션 5구간(뒤로 젖힘·휘두름·회수) 전수 — 18종×4등급 모두 무기는 들고 있는 1자루(쌍단검만 손마다 1자루=2) · 반투명 잔상 무기 0 (alpha 전부 1)', {'n':len(wdraw['draws']), 'bad':bad_draws})
+        ok(len(wdraw['slashes']) == 32 and all(v['n'] == 1 and v['echo'] == 0 for v in wdraw['slashes'].values()), 'S13g 근접 8종×4등급 한 번 베기 = 검기 호(slash) 정확히 1개 (등급 2·3의 중복 echo 호 제거)', {k:v for k,v in wdraw['slashes'].items() if not (v['n']==1 and v['echo']==0)})
+        ok(all(v['left'] == 0 and v['dur'] <= v['cd'] for v in wdraw['rapid'].values()), 'S13h 연속 근접 공격 — 검기 지속시간 ≤ 공격 주기, 다음 스윙 전에 이전 호 소멸(호 겹침 없음)', wdraw['rapid'])
+        ok(wdraw['src']['ghostGone'] and wdraw['src']['echoGone'], 'S13i 소스 가드 — 공격 중 무기 잔상 루프(nG) · echo 중복 slash 제거 확인')
+        # S13 검수 스크린샷: 대검(영웅 등급) 휘두름 — 무기 1자루 + 검기 1개
+        pgs.evaluate("""()=>{ fx.length=0; projectiles.length=0; parts.length=0; hounds.length=0; mines.length=0; texts.length=0; player.atkAnim=null; player.recoilT=0; __NR.test.equip('greatsword', 2, null); player.aim=0.3; player.atkCd=0; doAttack(); player.atkAnim.t=0.18; for (const f of fx) f.t=0.17; render(); }""")
+        pgs.wait_for_timeout(120)
+        shot(pgs, '_qa_v211_attack_single.png')
+        # 작살창 → 보스 타격 순간 스크린샷
+        pgs.evaluate(r"""()=>{
+          const T=__NR.test; fx.length=0; projectiles.length=0; parts.length=0; texts.length=0; enemies.splice(0); player.atkAnim=null;
+          player.x=380; player.y=430; player.aim=0; player.atkCd=0; App.zoom=1.5; App.cam.x=470; App.cam.y=405; App.camT.x=470; App.camT.y=405;
+          const b=spawnEnemy('boss_chain',{x:580,y:422}); b.spd=0; b.atkCd=999; b.patternT=999; b.atkAnim=0; b.spawnT=0; b.summonDone=true; b.summonDone2=true; b.hp=b.maxHp=5000;
+          T.equip('harpoon', 2, null); doAttack();
+          for (let i=0;i<60;i++){ updateProjectiles(0.015); updateEnemies(0.015); for (const f of fx) f.t=Math.min(f.dur-0.01, f.t+0.015); if (b.hp<b.maxHp) break; }
+          if (player.atkAnim) player.atkAnim.t=0.22; render();
+        }""")
+        pgs.wait_for_timeout(120)
+        shot(pgs, '_qa_v211_harpoon_boss.png')
+        ok(len(errs_s) == 0, 'S13j v2.1.1 회귀 검증 중 콘솔/페이지 에러 0', errs_s[:5])
+        pgs.evaluate("()=>{ App.paused=false; App.zoom=1.0; closeModals(); }")
+
+        # ---- S14. v2.1.2 플레이어 기본 체력 150 상향 ----
+        print('-- S14. v2.1.2 기본 체력 100 → 150')
+        hp_base = pgs.evaluate(r"""()=>{
+          const T=__NR.test; const out={ base: __NR.PLAYER_BASE_HP, cls: {} };
+          for (const c of CLASSES) {
+            T.clearSave(); T.unlockAll(); App.curClass=c.id; startRun(); closeModals();
+            out.cls[c.id] = { vit: c.base.VIT, maxHp: player.maxHp, hp: player.hp, exp: __NR.PLAYER_BASE_HP + c.base.VIT * 10 };
+          }
+          // VIT 배분 +1 → 최대 HP +10 · 인런 생명 강화 +1칸 → 최대 HP +5 (추가 HP 누적 동일)
+          T.clearSave(); T.unlockAll(); save.classes.exec.alloc.VIT = 2; App.curClass='exec'; startRun(); closeModals(); player.god=true;
+          const c0 = CLASSES.find(x=>x.id==='exec'); const withAlloc = player.maxHp; const expAlloc = __NR.PLAYER_BASE_HP + (c0.base.VIT + 2) * 10;
+          run.coins = 500; run.room.cleared = true; run.room.type='battle'; enemies.splice(0);
+          const before = player.maxHp, hpb = player.hp; buyUpgrade('VIT'); const afterUpg = player.maxHp, hpAfter = player.hp;
+          const src = startRun.toString();
+          return { base: out.base, cls: out.cls, withAlloc, expAlloc, upgGain: afterUpg - before, upgHeal: hpAfter - hpb, srcGuard: src.includes('PLAYER_BASE_HP + stats.VIT * 10') && !src.includes('100 + stats.VIT * 10') };
+        }""")
+        ok(hp_base['base'] == 150 and len(hp_base['cls']) == 12 and all(v['maxHp'] == v['exp'] and v['hp'] == v['maxHp'] and v['maxHp'] == 150 + v['vit'] * 10 for v in hp_base['cls'].values()), 'S14a 기본 체력 150 — 12직업 전수 시작 최대 HP = 150 + VIT×10 (HP 만충, 기존 100 기준 제거)', hp_base['cls'])
+        ok(hp_base['withAlloc'] == hp_base['expAlloc'] and hp_base['withAlloc'] == 150 + (2 + 2) * 10 and hp_base['upgGain'] == 5 and hp_base['upgHeal'] == 5, 'S14b 체력 누적 규칙 동일 — 로비 VIT 배분 +2 → 최대 HP +20 · 인런 생명 강화 1칸 → 최대 HP +5(즉시 회복 포함)', {k:hp_base[k] for k in ('withAlloc','expAlloc','upgGain','upgHeal')})
+        ok(hp_base['srcGuard'], 'S14c 소스 가드 — startRun maxHp = PLAYER_BASE_HP(150) + stats.VIT×10 (구 100 기준 없음)', hp_base['srcGuard'])
 
         # ---- S11. 로비 미리보기·모바일 스크린샷 ----
         pgs.evaluate("window.__NR.test.clearSave(); window.__NR.renderLobby();"); pgs.wait_for_timeout(200)

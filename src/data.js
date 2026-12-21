@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.1.0' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.1.2' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -47,6 +47,8 @@ const SKILL_LV_CFG = { dmgPer: 0.07, cdPer: 0.035, cdMin: 0.60 };
 /* v2.1 보호막(실드) — 최대치 90, 성물(소모품) 1개당 충전량 10 */
 const SHIELD_MAX = 90;
 const SHIELD_CHARGE = 10;
+/* v2.1.2: 플레이어 기본 체력 150 (최대 HP = 150 + VIT×10) — 기존 100에서 상향 */
+const PLAYER_BASE_HP = 150;
 const UPG_KO = { STR: '근력 단련', SPD: '속도 수련', VIT: '생명 연마', GREED: '탐욕 각성', SANITY: '정신 집중' };
 
 /* ---------------- 12 classes (all unlockable at 200 GEM) ---------------- */

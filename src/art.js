@@ -318,8 +318,9 @@ function _wEtch(ctx, pts, lw, col) {
   ctx.strokeStyle = col || 'rgba(8,6,7,0.72)'; ctx.lineWidth = lw || 1.1; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
   ctx.restore();
 }
-function drawWeaponShape(ctx, type, rarity, t) {
+function drawWeaponShape(ctx, type, rarity, t, opt) {
   const R = RARITY[rarity], M = WMETAL[rarity] || WMETAL[0];
+  const solo = !!(opt && opt.solo);   // 쌍단검을 한 손에 하나씩 따로 그릴 때(들고 있는 손) 한 자루만 그린다
   const metal = _wGrad(ctx, M, -14, 14), wood = _wWood(ctx, M, -6, 8);
   const dark = M.lo, W = 3.2, sd = _seed(type.length * 131 + rarity * 977 + 7);
   t = t || 0;
@@ -363,16 +364,17 @@ function drawWeaponShape(ctx, type, rarity, t) {
       break;
     }
     case 'twin_daggers': {
-      for (const dy of [-5, 5]) {
+      for (const dy of (solo ? [0] : [-5, 5])) {
         const g = _wGrad(ctx, M, dy - 4, dy + 4);
         _poly(ctx, [8, dy - 3.5, 34, dy - 2, 42, dy, 34, dy + 2, 8, dy + 3.5], g, 2.8);
         _wEtch(ctx, [14, dy, 36, dy - 0.4], 0.9, 'rgba(8,6,7,0.6)');
         _wBlood(ctx, M, 34 + (dy > 0 ? 3 : 0), dy + 0.4, 4.5, 1.3, 0.02);
         _rr(ctx, -7, dy - 2, 15, 4, 1.5, wood, 2.2); _rr(ctx, 6, dy - 5, 4, 10, 1.5, M.base, 2.2);
       }
-      _wCrack(ctx, [24, -6.4, 27, -5, 26, -3.4], 0.8);
-      if (rarity >= 2) { _poly(ctx, [18, -9, 22, -13, 24, -8], M.base, 2); _poly(ctx, [18, 9, 22, 13, 24, 8], M.base, 2); }
-      if (rarity === 3) _circ(ctx, 20, -5, 1.8, '#b99de6', 0);
+      _wCrack(ctx, [24, solo ? -2.4 : -6.4, 27, solo ? -1 : -5, 26, solo ? 0.6 : -3.4], 0.8);
+      if (rarity >= 2 && !solo) { _poly(ctx, [18, -9, 22, -13, 24, -8], M.base, 2); _poly(ctx, [18, 9, 22, 13, 24, 8], M.base, 2); }
+      if (rarity >= 2 && solo) { _poly(ctx, [18, -3, 22, -7, 24, -2], M.base, 2); }
+      if (rarity === 3) _circ(ctx, 20, solo ? 0 : -5, 1.8, '#b99de6', 0);
       break;
     }
     case 'mace': {

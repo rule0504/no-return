@@ -224,7 +224,7 @@ function rollCdMax() { let v = hasRelic('feather') ? 1.05 * 0.8 : 1.05; if (hasS
 function startRun() {
   const clsId = App.curClass, cls = CLASS_MAP[clsId], cs = save.classes[clsId];
   const stats = classStats(clsId);
-  const maxHp = 100 + stats.VIT * 10;
+  const maxHp = PLAYER_BASE_HP + stats.VIT * 10;   // v2.1.2 기본 체력 150 + 생명(VIT)×10
   const nRooms = randRoomsForFloor(1);
   run = {
     floor: 1, depth: 1, roomsPerFloor: nRooms, path: [], room: null, doors: null, coins: 0,
@@ -1047,8 +1047,8 @@ function doAttack() {
     const style = fxDef.style || 'greatsword';
     sfx(style === 'blunt' ? 'slam' : 'swing');
     const slashDur = w.type === 'twin_daggers' || w.type === 'rapier' ? 0.17 : 0.25;
+    // v2.1.1: 한 번 휘두르면 검기 호는 항상 1개(등급별 중복 echo 호 제거 — 겹쳐 보이던 이중 참격 정리)
     fx.push({ type: 'slash', style, x: pc.x, y: pc.y, aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col, col2: R.col2, r: w.rarity, wtype: w.type, heavy, crit, dir: swingDir, swingDur: player.swingDur });
-    if (w.rarity >= 2) fx.push({ type: 'slash', style, x: pc.x, y: pc.y, aim, range: W.range, arc: W.arc, t: 0.025, dur: 0.3, col, col2: R.col2, r: w.rarity, wtype: w.type, heavy, after: 1, over: true, echo: true, dir: swingDir, swingDur: player.swingDur });
     App.shake = Math.max(App.shake, heavy ? 3.4 : 1.6);
     const hitList = [];
     let anyHit = false;
@@ -1245,9 +1245,10 @@ function damageEnemy(e, amount, opts) {
   bloodBurst(e.x, e.y - e.r * 0.65, opts.crit ? 9 : 5, opts.kbA != null ? opts.kbA : null, pcol, opts.crit ? 1.25 : 0.85);
   if (opts.crit) { sparks(e.x, e.y - e.r * 0.6, 7, '#ffd76b', null, 1.4, 1.25); App.hitstop = Math.max(App.hitstop, 0.035); App.shake = Math.max(App.shake, 5); }
   else if ((opts.kb || 0) >= 60 || opts.heavy) { sparks(e.x, e.y - e.r * 0.6, 3, '#ffd0a0', opts.kbA != null ? opts.kbA : null, 1.0, 0.9); }
-  if (opts.kb) {
+  // v2.1.1: 보스는 일반 무기·스킬·작살 어느 것으로도 밀려나거나 끌려오지 않는다 (elite만 50% 저항)
+  if (opts.kb && !e.boss) {
     const a = opts.kbA != null ? opts.kbA : Math.atan2(e.y - player.y, e.x - player.x);
-    const res = e.boss ? 0.12 : (e.elite ? 0.5 : 1);
+    const res = e.elite ? 0.5 : 1;
     e.kbx += Math.cos(a) * opts.kb * res; e.kby += Math.sin(a) * opts.kb * res;
   }
   if (!opts.fromDot && hasRelic('viper') && !e.boss && Math.random() < 0.15) { e.poison = Math.max(e.poison || 0, 2); e.poisonT = Math.max(e.poisonT || 0, 3); }
@@ -2154,9 +2155,9 @@ function updateEnemies(dt) {
     if (e.marked > 0) e.marked -= dt;
     if (e.revealed > 0) e.revealed -= dt;
     if (e.poisonT > 0) { e.poisonT -= dt; e.poisonAcc = (e.poisonAcc || 0) + dt; if (e.poisonAcc >= 0.5) { e.poisonAcc = 0; damageEnemy(e, e.poison * (hasSynergy('blood_rite') ? 1.35 : 1), { crit: false, col: '#9be27a', fromDot: true }); if (e.dead) continue; } }
-    // knockback
-    e.x += e.kbx * dt; e.y += e.kby * dt;
-    e.kbx *= Math.pow(0.002, dt); e.kby *= Math.pow(0.002, dt);
+    // knockback — 보스는 넉백 속도를 항상 0으로 고정해 어떤 경로로도 밀리지 않는다
+    if (e.boss) { e.kbx = 0; e.kby = 0; }
+    else { e.x += e.kbx * dt; e.y += e.kby * dt; e.kbx *= Math.pow(0.002, dt); e.kby *= Math.pow(0.002, dt); }
     e.x = clamp(e.x, ROOM.F.x1 + e.r, ROOM.F.x2 - e.r);
     e.y = clamp(e.y, ROOM.F.y1 + e.r + 10, ROOM.F.y2 - e.r);
     const dx = pc.x - e.x, dy = pc.y - (e.y - e.r * 0.8), dist = Math.hypot(dx, dy) || 1;
@@ -2655,7 +2656,7 @@ function updateProjectiles(dt) {
         // 투사체 판정 도형(PROJ_SHAPE: 상자/원) ↔ 적 몸통 원
         if (projHitsCircle(p, hp.x, hp.y, hp.r)) {
           let dmg = p.dmg;
-          if (p.type === 'harpoon' && p.pull) { e.kbx += Math.cos(p.kbA) * p.pull * 3; e.kby += Math.sin(p.kbA) * p.pull * 3; }
+          if (p.type === 'harpoon' && p.pull && !e.boss) { e.kbx += Math.cos(p.kbA) * p.pull * 3; e.kby += Math.sin(p.kbA) * p.pull * 3; }
           damageEnemy(e, dmg, { crit: p.crit, kb: p.kb, kbA: p.kbA, col: wfx ? wfx.col : p.col, wfx: wfx, wtype: p.type });
           if (p.type === 'harpoon') sparks(p.x, p.y, 5, '#ffb0a0', p.kbA, 0.9, 1.1);
           if (p.type === 'grimoire') smokePuff(p.x, p.y, 2, '#6a1a22', 8);
@@ -3606,27 +3607,19 @@ function drawPlayerWeapon(c, p, dir) {
       c.restore();
     }
   }
-  // ---- 공격 중 무기 잔상(무게감 있는 궤적) ----
-  if (p.atkAnim && ap.phase !== 'windup') {
-    const nG = 1 + Math.min(2, w.rarity);
-    for (let gi = 1; gi <= nG; gi++) {
-      const ga = ang - (ap.dir || 1) * gi * 0.26;
-      c.save(); c.globalAlpha = (0.22 - gi * 0.06) * (1 - ap.k * 0.5);
-      c.translate(hx, hy); c.rotate(ga); if (Math.cos(ga) < 0) c.scale(1, -1);
-      const gsc = WP.sc * (0.86 + w.rarity * 0.04);
-      c.scale(gsc, gsc); _glow(c, R.glow, 6); drawWeaponShape(c, w.type, w.rarity, App.time - gi * 0.03); _noGlow(c);
-      c.restore();
-    }
-  }
-  const drawHeld = (x, y, a, scMul) => {
+  // ---- 공격 중 무기 잔상 제거 (v2.1.1: 궤적 잔상이 무기 완전체를 1~3겹 더 그려 '무기가 여러 개 겹쳐 보이던' 문제 수정)
+  // 휘두름은 팔·손 관절 회전 + 몸통 런지 + 검기 호(fx slash) 만으로 표현하고, 들고 있는 무기는 항상 한 자루만 그린다.
+  const drawHeld = (x, y, a, scMul, solo) => {
     c.save(); c.translate(x, y); c.rotate(a); if (Math.cos(a) < 0) c.scale(1, -1);
     const sc = WP.sc * (0.86 + w.rarity * 0.04) * (scMul || 1);
     c.scale(sc, sc);
-    if (w.rarity >= 2 && p.atkAnim) { c.save(); _glow(c, R.glow, w.rarity === 3 ? 18 : 12); drawWeaponShape(c, w.type, w.rarity, App.time); c.restore(); }
-    else drawWeaponShape(c, w.type, w.rarity, App.time);
+    const opt = solo ? { solo: true } : undefined;
+    if (w.rarity >= 2 && p.atkAnim) { c.save(); _glow(c, R.glow, w.rarity === 3 ? 18 : 12); drawWeaponShape(c, w.type, w.rarity, App.time, opt); c.restore(); }
+    else drawWeaponShape(c, w.type, w.rarity, App.time, opt);
     c.restore();
   };
-  drawHeld(hx, hy, ang, 1);
+  // 쌍단검은 양손에 각각 한 자루씩(solo) — 손마다 정확히 1자루만 그린다
+  drawHeld(hx, hy, ang, 1, w.type === 'twin_daggers');
   // 쌍단검 — 낮은 쌍수 자세: 반대 손에 역수 단검 하나 더
   if (w.type === 'twin_daggers') {
     const ox = bx - dir * 9 - Math.cos(p.aim) * 2, oy = by - 31 + walkBob * 0.5 + (p.atkAnim ? ap.arm * 4 * dir : 0);
@@ -3635,7 +3628,7 @@ function drawPlayerWeapon(c, p, dir) {
     c.save(); c.lineCap = 'round'; c.strokeStyle = '#0a0709'; c.lineWidth = 12; c.beginPath(); c.moveTo(bx - dir * 3, by - 43); c.quadraticCurveTo(ox - dir * 8, by - 30, ox, oy); c.stroke();
     c.strokeStyle = pal.cloak || '#3a2c33'; c.lineWidth = 8; c.beginPath(); c.moveTo(bx - dir * 3, by - 43); c.quadraticCurveTo(ox - dir * 8, by - 30, ox, oy); c.stroke();
     c.fillStyle = '#0a0709'; c.beginPath(); c.arc(ox, oy, 5.8, 0, TAU); c.fill(); c.fillStyle = '#3a2c24'; c.beginPath(); c.arc(ox, oy, 4.3, 0, TAU); c.fill(); c.restore();
-    drawHeld(ox, oy, oa, 0.92);
+    drawHeld(ox, oy, oa, 0.92, true);
   }
 }
 
