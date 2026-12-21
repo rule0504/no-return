@@ -487,7 +487,7 @@ function openCoinUpModal(backToCamp) {
   modalOpen('upg', backToCamp ? Object.assign(() => { openCampModal(); }, { keepOpen: true }) : null);
 }
 
-/* ---- camp ---- */
+/* ---- camp ---- v2.1.3: 캠프 진입 즉시 자동 휴식(autoCampRest) — 모닥불 상호작용은 남은 온기 안내·코인 강화 */
 function openCampModal() {
   const m = openModal(`
     <h3>캠프 — 꺼져가는 불</h3><div class="mSub">CAMP · 공포 정화 · 횃불 회복</div>
@@ -498,49 +498,50 @@ function openCampModal() {
       <div class="mStat hp">HP<b>${Math.max(0, Math.round(player.hp))}/${player.maxHp}</b></div>
       <div class="mStat mad">광기<b>${Math.round(player.madness)}%</b></div>
     </div>
-    <p style="text-align:center">불가에서 몸을 녹이면 <b style="color:#c7aeff">공포 0 정화</b>, <b style="color:#ffd06e">횃불 100%</b>, <b style="color:#ff9a90">HP 12% 회복</b>.<br>여기서는 <b>코인 강화</b>도 열 수 있다.</p>
+    <p style="text-align:center">캠프에 들어서는 순간 <b style="color:#c7aeff">공포 0 정화</b>, <b style="color:#ffd06e">횃불 100%</b>, <b style="color:#ff9a90">HP 12% 회복</b>이 자동으로 발동한다.<br>불가의 온기가 남아 있다 — 여기서는 <b>코인 강화</b>를 열 수 있다.</p>
     <div class="mBtns"><button class="ironBtn purple" data-testid="campUpgrade"><span class="btnMain">코인 강화</span><span class="btnSub">COIN UPGRADE</span></button>
-    <button class="ironBtn blood" data-testid="campRest"><span class="btnMain">불가에서 쉰다</span><span class="btnSub">정화하고 문을 연다</span></button></div>`, 'camp');
+    <button class="ironBtn" data-testid="campClose"><span class="btnMain">불가를 떠난다</span><span class="btnSub">CLOSE</span></button></div>`, 'camp');
   paintDoorIcon($('campCv'), 'camp');
   m.querySelector('[data-testid="campUpgrade"]').addEventListener('click', () => openCoinUpModal(true));
-  m.querySelector('[data-testid="campRest"]').addEventListener('click', () => {
-    const mul = candleMul();
-    player.fear = 0; player.fearLock = false; player.torch = 100; player.buffs.panic = 0;
-    healPlayer(Math.round(player.maxHp * HEAL_CFG.campPct * mul));
-    sfx('potion');
-    const cf = objects.find(o => o.kind === 'campfire'); if (cf) cf.used = true;
-    closeModals(); toast('캠프에서 공포를 정화하고 횃불을 지폈다', 'gold');
-    updateHud(); afterClear();
-  });
+  m.querySelector('[data-testid="campClose"]').addEventListener('click', () => requestCloseModal());
   modalOpen('camp');
 }
 
 /* ---- confession ---- */
 function openConfessionModal() {
+  const purifyPct = Math.round(HEAL_CFG.confessionPurifyPct * 100);
+  const bloodPct = Math.round(HEAL_CFG.confessionBloodHpPct * 100);
+  const bloodFear = HEAL_CFG.confessionBloodFear;
+  const coinGain = Math.round(player.madness * 3 * candleMul());
   const m = openModal(`
     <h3>피의 고해소</h3><div class="mSub">BLOOD CONFESSION · 광기를 다룬다</div>
     <div class="mIconRow"><canvas id="confCv" width="150" height="150"></canvas></div>
     <div class="mStatRow">
       <div class="mStat mad">현재 광기<b>${Math.round(player.madness)}%</b></div>
-      <div class="mStat">정화 시<b>0%</b></div>
-      <div class="mStat">치환 시<b>+${Math.round(player.madness * 3 * (hasRelic('candle') ? 1.35 : 1))} 코인</b></div>
-      <div class="mStat">치환 버프<b>12초</b></div>
+      <div class="mStat">씻어낸다<b>광기 0%<br>HP +${purifyPct}%</b></div>
+      <div class="mStat">치환 보상<b>+${coinGain} 코인<br>12초 피해 +15%</b></div>
+      <div class="mStat">치환 대가<b>HP −${bloodPct}%<br>공포 +${bloodFear}%</b></div>
     </div>
-    <p style="text-align:center">광기를 <b>씻어내면</b> 0%가 되어 광폭·무너짐의 위험이 사라진다.<br>반대로 광기를 <b>코인과 힘으로 바꾸면</b> 광기는 0이 되지만 코인과 12초간 피해 +15% 버프를 얻는다.</p>
-    <div class="mBtns"><button class="ironBtn purple" data-testid="confPurify"><span class="btnMain">광기를 씻어낸다</span><span class="btnSub">광기 → 0%</span></button>
-    <button class="ironBtn blood" data-testid="confConvert" ${player.madness < 5 ? 'disabled' : ''}><span class="btnMain">코인·힘으로 치환</span><span class="btnSub">광기 0% + 코인 + 버프</span></button></div>`, 'confession');
+    <p style="text-align:center">광기를 <b>씻어내면</b> 0%가 되어 광폭·무너짐의 위험이 사라지고 <b style="color:#7dff9a">HP ${purifyPct}%를 회복</b>한다 (양초·침묵의 성소로 증폭).<br>반대로 <b style="color:#ffd76b">피의 대가로 치환하면</b> 광기는 0%가 되고 <b>+${coinGain} 코인</b>과 12초간 피해 +15% 버프를 얻지만 — <b style="color:#ff8a80">HP ${bloodPct}%를 희생</b>하고 <b style="color:#c3a8ff">공포 +${bloodFear}%</b>를 떠안는다 (HP는 최소 1 남는다).</p>
+    <div class="mBtns"><button class="ironBtn purple" data-testid="confPurify"><span class="btnMain">광기를 씻어낸다</span><span class="btnSub">광기 → 0% · HP +${purifyPct}% 회복</span></button>
+    <button class="ironBtn blood" data-testid="confConvert" ${player.madness < 5 ? 'disabled' : ''}><span class="btnMain">피의 대가로 치환</span><span class="btnSub">광기 0% · 코인 + 버프<br>대가 HP −${bloodPct}% · 공포 +${bloodFear}%</span></button></div>`, 'confession');
   paintDoorIcon($('confCv'), 'confession');
   const done = (msg, kind) => { const cf = objects.find(o => o.kind === 'confession'); if (cf) cf.used = true; closeModals(); toast(msg, kind); updateHud(); afterClear(); };
   m.querySelector('[data-testid="confPurify"]').addEventListener('click', () => {
-    const gain = candleMul(); player.madness = 0; player.madLock = false;
-    if (gain > 1) healPlayer(Math.round(player.maxHp * HEAL_CFG.confessionCandlePct * (hasSynergy('silent_sanctuary') ? 1.15 : 1)));
-    sfx('relic'); done('피의 고해소에서 광기를 씻어냈다', 'violet');
+    player.madness = 0; player.madLock = false;
+    const heal = Math.round(player.maxHp * HEAL_CFG.confessionPurifyPct * candleMul());
+    healPlayer(heal);
+    sfx('relic'); done(`피의 고해소에서 광기를 씻어냈다 (HP +${heal} 회복)`, 'violet');
   });
   m.querySelector('[data-testid="confConvert"]').addEventListener('click', () => {
     const gain = Math.round(player.madness * 3 * candleMul());
+    const hpLoss = Math.round(player.maxHp * HEAL_CFG.confessionBloodHpPct);
     run.coins += gain; player.madness = 0; player.madLock = false; player.buffs.dmgUp = 12; player.buffs.dmgUpMul = 1.15;
+    const before = player.hp; player.hp = Math.max(1, player.hp - hpLoss);
+    if (before > player.hp) addText(player.x, player.y - 92, 'HP -' + Math.round(before - player.hp), '#ff8a80', false);
     sfx('coin');
-    done(`광기를 코인 ${gain}개와 힘으로 바꿨다 (12초 피해 +15%)`, 'gold');
+    addFear(HEAL_CFG.confessionBloodFear);
+    done(`피의 대가로 광기를 코인 ${gain}개와 힘으로 바꿨다 — HP ${Math.round(before - player.hp)} 희생 · 공포 +${HEAL_CFG.confessionBloodFear}% (12초 피해 +15%)`, 'gold');
   });
   modalOpen('confession');
 }
@@ -763,7 +764,8 @@ function openGameGuideModal() {
       <section class="guideCard"><h4>③ 공포 vs 광기 — 75 : 25 · 50 : 50</h4><p><b>공포 100%</b> → 75% <b>공황</b> / 25% <b>극복</b>(정신 스탯·휘장으로 확률↑). <b>광기 100%</b> → <b>50% 광폭</b> / <b>50% 무너짐</b>(정신 스탯이 높을수록 무너짐 확률↓). 둘 다 <b>골드로는 해결할 수 없고</b> 100% 도달 순간 <b>자동 발동</b>한다. 임계 발동 즉시 0%로 초기화되고 지속 중엔 다시 쌓이지 않는다.</p></section>
       <section class="guideCard"><h4>④ 코인 강화 & 젬 영구 성장</h4><p>전투 중에는 강화 불가(<b>COMBAT LOCKED</b>). 방을 정리한 뒤 <b>코인</b>으로 그 판 한정 <b>5축 스탯</b>을 단련하고(로비 스탯의 <b>1/2 효율</b>, 최대 10칸), 층 보스·균열·제단에서 얻는 <b>GEM</b>은 판이 끝나도 남아 <b>직업 해금·레벨업(최대 Lv.10)</b>에 쓰인다. 레벨이 오르면 <b>고유 스킬(Q) 피해·효과 +7%</b>·<b>쿨다운 -3.5%</b>씩 강해진다.</p></section>
       <section class="guideCard"><h4>⑤ 보호막 & 근접 탄 상쇄</h4><p><b>보호막 성물</b>(푸른 룬)을 밟으면 즉시 <b>보호막 +10</b> 충전(최대 <b>90</b>). 근접 무기 스윙은 적 탄을 <b>베어낼 수 있다</b> — 무거운 무기(대검·도살도·도끼·철퇴) 1스윙 <b>3발</b>·내구도 2씩, 할버드·채찍 <b>2발</b>, 쌍단검·레이피어 <b>1발</b>. 잡몹 탄 1~2타, 엘리트 탄 2~3타, <b>보스 탄막·광선은 상쇄 불가</b>(구르기 회피).</p></section>
-      <section class="guideCard wide"><h4>⑥ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
+      <section class="guideCard"><h4>⑥ 캠프 · 피의 고해소</h4><p><b>캠프</b>에 들어서는 순간 <b>공포 0 정화 · 횃불 100% · HP 12% 회복</b>이 자동 발동하고 세 갈래 문이 열린다. <b>피의 고해소</b>는 ① <b>광기를 씻어낸다</b> → 광기 0% + <b>HP 8% 회복</b>(양초·침묵의 성소로 증폭) / ② <b>피의 대가로 치환</b> → 광기 0% + 코인 + 12초 피해 +15% 버프, 대가로 <b>HP 10% 희생 · 공포 +10%</b>(HP 최소 1).</p></section>
+      <section class="guideCard wide"><h4>⑦ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/Tab</b> 무기 교체. 무기 슬롯 1·2는 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
@@ -904,7 +906,7 @@ function updateHud() {
     const it = (typeof nearestInteractTarget === 'function') ? nearestInteractTarget() : null;
     if (it) {
       hint = it.kind === 'chest' ? '상자 열기' : it.kind === 'weapon' ? `[${wFullName(it.ref.weapon)}] 비교하기` : it.kind === 'relic' ? '정체불명의 유물 확인' : it.kind === 'remains' ? '유해 회수'
-        : it.kind === 'campfire' ? '캠프 모닥불 — 불가에서 쉰다' : it.kind === 'confession' ? '피의 고해소 — 광기를 다룬다' : it.kind === 'altar' ? '젬 추출 제단 — 300 코인 → 10 GEM'
+        : it.kind === 'campfire' ? '캠프 모닥불 — 코인 강화' : it.kind === 'confession' ? '피의 고해소 — 광기를 다룬다' : it.kind === 'altar' ? '젬 추출 제단 — 300 코인 → 10 GEM'
         : it.kind === 'door' ? `${ROOMS[it.ref.type].ko} 문으로 진입`
         : it.kind === 'stairs' ? (it.ref && it.ref.mode === 'abyss' ? '5층 진·심연 하강 계단 · 되돌아갈 수 없음' : '다음 층으로 내려가기 · 되돌아갈 수 없음')
         : it.kind === 'exit_gate' ? '안전 귀환 출구 · 지금까지의 기록을 정산하고 돌아간다' : '상호작용';
@@ -1494,7 +1496,7 @@ window.__NR = {
       snap.bossRings = bossRings ? bossRings.length : 0;
       snap.enemies = enemies.filter(e => !e.dead).map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, boss: e.boss, elite: e.elite, cursed: !!e.cursed, name: e.name || '', prefix: e.prefix || '', r: e.r, dmg: e.dmg, kind: e.cursedKind || '', pattern: e.pattern }));
       snap.pickups = pickups.map(p => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y), weapon: p.weapon ? { type: p.weapon.type, rarity: p.weapon.rarity, curse: p.weapon.curse } : undefined, id: p.id }));
-      snap.objects = objects.map(o => ({ kind: o.kind, x: o.x, y: o.y, opened: !!o.opened }));
+      snap.objects = objects.map(o => ({ kind: o.kind, x: o.x, y: o.y, opened: !!o.opened, used: !!o.used }));
       const nd = (typeof nearestDoor === 'function') ? nearestDoor() : null;
       snap.nearDoor = nd ? { idx: nd.idx, type: nd.type, x: nd.x } : null;
       snap.doorPanel = nd ? true : false;

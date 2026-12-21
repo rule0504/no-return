@@ -273,6 +273,15 @@ function spawnPosAway(minDist) {
   }
   return { x: 480, y: 260 };
 }
+/* v2.1.3 캠프 방 자동 휴식 — 방에 들어서는 순간 1회 자동 발동: 공포 0 정화 · 횃불 100% · HP 12% 회복 → 3갈래 문 자동 오픈 */
+function autoCampRest() {
+  player.fear = 0; player.fearLock = false; player.torch = 100; player.buffs.panic = 0;
+  healPlayer(Math.round(player.maxHp * HEAL_CFG.campPct * candleMul()));
+  sfx('potion');
+  const cf = objects.find(o => o.kind === 'campfire'); if (cf) cf.used = true;
+  toast('캠프에서 공포를 정화하고 횃불을 지폈다', 'gold');
+  updateHud(); afterClear();
+}
 function enterRoom(type) {
   const rm = run.room = { type, cleared: false, resolved: false, seed: (Math.random() * 1e9) | 0, depth: run.depth, floor: run.floor, looted: false, igniteT: 0 };
   run.doors = null; run.prevSealed = true;
@@ -292,7 +301,7 @@ function enterRoom(type) {
   refreshHudWeapons(); updateHud(); renderMini();
   const flDef = FLOORS[run.floor] || FLOORS[1];
   showBanner(run.floor + '층 ' + flDef.ko + ' · ' + ROOMS[type].ko, run.floor + '-' + run.depth + ' · ' + flDef.en + ' · ' + ROOMS[type].en, type === 'boss' ? '#ff5a50' : type === 'rift' ? '#c59bff' : flDef.tag);
-  if (type === 'camp') openCampModal();
+  if (type === 'camp') autoCampRest();
   else if (type === 'confession') openConfessionModal();
   else if (type === 'altar') openAltarModal();
   // 출정(1-1)·방 이동 시 즉시 클라우드 저장
@@ -463,7 +472,9 @@ const HEAL_CFG = {
   candleMul: 1.35,       // 성스러운 양초 배율
   chaliceKills: 10, chaliceHeal: 2,   // 핏빛 성배 — 10처치당 HP 2 (기존 8처치당 3)
   guillotineKill: 2,     // 단두대 처형 처치 회복 (기존 4)
-  confessionCandlePct: 0.04,          // 양초 보유 시 고해소 정화 회복 (기존 8%)
+  confessionPurifyPct: 0.08,          // v2.1.3 피의 고해소 1번 [광기를 씻어낸다] — 최대 HP의 8% 회복 (양초·침묵의 성소 보정은 candleMul)
+  confessionBloodHpPct: 0.10,         // v2.1.3 피의 고해소 2번 [피의 대가로 치환] — 최대 HP의 10% 희생 (최소 1 HP)
+  confessionBloodFear: 10,            // v2.1.3 피의 고해소 2번 — 공포 +10%
   shroudRevivePct: 0.30, // 부러진 수의 부활 HP (기존 40%)
   sealMaxHp: 12, sealHeal: 12          // 살점 인장 최대 HP (기존 18)
 };
@@ -1615,7 +1626,8 @@ function nearestInteractTarget() {
   }
   if (best) return best;
   for (const o of objects) {
-    if ((o.kind === 'campfire' || o.kind === 'confession' || o.kind === 'altar') && !o.used) {
+    /* v2.1.3 캠프 모닥불은 자동 휴식 뒤에도 연출·코인 강화 안내용으로 상호작용 유지 (고해소·제단은 1회용) */
+    if (o.kind === 'campfire' || ((o.kind === 'confession' || o.kind === 'altar') && !o.used)) {
       const d = Math.hypot(o.x - px, o.y - py);
       if (d < 98) return { kind: o.kind, ref: o, label: o.kind === 'campfire' ? '캠프 모닥불' : o.kind === 'confession' ? '피의 고해소' : '젬 추출 제단' };
     }

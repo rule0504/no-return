@@ -337,23 +337,45 @@ def main():
         # 문 앞 E → 경고 → 확정 → 캠프(중간 문) 이동, 뒤쪽 문 봉쇄
         pg.evaluate("window.__NR.test.setDoors(['battle','camp','rift'])"); pg.wait_for_timeout(150)
         door_types = st(pg)['run']['doors']; idx_camp = door_types.index('camp')
+        pre_camp = pg.evaluate("(()=>{ const T=__NR.test; T.setFear(55); T.setTorch(35); T.setHP(60); return { hp: player.hp, maxHp: player.maxHp, mul: candleMul(), fear: player.fear, torch: player.torch }; })()"); pg.wait_for_timeout(80)
         approach_door(pg, idx_camp)
         ok(st(pg)['modal'] == 'warn', 'D11a 캠프 문 앞 E → 경고 모달')
+        ok(abs(st(pg)['player']['fear'] - 55) < 0.01 and 30 < st(pg)['player']['torch'] <= 35, 'D11b 경고 모달 단계에서는 아직 자동 휴식 전 (공포 55 · 횃불 35 부근 유지)', (st(pg)['player']['fear'], st(pg)['player']['torch']))
         pg.click('[data-testid="warnConfirm"]'); pg.wait_for_timeout(600)
         s = st(pg)
         ok(s['run']['roomType'] == 'camp' and s['run']['depth'] == 2, 'D11 캠프 방 진입 (depth 2)', (s['run']['roomType'], s['run']['depth']))
         ok(len(s['run']['path']) == 1 and s['run']['path'][0]['type'] == 'battle' and s['run']['prevSealed'], 'D12 지나온 방 기록 + 뒤쪽 문 봉쇄', s['run']['path'])
-        ok(s['modal'] == 'camp', 'D13 캠프 모달')
-        # set fear/torch before camp rest
-        pg.evaluate("window.__NR.test.setFear(55); window.__NR.test.setTorch(35); window.__NR.test.setHP(60)"); pg.wait_for_timeout(80)
+        ok(s['modal'] is None and s['run']['cleared'] and s['run']['doors'] is not None and len(s['run']['doors']) == 3, 'D13 v2.1.3 캠프 방 진입 순간 자동 휴식 → 모달 없이 클리어·3갈래 문 자동 오픈', (s['modal'], s['run']['cleared'], s['run']['doors']))
+        exp_hp = min(s['player']['maxHp'], pre_camp['hp'] + int(pre_camp['maxHp'] * 0.12 * pre_camp['mul'] + 0.5))
+        ok(s['player']['fear'] == 0 and s['player']['fearLock'] is False and s['player']['torch'] >= 99 and s['player']['hp'] == exp_hp, 'D13b 자동 휴식: 공포 0 정화 · 횃불 100% · HP 12% 회복', (s['player']['fear'], s['player']['torch'], s['player']['hp'], exp_hp))
+        campobj = [o for o in s['objects'] if o['kind'] == 'campfire']
+        ok(len(campobj) == 1 and campobj[0]['used'], 'D13c 모닥불은 연출용으로 남고 used=true', campobj)
+        ok('캠프에서 공포를 정화하고 횃불을 지폈다' in pg.inner_text('#toast'), 'D13d 자동 휴식 토스트 문구', pg.inner_text('#toast'))
+        # 모닥불 근접 E → 캠프 모달(코인 강화) → 강화 모달 왕복
+        pg.evaluate("window.__NR.test.teleport(480, 380)"); pg.wait_for_timeout(280)
+        ok(st(pg)['nearInteract'] and st(pg)['nearInteract']['kind'] == 'campfire', 'D14 캠프 모닥불 근접 → 상호작용 대상(연출·코인 강화)', st(pg)['nearInteract'])
+        pg.keyboard.press('KeyE'); pg.wait_for_timeout(300)
+        ok(st(pg)['modal'] == 'camp', 'D14b 모닥불 E → 캠프 모달 (강제 휴식 없음)', st(pg)['modal'])
+        ok(pg.locator('[data-testid="campRest"]').count() == 0 and pg.locator('[data-testid="campUpgrade"]').count() == 1, 'D14c 캠프 모달 — [불가에서 쉰다] 제거 · [코인 강화]만 제공')
         pg.click('[data-testid="campUpgrade"]'); pg.wait_for_timeout(250)
-        ok(st(pg)['modal'] == 'upg', 'D14 캠프에서 코인 강화 열림 (클리어 전에도)')
+        ok(st(pg)['modal'] == 'upg', 'D14d 캠프에서 코인 강화 열림', st(pg)['modal'])
         pg.click('[data-testid="upgClose"]'); pg.wait_for_timeout(200)
-        ok(st(pg)['modal'] == 'camp', 'D15 강화 닫으면 캠프로 복귀')
-        pg.click('[data-testid="campRest"]'); pg.wait_for_timeout(450)
+        ok(st(pg)['modal'] == 'camp', 'D15 강화 닫으면 캠프로 복귀', st(pg)['modal'])
+        pg.click('[data-testid="campClose"]'); pg.wait_for_timeout(250)
         s = st(pg)
-        ok(s['player']['fear'] == 0 and s['player']['torch'] >= 99.5 and s['player']['hp'] > 60, 'D16 캠프 휴식: 공포 0 정화 · 횃불 회복 · HP 회복', (s['player']['fear'], s['player']['torch'], s['player']['hp']))
-        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3, 'D17 캠프 완료 후 모달 없이 문 열림', (s['modal'], s['run']['doors']))
+        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3, 'D16 캠프 모달 닫힘 → 클리어·문 유지', (s['modal'], s['run']['cleared']))
+        # 우하단 [코인 강화] 버튼으로도 언제든 강화 가능
+        pg.click('[data-testid="btnCoinUp"]'); pg.wait_for_timeout(250)
+        ok(st(pg)['modal'] == 'upg', 'D16b 캠프(클리어) 상태에서 우하단 [코인 강화] 버튼으로 강화 모달', st(pg)['modal'])
+        pg.click('[data-testid="upgClose"]'); pg.wait_for_timeout(200)
+        ok(st(pg)['modal'] is None, 'D16c 강화 모달 닫힘', st(pg)['modal'])
+        # 모닥불 재상호작용은 휴식 없음(자동 휴식은 진입 1회) — 공포·횃불 그대로
+        pg.evaluate("window.__NR.test.setFear(44); window.__NR.test.setTorch(30)"); pg.wait_for_timeout(80)
+        pg.keyboard.press('KeyE'); pg.wait_for_timeout(280)
+        s = st(pg)
+        ok(s['modal'] == 'camp' and abs(s['player']['fear'] - 44) < 0.01 and s['player']['torch'] <= 31, 'D17 모닥불 E 재오픈은 휴식 없음 — 공포·횃불 그대로(자동 휴식 1회)', (s['modal'], s['player']['fear'], s['player']['torch']))
+        pg.click('[data-testid="campClose"]'); pg.wait_for_timeout(220)
+        ok(st(pg)['modal'] is None, 'D17b 캠프 모달 닫힘', st(pg)['modal'])
         # altar (coins 300 -> 10 gems)
         pg.evaluate("window.__NR.test.setCoins(360); window.__NR.test.setDoors(['battle','treasure','altar'])"); pg.wait_for_timeout(150)
         approach_door(pg, 2, confirm=True); pg.wait_for_timeout(100)
@@ -913,22 +935,29 @@ def main():
         pgd.click('.modal .closeX'); pgd.wait_for_timeout(230)
         s = st(pgd)
         ok(s['modal'] is None and any(p['kind'] == 'relic' for p in s['pickups']), 'L8b 유물 모달 ✕ 닫힘 → 유물 바닥에 유지', s['modal'])
-        # L9 캠프 모달 X → 모닥불 상호작용으로 재오픈
+        # L9 캠프 — v2.1.3 방 진입 즉시 자동 휴식(모달 없음) · 모닥불 상호작용은 코인 강화 모달
+        pre_l9 = pgd.evaluate("(()=>{ const T=__NR.test; T.setHP(70); T.setFear(48); T.setTorch(30); return { hp: player.hp, maxHp: player.maxHp, mul: candleMul() }; })()"); pgd.wait_for_timeout(60)
         pgd.evaluate("window.__NR.enterRoom('camp')"); pgd.wait_for_timeout(520)
-        ok(st(pgd)['modal'] == 'camp', 'L9 캠프 방 진입 → 캠프 모달')
-        pgd.click('.modal .closeX'); pgd.wait_for_timeout(230)
-        ok(st(pgd)['modal'] is None and not st(pgd)['run']['cleared'], 'L9b 캠프 모달 ✕ 닫힘 → 방에 남음(클리어 전)')
+        s = st(pgd)
+        ok(s['modal'] is None and s['run']['cleared'] and s['run']['doors'] is not None and len(s['run']['doors']) == 3, 'L9 v2.1.3 캠프 방 진입 → 모달 없이 자동 휴식·3갈래 문 오픈', (s['modal'], s['run']['cleared'], s['run']['doors']))
+        exp_l9 = min(pre_l9['maxHp'], pre_l9['hp'] + int(pre_l9['maxHp'] * 0.12 * pre_l9['mul'] + 0.5))
+        ok(s['player']['fear'] == 0 and s['player']['torch'] >= 99 and s['player']['hp'] == exp_l9, 'L9a 자동 휴식 — 공포 0 · 횃불 100% · HP 12% 회복', (s['player']['fear'], s['player']['torch'], s['player']['hp'], exp_l9))
         pgd.evaluate("window.__NR.test.teleport(480, 380)"); pgd.wait_for_timeout(300)
-        ok(st(pgd)['nearInteract'] and st(pgd)['nearInteract']['kind'] == 'campfire', 'L9c 캠프 모닥불 근접 → 상호작용 대상', st(pgd)['nearInteract'])
+        ok(st(pgd)['nearInteract'] and st(pgd)['nearInteract']['kind'] == 'campfire', 'L9c 캠프 모닥불 근접 → 상호작용 대상(연출·코인 강화)', st(pgd)['nearInteract'])
         pgd.keyboard.press('KeyE'); pgd.wait_for_timeout(300)
-        ok(st(pgd)['modal'] == 'camp', 'L9d 모닥불 상호작용으로 캠프 모달 재오픈', st(pgd)['modal'])
+        ok(st(pgd)['modal'] == 'camp', 'L9d 모닥불 E → 캠프 모달(코인 강화)', st(pgd)['modal'])
         pgd.click('[data-testid="campUpgrade"]'); pgd.wait_for_timeout(230)
+        ok(st(pgd)['modal'] == 'upg', 'L9d2 캠프 모달 → 코인 강화 모달', st(pgd)['modal'])
         pgd.click('.modal .closeX'); pgd.wait_for_timeout(260)
         ok(st(pgd)['modal'] == 'camp', 'L9e 강화 모달 ✕ → 캠프 모달로 복귀', st(pgd)['modal'])
-        pgd.click('[data-testid="campRest"]'); pgd.wait_for_timeout(420)
-        ok(st(pgd)['run']['cleared'], 'L9f 캠프 휴식 → 클리어·문 열림')
-        pgd.evaluate("window.__NR.test.teleport(480, 380)"); pgd.wait_for_timeout(280)
-        ok(st(pgd)['nearInteract'] is None, 'L9g 사용한 모닥불은 더 이상 상호작용 대상 아님', st(pgd)['nearInteract'])
+        pgd.click('.modal .closeX'); pgd.wait_for_timeout(260)
+        s = st(pgd)
+        ok(s['modal'] is None and s['run']['cleared'], 'L9f 캠프 모달 ✕ 닫힘 → 클리어·문 유지', (s['modal'], s['run']['cleared']))
+        pgd.evaluate("window.__NR.test.setFear(33); window.__NR.test.setTorch(40)"); pgd.wait_for_timeout(80)
+        pgd.keyboard.press('KeyE'); pgd.wait_for_timeout(280)
+        s = st(pgd)
+        ok(s['modal'] == 'camp' and abs(s['player']['fear'] - 33) < 0.01 and s['player']['torch'] <= 41, 'L9g 모닥불 E 재오픈은 휴식 없음 — 공포·횃불 그대로(자동 휴식은 진입 1회)', (s['modal'], s['player']['fear'], s['player']['torch']))
+        pgd.click('.modal .closeX'); pgd.wait_for_timeout(220)
         # L10 제단 모달
         pgd.evaluate("window.__NR.test.setCoins(360); window.__NR.enterRoom('altar')"); pgd.wait_for_timeout(520)
         ok(st(pgd)['modal'] == 'altar', 'L10 제단 방 진입 → 제단 모달')
@@ -1061,20 +1090,20 @@ def main():
         xb = pgm.locator('.modal .closeX').bounding_box()
         pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
         ok(st(pgm)['modal'] is None, 'L27c 유물 모달 터치 닫힘', st(pgm)['modal'])
-        # 캠프
+        # 캠프 — v2.1.3 진입 즉시 자동 휴식(모달 없음) · 모닥불 [상호작용] → 코인 강화 모달
         pgm.evaluate("window.__NR.enterRoom('camp')"); pgm.wait_for_timeout(560)
-        ok(st(pgm)['modal'] == 'camp', 'L28 모바일 캠프 모달')
-        xb = pgm.locator('.modal .closeX').bounding_box()
-        ok(pgm.locator('.modal .closeX').is_visible() and inside_m(xb), 'L28b 캠프 모달 ✕ 화면 안', xb)
-        pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
-        ok(st(pgm)['modal'] is None, 'L28c 캠프 모달 터치 닫힘', st(pgm)['modal'])
+        s = st(pgm)
+        ok(s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3 and s['player']['fear'] == 0 and s['player']['torch'] >= 99, 'L28 모바일 캠프 방 진입 → 자동 휴식·모달 없이 문 오픈', (s['modal'], s['run']['cleared'], s['player']['fear'], s['player']['torch']))
         pgm.evaluate("window.__NR.test.teleport(480, 380)"); pgm.wait_for_timeout(320)
         s = st(pgm)
         ok(s['nearInteract'] and s['nearInteract']['kind'] == 'campfire' and s['attackBtn']['mode'] == 'interact', 'L28d 캠프 모닥불 근접 → [상호작용] 전환', s['nearInteract'])
         pgm.touchscreen.tap(tb['x'] + tb['width'] / 2, tb['y'] + tb['height'] / 2); pgm.wait_for_timeout(340)
-        ok(st(pgm)['modal'] == 'camp', 'L28e [상호작용] 탭 → 캠프 모달 재오픈', st(pgm)['modal'])
-        pgm.tap('[data-testid="campRest"]'); pgm.wait_for_timeout(440)
-        ok(st(pgm)['run']['cleared'] and st(pgm)['modal'] is None, 'L28f 캠프 휴식 → 클리어')
+        ok(st(pgm)['modal'] == 'camp' and pgm.locator('[data-testid="campRest"]').count() == 0 and pgm.locator('[data-testid="campUpgrade"]').count() == 1, 'L28e [상호작용] 탭 → 캠프 모달(코인 강화) 열림 — 휴식 버튼 없음', st(pgm)['modal'])
+        xb = pgm.locator('.modal .closeX').bounding_box()
+        ok(pgm.locator('.modal .closeX').is_visible() and inside_m(xb), 'L28b 캠프 모달 ✕ 화면 안', xb)
+        pgm.touchscreen.tap(xb['x'] + xb['width'] / 2, xb['y'] + xb['height'] / 2); pgm.wait_for_timeout(280)
+        ok(st(pgm)['modal'] is None and st(pgm)['run']['cleared'], 'L28c 캠프 모달 터치 닫힘 → 클리어 유지', (st(pgm)['modal'], st(pgm)['run']['cleared']))
+        ok(st(pgm)['attackBtn']['mode'] == 'interact', 'L28f 모달 없이도 모닥불 앞 [상호작용] 유지(자동 휴식)', st(pgm)['attackBtn'])
         # 제단
         pgm.evaluate("window.__NR.test.setCoins(360); window.__NR.enterRoom('altar')"); pgm.wait_for_timeout(560)
         ok(st(pgm)['modal'] == 'altar', 'L29 모바일 제단 모달')
@@ -1315,7 +1344,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.1.2' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.1.2 캐시 갱신)', '')
+        ok('no-return-v2.1.3' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.1.3 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -2150,20 +2179,19 @@ def main():
         # ---- Q4. 회복량 전반 하향 (물약 대폭 하향) ----
         print('-- Q4. 회복량 전반 하향')
         hcfg = pgv.evaluate("window.__NR.HEAL_CFG")
-        ok(hcfg['heartPct'] <= 0.15 and hcfg['campPct'] <= 0.12 and hcfg['chaliceKills'] >= 10 and hcfg['chaliceHeal'] <= 2 and hcfg['guillotineKill'] <= 2 and hcfg['confessionCandlePct'] <= 0.04 and hcfg['shroudRevivePct'] <= 0.30 and hcfg['sealMaxHp'] <= 12, 'Q4a 회복 설정 전반 하향(물약 28→15% · 캠프 25→12% · 성배 8킬→10킬/3→2 · 단두대 4→2 · 수의 40→30% · 인장 18→12)', hcfg)
+        ok(hcfg['heartPct'] <= 0.15 and hcfg['campPct'] <= 0.12 and hcfg['chaliceKills'] >= 10 and hcfg['chaliceHeal'] <= 2 and hcfg['guillotineKill'] <= 2 and hcfg['shroudRevivePct'] <= 0.30 and hcfg['sealMaxHp'] <= 12 and abs(hcfg['confessionPurifyPct'] - 0.08) < 1e-9 and abs(hcfg['confessionBloodHpPct'] - 0.10) < 1e-9 and hcfg['confessionBloodFear'] == 10 and 'confessionCandlePct' not in hcfg, 'Q4a 회복 설정 전반 하향(물약 28→15% · 캠프 25→12% · 성배 8킬→10킬/3→2 · 단두대 4→2 · 수의 40→30% · 인장 18→12) + v2.1.3 고해소 정화 8%·치환 대가 HP 10%·공포 +10%', hcfg)
         hdesc = pgv.evaluate("({chalice: RELIC_MAP.chalice.desc, seal: RELIC_MAP.seal.desc, coin: RELIC_MAP.coin.desc})")
         ok('10명' in hdesc['chalice'] and '2 회복' in hdesc['chalice'] and '+12' in hdesc['seal'] and '+1' in hdesc['coin'], 'Q4b 유물 설명도 하향 수치로 갱신(성배·인장·동전)', hdesc)
         heal1 = pgv.evaluate("""()=>{ player.relics=[]; enemies.splice(0); pickups.length=0; __NR.test.setHP(40); const hp0=player.hp, mx=player.maxHp; pickups.push({kind:'heart', x:player.x, y:player.y-6, r:14, seed:1, t:0}); return {hp0, mx}; }""")
         pgv.wait_for_timeout(280)
         heal2 = pgv.evaluate("({hp: player.hp, maxHp: player.maxHp})")
         ok(heal2['hp'] - heal1['hp0'] == jsr(heal1['mx'] * 0.15) and heal2['hp'] - heal1['hp0'] < jsr(heal1['mx'] * 0.28), 'Q4c 심장 플라스크(물약) 회복 = 최대 HP의 15%(구 28%)만큼만', (heal1, heal2))
-        pgv.evaluate("""()=>{ __NR.test.setHP(50); run.room.type='camp'; run.room.cleared=false; run.doors=null; objects.length=0; objects.push({kind:'campfire', x:player.x, y:player.y, r:42}); openCampModal(); }""")
-        pgv.wait_for_timeout(200)
+        campauto = pgv.evaluate("""()=>{ closeModals(); App.paused=false; enemies.splice(0); pickups.length=0; player.relics=[]; player.buffs.panic=0; player.buffs.overcome=0; player.fearLock=false; __NR.test.setHP(50); __NR.test.setFear(40); __NR.test.setTorch(20); run.depth=1; run.roomsPerFloor=8; const hp0=player.hp, mx=player.maxHp; enterRoom('camp'); return { hp0, mx, hp: player.hp, fear: player.fear, torch: player.torch, cleared: run.room.cleared, doors: run.doors ? run.doors.length : 0, modal: App.modal ? App.modal.type : null }; }""")
+        ok(campauto['modal'] is None and campauto['cleared'] and campauto['doors'] == 3 and campauto['fear'] == 0 and campauto['torch'] >= 99.5 and campauto['hp'] - campauto['hp0'] == jsr(campauto['mx'] * 0.12), 'Q4d v2.1.3 캠프 방 진입 즉시 자동 휴식 — 모달 없이 공포 0·횃불 100·HP 12% 회복(구 25%)·문 오픈', campauto)
+        pgv.evaluate("__NR.openCampModal()"); pgv.wait_for_timeout(200)
         campTxt = pgv.locator('[data-testid="modal"]').inner_text() if pgv.locator('[data-testid="modal"]').count() else ''
-        ok('HP 12% 회복' in campTxt and 'HP 25%' not in campTxt, 'Q4d 캠프 모달 안내 — HP 12% 회복으로 하향 표기', campTxt[:120])
-        pgv.click('[data-testid="campRest"]'); pgv.wait_for_timeout(300)
-        heal3 = pgv.evaluate("({hp: player.hp, maxHp: player.maxHp})")
-        ok(heal3['hp'] - 50 == jsr(heal3['maxHp'] * 0.12), 'Q4e 캠프 휴식 회복 = 최대 HP의 12%(구 25%)만큼만', heal3)
+        ok('HP 12% 회복' in campTxt and 'HP 25%' not in campTxt and '불가에서 쉰다' not in campTxt and pgv.locator('[data-testid="campRest"]').count() == 0, 'Q4e 캠프 모달 안내 — 자동 휴식 HP 12% 회복 표기 · [불가에서 쉰다] 제거', campTxt[:160])
+        pgv.evaluate("closeModals()")
         chal = pgv.evaluate("""()=>{ closeModals(); run.room.type='battle'; run.room.cleared=true; enemies.splice(0); player.relics=[]; player.killsSinceHeal=HEAL_CFG.chaliceKills-1; const a=__NR.test.addRelic('chalice'); __NR.test.setHP(50); const v=spawnEnemy('ghoul',{x:player.x+40,y:player.y}); const d=spawnEnemy('ghoul',{x:player.x-200,y:player.y}); const hp0=player.hp; damageEnemy(v, 1e6, {crit:false}); const heal=player.hp-hp0; player.killsSinceHeal=8; __NR.test.setHP(50); const v2=spawnEnemy('ghoul',{x:player.x+40,y:player.y}); const hp1=player.hp; damageEnemy(v2, 1e6, {crit:false}); return {heal, healAt8: player.hp-hp1}; }""")
         ok(chal['heal'] == 2 and chal['healAt8'] == 0, 'Q4f 핏빛 성배 — 10처치째에만 HP +2 회복(8처치엔 미회복)', chal)
 
@@ -3214,6 +3242,116 @@ def main():
         ok(hp_base['base'] == 150 and len(hp_base['cls']) == 12 and all(v['maxHp'] == v['exp'] and v['hp'] == v['maxHp'] and v['maxHp'] == 150 + v['vit'] * 10 for v in hp_base['cls'].values()), 'S14a 기본 체력 150 — 12직업 전수 시작 최대 HP = 150 + VIT×10 (HP 만충, 기존 100 기준 제거)', hp_base['cls'])
         ok(hp_base['withAlloc'] == hp_base['expAlloc'] and hp_base['withAlloc'] == 150 + (2 + 2) * 10 and hp_base['upgGain'] == 5 and hp_base['upgHeal'] == 5, 'S14b 체력 누적 규칙 동일 — 로비 VIT 배분 +2 → 최대 HP +20 · 인런 생명 강화 1칸 → 최대 HP +5(즉시 회복 포함)', {k:hp_base[k] for k in ('withAlloc','expAlloc','upgGain','upgHeal')})
         ok(hp_base['srcGuard'], 'S14c 소스 가드 — startRun maxHp = PLAYER_BASE_HP(150) + stats.VIT×10 (구 100 기준 없음)', hp_base['srcGuard'])
+
+        # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
+        print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
+        ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
+        ok(ver13['ver'] == '2.1.3' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.1.3 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
+        pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
+        pgs.wait_for_timeout(150)
+        camp13 = pgs.evaluate("""()=>{
+          const T=__NR.test; closeModals(); run.depth=2; run.roomsPerFloor=8;
+          T.setHP(40); T.setFear(72); T.setTorch(18); player.fearLock=true; player.buffs.panic=5;
+          const hp0=player.hp, mx=player.maxHp, logn=__NR.SFX.state.log.length;
+          enterRoom('camp');
+          const cf = objects.find(o=>o.kind==='campfire');
+          return { modal: App.modal ? App.modal.type : null, cleared: run.room.cleared, doors: run.doors ? run.doors.length : 0,
+            fear: player.fear, fearLock: player.fearLock, torch: player.torch, panic: player.buffs.panic, hp0, hp: player.hp, mx,
+            expHp: Math.min(mx, Math.round(hp0 + mx * __NR.HEAL_CFG.campPct * candleMul())), hadCf: !!cf, cfUsed: !!(cf && cf.used),
+            lastSfx: __NR.SFX.state.last, toast: document.getElementById('toast').textContent,
+            goldToast: Array.from(document.querySelectorAll('#toast .toastMsg.gold')).some(n=>n.textContent.includes('캠프에서 공포를 정화하고 횃불을 지폈다')) };
+        }""")
+        ok(camp13['modal'] is None and camp13['cleared'] and camp13['doors'] == 3, 'S15c 캠프 방 진입 즉시 자동 휴식 → 모달 없이 3갈래 문 자동 오픈', camp13)
+        ok(camp13['fear'] == 0 and camp13['fearLock'] is False and camp13['torch'] >= 99.5 and camp13['panic'] == 0 and camp13['hp'] == camp13['expHp'] and camp13['hp'] - camp13['hp0'] == int(camp13['mx'] * 0.12 + 0.5), 'S15d 자동 휴식 효과 — 공포 0 · fearLock 해제 · 횃불 100% · 공황 해제 · HP 12% 회복', camp13)
+        ok(camp13['hadCf'] and camp13['cfUsed'] and camp13['lastSfx'] == 'potion' and '캠프에서 공포를 정화하고 횃불을 지폈다' in camp13['toast'] and camp13['goldToast'], 'S15e 모닥불 연출 유지(used) · potion 효과음 · gold 토스트 문구', camp13)
+        pgs.wait_for_timeout(1500)
+        shot(pgs, '_qa_v213_camp_auto.png')
+        pgs.evaluate("()=>{ __NR.test.teleport(480, 380); }"); pgs.wait_for_timeout(280)
+        ok(st(pgs)['nearInteract'] and st(pgs)['nearInteract']['kind'] == 'campfire', 'S15f 캠프 모닥불 근접 → 상호작용 대상(연출 유지)', st(pgs)['nearInteract'])
+        pgs.keyboard.press('KeyE'); pgs.wait_for_timeout(300)
+        s = st(pgs)
+        ok(s['modal'] == 'camp' and pgs.locator('[data-testid="campRest"]').count() == 0 and pgs.locator('[data-testid="campUpgrade"]').count() == 1, 'S15g 모닥불 E → 캠프 모달(코인 강화 전용 · [불가에서 쉰다] 없음)', s['modal'])
+        pgs.click('[data-testid="campClose"]'); pgs.wait_for_timeout(250)
+        ok(st(pgs)['modal'] is None, 'S15h 캠프 모달 닫힘', st(pgs)['modal'])
+        pgs.evaluate("()=>{ __NR.test.setFear(44); __NR.test.setTorch(30); }"); pgs.wait_for_timeout(80)
+        pgs.keyboard.press('KeyE'); pgs.wait_for_timeout(280)
+        s = st(pgs)
+        ok(s['modal'] == 'camp' and abs(s['player']['fear'] - 44) < 0.01 and s['player']['torch'] <= 31, 'S15i 모닥불 재상호작용은 휴식 없음 — 공포·횃불 그대로(자동 휴식은 진입 1회)', (s['player']['fear'], s['player']['torch']))
+        pgs.click('.modal .closeX'); pgs.wait_for_timeout(220)
+        camp_candle = pgs.evaluate("""()=>{
+          const T=__NR.test;
+          const runCase = (relics, depth)=>{ closeModals(); enemies.splice(0); pickups.length=0; player.relics=relics.slice(); run.depth=depth; run.roomsPerFloor=8;
+            T.setHP(40); const hp0=player.hp, mx=player.maxHp, mul=candleMul(); enterRoom('camp');
+            return { heal: player.hp - hp0, mx, mul }; };
+          const noRelic = runCase([], 3), withCandle = runCase(['candle'], 4), withSyn = runCase(['candle','bone'], 5);
+          closeModals(); player.relics=[];
+          return { noRelic, withCandle, withSyn };
+        }""")
+        ok(camp_candle['noRelic']['heal'] == int(camp_candle['noRelic']['mx'] * 0.12 + 0.5) and camp_candle['withCandle']['heal'] == int(camp_candle['withCandle']['mx'] * 0.12 * 1.35 + 0.5) and camp_candle['withSyn']['heal'] == int(camp_candle['withSyn']['mx'] * 0.12 * 1.35 * 1.15 + 0.5), 'S15j 캠프 자동 휴식 HP 12% — 양초 ×1.35 · 침묵의 성소 ×1.15 보정', camp_candle)
+        # 피의 고해소 1번 — 모달 UI + 실제 클릭으로 HP 8% 회복
+        pgs.evaluate("""()=>{ const T=__NR.test; closeModals(); enemies.splice(0); pickups.length=0; player.relics=[]; player.buffs.panic=0; player.buffs.overcome=0; player.fearLock=false; player.madLock=true; document.getElementById('toast').innerHTML='';
+          T.setHP(50); T.setFear(20); T.setTorch(80); T.setMadness(40); run.depth=6; run.roomsPerFloor=8; enterRoom('confession'); }""")
+        pgs.wait_for_timeout(450)
+        s = st(pgs)
+        ok(s['modal'] == 'confession', 'S15k 피의 고해소 방 진입 → 모달', s['modal'])
+        shot(pgs, '_qa_v213_confession.png')
+        confTxt = pgs.locator('[data-testid="modal"]').inner_text()
+        needc = ['현재 광기', '40%', 'HP +8%', 'HP −10%', '공포 +10%', '+120 코인', '12초 피해 +15%', 'HP 8%를 회복', 'HP 10%를 희생', '공포 +10%를 떠안는다', '광기를 씻어낸다', '피의 대가로 치환', '대가 HP −10% · 공포 +10%']
+        ok(all(k in confTxt for k in needc), 'S15l 피의 고해소 모달 — mStatRow·설명·버튼 라벨/서브텍스트에 새 밸런스 반영(1번 HP 8% 회복 / 2번 HP 10%·공포 +10% 대가)', [k for k in needc if k not in confTxt])
+        pgs.click('[data-testid="confPurify"]'); pgs.wait_for_timeout(350)
+        s = st(pgs)
+        exp_pur = min(s['player']['maxHp'], 50 + int(s['player']['maxHp'] * 0.08 + 0.5))
+        ok(s['player']['madness'] == 0 and s['player']['madLock'] is False and s['player']['hp'] == exp_pur and s['modal'] is None and s['run']['cleared'] and len(s['run']['doors']) == 3, 'S15m 고해소 1번 [광기를 씻어낸다] — 광기 0% · HP 8% 회복(50→' + str(exp_pur) + ') · 모달 없이 문 열림', (s['player']['hp'], exp_pur, s['modal']))
+        ok('HP +' in pgs.inner_text('#toast') and '씻어냈다' in pgs.inner_text('#toast'), 'S15m2 고해소 1번 토스트에 회복량 표시', pgs.inner_text('#toast'))
+        conf_heal = pgs.evaluate("""()=>{
+          const T=__NR.test, out={};
+          const runCase = (relics)=>{ closeModals(); enemies.splice(0); pickups.length=0; player.relics=relics.slice(); player.buffs.panic=0; player.buffs.overcome=0; player.buffs.dmgUp=0; player.buffs.dmgUpMul=1; player.fearLock=false; player.madLock=true;
+            T.setHP(50); T.setFear(10); T.setTorch(80); T.setMadness(40); run.coins=0; run.depth=6; run.roomsPerFloor=8; enterRoom('confession');
+            document.querySelector('[data-testid="confPurify"]').click();
+            return { heal: player.hp - 50, maxHp: player.maxHp, mul: candleMul(), madness: player.madness, madLock: player.madLock, cleared: run.room.cleared, doors: run.doors ? run.doors.length : 0, modal: App.modal ? App.modal.type : null }; };
+          out.none = runCase([]); out.candle = runCase(['candle']); out.syn = runCase(['candle','bone']);
+          closeModals(); player.relics=[];
+          return out;
+        }""")
+        pgs.wait_for_timeout(150)
+        ok(conf_heal['none']['heal'] == int(conf_heal['none']['maxHp'] * 0.08 + 0.5) and conf_heal['candle']['heal'] == int(conf_heal['candle']['maxHp'] * 0.08 * 1.35 + 0.5) and conf_heal['syn']['heal'] == int(conf_heal['syn']['maxHp'] * 0.08 * 1.35 * 1.15 + 0.5) and all(v['madness'] == 0 and v['madLock'] is False and v['cleared'] and v['doors'] == 3 and v['modal'] is None for v in conf_heal.values()), 'S15m3 고해소 1번 HP 8% 회복 — 기본 8% · 양초 ×1.35 · 양초+뼈부적(침묵의 성소) ×1.15 · 선택 후 문 열림', {k: v['heal'] for k, v in conf_heal.items()})
+        # 피의 고해소 2번 — HP 10% 희생 · 공포 +10% · 코인 · 12초 피해 +15% 버프
+        conf_conv = pgs.evaluate("""()=>{
+          const T=__NR.test; closeModals(); enemies.splice(0); pickups.length=0; player.relics=[]; player.buffs.panic=0; player.buffs.overcome=0; player.buffs.dmgUp=0; player.buffs.dmgUpMul=1; player.fearLock=false; player.madLock=true;
+          T.setHP(50); T.setFear(85); T.setTorch(80); T.setMadness(40); run.coins=0; run.depth=6; run.roomsPerFloor=8; enterRoom('confession');
+          const hp0=player.hp, mx=player.maxHp;
+          document.querySelector('[data-testid="confConvert"]').click();
+          return { hp0, mx, hp: player.hp, hpLoss: hp0 - player.hp, expLoss: Math.round(mx * 0.10), fear: player.fear, coins: run.coins, expCoins: Math.round(40 * 3 * candleMul()),
+            madness: player.madness, madLock: player.madLock, dmgUp: player.buffs.dmgUp, dmgUpMul: player.buffs.dmgUpMul, modal: App.modal ? App.modal.type : null, cleared: run.room.cleared, doors: run.doors ? run.doors.length : 0 };
+        }""")
+        pgs.wait_for_timeout(150)
+        ok(conf_conv['hpLoss'] == conf_conv['expLoss'] and conf_conv['hpLoss'] == 17 and conf_conv['hp'] == 33, 'S15n 고해소 2번 [피의 대가로 치환] — 최대 HP의 10% 희생(170→17 · 50→33)', conf_conv)
+        ok(abs(conf_conv['fear'] - 95) < 0.05 and conf_conv['coins'] == conf_conv['expCoins'] and conf_conv['coins'] == 120 and conf_conv['madness'] == 0 and conf_conv['madLock'] is False and conf_conv['dmgUp'] == 12 and conf_conv['dmgUpMul'] == 1.15, 'S15o 고해소 2번 — 공포 +10%(85→95) · 코인 +120 · 광기 0% · 12초 피해 +15% 버프', conf_conv)
+        ok(conf_conv['modal'] is None and conf_conv['cleared'] and conf_conv['doors'] == 3, 'S15p 고해소 2번 선택 후 모달 없이 3갈래 문 오픈', conf_conv)
+        pgs.evaluate("""()=>{ const T=__NR.test; closeModals(); enemies.splice(0); pickups.length=0; player.relics=[]; player.buffs.panic=0; player.buffs.overcome=0; player.buffs.dmgUp=0; player.fearLock=false; player.madLock=false;
+          T.setHP(5); T.setFear(20); T.setTorch(80); T.setMadness(30); run.coins=0; run.depth=6; run.roomsPerFloor=8; enterRoom('confession'); }""")
+        pgs.wait_for_timeout(250)
+        pgs.click('[data-testid="confConvert"]'); pgs.wait_for_timeout(300)
+        s = st(pgs)
+        ok(s['player']['hp'] == 1 and s['player']['madness'] == 0 and s['modal'] is None and s['run']['cleared'] and s['player']['coins'] == 90, 'S15q 고해소 2번 HP 희생 — 최대 HP 10%가 현재 HP보다 커도 최소 1 HP는 남아 즉사하지 않음', (s['player']['hp'], s['player']['coins'], s['modal']))
+        fb_before = pgs.evaluate("""()=>{ const T=__NR.test; closeModals(); enemies.splice(0); pickups.length=0; player.relics=[]; player.buffs.panic=0; player.buffs.overcome=0; player.buffs.dmgUp=0; player.fearLock=false; player.madLock=false;
+          T.setHP(100); T.setFear(92); T.setTorch(80); T.setMadness(30); run.coins=0; run.depth=6; run.roomsPerFloor=8; enterRoom('confession'); return run.fearBranches.length; }""")
+        pgs.wait_for_timeout(250)
+        pgs.click('[data-testid="confConvert"]'); pgs.wait_for_timeout(300)
+        s = st(pgs)
+        ok(s['player']['fear'] == 0 and (s['player']['buffs']['panic'] > 0 or s['player']['buffs']['overcome'] > 0) and len(s['run']['fearBranches']) == fb_before + 1 and s['run']['fearBranches'][-1] in ('panic', 'overcome') and s['player']['hp'] == 83 and s['player']['coins'] == 90, 'S15r 고해소 2번 — 공포 92% + 10% → 100% 임계 자동 발동(공황/극복) · 임계 후 공포 0% · 코인 +90 · HP 100→83', (s['player']['fear'], s['player']['buffs']['panic'], s['player']['buffs']['overcome'], s['run']['fearBranches'], s['player']['hp']))
+        pgs.wait_for_timeout(150)
+        pgs.evaluate("()=>{ closeModals(); __NR.returnToLobby(); document.getElementById('toast').innerHTML=''; }"); pgs.wait_for_timeout(200)
+        pgs.click('#btnGuide'); pgs.wait_for_timeout(300)
+        gtxt13 = pgs.locator('[data-testid="modal"]').inner_text()
+        need13 = ['캠프', '공포 0 정화', '횃불 100%', 'HP 12% 회복', '자동 발동', 'HP 8% 회복', '피의 대가로 치환', 'HP 10% 희생', '공포 +10%']
+        ok(all(k in gtxt13 for k in need13), 'S15s 1페이지 게임 가이드 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10% 규칙 반영', [k for k in need13 if k not in gtxt13])
+        shot(pgs, '_qa_v213_guide.png')
+        pgs.click('[data-testid="guideOk"]'); pgs.wait_for_timeout(200)
+        srcguard13 = pgs.evaluate("({camp: autoCampRest.toString(), conv: openConfessionModal.toString(), enter: enterRoom.toString()})")
+        ok("type === 'camp') autoCampRest()" in srcguard13['enter'] and 'player.fear = 0' in srcguard13['camp'] and 'player.torch = 100' in srcguard13['camp'] and 'player.buffs.panic = 0' in srcguard13['camp'] and 'HEAL_CFG.campPct' in srcguard13['camp'] and 'afterClear()' in srcguard13['camp'] and 'HEAL_CFG.confessionPurifyPct' in srcguard13['conv'] and 'Math.max(1, player.hp - hpLoss)' in srcguard13['conv'] and 'addFear(HEAL_CFG.confessionBloodFear)' in srcguard13['conv'] and 'confessionBloodHpPct' in srcguard13['conv'] and '0.15' not in srcguard13['conv'], 'S15t 소스 가드 — enterRoom 캠프 → autoCampRest 즉시 발동 · 고해소 HP 10% 희생(최소 1) · addFear · 정화 8% · 15% 잔재 없음', srcguard13['camp'][:90])
+        ok(len(errs_s) == 0, 'S15z v2.1.3 회귀 중 콘솔/페이지 에러 0', errs_s[:5])
 
         # ---- S11. 로비 미리보기·모바일 스크린샷 ----
         pgs.evaluate("window.__NR.test.clearSave(); window.__NR.renderLobby();"); pgs.wait_for_timeout(200)

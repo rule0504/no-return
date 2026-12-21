@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.1.2' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.1.3' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -190,8 +190,8 @@ SYNERGIES.forEach(s => SYNERGY_MAP[s.id] = s);
 const ROOMS = {
   battle:    { ko: '전투', en: 'BATTLE', tag: 't-battle', desc: '몬스터가 도사린다. 처치하면 코인과 아이템이 떨어진다.', icon: 'skull' },
   treasure:  { ko: '보물·무기', en: 'TREASURE', tag: 't-treasure', desc: '상자에서 새 무기·코인·유물을 얻을 수 있다.', icon: 'chest' },
-  camp:      { ko: '캠프', en: 'CAMP', tag: 't-camp', desc: '공포 0 정화 · 횃불 회복 · HP 회복 · 코인 강화.', icon: 'campfire' },
-  confession:{ ko: '피의 고해소', en: 'CONFESSION', tag: 't-confession', desc: '광기를 정화하거나 코인·버프로 치환한다.', icon: 'confession' },
+  camp:      { ko: '캠프', en: 'CAMP', tag: 't-camp', desc: '진입 즉시 공포 0 정화 · 횃불 100% · HP 12% 회복 · 코인 강화.', icon: 'campfire' },
+  confession:{ ko: '피의 고해소', en: 'CONFESSION', tag: 't-confession', desc: '광기를 씻어 HP 8% 회복, 또는 HP 10%·공포 +10%의 대가로 코인·힘과 치환한다.', icon: 'confession' },
   altar:     { ko: '젬 추출 제단', en: 'GEM ALTAR', tag: 't-altar', desc: '300 코인을 바쳐 10 GEM을 추출한다.', icon: 'altar' },
   rift:      { ko: '공허 균열', en: 'VOID RIFT', tag: 't-rift', desc: '고위험 엘리트 전투. 살아남으면 8~15 GEM.', icon: 'rift' },
   boss:      { ko: '층 보스', en: 'FLOOR BOSS', tag: 't-boss', desc: '층의 주인이 기다린다.', icon: 'boss' }
