@@ -12,7 +12,7 @@ from PIL import Image
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(BASE, 'art_src', 'v24')
-ORDER = ['exec', 'powder', 'flag', 'plague', 'abyss', 'grave', 'wraith', 'inq', 'iron', 'fortune', 'hound', 'bank']
+ORDER = ['exec', 'powder', 'flag', 'plague', 'abyss', 'grave', 'wraith', 'inq', 'iron', 'fortune', 'hound', 'bank', 'tormentor', 'violinist', 'mirror_witch', 'leech_host', 'jester']
 EXEC_FAM = ['twin', 'thrust', 'gun', 'cast']
 
 INSET = 3.6      # 주먹 끝 → 손 중심
@@ -36,8 +36,10 @@ FAM_OVERRIDES = {
 }
 LAM = 0.42       # 손 높이 prior 가중 (돌출보다 손 높이 우선)
 # v2.2.1 idle 손 높이 prior (HAND_ANCHOR idle y)
-IDLE_Y = {'exec': 33, 'powder': 31, 'flag': 29, 'plague': 30, 'abyss': 32, 'grave': 33, 'wraith': 38, 'inq': 33, 'iron': 35, 'fortune': 30, 'hound': 29, 'bank': 24}
-IDLE_X = {'exec': 14, 'powder': 25, 'flag': 14, 'plague': 15, 'abyss': 21, 'grave': 17, 'wraith': 20, 'inq': 17, 'iron': 22, 'fortune': 18, 'hound': 20, 'bank': 14}
+IDLE_Y = {'exec': 33, 'powder': 31, 'flag': 29, 'plague': 30, 'abyss': 32, 'grave': 33, 'wraith': 38, 'inq': 33, 'iron': 35, 'fortune': 30, 'hound': 29, 'bank': 24,
+          'tormentor': 33, 'violinist': 30, 'mirror_witch': 32, 'leech_host': 30, 'jester': 32}
+IDLE_X = {'exec': 14, 'powder': 25, 'flag': 14, 'plague': 15, 'abyss': 21, 'grave': 17, 'wraith': 20, 'inq': 17, 'iron': 22, 'fortune': 18, 'hound': 20, 'bank': 14,
+          'tormentor': 19, 'violinist': 14, 'mirror_witch': 16, 'leech_host': 20, 'jester': 17}
 
 
 def anchor_for_frame(sheet, f, fw, fh, px96, prior=(32.0, 16.0)):

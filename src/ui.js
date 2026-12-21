@@ -252,21 +252,21 @@ function openCodex() {
   const m = openModal(`
     <button class="closeX" data-testid="codexClose">✕</button>
     <h3>도감</h3><div class="mSub">CODEX · 유물 ${save.codex.length}/${RELICS.length} · 시너지 ${synKnown}/${SYNERGIES.length} · 축복 ${blKnown}/${BLESSINGS.length} · 무기 ${WT_IDS.length}종</div>
-    <div class="codexTabs"><button class="codexTab on" data-testid="codexTabRelic">유물 도감</button><button class="codexTab" data-testid="codexTabSyn">시너지 도감 ${synKnown}/${SYNERGIES.length}</button><button class="codexTab" data-testid="codexTabBless">축복 도감 ${blKnown}/${BLESSINGS.length}</button><button class="codexTab" data-testid="codexTabWeapon">무기 18종</button></div>
+    <div class="codexTabs"><button class="codexTab on" data-testid="codexTabRelic">유물 도감</button><button class="codexTab" data-testid="codexTabSyn">시너지 도감 ${synKnown}/${SYNERGIES.length}</button><button class="codexTab" data-testid="codexTabBless">축복 도감 ${blKnown}/${BLESSINGS.length}</button><button class="codexTab" data-testid="codexTabWeapon">무기 ${WT_IDS.length}종</button></div>
     <div id="codexPaneRelic">
       <p style="text-align:center;font-size:12.5px;color:#a48c6f">한 번도 먹어보지 않은 유물은 <b>???</b> 실루엣으로 남는다. 먹어야만 이름과 효과가 기록된다.</p>
       <div id="codexGrid"></div><div class="codexInfo" id="codexInfo">유물을 눌러 설명을 확인하라.</div>
     </div>
     <div id="codexPaneSyn" class="hidden">
-      <p style="text-align:center;font-size:12.5px;color:#a48c6f">특정 유물 <b>2종</b>을 함께 갖으면 자동으로 발동하는 시너지. 한 번이라도 발동하면 영구히 기록된다.</p>
+      <p style="text-align:center;font-size:12.5px;color:#a48c6f">특정 유물 조합(2~4종)과 <b>장비 조건</b>(특정 무기·저주 무기·3슬롯 가득)을 갖추면 자동으로 발동하는 시너지. 한 번이라도 발동하면 영구히 기록된다.</p>
       <div id="synGrid"></div><div class="codexInfo" id="synInfo">시너지를 눌러 조합과 효과를 확인하라.</div>
     </div>
     <div id="codexPaneWeapon" class="hidden">
-      <p style="text-align:center;font-size:12.5px;color:#a48c6f">근거리 · 중거리 · 원거리 3분류 <b>18종 무기</b>. 다크 아이콘과 스탯·특성을 확인하라.</p>
+      <p style="text-align:center;font-size:12.5px;color:#a48c6f">근거리 · 중거리 · 원거리 3분류 <b>${WT_IDS.length}종 무기</b>. 다크 아이콘과 스탯·특성을 확인하라.</p>
       <div id="weaponCodex"></div><div class="codexInfo" id="weaponInfo">무기를 눌러 스탯과 특성을 확인하라.</div>
     </div>
     <div id="codexPaneBless" class="hidden">
-      <p style="text-align:center;font-size:12.5px;color:#a48c6f">층 보스 처치 후 세 가지 중 하나를 고르는 <b>보스의 축복 12종</b>. 한 번이라도 얻으면 영구히 기록된다.</p>
+      <p style="text-align:center;font-size:12.5px;color:#a48c6f">층 보스 처치 후 세 가지 중 하나를 고르는 <b>보스의 축복 ${BLESSINGS.length}종</b>. 최대 3종류까지 장착(교체 불가) · 같은 축복은 최대 Lv.3 중첩. 한 번이라도 얻으면 영구히 기록된다.</p>
       <div id="blessGrid" data-testid="codexBlessGrid"></div><div class="codexInfo" id="blessInfo">축복을 눌러 정확한 효과를 확인하라.</div>
     </div>`);
   const grid = m.querySelector('#codexGrid');
@@ -284,7 +284,7 @@ function openCodex() {
   const sgrid = m.querySelector('#synGrid');
   SYNERGIES.forEach(s => {
     const kn = save.synergies.indexOf(s.id) >= 0;
-    const names = s.relics.map(id => RELIC_MAP[id].ko).join(' + ');
+    const names = (typeof synergyReqText === 'function') ? synergyReqText(s) : s.relics.map(id => RELIC_MAP[id].ko).join(' + ');
     const cell = document.createElement('div'); cell.className = 'codexCell synCell' + (kn ? '' : ' locked'); cell.dataset.synergy = s.id;
     cell.innerHTML = kn
       ? `<div class="synIco">${s.icon || '✦'}</div><div class="cxName">${s.ko}</div><div class="cxDesc">${names}</div><div class="cxDesc">${s.desc}</div>`
@@ -317,6 +317,17 @@ function openCodex() {
         if (W.homing) extra.push('유도탄');
         if (W.bounce) extra.push(`튕김 ${W.bounce}회`);
         if (W.pull) extra.push('끌어당김');
+        /* v2.4.0 신규 무기 특성 */
+        if (W.bleed) extra.push('출혈 부여');
+        if (W.burn) extra.push('연소 부여');
+        if (W.ember) extra.push('불티 장판 2초');
+        if (W.chain) extra.push(`연쇄 ${W.chain}`);
+        if (W.leech) extra.push('소량 흡혈');
+        if (W.grow) extra.push('관통 · 음파 확장');
+        if (W.deflectMax) extra.push(`패링 ${W.deflectMax === 999 ? '무제한' : W.deflectMax}`);
+        if (W.twinWield) extra.push('양손 착용');
+        if (W.smashEvery) extra.push(`${W.smashEvery}타째 강타`);
+        if (W.gatling) extra.push('연사 중 이동 -22%');
         m.querySelector('#weaponInfo').innerHTML = `<b>${W.ko}</b> <small style="color:#b69ed6">${CAT_KO[W.cat]} · ${W.en}</small><br>피해 <b>${W.dmg}</b> · 공격주기 <b>${W.cd}s</b> · 사거리 <b>${W.range}</b>${extra.length ? ' · ' + extra.join(' · ') : ''}<br>${W.desc}`;
       });
       row.appendChild(cell);
@@ -362,26 +373,42 @@ function openCodex() {
    · 아이콘 그리기 예외가 리스너 부착을 막지 않고, applyBlessing/ then 이 예외를 내도 모달은 반드시 닫힌다 */
 const BLESSING_ARM_MS = 420;
 const BLESSING_TAP_SLOP = 12;
+/* v2.4.0 보스의 축복 3택 — 최대 3종류 장착(교체 불가) · 같은 축복은 최대 Lv.3 중첩.
+   · 이미 보유한 축복이 후보에 뜨면 Lv.X→Lv.Y 중첩 배지 표시 · 3슬롯 가득 후에는 보유 축복(중첩 가능)만 등장
+   · 속임수 주사위(rigged_dice) 보유 시 층당 1회 리롤 버튼 제공
+   · v2.2.2 선택 불가 버그 방지(꼬리 클릭 차단·열림 직후 0.42초 잠금·touchend 탭 인정·picked 1회 가드) 유지 */
 function openBlessingModal(choices, then) {
   if (App.modal && App.modal.type === 'blessing' && EL.modalRoot && EL.modalRoot.querySelector('.modal.blessing')) return; // 중복 오픈 방지
   const _tt = $('toast'); if (_tt) _tt.innerHTML = '';
   const ids = (choices || []).filter(id => BLESSING_MAP[id]);
   if (!ids.length) { if (typeof then === 'function') then(); return; }
+  const maxN = (typeof BLESS_MAX !== 'undefined') ? BLESS_MAX : 3, maxS = (typeof BLESS_MAX_STACK !== 'undefined') ? BLESS_MAX_STACK : 3;
+  if (!run.blessStacks || typeof run.blessStacks !== 'object') { run.blessStacks = {}; (run.blessings || []).forEach(k => { if (!run.blessStacks[k]) run.blessStacks[k] = 1; }); }
+  if (!run.rerolls || typeof run.rerolls !== 'object') run.rerolls = { blessingFloor: -1, eventFloor: -1 };
+  const ownedN = (run.blessings || []).length;
   const cards = ids.map((id, i) => {
     const b = BLESSING_MAP[id];
-    return `<button type="button" class="blessCard" data-bless="${b.id}" data-testid="blessing-${i}" style="--bcol:${b.col}">
-      <span class="blessFrame"><canvas width="176" height="112"></canvas></span>
+    const cur = (typeof blessLv === 'function') ? blessLv(id) : ((run.blessings || []).indexOf(id) >= 0 ? 1 : 0);
+    const nextLv = cur ? Math.min(maxS, cur + 1) : 1;
+    const eff = (typeof blessingEffectText === 'function') ? blessingEffectText(id, nextLv) : b.effect;
+    const stackTxt = cur ? `보유 Lv.${cur}/${maxS} → Lv.${nextLv}/${maxS} 중첩` : `새 축복 · Lv.1/${maxS}`;
+    return `<button type="button" class="blessCard${cur ? ' owned' : ''}" data-bless="${b.id}" data-cur="${cur}" data-next="${nextLv}" data-testid="blessing-${i}" style="--bcol:${b.col}">
+      <span class="blessFrame"><canvas width="176" height="112"></canvas><span class="blessStack${cur ? ' owned' : ''}" data-testid="blessingStack-${i}">${cur ? `Lv.${cur} → Lv.${nextLv}` : `Lv.1/${maxS}`}</span></span>
       <span class="blessName" style="color:${b.col}">${b.ko}</span>
       <span class="blessEn">${b.en}</span>
-      <span class="blessEff">${b.effect}</span>
-      <span class="blessPick">선 택</span>
+      <span class="blessEff">${eff}</span>
+      <span class="blessPick">${cur ? `중첩 Lv.${nextLv} 선택` : '선 택'}</span>
     </button>`;
   }).join('');
+  const canReroll = (typeof hasRelic === 'function' && hasRelic('rigged_dice') && run.rerolls.blessingFloor !== run.floor);
+  const fullNote = ownedN >= maxN ? `<p style="text-align:center;font-size:12px;color:#ffb06a">3슬롯 가득 — 이미 보유한 축복 중 Lv.3 미만만 중첩으로 등장한다 (교체 불가)</p>` : '';
   const m = openModal(`
     <div class="blessHead"><div class="blessSkull">☠</div><h3>보스의 축복</h3><div class="mSub">BOSS BLESSING · 세 가지 축복 중 하나를 고른다</div></div>
     <div class="bloodRule"></div>
-    <p style="text-align:center;font-size:13px;color:#d8c4a4">층 보스를 쓰러뜨린 대가 — 이미 얻은 축복은 다시 나오지 않으며, <b style="color:#ffd76b">이번 판 내내</b> 효과가 이어진다.</p>
-    <div class="blessGrid" data-testid="blessingGrid">${cards}</div>`, 'blessing');
+    <p style="text-align:center;font-size:13px;color:#d8c4a4"><b style="color:#ffd76b" data-testid="blessOwned">보유 중인 축복 (${ownedN}/${maxN})</b> — 최대 3종류까지 장착 · 한 번 고른 축복은 <b>교체 불가</b> · 같은 축복은 <b>Lv.${maxS}까지 중첩</b>되어 효과가 배율 상승한다.</p>
+    ${fullNote}
+    <div class="blessGrid" data-testid="blessingGrid">${cards}</div>
+    ${canReroll ? `<div class="blessRerollRow"><button type="button" class="ironBtn small goldReroll" data-testid="blessReroll"><span class="btnMain">🎲 리롤 (층당 1회)</span><span class="btnSub">속임수 주사위 — 후보 3장을 다시 뽑는다</span></button></div>` : ''}`, 'blessing');
   modalOpen('blessing');
   const openedAt = performance.now();
   let picked = false;
@@ -424,6 +451,18 @@ function openBlessingModal(choices, then) {
     }, { passive: true });
     el.addEventListener('touchcancel', () => { tStart = null; }, { passive: true });
   });
+  const rerollBtn = m.querySelector('[data-testid="blessReroll"]');
+  if (rerollBtn) rerollBtn.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (picked || run.rerolls.blessingFloor === run.floor) return;
+    picked = true;
+    run.rerolls.blessingFloor = run.floor;
+    let fresh = rollBlessingChoices(3);
+    for (let a = 0; a < 6 && fresh.length && fresh.slice().sort().join(',') === ids.slice().sort().join(','); a++) fresh = rollBlessingChoices(3);
+    closeModals(); App.modal = null;
+    try { sfx('relic'); } catch (err) { }
+    openBlessingModal(fresh, then);
+  });
   // 아이콘은 리스너를 모두 단 뒤에 그린다 — 아이콘 예외가 선택 자체를 막지 않게
   cardEls.forEach((el) => { try { paintBlessIcon(el.querySelector('canvas'), el.dataset.bless); } catch (err) { } });
   const mb = m.querySelector('.mBody'); if (mb) mb.scrollTop = 0;
@@ -445,18 +484,20 @@ function openBuildModal() {
   if (!player) return;
   const owned = player.relics, syns = activeSynergies();
   const bless = (run && run.blessings) ? run.blessings.slice() : [];
-  const blessHtml = `<div class="bdSec"><div class="bdHead">🎲 보스의 축복 ${bless.length}/${BLESSINGS.length}</div>${
+  const maxB = (typeof BLESS_MAX !== 'undefined') ? BLESS_MAX : 3;
+  const blessHtml = `<div class="bdSec"><div class="bdHead" data-testid="buildBlessHead">🎲 보유 중인 축복 (${bless.length}/${maxB}) <small style="color:#a48c6f;font-size:10.5px">교체 불가 · 같은 축복 최대 Lv.${(typeof BLESS_MAX_STACK !== 'undefined') ? BLESS_MAX_STACK : 3} 중첩</small></div>${
     bless.length ? `<div class="bdBlessGrid" data-testid="buildBlessings">${bless.map(id => {
-      const b = BLESSING_MAP[id];
-      return `<div class="bdBlessItem" data-bless="${id}" data-testid="buildBless-${id}" style="--bcol:${b.col}"><canvas width="132" height="84"></canvas><div class="bdBlessTxt"><b style="color:${b.col}">${b.ko}</b><span>${b.effect}</span></div></div>`;
+      const b = BLESSING_MAP[id], lv = (typeof blessLv === 'function') ? blessLv(id) : 1;
+      const eff = (typeof blessingEffectText === 'function') ? blessingEffectText(id, lv) : b.effect;
+      return `<div class="bdBlessItem" data-bless="${id}" data-lv="${lv}" data-testid="buildBless-${id}" style="--bcol:${b.col}"><canvas width="132" height="84"></canvas><div class="bdBlessTxt"><b style="color:${b.col}">${b.ko} <span class="bdLv" data-testid="buildBlessLv-${id}">Lv.${lv}/${(typeof BLESS_MAX_STACK !== 'undefined') ? BLESS_MAX_STACK : 3}</span></b><span>${eff}</span></div></div>`;
     }).join('')}</div>` : `<p class="bdEmpty">아직 얻은 보스의 축복이 없다. 층 보스를 쓰러뜨리면 세 가지 축복 중 하나를 고를 수 있다.</p>`}</div>`;
-  const synHtml = syns.length ? `<div class="rqSyn" data-testid="rqSynergies"><div class="rqSynHead">✦ 활성 시너지 ${syns.length}종</div>${syns.map(s => `<div class="rqSynItem" data-testid="rqSyn-${s.id}"><b>${s.icon || '✦'} ${s.ko}</b> <small>(${s.relics.map(id => RELIC_MAP[id].ko).join(' + ')})</small><br>${s.desc}</div>`).join('')}</div>` : '';
+  const synHtml = syns.length ? `<div class="rqSyn" data-testid="rqSynergies"><div class="rqSynHead">✦ 활성 시너지 ${syns.length}종</div>${syns.map(s => `<div class="rqSynItem" data-testid="rqSyn-${s.id}"><b>${s.icon || '✦'} ${s.ko}</b> <small>(${(typeof synergyReqText === 'function') ? synergyReqText(s) : s.relics.map(id => RELIC_MAP[id].ko).join(' + ')})</small><br>${s.desc}</div>`).join('')}</div>` : '';
   const body = owned.length
     ? `<div id="relicQuickGrid">${owned.map(id => { const r = RELIC_MAP[id]; return `<div class="rqItem" data-relic="${id}" data-testid="rq-${id}"><canvas width="64" height="64"></canvas><div class="rqTxt"><b>${r.ko}</b><span>${r.desc}</span></div></div>`; }).join('')}</div>`
     : `<p class="bdEmpty">아직 가진 유물이 없다. 상자·유물 제단·중간보스를 노려라.</p>`;
   const mods = (run && run.eventMods && run.eventMods.dmg) ? `<div class="bdMods">기묘 이벤트 보정 — 피해 +${Math.round(run.eventMods.dmg * 100)}%</div>` : '';
   const m = openModal(`
-    <h3>📜 내 빌드</h3><div class="mSub">MY BUILD · 축복 ${bless.length}/${BLESSINGS.length} · 유물 ${owned.length}/${RELICS.length} · 시너지 ${syns.length}/${SYNERGIES.length}</div>
+    <h3>📜 내 빌드</h3><div class="mSub">MY BUILD · 축복 ${bless.length}/${maxB} · 유물 ${owned.length}/${RELICS.length} · 시너지 ${syns.length}/${SYNERGIES.length}</div>
     ${mods}${blessHtml}
     <div class="bdSec"><div class="bdHead">🕯️ 유물 ${owned.length}종 · 활성 시너지 ${syns.length}종</div>${synHtml}${body}</div>
     <div class="mBtns"><button class="ironBtn small" data-testid="buildClose"><span>닫기</span></button></div>`, 'relics build');
@@ -472,6 +513,9 @@ function openEventModal(o) {
   if (!o || o.used) return;
   const ev = EVENT_MAP[o.evId]; if (!ev) return;
   const need = ev.id === 'greed_scale' ? (run.coins < 50) : ev.id === 'bleeding_altar' ? (run.coins < 90) : false;
+  if (!run.rerolls || typeof run.rerolls !== 'object') run.rerolls = { blessingFloor: -1, eventFloor: -1 };
+  const canReroll = (typeof hasRelic === 'function' && hasRelic('rigged_dice') && run.rerolls.eventFloor !== run.floor);
+  const rerollBtn = canReroll ? `<button class="ironBtn small goldReroll" data-testid="eventReroll"><span class="btnMain">🎲 리롤 (층당 1회)</span><span class="btnSub">속임수 주사위 — 다른 이벤트로 바꾼다</span></button>` : '';
   const m = openModal(`
     <h3>${ev.glyph} ${ev.ko}</h3><div class="mSub">${ev.en} · STRANGE ENCOUNTER</div>
     <div class="mIconRow"><div class="eventGlyph" style="--ecol:${ev.col}">${ev.glyph}</div></div>
@@ -487,6 +531,7 @@ function openEventModal(o) {
     <div class="mBtns">
       <button class="ironBtn purple" data-testid="eventAccept" ${need ? 'disabled' : ''}><span class="btnMain">${ev.accept}</span><span class="btnSub">${ev.acceptSub}</span></button>
       <button class="ironBtn" data-testid="eventDecline"><span class="btnMain">${ev.decline}</span><span class="btnSub">아무 일도 일어나지 않는다</span></button>
+      ${rerollBtn}
     </div>`, 'event');
   m.querySelector('[data-testid="eventDecline"]').addEventListener('click', () => {
     o.used = true; closeModals(); App.modal = null; toast(`${ev.ko} — 그냥 지나쳤다`, 'violet'); updateHud();
@@ -499,6 +544,18 @@ function openEventModal(o) {
     addText(player.x, player.y - 96, ev.ko, ev.col, true);
     updateHud();
   });
+  const rb = m.querySelector('[data-testid="eventReroll"]');
+  if (rb) rb.addEventListener('click', () => {
+    if (run.rerolls.eventFloor === run.floor) return;
+    run.rerolls.eventFloor = run.floor;
+    const pool = EVENTS.filter(e => e.id !== o.evId);
+    const nev = pool[Math.floor(Math.random() * pool.length)] || ev;
+    o.evId = nev.id; o.seed = Math.random() * 9;
+    closeModals(); App.modal = null;
+    toast(`🎲 속임수 주사위 — 이벤트가 「${nev.ko}」(으)로 바뀌었다`, 'violet');
+    sfx('relic');
+    openEventModal(o);
+  });
   modalOpen('event');
 }
 
@@ -507,10 +564,12 @@ function openDoorsModal() {
   if (!run || !run.doors) return;
   const isBossNext = run.doors.length === 1 && run.doors[0].type === 'boss';
   const isMiniNext = run.doors.length === 1 && run.doors[0].type === 'miniboss';
+  const nDoor = run.doors.length;
+  const many = nDoor >= 4 ? '4갈래' : '3갈래';
   const m = openModal(`
     <button class="closeX" data-testid="doorsClose" title="방 둘러보기">✕</button>
-    <h3>${isBossNext ? '층 보스의 문' : isMiniNext ? '중간보스의 문' : '앞쪽 3갈래 문'}</h3><div class="mSub">CHOOSE YOUR PATH · 되돌아갈 수 없다</div>
-    <p style="text-align:center">${isBossNext ? '이 문 너머에는 이 층의 주인이 기다린다.' : isMiniNext ? '층의 절반 — 강력한 수문장이 기다린다. 처치하면 유물·고등급 무기·GEM을 확정 획득한다.' : '셋 중 어느 문으로든 넘어가면 <b style="color:#ff7a70">뒤쪽 문은 영구히 봉쇄된다.</b> 방 종류를 보고 선택하라.'}</p>
+    <h3>${isBossNext ? '층 보스의 문' : isMiniNext ? '중간보스의 문' : `앞쪽 ${many} 문`}</h3><div class="mSub">CHOOSE YOUR PATH · 되돌아갈 수 없다</div>
+    <p style="text-align:center">${isBossNext ? '이 문 너머에는 이 층의 주인이 기다린다.' : isMiniNext ? '층의 절반 — 강력한 수문장이 기다린다. 처치하면 유물·고등급 무기·GEM을 확정 획득한다.' : `${nDoor >= 4 ? '넷' : '셋'} 중 어느 문으로든 넘어가면 <b style="color:#ff7a70">뒤쪽 문은 영구히 봉쇄된다.</b> 방 종류를 보고 선택하라.`}</p>
     <div id="doorCards">${run.doors.map((d, i) => `
       <div class="doorCard ${ROOMS[d.type].tag}" data-testid="door-${i}" data-door="${i}" data-type="${d.type}">
         <span class="dTag">${ROOMS[d.type].en}</span>
@@ -518,7 +577,7 @@ function openDoorsModal() {
         <div class="dName">${ROOMS[d.type].ko}</div>
         <div class="dDesc">${ROOMS[d.type].desc}</div>
       </div>`).join('')}</div>
-    <div class="mBtns"><button class="ironBtn small" data-testid="doorsCloseBtn"><span>방 둘러보기 (닫기)</span></button></div>`, 'doors');
+    <div class="mBtns"><button class="ironBtn small" data-testid="doorsCloseBtn"><span>방 둘러보기 (닫기)</span></button></div>`, nDoor >= 4 ? 'doors four' : 'doors');
   run.doors.forEach((d, i) => {
     const card = m.querySelector(`[data-door="${i}"]`);
     paintDoorIcon(card.querySelector('canvas'), d.type);
@@ -570,16 +629,22 @@ function weaponCardHtml(w, label, found) {
 }
 function openWeaponModal(p) {
   const fw = p.weapon;
-  const cards = weaponCardHtml(player.weapons[0], 'SLOT 1', false) + weaponCardHtml(fw, 'FOUND · 발견', true) + weaponCardHtml(player.weapons[1], 'SLOT 2', false);
+  const sc = (typeof slotCount === 'function') ? slotCount() : 2;
+  let cards = '';
+  for (let i = 0; i < sc; i++) cards += weaponCardHtml(player.weapons[i], 'SLOT ' + (i + 1), false);
+  cards += weaponCardHtml(fw, 'FOUND · 발견', true);
+  let btns = '';
+  for (let i = 0; i < sc; i++) btns += `<button class="ironBtn purple" data-testid="swap${i + 1}"><span class="btnMain">SWAP ${i + 1}</span><span class="btnSub">${i + 1}번 슬롯과 교체</span></button>`;
   const m = openModal(`
-    <h3>무기 발견</h3><div class="mSub">WEAPON COMPARE · ${CAT_KO[WTYPES[fw.type].cat]} · ${RARITY[fw.rarity].en}</div>
+    <h3>무기 발견</h3><div class="mSub">WEAPON COMPARE · ${CAT_KO[WTYPES[fw.type].cat]} · ${RARITY[fw.rarity].en}${sc >= 3 ? ' · 3-SLOT (도굴꾼의 등짐)' : ''}</div>
     <p style="text-align:center;font-size:13px">${fw.curse ? `<span style="color:${CURSES[fw.curse].col}">${CURSES[fw.curse].ko}</span> — ${CURSES[fw.curse].desc}` : '저주 없는 깨끗한 무기다.'}</p>
-    <div class="wcmp">${cards}</div>
-    <div class="mBtns"><button class="ironBtn purple" data-testid="swap1"><span class="btnMain">SWAP 1</span><span class="btnSub">1번 슬롯과 교체</span></button>
-    <button class="ironBtn purple" data-testid="swap2"><span class="btnMain">SWAP 2</span><span class="btnSub">2번 슬롯과 교체</span></button>
-    <button class="ironBtn" data-testid="leaveWeapon"><span class="btnMain">LEAVE</span><span class="btnSub">두고 간다</span></button></div>`, 'weapon');
+    <div class="wcmp${sc >= 3 ? ' wcmp3' : ''}">${cards}</div>
+    <div class="mBtns">${btns}
+    <button class="ironBtn" data-testid="leaveWeapon"><span class="btnMain">LEAVE</span><span class="btnSub">두고 간다</span></button></div>`, sc >= 3 ? 'weapon w3' : 'weapon');
   const cvses = m.querySelectorAll('.wcard canvas');
-  const ws = [player.weapons[0], fw, player.weapons[1]].filter(Boolean);
+  const ws = [];
+  for (let i = 0; i < sc; i++) ws.push(player.weapons[i]);
+  ws.push(fw);
   cvses.forEach((c, i) => { if (ws[i]) paintWeaponIcon(c, ws[i]); });
   const finish = (idx) => {
     if (idx != null) {
@@ -590,11 +655,14 @@ function openWeaponModal(p) {
       sfx('relic');
       toast(`${wFullName(fw)} 장착 (${idx + 1}번 슬롯)${fw.rarity >= 2 ? ' — 외형이 진화했다!' : ''}`, 'gold');
       updateSlotIcons(true);
+      if (typeof syncSynergies === 'function') syncSynergies();
     }
     closeModals(); updateHud();
   };
-  m.querySelector('[data-testid="swap1"]').addEventListener('click', () => finish(0));
-  m.querySelector('[data-testid="swap2"]').addEventListener('click', () => finish(1));
+  for (let i = 0; i < sc; i++) {
+    const b = m.querySelector(`[data-testid="swap${i + 1}"]`);
+    if (b) b.addEventListener('click', () => finish(i));
+  }
   m.querySelector('[data-testid="leaveWeapon"]').addEventListener('click', () => { closeModals(); });
   modalOpen('weapon');
 }
@@ -931,15 +999,16 @@ function openGameGuideModal() {
     <button class="closeX" data-testid="guideClose">✕</button>
     <h3>📖 게임 가이드</h3><div class="mSub">NO RETURN · 1페이지 생존 규칙</div>
     <div class="guideGrid">
-      <section class="guideCard"><h4>① 세 갈래 문 · 퇴로 봉쇄 · 하강 계단</h4><p>방을 정리하면 <b>전투 / 보물·무기 / 캠프 / 고해소 / 제단 / 균열</b> 중 세 갈래 문이 열린다. 문 앞에서 <b>E</b>로 안내를 확인하고 넘어가면 <b>뒤쪽 문은 영원히 봉쇄</b>된다 — 돌아올 수 없다. 보스를 쓰러뜨리면 방 위쪽 중앙에 <b>룬 나선형 돌계단</b>이 열리고 꺼져 있던 벽 등불이 점화된다 — 보상을 다 챙긴 뒤 계단 앞에서 <b>E(상호작용)</b>로 내려가라.</p></section>
+      <section class="guideCard"><h4>① 세 갈래 문 · 퇴로 봉쇄 · 하강 계단</h4><p>방을 정리하면 <b>전투 / 보물·무기 / 캠프 / 고해소 / 제단 / 균열</b> 중 세 갈래 문이 열린다(🧭 <b>찢어진 지도 조각</b>을 얻으면 <b>4갈래 문</b>으로 늘어난다). 문 앞에서 <b>E</b>로 안내를 확인하고 넘어가면 <b>뒤쪽 문은 영원히 봉쇄</b>된다 — 돌아올 수 없다. 보스를 쓰러뜨리면 방 위쪽 중앙에 <b>룬 나선형 돌계단</b>이 열리고 꺼져 있던 벽 등불이 점화된다 — 보상을 다 챙긴 뒤 계단 앞에서 <b>E(상호작용)</b>로 내려가라.</p></section>
       <section class="guideCard"><h4>② 횃불 & 어둠의 추적자</h4><p>횃불은 시간이 지나며 줄어들고, <b>광원 밖에서는 몬스터가 어둠에 묻혀 붉은 눈빛만</b> 보인다. 횃불이 30% 미만이거나 공포가 55%를 넘으면 <b>어둠의 추적자</b>가 다가온다.</p></section>
       <section class="guideCard"><h4>③ 공포 vs 광기 — 75 : 25 · 50 : 50</h4><p><b>공포 100%</b> → 75% <b>공황</b> / 25% <b>극복</b>(정신 스탯·휘장으로 확률↑). <b>광기 100%</b> → <b>50% 광폭</b> / <b>50% 무너짐</b>(정신 스탯이 높을수록 무너짐 확률↓). 둘 다 <b>골드로는 해결할 수 없고</b> 100% 도달 순간 <b>자동 발동</b>한다. 임계 발동 즉시 0%로 초기화되고 지속 중엔 다시 쌓이지 않는다.</p></section>
       <section class="guideCard"><h4>④ 코인 강화 & 젬 영구 성장</h4><p>전투 중에는 강화 불가(<b>COMBAT LOCKED</b>). 방을 정리한 뒤 <b>코인</b>으로 그 판 한정 <b>5축 스탯</b>을 단련하고(로비 스탯의 <b>1/2 효율</b>, 최대 10칸), 층 보스·균열·제단에서 얻는 <b>GEM</b>은 판이 끝나도 남아 <b>직업 해금·레벨업(최대 Lv.10)</b>에 쓰인다. 레벨이 오르면 <b>고유 스킬(Q) 피해·효과 +7%</b>·<b>쿨다운 -3.5%</b>씩 강해진다.</p></section>
       <section class="guideCard"><h4>⑤ 보호막 & 근접 탄 상쇄</h4><p><b>보호막 성물</b>(푸른 룬)을 밟으면 즉시 <b>보호막 +10</b> 충전(최대 <b>90</b>). 근접 무기 스윙은 적 탄을 <b>베어낼 수 있다</b> — 무거운 무기(대검·도살도·도끼·철퇴) 1스윙 <b>3발</b>·내구도 2씩, 할버드·채찍 <b>2발</b>, 쌍단검·레이피어 <b>1발</b>. 잡몹 탄 1~2타, 엘리트 탄 2~3타, <b>보스 탄막·광선은 상쇄 불가</b>(구르기 회피).</p></section>
       <section class="guideCard"><h4>⑥ 캠프 · 피의 고해소</h4><p><b>캠프</b>에 들어서는 순간 <b>공포 0 정화 · 횃불 100% · HP 12% 회복</b>이 자동 발동하고 세 갈래 문이 열린다. <b>피의 고해소</b>는 ① <b>광기를 씻어낸다</b> → 광기 0% + <b>HP 8% 회복</b>(양초·침묵의 성소로 증폭) / ② <b>피의 대가로 치환</b> → 광기 0% + 코인 + 12초 피해 +15% 버프, 대가로 <b>HP 10% 희생 · 공포 +10%</b>(HP 최소 1).</p></section>
       <section class="guideCard wide"><h4>⑦ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
-      <section class="guideCard wide"><h4>⑧ 보스의 축복 · 중간보스 · 기묘 이벤트 (v2.2)</h4><p>층의 <b>절반 지점</b>에는 <b>중간보스</b>(층당 2종 중 1종)가 기다린다 — 쓰러뜨리면 유물·고등급 무기·GEM을 확정 획득. 층 보스를 처치하면 <b>보스의 축복 3택</b>(12종) 중 하나를 고른다(이미 얻은 축복은 다시 안 나온다). 탐험 방에는 <b>기묘 이벤트</b> 6종이 가끔 나타난다. 보스·중간보스를 <b>무피격(노히트)</b> 또는 <b>30초 이내</b>에 격파하면 추가 GEM·코인 보너스. 우하단 <b>[내 빌드]</b>에서 축복·유물·시너지를 한눈에 확인하라.</p></section>
-      <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/Tab</b> 무기 교체. 무기 슬롯 1·2는 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
+      <section class="guideCard wide"><h4>⑧ 보스의 축복 · 중간보스 · 기묘 이벤트 (v2.4)</h4><p>층의 <b>절반 지점</b>에는 <b>중간보스</b>(층당 2종 중 1종)가 기다린다 — 쓰러뜨리면 유물·고등급 무기·GEM을 확정 획득. 층 보스를 처치하면 <b>보스의 축복 3택</b>(12종) 중 하나를 고른다. 축복은 <b>최대 3종류</b>까지 보유하며 <b>한 번 고른 축복은 교체 불가</b> — 대신 같은 축복을 다시 고르면 <b>최대 Lv.3까지 중첩</b>되어 효과가 배율로 강해진다. 3종류가 가득 차면 후보는 <b>보유 중인 축복(Lv.3 미만)</b>에서만 나오고, 모두 Lv.3이면 대신 <b>코인 60 · GEM 1 · HP 15% 회복</b> 대체 보상을 받는다. 탐험 방에는 <b>기묘 이벤트</b> 6종이 가끔 나타난다. 보스·중간보스를 <b>무피격(노히트)</b> 또는 <b>30초 이내</b>에 격파하면 추가 GEM·코인 보너스. 우하단 <b>[내 빌드]</b>에서 축복(Lv 표시)·유물·시너지를 한눈에 확인하라.</p></section>
+      <section class="guideCard wide"><h4>⑨ v2.4.0 신규 5직업 · 무기 27종 · 유물 37종 · 시너지 21종</h4><p><b>신규 직업</b>: 태엽 고문관(태엽 전기톱) · 저주받은 악사(비명의 나팔포) · 깨진 거울 마녀(굴절 만화경) · 거머리 숙주(기생 혈포대) · 미친 광대(광대의 곡예 대낫창). <b>신규 무기 9종</b>: 태엽 전기톱 · 비명의 나팔포 · 굴절 만화경 · 기생 혈포대 · 광대의 곡예 대낫창 · 피 묻은 가시 권갑 · 사슬 고문 화로 · 패링 카타나 · 태엽 개틀링. <b>특수 유물 3종</b>: 🧭 찢어진 지도 조각(방 선택지 <b>3→4갈래</b>) · 🎒 도굴꾼의 등짐(무기 <b>슬롯 3칸</b>, PC <b>1/2/3</b> · 모바일 하단 3슬롯 스트립) · 🎲 속임수 주사위(층당 1회 <b>보스의 축복·기묘 이벤트 리롤</b>). <b>일반 유물 3종</b>: 🩸 굳은 피의 병(출혈 +35%) · 🔩 녹슨 태엽 스프링(Q 쿨 -15%) · 🔥 유황 불씨(연소 +40% · +1초). <b>신규 시너지 11종</b>은 유물·무기 조합으로 해금되며 도감에서 확인할 수 있다.</p></section>
+      <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
   m.querySelector('[data-testid="guideOk"]').addEventListener('click', () => requestCloseModal());
@@ -966,8 +1035,13 @@ function slotStateOf(i) {
 }
 function updateSlotIcons(rerender) {
   if (!run || !player) return;
-  [0, 1].forEach(i => {
-    const el = EL['slot' + (i + 1)], w = player.weapons[i], st = slotStateOf(i);
+  const sc = (typeof slotCount === 'function') ? slotCount() : 2;
+  [0, 1, 2].forEach(i => {
+    const el = EL['slot' + (i + 1)]; if (!el) return;
+    const on = i < sc;
+    el.classList.toggle('hidden', !on);
+    if (!on) return;
+    const w = player.weapons[i], st = slotStateOf(i);
     el.classList.toggle('active', player.slot === i);
     el.classList.toggle('empty', !w);
     el.classList.toggle('reloading', !!(w && st.reloadT > 0));
@@ -985,8 +1059,10 @@ function updateSlotIcons(rerender) {
 }
 function updateSlotText() {
   if (!run || !player) return;
-  [0, 1].forEach(i => {
-    const el = EL['slot' + (i + 1)], w = player.weapons[i], st = slotStateOf(i);
+  const sc = (typeof slotCount === 'function') ? slotCount() : 2;
+  [0, 1, 2].forEach(i => {
+    const el = EL['slot' + (i + 1)]; if (!el || i >= sc) return;
+    const w = player.weapons[i], st = slotStateOf(i);
     const nm = el.querySelector('.slotName');
     const rl = el.querySelector('.slotReload'), rlb = rl ? rl.querySelector('b') : null;
     if (!w) { nm.textContent = '빈 슬롯'; if (rl) rl.classList.remove('on'); return; }
@@ -1034,6 +1110,11 @@ function updateHud() {
   if (p.buffs.lightT > 0) chips.push(`<span class="buffChip buff">광휘 ${Math.ceil(p.buffs.lightT)}s</span>`);
   if (p.buffs.veil > 0) chips.push(`<span class="buffChip panic">암흑 장막 ${Math.ceil(p.buffs.veil)}s</span>`);
   if ((p.madGrace || 0) > 0) chips.push(`<span class="buffChip buff">광기 안정 ${Math.ceil(p.madGrace)}s</span>`);
+  /* v2.4.0 신규 버프 칩 */
+  if (p.buffs.overclock > 0) chips.push(`<span class="buffChip buff" data-testid="chipOverclock">과열 태엽 공속 +35% ${Math.ceil(p.buffs.overclock)}s</span>`);
+  if (p.buffs.carnivalT > 0) chips.push(`<span class="buffChip frenzy" data-testid="chipCarnival">광대의 원무 치명 +${Math.round((p.buffs.carnivalCrit || 0) * 100)}% · 공속 +${Math.round((p.buffs.carnivalSpd || 0) * 100)}% ${Math.ceil(p.buffs.carnivalT)}s</span>`);
+  if (p.mirrorWall && p.mirrorWall.t > 0) chips.push(`<span class="buffChip rune" data-testid="chipMirrorWall">프리즘 방벽 ${Math.ceil(p.mirrorWall.t)}s</span>`);
+  if (typeof hasRelic === 'function') document.body.classList.toggle('hasPack', !!hasRelic('pack'));
   EL.buffRow.innerHTML = chips.join('');
   // v1.3 활성 시너지 인장 배지
   if (EL.synRow) {
@@ -1384,6 +1465,7 @@ function bindInput() {
     else if (code === 'KeyE') interact();
     else if (code === 'Digit1') swapWeapon(0);
     else if (code === 'Digit2') swapWeapon(1);
+    else if (code === 'Digit3') swapWeapon(2);
     else if (code === 'Tab') swapWeapon(null);
     else if (code === 'KeyP') App.paused = !App.paused;
   });
@@ -1463,6 +1545,7 @@ function bindInput() {
   updateMuteBtns();
   EL.slot1.addEventListener('click', () => swapWeapon(0));
   EL.slot2.addEventListener('click', () => swapWeapon(1));
+  if (EL.slot3) EL.slot3.addEventListener('click', () => swapWeapon(2));
   EL.btnDoors.addEventListener('click', () => openDoorsModal());
   EL.interactHint.addEventListener('click', () => interact());
 
@@ -1561,7 +1644,7 @@ function boot() {
   ['lobby', 'hud', 'cv', 'game', 'classGrid', 'statRows', 'heroCv', 'heroKo', 'heroEn', 'heroSkillName', 'heroSkillDesc', 'heroLvNum', 'heroSkillCv', 'heroSkillScale', 'heroBase', 'heroLocked', 'heroStageLock',
     'btnLevelUp', 'lvCost', 'btnEnter', 'btnUnlock', 'unlockSub', 'btnReset', 'btnCodex', 'codexCount', 'lobbyGems', 'bestRec', 'freePtsNum', 'statHint', 'btnRankings', 'btnGuide', 'skillLbl', 'tSkillCv', 'tSkillLbl',
     'hpFill', 'hpText', 'torchFill', 'torchText', 'fearFill', 'fearText', 'madFill', 'madText', 'coinText', 'gemText', 'hudFloor', 'buffRow',
-    'relicRow', 'synRow', 'btnCoinUp', 'coinUpLbl', 'slot1', 'slot2', 'btnSkill', 'btnRoll', 'skillCdMask', 'rollCdMask', 'skullCv', 'miniCv',
+    'relicRow', 'synRow', 'btnCoinUp', 'coinUpLbl', 'slot1', 'slot2', 'slot3', 'btnSkill', 'btnRoll', 'skillCdMask', 'rollCdMask', 'skullCv', 'miniCv',
     'modalRoot', 'toast', 'joy', 'joyKnob', 'tAttack', 'tRoll', 'tSkill', 'tSwap', 'btnInstall', 'btnFullscreen', 'btnFullscreenHud',
     'tAttackLbl', 'tSkillMask', 'tSkillCdTxt', 'tRollMask', 'tRollCdTxt', 'skillCdTxt', 'rollCdTxt'].forEach(id => { EL[id] = $(id); });
   EL.cv = $('game'); EL.cv = EL.cv; EL.cv = $('game');
@@ -1673,7 +1756,7 @@ window.__NR = {
       snap.run = { floor: run.floor, depth: run.depth, roomsPerFloor: run.roomsPerFloor, midDepth: (typeof minibossDepth === 'function' ? minibossDepth() : 0), roomType: run.room ? run.room.type : null, cleared: run.room ? run.room.cleared : false,
         coins: run.coins, gemsEarned: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), kills: run.kills, upg: Object.assign({}, run.upg), path: run.path.slice(), prevSealed: run.prevSealed,
         doors: run.doors ? run.doors.map(d => d.type) : null, doorX: run.doors ? run.doors.map(d => d.x) : null, newCodex: run.newCodex.slice(), fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), victory: run.victory, summary: run.summary || null, abyssChosen: run.abyssChosen || null, clearedCause: run.clearedCause || null, rankRecorded: !!run.rankRecorded,
-        blessings: (run.blessings || []).slice(), eventMods: run.eventMods ? Object.assign({}, run.eventMods) : null, eventsDone: run.eventsDone || 0, mbKills: run.mbKills || 0, bonusGems: run.bonusGems || 0, noHitWins: run.noHitWins || 0, speedWins: run.speedWins || 0, mbType: run.mbType || null,
+        blessings: (run.blessings || []).slice(), blessStacks: Object.assign({}, run.blessStacks || {}), rerolls: run.rerolls ? Object.assign({}, run.rerolls) : null, doorCount: run.doorCount || 3, eventMods: run.eventMods ? Object.assign({}, run.eventMods) : null, eventsDone: run.eventsDone || 0, mbKills: run.mbKills || 0, bonusGems: run.bonusGems || 0, noHitWins: run.noHitWins || 0, speedWins: run.speedWins || 0, mbType: run.mbType || null,
         fight: run.fight ? { kind: run.fight.kind, name: run.fight.name, t: +run.fight.t.toFixed(2), hits: run.fight.hits, active: !!run.fight.active, result: run.fight.result || null } : null };
       snap.player = { cls: player.cls, level: player.level, x: Math.round(player.x), y: Math.round(player.y), hp: player.hp, maxHp: player.maxHp, fear: +player.fear.toFixed(2), madness: +player.madness.toFixed(2), torch: +player.torch.toFixed(2), skillCdMax: skillCdMax(player.cls, player.level), shieldMax: SHIELD_MAX,
         coins: run.coins, slot: player.slot, skillCd: +player.skillCd.toFixed(2), rollCd: +player.rollCd.toFixed(2), rollT: +player.rollT.toFixed(2), invuln: +player.invuln.toFixed(2),
@@ -1681,6 +1764,7 @@ window.__NR = {
         slotStates: (player.slotState || []).map(s => ({ ammo: s.ammo, reloadT: +s.reloadT.toFixed(2), reloadMax: +(s.reloadMax || 0).toFixed(2) })),
         buffs: Object.assign({}, player.buffs), madGrace: +(player.madGrace || 0).toFixed(2), madLock: !!player.madLock, fearLock: !!player.fearLock, swingDir: player.swingDir || 1, rune: player.rune ? player.rune.hp : 0, stats: Object.assign({}, player.stats), alloc: save.classes[player.cls] ? Object.assign({}, save.classes[player.cls].alloc) : null, guillotineMark: player.guillotineMark || 0, ghosts: (player.ghosts || []).length, recoilT: +player.recoilT.toFixed(2), rollCdMax: +rollCdMax().toFixed(2),
         blessBarrierCd: +(player.blessBarrierCd || 0).toFixed(2), echoQ: (player.echoQ || []).length, leechT: +(player.leechT || 0).toFixed(2), sheet: (typeof playerSheetFrame === 'function' && player) ? playerSheetFrame(player) : null,
+        mirrorWall: player.mirrorWall ? +player.mirrorWall.t.toFixed(2) : 0, leechSkillLeft: player.leechSkillLeft || 0, leechWinHeal: player.leechWinHeal || 0, leechHealCd: +(player.leechHealCd || 0).toFixed(2),
         gait: player.gait ? { phase: +player.gait.phase.toFixed(3), beat: player.gait.beat, moving: player.gait.moving, stepCount: player.gait.stepCount, liftL: +player.gait.liftL.toFixed(2), liftR: +player.gait.liftR.toFixed(2), strideL: +player.gait.strideL.toFixed(2), strideR: +player.gait.strideR.toFixed(2), bob: +player.gait.bob.toFixed(2), sway: +player.gait.sway.toFixed(2) } : null,
         atkMotion: player.atkAnim ? (() => { const ap = playerAtkPhase(player); return { active: true, phase: ap.phase, k: +ap.k.toFixed(3), arm: +ap.arm.toFixed(3), lean: +ap.lean.toFixed(3), lunge: +ap.lunge.toFixed(2), pose: ap.pose, dur: +player.atkAnim.dur.toFixed(3), frame: ap.frame, fam: ap.fam || null }; })() : { active: false, phase: 'idle', k: 0, arm: 0, lean: 0, lunge: 0, pose: null, frame: null, fam: null },
         grip: (() => { const w = player.weapons[player.slot]; const WP = (w && typeof WEAPON_POSE !== 'undefined') ? WEAPON_POSE[w.type] : null; return { type: w ? w.type : null, pose: WP ? WP.pose : null, twoHand: WP ? !!WP.twoHand : false, tilt: WP ? WP.tilt : 0, family: w ? ((typeof weaponFamily === 'function') ? weaponFamily(w.type) : null) : null }; })(), faceDir: player.faceDir || 1 };
@@ -1704,7 +1788,8 @@ window.__NR = {
       tSkillCooling: EL.tSkill ? EL.tSkill.classList.contains('cooling') : false, tSkillReady: EL.tSkill ? EL.tSkill.classList.contains('ready') : false, tRollCooling: EL.tRoll ? EL.tRoll.classList.contains('cooling') : false, tRollReady: EL.tRoll ? EL.tRoll.classList.contains('ready') : false };
     return snap;
   },
-  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
+  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, hasBlessing, blessLv, blessingEffectText, synergyReqText, rollDoors, doorXsFor, applyRelicAcquire, slotCount, applyBurn, applyBleed, leechHeal, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
+  updateRun, updateEnemies, updateProjectiles, updateZones, offerBossBlessing, buyUpgrade, applyEvent, startReload, hurtPlayerRaw: hurtPlayer, isInDark,
   returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, updateSlotIcons, updateSlotText, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssStairsModal, openExitGateModal, openStairsModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, wHandBack, wHandFront, weaponGrip2World, weaponSpriteInfo, handWeaponSpriteInfo, drawWeaponShape, drawHandWeaponSprite, paintWeaponIcon, spawnTraps, recordRunResult, openBlessingModal, openBuildModal, openEventModal, applyBlessing, rollBlessingChoices, fightClearBonus, replayBonusBanner, spawnRoomEvent, applyEvent, updateMiniboss, drawTelegraph, drawEventObj, paintBlessIcon, playerSheetFrame, drawPlayerSheetFrame, applyCurseEcho,
   get BLESSINGS() { return BLESSINGS; }, get BLESSING_MAP() { return BLESSING_MAP; }, get MINIBOSS_BY_FLOOR() { return MINIBOSS_BY_FLOOR; }, get EVENTS() { return EVENTS; }, get EVENT_MAP() { return EVENT_MAP; }, get CURSES() { return CURSES; }, get CURSE_IDS() { return CURSE_IDS; }, get BONUS_CFG() { return BONUS_CFG; }, get MINIBOSS_CFG() { return MINIBOSS_CFG; }, get EVENT_CFG() { return EVENT_CFG; },
   cloud: {
@@ -1738,10 +1823,10 @@ window.__NR = {
     spawnEnemy(type, dx, dy, opts) { return spawnEnemy(type, { x: clamp(player.x + (dx || 100), 90, 870), y: clamp(player.y + (dy || 0) - 100, 170, 520) }, opts); },
     hurt(n, cause) { const g = player.god; player.god = false; player.invuln = 0; player.rollT = 0; hurtPlayer(n, cause || '시험의 칼날'); player.god = g; },
     killPlayer(cause) { player.god = false; player.hp = 1; player.invuln = 0; player.rollT = 0; player.rune = null; player.shroudUsed = true; player.hp = 0; die(cause || '어둠의 손아귀'); },
-    setDoors(types) { run.doors = types.map((t, i) => ({ type: t, idx: i, x: DOOR_X[i] || DOOR_X[0], sealed: false })); renderMini(); updateHud(); },
+    setDoors(types) { const xs = doorXsFor(types.length); run.doorCount = types.length; run.doors = types.map((t, i) => ({ type: t, idx: i, x: xs[i] || xs[0], sealed: false })); renderMini(); updateHud(); },
     spawnWeapon(type, rarity, curse) { const w = mkWeapon(type || 'revolver', rarity == null ? 2 : rarity, curse === undefined ? 'madness' : curse); const p = { kind: 'weapon', x: player.x + 36, y: player.y - 6, r: 20, weapon: w, seed: 1 }; pickups.push(p); return p; },
     spawnRelic(id) { const rid = id || rollRelicForDrop() || 'chalice'; const p = { kind: 'relic', x: player.x + 36, y: player.y - 6, r: 20, id: rid, seed: 1 }; pickups.push(p); return p; },
-    addRelic(id) { if (player && player.relics.indexOf(id) < 0) { player.relics.push(id); updateHud(); if (typeof syncSynergies === 'function') syncSynergies(); } },
+    addRelic(id) { if (player && player.relics.indexOf(id) < 0) { player.relics.push(id); if (typeof applyRelicAcquire === 'function') applyRelicAcquire(id); refreshHudWeapons(true); updateHud(); if (typeof syncSynergies === 'function') syncSynergies(); } },
     removeRelic(id) { if (player) player.relics = player.relics.filter(x => x !== id); updateHud(); },
     spawnRune() { pickups.push({ kind: 'rune', x: player.x, y: player.y, r: 16, seed: 1 }); },
     spawnChest() { const o = { kind: 'chest', x: player.x + 60, y: player.y - 40, r: 30, opened: false, seed: 1 }; objects.push(o); return o; },

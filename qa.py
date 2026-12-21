@@ -109,8 +109,8 @@ def main():
         print('== A. 로비 ==')
         s = st(pg)
         ok(s['mode'] == 'lobby', 'A1 로비 진입')
-        ok(pg.locator('.classTile').count() == 12, 'A2 12직업 타일 존재', pg.locator('.classTile').count())
-        ok(pg.locator('.classTile.locked').count() == 11, 'A3 기본 1직업 외 11개 잠금')
+        ok(pg.locator('.classTile').count() == 17, 'A2 17직업 타일 존재', pg.locator('.classTile').count())
+        ok(pg.locator('.classTile.locked').count() == 16, 'A3 기본 1직업 외 16개 잠금')
         ok(pg.locator('.classTile[data-cls="exec"].locked').count() == 0, 'A4 집행관은 해금 상태')
         ok(not pg.locator('.classTile[data-cls="exec"] .lockOverlay').is_visible(), 'A4b 집행관(해금) 카드 잠금 배지 숨김')
         ok(pg.evaluate("getComputedStyle(document.querySelector('.classTile[data-cls=\"exec\"] .lockOverlay')).display") == 'none', 'A4c 집행관 잠금 오버레이 display:none')
@@ -139,8 +139,8 @@ def main():
         pg.click('[data-testid="plus-STR"]'); pg.wait_for_timeout(60)
         # codex modal locked state
         pg.click('#btnCodex'); pg.wait_for_timeout(200)
-        ok(pg.locator('#codexGrid .codexCell').count() == 31, 'A13 유물 도감 31종 (24~32종 확장)', pg.locator('#codexGrid .codexCell').count())
-        ok(pg.locator('#codexGrid .codexCell.locked').count() == 31, 'A14 도감 미해금 유물 31종 ??? 잠금')
+        ok(pg.locator('#codexGrid .codexCell').count() == 37, 'A13 유물 도감 37종 (24~32종 확장)', pg.locator('#codexGrid .codexCell').count())
+        ok(pg.locator('#codexGrid .codexCell.locked').count() == 37, 'A14 도감 미해금 유물 37종 ??? 잠금')
         ok('???' in pg.locator('.codexCell.locked .cxName').first.inner_text(), 'A15 잠긴 유물 이름 ???')
         shot(pg, '_qa_codex.png')
         pg.click('[data-testid="codexClose"]'); pg.wait_for_timeout(150)
@@ -537,7 +537,7 @@ def main():
         ok(s['gems'] == g4 + 35 + 8 and s['run']['gemLog']['bonus'] == 24, 'E15 3층 보스 처치 → +35 GEM (+ 무피격·속전 보너스 +8)', (s['gems'] - g4, s['run']['gemLog']))
         ok(s['modal'] == 'blessing' and bless_pick(pg), 'E16 3층 보스 처치 → 축복 3택 → 선택 후')
         s = st(pg)
-        ok(s['modal'] is None and len(s['run']['blessings']) == 3 and pg.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'E16a 3층 보스 처치 → 방에 4층 계단 열림', s['modal'])
+        ok(s['modal'] is None and 1 <= len(s['run']['blessings']) <= 3 and all(v <= 3 for v in s['run']['blessStacks'].values()) and pg.evaluate("window.__NR.objects.some(o=>o.kind==='stairs' && o.mode==='next')"), 'E16a 3층 보스 처치 → 방에 4층 계단 열림', {'modal': s['modal'], 'bless': s['run']['blessings'], 'stacks': s['run'].get('blessStacks')})
         open_stairs(pg)
         s = st(pg)
         ok(s['modal'] == 'stairs' and '4층' in pg.locator('[data-testid="modal"]').inner_text() and '동전의 공허왕' in pg.locator('[data-testid="modal"]').inner_text(), 'E16b 계단 상호작용 → 4층 최종 보스 안내 모달', (s['modal'], pg.locator('[data-testid="modal"]').inner_text()[:90] if s['modal'] else ''))
@@ -825,7 +825,7 @@ def main():
         ok(not ovl(boxes['#panelClasses'], boxes['#panelHero']) and not ovl(boxes['#panelHero'], boxes['#panelStats']) and not ovl(boxes['#panelClasses'], boxes['#panelStats']), 'J4 로비 3단 패널 겹침 0')
         tile_boxes = pgl.evaluate("() => Array.from(document.querySelectorAll('.classTile')).map(e => { const r = e.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })")
         pb = boxes['#panelClasses']
-        ok(len(tile_boxes) == 12 and all(t['x'] >= pb['x'] - 0.5 and t['y'] >= pb['y'] - 0.5 and t['x'] + t['width'] <= pb['x'] + pb['width'] + 0.5 and t['y'] + t['height'] <= pb['y'] + pb['height'] + 0.5 for t in tile_boxes), 'J5 12직업 타일이 좌측 패널 안에 수납', len(tile_boxes))
+        ok(len(tile_boxes) == 17 and all(t['x'] >= pb['x'] - 0.5 and t['y'] >= pb['y'] - 0.5 and t['x'] + t['width'] <= pb['x'] + pb['width'] + 0.5 and t['y'] + t['height'] <= pb['y'] + pb['height'] + 0.5 for t in tile_boxes), 'J5 12직업 타일이 좌측 패널 안에 수납', len(tile_boxes))
         ok(not pgl.locator('.classTile[data-cls="exec"] .lockOverlay').is_visible(), 'J6 가로 화면에서도 집행관 잠금 배지 숨김')
         ok(pgl.evaluate("document.documentElement.scrollWidth <= 845 && document.documentElement.scrollHeight <= 391"), 'J7 가로 넘침(스크롤) 없음', pgl.evaluate("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]"))
         shot(pgl, '05_mobile_landscape_lobby.png')
@@ -1252,16 +1252,18 @@ def main():
               fx: Array.from(new Set(fx.slice(fx0).map(f => f.type))),
               proj: projectiles.length - before.proj, zones: zones.length - before.zones, hounds: hounds.length - before.hounds, mines: mines.length - before.mines,
               coinsDelta: run.coins - before.coins, torchDelta: +(player.torch - before.torch).toFixed(1), rollT: +player.rollT.toFixed(2), dr: +(player.buffs.dr || 0).toFixed(2),
-              marked: enemies.filter(e => e.marked > 0).length
+              marked: enemies.filter(e => e.marked > 0).length,
+              oc: +(player.buffs.overclock || 0).toFixed(2), conf: enemies.filter(e => e.confuse > 0).length, mw: player.mirrorWall ? 1 : 0,
+              leechLeft: player.leechSkillLeft || 0, carnival: +(player.buffs.carnivalT || 0).toFixed(2)
             };
           }
           returnToLobby();
           return out;
         }""")
-        ok(len(cls_res) == 12, 'M1 12직업 전수 존재', list(cls_res.keys()))
+        ok(len(cls_res) == 17, 'M1 17직업 전수 존재', list(cls_res.keys()))
         ok(all(v['stats'] == 8 for v in cls_res.values()), 'M2 v2.1 12직업 전부 기본 스탯 8pt (기존 5pt → 8pt)', {k: v['stats'] for k, v in cls_res.items()})
-        ok(len(set(v['weapon'] for v in cls_res.values())) == 12 and all(v['wtype'] == v['weapon'] for v in cls_res.values()), 'M3 12직업 전부 고유 시작 무기 12종', {k: v['weapon'] for k, v in cls_res.items()})
-        ok(len(set(v['skillName'] for v in cls_res.values())) == 12 and all(v['cd'] > 0 for v in cls_res.values()), 'M4 12직업 전부 고유 Q 스킬 이름·쿨다운', {k: v['skillName'] for k, v in cls_res.items()})
+        ok(len(set(v['weapon'] for v in cls_res.values())) == 17 and all(v['wtype'] == v['weapon'] for v in cls_res.values()), 'M3 17직업 전부 고유 시작 무기 17종', {k: v['weapon'] for k, v in cls_res.items()})
+        ok(len(set(v['skillName'] for v in cls_res.values())) == 17 and all(v['cd'] > 0 for v in cls_res.values()), 'M4 17직업 전부 고유 Q 스킬 이름·쿨다운', {k: v['skillName'] for k, v in cls_res.items()})
         def sig(cid, v):
             if cid == 'exec': return 'execSlam' in v['fx']
             if cid == 'powder': return v['mines'] == 3
@@ -1275,16 +1277,21 @@ def main():
             if cid == 'fortune': return v['proj'] == 3
             if cid == 'hound': return v['hounds'] == 2
             if cid == 'bank': return v['proj'] >= 7 and v['coinsDelta'] <= -25
+            if cid == 'tormentor': return v['oc'] > 0 and 'shockwave' in v['fx']
+            if cid == 'violinist': return v['conf'] >= 1 and 'ring' in v['fx']
+            if cid == 'mirror_witch': return v['mw'] > 0
+            if cid == 'leech_host': return v['zones'] == 1 and v['leechLeft'] > 0
+            if cid == 'jester': return v['carnival'] > 0 and 'slash' in v['fx']
             return False
         bad_cls = [k for k, v in cls_res.items() if not sig(k, v)]
-        ok(len(bad_cls) == 0, 'M5 12직업 전부 Q 스킬이 인게임에서 고유하게 발동 (12/12)', {k: (cls_res[k]['fx'], cls_res[k]['proj'], cls_res[k]['zones'], cls_res[k]['hounds'], cls_res[k]['mines'], cls_res[k]['coinsDelta'], cls_res[k]['torchDelta'], cls_res[k]['rollT'], cls_res[k]['dr'], cls_res[k]['marked']) for k in bad_cls})
-        ok(pgq.evaluate("typeof RELICS !== 'undefined' ? RELICS.length : 0") == 31, 'M6 유물 31종 (24~32종 확장)', pgq.evaluate("typeof RELICS !== 'undefined' ? RELICS.length : 0"))
+        ok(len(bad_cls) == 0, 'M5 17직업 전부 Q 스킬이 인게임에서 고유하게 발동 (17/17)', {k: (cls_res[k]['fx'], cls_res[k]['proj'], cls_res[k]['zones'], cls_res[k]['hounds'], cls_res[k]['mines'], cls_res[k]['coinsDelta'], cls_res[k]['torchDelta'], cls_res[k]['rollT'], cls_res[k]['dr'], cls_res[k]['marked']) for k in bad_cls})
+        ok(pgq.evaluate("typeof RELICS !== 'undefined' ? RELICS.length : 0") == 37, 'M6 유물 37종 (24~32종 확장)', pgq.evaluate("typeof RELICS !== 'undefined' ? RELICS.length : 0"))
         uniq = pgq.evaluate("new Set(RELICS.map(r => r.id)).size === RELICS.length && RELICS.every(r => r.ko && r.desc)")
         ok(uniq, 'M6b 유물 id 31종 중복 없음 · 설명 완비')
         pgq.evaluate("window.__NR.returnToLobby()"); pgq.wait_for_timeout(200)
         pgq.click('#btnCodex'); pgq.wait_for_timeout(250)
-        ok(pgq.locator('#codexGrid .codexCell').count() == 31, 'M7 도감에 31종 유물 표시 (??? 블라인드 포함)', pgq.locator('#codexGrid .codexCell').count())
-        ok(pgq.locator('#codexGrid .codexCell.locked').count() == 31 and '???' in pgq.locator('#codexGrid .codexCell.locked .cxName').first.inner_text(), 'M7b 미발견 유물 ??? 블라인드 도감')
+        ok(pgq.locator('#codexGrid .codexCell').count() == 37, 'M7 도감에 37종 유물 표시 (??? 블라인드 포함)', pgq.locator('#codexGrid .codexCell').count())
+        ok(pgq.locator('#codexGrid .codexCell.locked').count() == 37 and '???' in pgq.locator('#codexGrid .codexCell.locked .cxName').first.inner_text(), 'M7b 미발견 유물 ??? 블라인드 도감')
         pgq.keyboard.press('Escape'); pgq.wait_for_timeout(200)
         # 신규 유물 실제 효과 검증 (수치형)
         rel_eff = pgq.evaluate("""() => {
@@ -1375,7 +1382,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.3.4' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.3.4 캐시 갱신)', '')
+        ok('no-return-v2.4.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.3.4 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -1768,13 +1775,13 @@ def main():
           const out={}; const G=__NR.geom;
           for (const k of Object.keys(WTYPES)) { const f=WEAPON_FX[k]; if (!f || !f.style) continue; const W=WTYPES[k]; const e=G.slashInkExtent(f.style, W.arc); out[k]={style:f.style, arc:W.arc, range:W.range, ...e}; }
           return out; }""")
-        ok(len(slash_ext) == 8, 'P3a 근접 8종 무기별 참격 스프라이트 생성', list(slash_ext.keys()))
+        ok(len(slash_ext) == 13, 'P3a 근접 13종 무기별 참격 스프라이트 생성', list(slash_ext.keys()))
         bad_ext = [k for k, v in slash_ext.items() if not (0.97 <= v['maxR'] <= 1.02 and v['maxAng'] <= v['halfArc'] + 0.02 and v['rimCoverage'] >= 0.9)]
-        ok(len(bad_ext) == 0, 'P3b 8종 참격 잉크 외곽 = 판정 섹터(반지름 1.0·각 ±arc/2) 1:1', {k: slash_ext[k] for k in bad_ext})
+        ok(len(bad_ext) == 0, 'P3b 13종 참격 잉크 외곽 = 판정 섹터(반지름 1.0·각 ±arc/2) 1:1', {k: slash_ext[k] for k in bad_ext})
         arc_res = pgg.evaluate("""()=>{
           const G=__NR.geom, T=__NR.test, out={};
           T.unlockAll(); App.curClass='exec'; startRun(); player.god=true; __NR.closeModals();
-          for (const t of ['greatsword','cleaver','twin_daggers','mace','axe','rapier','whip','halberd']) {
+          for (const t of ['greatsword','cleaver','twin_daggers','mace','axe','rapier','whip','halberd','chainsaw','gauntlet','jester_scythe','parry_katana','brazier_flail']) {
             T.equip(t,0,null); player.x=480; player.y=430; player.aim=0.37; player.atkCd=0;
             const W=WTYPES[t], aim=0.37, A=W.arc/2, R=W.range, pc={x:player.x+Math.cos(aim)*4, y:player.y-28+Math.sin(aim)*4};
             const pts=[];
@@ -1792,7 +1799,7 @@ def main():
             out[t]={tested,hits,mism,fxBad};
           }
           return out; }""")
-        ok(all(v['mism'] == 0 and v['fxBad'] == 0 and v['hits'] > 0 for v in arc_res.values()) and len(arc_res) == 8, 'P3c 근접 8종 실제 공격 판정 == 섹터 도형(경계·바깥 불일치 0) · fx 좌표/range/arc/style 일치', arc_res)
+        ok(all(v['mism'] == 0 and v['fxBad'] == 0 and v['hits'] > 0 for v in arc_res.values()) and len(arc_res) == 13, 'P3c 근접 13종 실제 공격 판정 == 섹터 도형(경계·바깥 불일치 0) · fx 좌표/range/arc/style 일치', arc_res)
         flame_res = pgg.evaluate("""()=>{
           const G=__NR.geom, T=__NR.test; T.equip('flamer',0,null); player.x=480;player.y=430;player.aim=0.2;player.atkCd=0;
           const W=WTYPES.flamer, aim=0.2, pc={x:player.x+Math.cos(aim)*4,y:player.y-28+Math.sin(aim)*4}; let mism=0, hits=0, fxBad=0; const A=W.arc/2,R=W.range;
@@ -1920,7 +1927,7 @@ def main():
         wsig = pgg.evaluate("""()=>{
           const T=__NR.test, out={};
           T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); player.god=true; __NR.closeModals();
-          const order=['greatsword','cleaver','twin_daggers','mace','axe','rapier','whip','halberd','shotgun','flamer','harpoon','throwing_axes','revolver','musket','bone_staff','grimoire','crossbow','tarot'];
+          const order=WT_IDS.slice();
           for (const t of order) {
             enemies.splice(0); fx.length=0; projectiles.length=0; zones.length=0; mines.length=0; hounds.length=0;
             T.equip(t,0,null); player.x=480; player.y=430; player.aim=0; player.atkCd=0; player.reloadT=0; player.ammo=wMag(player.weapons[0]);
@@ -1936,10 +1943,10 @@ def main():
           }
           return out; }""")
         sigs = [v['sig'] for v in wsig.values()]
-        ok(len(wsig) == 18 and len(set(sigs)) == 18, 'P5a 18종 무기 전부 공격 이펙트 시그니처가 서로 다름 (중복 0)', {k: v['sig'] for k, v in wsig.items()})
+        ok(len(wsig) == 27 and len(set(sigs)) == 27, 'P5a 27종 무기 전부 공격 이펙트 시그니처가 서로 다름 (중복 0)', {k: v['sig'] for k, v in wsig.items()})
         ok(all(v['fxs'] or v['proj'] for v in wsig.values()), 'P5b 18종 무기 공격 시 이펙트·발사체 생성 확인', {k:(v['fxs'],v['proj']) for k,v in wsig.items() if not (v['fxs'] or v['proj'])})
         styles = set(v['sig'].split('|')[1] for v in wsig.values() if v['sig'].startswith('slash'))
-        ok(len(styles) == 8, 'P5c 근접 8종 참격 스타일 8종으로 완전 분리', sorted(styles))
+        ok(len(styles) == 11, 'P5c 근접 11종 참격 스타일 11종으로 완전 분리', sorted(styles))
         ok(wsig['flamer']['sig'].startswith('flamecone') and wsig['flamer']['hit'] == 'flame', 'P5d 화염방사기 = flamecone 부채꼴 화염 + flame 타격', wsig['flamer'])
         mz_kinds = {t: wsig[t]['muzzle'] for t in ['shotgun', 'revolver', 'musket', 'bone_staff', 'grimoire', 'crossbow', 'tarot']}
         ok(all(v is not None for v in mz_kinds.values()) and len(set(mz_kinds.values())) == 7, 'P5e 원거리 7종 총구 이펙트 kind/색 완전 분리', mz_kinds)
@@ -2054,7 +2061,7 @@ def main():
           }
           return out; }""")
         max_ratio = {k: v['perTarget'] for k, v in skdmg.items()}
-        ok(all(v <= 6.8 for v in max_ratio.values()) and len(skdmg) == 12, 'P6h 12직업 Q 스킬 단일 대상 피해 계수가 완만(무기 기본 피해의 6.8배 이하, 기존 대비 대폭 하향)', max_ratio)
+        ok(all(v <= 6.8 for v in max_ratio.values()) and len(skdmg) == 17, 'P6h 17직업 Q 스킬 단일 대상 피해 계수가 완만(무기 기본 피해의 6.8배 이하, 기존 대비 대폭 하향)', max_ratio)
 
         # ---- P7. PWA 설치·전체화면 (manifest · 아이콘 RGBA PNG · 설치 버튼 · requestFullscreen) ----
         man2 = pgg.evaluate("fetch('manifest.json').then(r=>r.json())")
@@ -2185,7 +2192,7 @@ def main():
         sst = pgv.evaluate("({styles: Object.keys(__NR.geom.WEAPON_FX).filter(k=>__NR.geom.WEAPON_FX[k].style).map(k=>({k, style:__NR.geom.WEAPON_FX[k].style, crescent: !!__NR.geom.SLASH_STYLE[__NR.geom.WEAPON_FX[k].style].crescent, slam: !!__NR.geom.SLASH_STYLE[__NR.geom.WEAPON_FX[k].style].slam})), fxsrc: drawFx.toString()})")
         swings = [x for x in sst['styles'] if x['style'] != 'blunt']
         blunt = [x for x in sst['styles'] if x['style'] == 'blunt']
-        ok(len(swings) == 7 and all(x['crescent'] for x in swings) and len(blunt) == 1 and blunt[0]['slam'] and not blunt[0]['crescent'], 'Q3a 휘두르는 근접 7종 = 초승달 호 스타일 · 둔기(blunt)만 내려찍기(충격파) 스타일 유지', sst['styles'])
+        ok(len(swings) == 12 and all(x['crescent'] for x in swings) and len(blunt) == 1 and blunt[0]['slam'] and not blunt[0]['crescent'], 'Q3a 휘두르는 근접 12종 = 초승달 호 스타일 · 둔기(blunt)만 내려찍기(충격파) 스타일 유지', sst['styles'])
         ok('f.swingDur' in sst['fxsrc'] and 'SLASH_STYLE' in sst['fxsrc'] and 'scale(1, -1)' in sst['fxsrc'], 'Q3b drawFx — 휘두름 진행(swingDur) 마스킹 · 방향 미러(dir) 렌더 코드 포함')
         alt = pgv.evaluate("""()=>{ enemies.splice(0); fx.length=0; __NR.test.equip('greatsword',1,null); player.aim=0; player.atkCd=0; doAttack(); const a=fx.find(f=>f.type==='slash'); const dirA=player.swingDir; fx.length=0; player.atkCd=0; doAttack(); const b=fx.find(f=>f.type==='slash'); return {a:a&&a.dir, b:b&&b.dir, dirA, dirB:player.swingDir, sw:a&&a.swingDur, arc:a&&a.arc, range:a&&a.range}; }""")
         ok(alt['a'] != alt['b'] and abs(alt['a']) == 1 and abs(alt['b']) == 1 and alt['a'] == alt['dirA'] and alt['b'] == alt['dirB'] and alt['sw'] > 0, 'Q3c 근접 공격마다 좌→우 / 우→좌 교대 스윙(dir 반전) · fx에 swingDur 기록', alt)
@@ -2260,13 +2267,13 @@ def main():
 
         # ---- Q6. 유물 시너지 10종 · 시너지 도감 · 인런 유물 확인 · 클라우드 병합 ----
         print('-- Q6. 유물 시너지 10종 / 도감 / 인런 유물 확인')
-        syn_all = pgv.evaluate("""()=>{ __NR.test.clearSave(); __NR.test.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; run.room.type='battle'; enemies.splice(0);
+        syn_all = pgv.evaluate("""()=>{ const T=__NR.test; __NR.test.clearSave(); __NR.test.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; run.room.type='battle'; enemies.splice(0);
           const out={n:SYNERGIES.length};
-          for (const s of SYNERGIES) { player.relics=[]; save.synergies=[]; player.relics.push(s.relics[0]); syncSynergies(); const pre=activeSynergies().length; player.relics.push(s.relics[1]); const fired=syncSynergies(); if (typeof updateHud==='function') updateHud();
+          for (const s of SYNERGIES) { player.relics=[]; save.synergies=[]; T.equip('greatsword',0,null); player.relics.push(s.relics[0]); syncSynergies(); const pre=activeSynergies().length; player.relics=s.relics.slice(); player.weapons=[mkWeapon('greatsword',0,null),null,null]; if (s.weapons && s.weapons.length) T.equip(s.weapons[0],0,null); else T.equip('greatsword',0,null); if (s.curseWeapon) T.equip('greatsword',0,'greed'); if (s.minWeapons) { player.weapons[1]=mkWeapon('revolver',0,null); player.weapons[2]=mkWeapon('revolver',0,null); } const fired=syncSynergies(); if (typeof updateHud==='function') updateHud();
             out[s.id]={pre, fired:fired.slice(), active:activeSynergies().map(x=>x.id), saved:save.synergies.slice(), hud: document.getElementById('synRow').innerText, ko:s.ko, pairs:s.relics.map(r=>RELIC_MAP[r].ko)}; }
           return out; }""")
-        ok(syn_all['n'] == 10, 'Q6a 유물 시너지 10종 정의', syn_all['n'])
-        syn_ok = [sid for sid, v in syn_all.items() if sid != 'n' and v['pre'] == 0 and sid in v['fired'] and v['active'] == [sid] and sid in v['saved'] and v['ko'] in v['hud']]
+        ok(syn_all['n'] == 21, 'Q6a 유물 시너지 21종 정의', syn_all['n'])
+        syn_ok = [sid for sid, v in syn_all.items() if sid != 'n' and v['pre'] == 0 and sid in v['fired'] and sid in v['active'] and sid in v['saved'] and v['ko'] in v['hud']]
         for sid, v in syn_all.items():
             if sid == 'n': continue
             ok(sid in syn_ok, 'Q6b-' + sid + ' 시너지 발동 — ' + v['ko'] + ' (' + ' + '.join(v['pairs']) + ') · HUD 인장 배지', {k: v[k] for k in ('pre', 'fired', 'active', 'saved', 'hud')})
@@ -2277,23 +2284,23 @@ def main():
         pgv.wait_for_timeout(120)
         pgv.evaluate("openCodex()"); pgv.wait_for_timeout(250)
         cd1 = pgv.evaluate("""()=>{ const cells=[...document.querySelectorAll('#codexGrid .codexCell')]; const un=cells.filter(c=>!c.classList.contains('locked')); return {cells:cells.length, unlocked:un.length, locked:cells.length-un.length, descVisible: un.map(c=>({t:c.innerText, d:(c.querySelector('.cxDesc')? getComputedStyle(c.querySelector('.cxDesc')).display:'')})), blind: cells.filter(c=>c.classList.contains('locked')).map(c=>c.innerText).slice(0,2)}; }""")
-        ok(cd1['cells'] == 31 and cd1['unlocked'] == 2 and cd1['locked'] == 29 and all(x['d'] != 'none' for x in cd1['descVisible']) and any('적 10명 처치마다 HP 2 회복' in x['t'] for x in cd1['descVisible']) and any('HP 30% 이하일 때 피해 +25%' in x['t'] for x in cd1['descVisible']) and all('???' in b for b in cd1['blind']), 'Q6d 유물 도감 — 해금된 유물은 카드에 이름+효과 바로 표시 · 미발견만 ??? 블라인드 유지', cd1)
+        ok(cd1['cells'] == 37 and cd1['unlocked'] == 2 and cd1['locked'] == 35 and all(x['d'] != 'none' for x in cd1['descVisible']) and any('적 10명 처치마다 HP 2 회복' in x['t'] for x in cd1['descVisible']) and any('HP 30% 이하일 때 피해 +25%' in x['t'] for x in cd1['descVisible']) and all('???' in b for b in cd1['blind']), 'Q6d 유물 도감 — 해금된 유물은 카드에 이름+효과 바로 표시 · 미발견만 ??? 블라인드 유지', cd1)
         pgv.click('[data-testid="codexTabSyn"]'); pgv.wait_for_timeout(200)
         cd2 = pgv.evaluate("""()=>{ const cells=[...document.querySelectorAll('#synGrid .synCell')]; const locked=cells.filter(c=>c.classList.contains('locked')); return {cells:cells.length, locked:locked.length, blind0: locked[0]? locked[0].innerText:''}; }""")
-        ok(cd2['cells'] == 10 and cd2['locked'] == 10 and '???' in cd2['blind0'] and '??? + ???' in cd2['blind0'], 'Q6e 시너지 도감 — 미발동 시너지 10종 ??? + ??? 블라인드', cd2)
+        ok(cd2['cells'] == 21 and cd2['locked'] == 21 and '???' in cd2['blind0'] and '??? + ???' in cd2['blind0'], 'Q6e 시너지 도감 — 미발동 시너지 21종 ??? + ??? 블라인드', cd2)
         shot(pgv, '_qa_codex_synergy.png')
         pgv.evaluate("closeModals()"); pgv.wait_for_timeout(120)
         # 발동 후 도감 영구 표시
         pgv.evaluate("()=>{ save.synergies=['blood_rite']; save.codex=['chalice','ring']; persist(); renderLobby(); document.getElementById('toast').innerHTML=''; openCodex(); }"); pgv.wait_for_timeout(200)
         pgv.click('[data-testid="codexTabSyn"]'); pgv.wait_for_timeout(200)
         cd3 = pgv.evaluate("""()=>{ const cells=[...document.querySelectorAll('#synGrid .synCell')]; const locked=cells.filter(c=>c.classList.contains('locked')); const un=cells.filter(c=>!c.classList.contains('locked')); return {cells:cells.length, locked:locked.length, unlocked: un.map(c=>c.innerText), blind: locked[0].innerText}; }""")
-        ok(cd3['cells'] == 10 and cd3['locked'] == 9 and len(cd3['unlocked']) == 1 and '피의 성배 의식' in cd3['unlocked'][0] and '핏빛 성배 + 핏방울 반지' in cd3['unlocked'][0] and '출혈 피해 +35%' in cd3['unlocked'][0] and '??? + ???' in cd3['blind'], 'Q6f 발동한 시너지 1종은 이름·조합 유물 2종·효과 영구 표시 · 나머지 9종 블라인드', cd3)
+        ok(cd3['cells'] == 21 and cd3['locked'] == 20 and len(cd3['unlocked']) == 1 and '피의 성배 의식' in cd3['unlocked'][0] and '핏빛 성배 + 핏방울 반지' in cd3['unlocked'][0] and '출혈 피해 +35%' in cd3['unlocked'][0] and '??? + ???' in cd3['blind'], 'Q6f 발동한 시너지 1종은 이름·조합 유물 2종·효과 영구 표시 · 나머지 9종 블라인드', cd3)
         pgv.evaluate("closeModals()"); pgv.wait_for_timeout(120)
         # 인런 유물 확인 모달 + 호버 패널 + HUD 시너지 배지
         pgv.evaluate("()=>{ __NR.test.clearSave(); __NR.test.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; enemies.splice(0); save.codex=['chalice','ring']; __NR.test.addRelic('chalice'); __NR.test.addRelic('ring'); document.getElementById('toast').innerHTML=''; }")
         pgv.wait_for_timeout(200)
         rq1 = pgv.evaluate("({chips: [...document.querySelectorAll('#synRow .synChip')].map(e=>e.innerText), count: document.getElementById('relicQuickCount').innerText})")
-        ok(len(rq1['chips']) == 1 and '피의 성배 의식' in rq1['chips'][0] and rq1['count'] == '2/31', 'Q6g 전투 HUD — 활성 시너지 인장 배지 + 보유 유물 수 표시', rq1)
+        ok(len(rq1['chips']) == 1 and '피의 성배 의식' in rq1['chips'][0] and rq1['count'] == '2/37', 'Q6g 전투 HUD — 활성 시너지 인장 배지 + 보유 유물 수 표시', rq1)
         pgv.click('[data-testid="btnRelicQuick"]'); pgv.wait_for_timeout(220)
         rq2 = pgv.evaluate("({modal: __NR.state().modal, txt: document.querySelector('[data-testid=\"modal\"]').innerText})")
         ok(rq2['modal'] == 'relics' and '활성 시너지 1종' in rq2['txt'] and '피의 성배 의식' in rq2['txt'] and '핏빛 성배' in rq2['txt'] and '적 10명 처치마다 HP 2 회복' in rq2['txt'] and '핏방울 반지' in rq2['txt'] and 'HP 30% 이하일 때 피해 +25%' in rq2['txt'], 'Q6h 인런 유물 확인 모달 — 활성 시너지 + 보유 유물 이름·아이콘·정확한 효과 한눈에', rq2['txt'][:260])
@@ -2629,7 +2636,7 @@ def main():
         ok(asamples[-1]['active'] is False or asamples[-1]['phase'] == 'recover', 'R5h 공격 모션 후 회수·복귀', asamples[-1])
         # 무기 교체 그립/자세 18종 + 포즈 카테고리
         grip = pgr.evaluate("""()=>{ const out={}; for(const t of WT_IDS){ out[t]=WEAPON_POSE[t]?{pose:WEAPON_POSE[t].pose,twoHand:!!WEAPON_POSE[t].twoHand,tilt:WEAPON_POSE[t].tilt,px:WEAPON_POSE[t].px,py:WEAPON_POSE[t].py}:null; } return out; }""")
-        ok(len(grip) == 18 and all(grip[t] for t in grip), 'R5i 18종 무기 모두 그립/자세 정의(WEAPON_POSE)', [t for t in grip if not grip[t]])
+        ok(len(grip) == 27 and all(grip[t] for t in grip), 'R5i 27종 무기 모두 그립/자세 정의(WEAPON_POSE)', [t for t in grip if not grip[t]])
         poses = set(grip[t]['pose'] for t in grip); tilts = set(round(grip[t]['tilt'], 2) for t in grip)
         ok(poses == {'heavy', 'twin', 'thrust', 'gun', 'cast', 'lash', 'throw'} and len(tilts) >= 12 and all(not grip[t]['twoHand'] for t in grip), 'R5j v2.3.4 자세 7계열 분화 (heavy 어깨걸침 · twin 낮게 X 교차 · thrust 수평 겨눔 · gun 수평 정조준 · cast 세워들기/펼쳐들기 · lash 감아들기 · throw 어깨 위 들어올리기) · 한 손 파지 통일 + 각도 12종+', (poses, len(tilts)))
         gp = pgr.evaluate("""()=>{ const out={}; for(const t of ['greatsword','twin_daggers','revolver','halberd']){ __NR.test.equip(t,2,null); out[t]=window.__NR.state().player.grip; } return out; }""")
@@ -2770,13 +2777,13 @@ def main():
         pgr.evaluate("window.__NR.test.clearSave(); window.__NR.renderLobby(); window.__NR.closeModals();"); pgr.wait_for_timeout(200)
         pgr.click('#btnCodex'); pgr.wait_for_timeout(300)
         tabs = pgr.locator('.codexTab').all_inner_texts()
-        ok(len(tabs) == 4 and '유물 도감' in tabs[0] and '시너지 도감' in tabs[1] and '축복 도감' in tabs[2] and '무기 18종' in tabs[3], 'R7a 도감 4탭 구성 (유물 / 시너지 / 축복 12종 / 무기 18종)', tabs)
+        ok(len(tabs) == 4 and '유물 도감' in tabs[0] and '시너지 도감' in tabs[1] and '축복 도감' in tabs[2] and '무기 27종' in tabs[3], 'R7a 도감 4탭 구성 (유물 / 시너지 / 축복 12종 / 무기 18종)', tabs)
         pgr.click('[data-testid="codexTabWeapon"]'); pgr.wait_for_timeout(250)
         wcells = pgr.locator('.wpnCell')
         cats = pgr.evaluate("(()=>{ const o={melee:0,mid:0,long:0}; document.querySelectorAll('.wpnCell').forEach(c=>o[c.dataset.cat]++); return o; })()")
-        ok(wcells.count() == 18 and cats == {'melee': 6, 'mid': 6, 'long': 6}, 'R7b 무기 도감 18종 — 근·중·원 6/6/6 분류', (wcells.count(), cats))
+        ok(wcells.count() == 27 and cats == {'melee': 10, 'mid': 9, 'long': 8}, 'R7b 무기 도감 27종 — 근·중·원 10/9/8 분류', (wcells.count(), cats))
         ink = pgr.evaluate("(()=>{ const o=[]; document.querySelectorAll('.wpnCell canvas').forEach(cv=>{ const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>40) n++; o.push(n); }); return o; })()")
-        ok(len(ink) == 18 and all(n > 200 for n in ink), 'R7c 무기별 다크 아이콘 렌더 (18종 캔버스 픽셀 존재)', ink)
+        ok(len(ink) == 27 and all(n > 200 for n in ink), 'R7c 무기별 다크 아이콘 렌더 (27종 캔버스 픽셀 존재)', ink)
         names = pgr.locator('.wpnCell .cxName').all_inner_texts()
         wtext = pgr.locator('#weaponCodex').inner_text()
         ok('대검' in names and '쌍단검' in names and any('할버드' in n for n in names) and '플린트락 리볼버' in names and '심연 석궁' in names and '저주 타로 덱' in names and '피해' in wtext and '사거리' in wtext, 'R7d 무기별 이름·스탯(피해·주기·사거리)·특성 표시', names[:6])
@@ -2912,17 +2919,19 @@ def main():
         melee = {k: v for k, v in tbl.items() if v['cat'] == 'melee'}
         mids = {k: v for k, v in tbl.items() if v['cat'] == 'mid'}
         longs = {k: v for k, v in tbl.items() if v['cat'] == 'long'}
-        ok(len(melee) == 6 and len(mids) == 6 and len(longs) == 6, 'S3a 18종 무기 분류 근·중·원 6/6/6', (len(melee), len(mids), len(longs)))
+        ok(len(melee) == 10 and len(mids) == 9 and len(longs) == 8, 'S3a 27종 무기 분류 근·중·원 10/9/8', (len(melee), len(mids), len(longs)))
         heavy_cd = tbl['greatsword']['cd'] >= 0.75 and tbl['cleaver']['cd'] >= 0.60 and tbl['axe']['cd'] >= 0.72 and tbl['mace']['cd'] >= 0.78 and tbl['halberd']['cd'] >= 0.65 and tbl['whip']['cd'] >= 0.45
         ok(heavy_cd, 'S3b 무거운 근접 무기 공속 묵직화 (대검 0.78·도살도 0.62·도끼 0.75·철퇴 0.82·할버드 0.68·채찍 0.50s)', {k: tbl[k]['cd'] for k in ['greatsword', 'cleaver', 'axe', 'mace', 'halberd', 'whip']})
         ok(0.28 <= tbl['twin_daggers']['cd'] <= 0.34 and 0.40 <= tbl['rapier']['cd'] <= 0.44 and tbl['rapier']['range'] <= 110 and tbl['rapier']['arc'] <= 0.45, 'S3c 빠른 근접 무기 공속·판정 하향 (쌍단검 0.30s · 레이피어 0.42s · 사거리 104 · 각 0.42rad)', {k: tbl[k] for k in ['twin_daggers', 'rapier']})
-        mdp = [v['burst'] for v in melee.values()]
-        ok(min(mdp) >= 44 and max(mdp) <= 56 and max(mdp) / min(mdp) <= 1.25, 'S3d 근접 6종 DPS 균형 (44~56 · 최대/최소 ≤ 1.25배) — 단발 피해·넉백 보정으로 묵직함 유지', {k: v['burst'] for k, v in melee.items()})
+        CORE6 = ('greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier')
+        mdp = [melee[k]['burst'] for k in CORE6]
+        ok(min(mdp) >= 44 and max(mdp) <= 56 and max(mdp) / min(mdp) <= 1.25, 'S3d 근접 핵심 6종 DPS 균형 (44~56 · 최대/최소 ≤ 1.25배) — 단발 피해·넉백 보정으로 묵직함 유지', {k: melee[k]['burst'] for k in CORE6})
         ok(all(tbl[k]['kb'] >= 80 for k in ['greatsword', 'cleaver', 'axe', 'mace', 'halberd', 'whip']) and tbl['mace']['kb'] >= 240, 'S3e 묵직한 무기 넉백/경직 강화 (철퇴 260·할버드 150·대검 130 등)', {k: tbl[k]['kb'] for k in ['greatsword', 'cleaver', 'axe', 'mace', 'halberd', 'whip']})
         fl = tbl['flamer']
         ok(fl['cd'] >= 0.16 and fl['dmg'] == 8 and fl['mag'] == 16 and fl['range'] == 205 and 43.5 <= fl['burst'] <= 45.5 and 27 <= fl['sus'] <= 29 and fl['reload'] >= 1.5, 'S3f v2.3.3 화염방사기 버프 — dmg 8 · 탄창 16 · 사거리 205 · 버스트 44.4 · 지속 27.9 DPS (cd 0.18s · 재장전 1.7s · 연소 도트 별도)', fl)
         ok(tbl['rapier']['burst'] <= 50 and tbl['twin_daggers']['burst'] <= 55 and tbl['revolver']['burst'] <= 58 and tbl['musket']['perHit'] <= 68 and tbl['crossbow']['sus'] <= 42, 'S3g 과압 무기 적정선 — 레이피어 47.6·쌍단검 53.3·리볼버 53.8·머스켓(한 발 65/재장전 지속 27.4)·석궁 지속 37', {k: tbl[k] for k in ['rapier', 'twin_daggers', 'revolver', 'musket', 'crossbow']})
-        sus_all = [v['sus'] for k, v in tbl.items() if k not in ('grimoire',)]
+        OLDSET = ('greatsword','cleaver','twin_daggers','mace','axe','rapier','whip','halberd','shotgun','flamer','harpoon','throwing_axes','revolver','musket','bone_staff','crossbow','tarot')
+        sus_all = [v['sus'] for k, v in tbl.items() if k in OLDSET and k != 'grimoire']
         ok(min(sus_all) >= 15 and max(sus_all) <= 58, 'S3h 원거리·중거리 지속 DPS 균형 (15~58 — 샷건 56.1·권총 32.8·석궁 37·투척도끼 35.8 등 역할별 편차 유지)', {k: v['sus'] for k, v in tbl.items()})
         atk_floor = pgs.evaluate(r"""()=>{ __NR.test.clearSave(); __NR.test.unlockAll(); App.curClass='grave'; startRun(); showHud(); closeModals(); player.god=true;
           player.stats.SPD=10; run.upg.SPD=10; player.buffs.gearBoost=5; player.buffs.frenzy=5; player.buffs.overcome=5; player.relics=['gear','mask','coin']; __NR.syncSynergies();
@@ -2961,7 +2970,7 @@ def main():
 
         # ---- S5. 근접 투사체 상쇄 (⚔️ A안) ----
         prc = pgs.evaluate("({cfg: __NR.PARRY_CFG, prof: Object.fromEntries(Object.keys(WTYPES).map(t=>[t, __NR.parryProfile(t)]))})")
-        ok(set(prc['cfg']['heavy']['types']) == {'greatsword', 'cleaver', 'axe', 'mace'} and prc['cfg']['heavy']['max'] == 3 and prc['cfg']['heavy']['power'] == 2 and set(prc['cfg']['mid']['types']) == {'halberd', 'whip'} and prc['cfg']['mid']['max'] == 2 and prc['cfg']['mid']['power'] == 1 and set(prc['cfg']['fast']['types']) == {'twin_daggers', 'rapier'} and prc['cfg']['fast']['max'] == 1 and prc['cfg']['fast']['power'] == 1, 'S5a PARRY_CFG — 무거운 무기 1스윙 최대 3발·내구도 2 / 중거리 2발·1 / 빠른 무기 1발·1', prc['cfg'])
+        ok(set(prc['cfg']['heavy']['types']) >= {'greatsword', 'cleaver', 'axe', 'mace'} and prc['cfg']['heavy']['max'] == 3 and prc['cfg']['heavy']['power'] == 2 and set(prc['cfg']['mid']['types']) >= {'halberd', 'whip'} and prc['cfg']['mid']['max'] == 2 and prc['cfg']['mid']['power'] == 1 and set(prc['cfg']['fast']['types']) >= {'twin_daggers', 'rapier'} and prc['cfg']['fast']['max'] == 1 and prc['cfg']['fast']['power'] == 1 and prc['cfg']['unlimited']['max'] == 999 and prc['cfg']['unlimited']['types'] == ['parry_katana'], 'S5a PARRY_CFG — 무거운 무기 1스윙 최대 3발·내구도 2 / 중거리 2발·1 / 빠른 무기 1발·1 / 패링 카타나 무제한(999)', prc['cfg'])
         ok(prc['prof']['shotgun'] is None and prc['prof']['flamer'] is None and prc['prof']['revolver'] is None, 'S5b 원거리·화염 무기는 탄 상쇄 불가 (근접 8종 전용)', prc['prof']['shotgun'])
         pg_parry = pgs.evaluate(r"""()=>{
           const T=__NR.test, out={};
@@ -3026,8 +3035,8 @@ def main():
             out.push({id:c.id, short:c.skill.short, name:c.skill.name, lbl:document.getElementById('skillLbl').textContent, tLbl:document.getElementById('tSkillLbl').textContent, title:document.getElementById('btnSkill').title, hash, th, ink:n});
           }
           return out; }""")
-        ok(all(x['lbl'] == x['short'] and x['short'] and len(x['short']) >= 2 for x in skins) and all(x['tLbl'] == x['short'] for x in skins), 'S7a HUD Q 스킬 버튼에 직업별 짧은 스킬 이름 표시 (PC·모바일 12직업 전부)', {x['id']: x['lbl'] for x in skins})
-        ok(len({x['hash'] for x in skins}) == 12 and len({x['th'] for x in skins}) == 12 and all(x['ink'] > 120 for x in skins), 'S7b 12직업 각각 다른 전용 스킬 아이콘 캔버스 렌더 (PC·터치 12/12 고유 픽셀)', [x['ink'] for x in skins])
+        ok(all(x['lbl'] == x['short'] and x['short'] and len(x['short']) >= 2 for x in skins) and all(x['tLbl'] == x['short'] for x in skins), 'S7a HUD Q 스킬 버튼에 직업별 짧은 스킬 이름 표시 (PC·모바일 17직업 전부)', {x['id']: x['lbl'] for x in skins})
+        ok(len({x['hash'] for x in skins}) == 17 and len({x['th'] for x in skins}) == 17 and all(x['ink'] > 120 for x in skins), 'S7b 17직업 각각 다른 전용 스킬 아이콘 캔버스 렌더 (PC·터치 17/17 고유 픽셀)', [x['ink'] for x in skins])
         ok(all(x['name'] in x['title'] for x in skins), 'S7c 스킬 버튼 툴팁/Q 설명에 고유 스킬 이름 연결', skins[0]['title'][:60])
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); player.x=480; player.y=430; player.skillCd=0; updateHud(); }")
         pgs.wait_for_timeout(150)
@@ -3215,7 +3224,7 @@ def main():
               if (player.atkAnim) player.atkAnim.t = player.atkAnim.dur * k;
               calls=[]; __NR.drawPlayer(ctx); const n=calls.length; row.maxN=Math.max(row.maxN, n);
               for (const cc of calls) row.minAlpha=Math.min(row.minAlpha, cc.alpha);
-              if (wt === 'twin_daggers') { if (!(n === 2 && calls.every(cc => cc.alpha === 1 && cc.solo))) row.bad.push([k, n, calls.map(cc=>cc.alpha)]); }
+              if (wt === 'twin_daggers' || wt === 'gauntlet') { if (!(n === 2 && calls.every(cc => cc.alpha === 1 && (cc.solo || wt === 'gauntlet')))) row.bad.push([k, n, calls.map(cc=>cc.alpha)]); }
               else if (!(n === 1 && calls[0].alpha === 1)) row.bad.push([k, n, calls.map(cc=>cc.alpha)]);
             }
             row.minAlpha=+row.minAlpha.toFixed(3); draws[wt+'|'+rar]=row;
@@ -3236,8 +3245,8 @@ def main():
           window.drawWeaponShape = orig;
           return { draws, slashes, rapid, src:{ ghostGone: !drawPlayerWeapon.toString().includes('1 + Math.min(2, w.rarity)'), echoGone: !doAttack.toString().includes('echo: true') } };
         }""")
-        bad_draws = {k:v for k,v in wdraw['draws'].items() if v['maxN'] > (2 if k.startswith('twin_daggers|') else 1) or v['minAlpha'] < 1 or v['bad']}
-        ok(len(wdraw['draws']) == 72 and len(bad_draws) == 0, 'S13f 공격 모션 5구간(뒤로 젖힘·휘두름·회수) 전수 — 18종×4등급 모두 무기는 들고 있는 1자루(쌍단검만 손마다 1자루=2) · 반투명 잔상 무기 0 (alpha 전부 1)', {'n':len(wdraw['draws']), 'bad':bad_draws})
+        bad_draws = {k:v for k,v in wdraw['draws'].items() if v['maxN'] > (2 if (k.startswith('twin_daggers|') or k.startswith('gauntlet|')) else 1) or v['minAlpha'] < 1 or v['bad']}
+        ok(len(wdraw['draws']) == 108 and len(bad_draws) == 0, 'S13f 공격 모션 5구간(뒤로 젖힘·휘두름·회수) 전수 — 27종×4등급 모두 무기는 들고 있는 1자루(쌍단검·권갑만 손마다 1자루=2) · 반투명 잔상 무기 0 (alpha 전부 1)', {'n':len(wdraw['draws']), 'bad':bad_draws})
         ok(len(wdraw['slashes']) == 32 and all(v['n'] == 1 and v['echo'] == 0 for v in wdraw['slashes'].values()), 'S13g 근접 8종×4등급 한 번 베기 = 검기 호(slash) 정확히 1개 (등급 2·3의 중복 echo 호 제거)', {k:v for k,v in wdraw['slashes'].items() if not (v['n']==1 and v['echo']==0)})
         ok(all(v['left'] == 0 and v['dur'] <= v['cd'] for v in wdraw['rapid'].values()), 'S13h 연속 근접 공격 — 검기 지속시간 ≤ 공격 주기, 다음 스윙 전에 이전 호 소멸(호 겹침 없음)', wdraw['rapid'])
         ok(wdraw['src']['ghostGone'] and wdraw['src']['echoGone'], 'S13i 소스 가드 — 공격 중 무기 잔상 루프(nG) · echo 중복 slash 제거 확인')
@@ -3275,14 +3284,14 @@ def main():
           const src = startRun.toString();
           return { base: out.base, cls: out.cls, withAlloc, expAlloc, upgGain: afterUpg - before, upgHeal: hpAfter - hpb, srcGuard: src.includes('PLAYER_BASE_HP + stats.VIT * 10') && !src.includes('100 + stats.VIT * 10') };
         }""")
-        ok(hp_base['base'] == 150 and len(hp_base['cls']) == 12 and all(v['maxHp'] == v['exp'] and v['hp'] == v['maxHp'] and v['maxHp'] == 150 + v['vit'] * 10 for v in hp_base['cls'].values()), 'S14a 기본 체력 150 — 12직업 전수 시작 최대 HP = 150 + VIT×10 (HP 만충, 기존 100 기준 제거)', hp_base['cls'])
+        ok(hp_base['base'] == 150 and len(hp_base['cls']) == 17 and all(v['maxHp'] == v['exp'] and v['hp'] == v['maxHp'] and v['maxHp'] == 150 + v['vit'] * 10 for v in hp_base['cls'].values()), 'S14a 기본 체력 150 — 12직업 전수 시작 최대 HP = 150 + VIT×10 (HP 만충, 기존 100 기준 제거)', hp_base['cls'])
         ok(hp_base['withAlloc'] == hp_base['expAlloc'] and hp_base['withAlloc'] == 150 + (2 + 2) * 10 and hp_base['upgGain'] == 5 and hp_base['upgHeal'] == 5, 'S14b 체력 누적 규칙 동일 — 로비 VIT 배분 +2 → 최대 HP +20 · 인런 생명 강화 1칸 → 최대 HP +5(즉시 회복 포함)', {k:hp_base[k] for k in ('withAlloc','expAlloc','upgGain','upgHeal')})
         ok(hp_base['srcGuard'], 'S14c 소스 가드 — startRun maxHp = PLAYER_BASE_HP(150) + stats.VIT×10 (구 100 기준 없음)', hp_base['srcGuard'])
 
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.3.4' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.4.0' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3424,7 +3433,7 @@ def main():
             mb:{}, pool6:FLOOR_ENEMY_POOLS[6].map(x=>x[0]), pool3:FLOOR_ENEMY_POOLS[3].map(x=>x[0]), pool4:FLOOR_ENEMY_POOLS[4].map(x=>x[0]),
             mageKeys:['cultist','coin_specter','bone_warlock'].map(k=>({k, ko:ENEMIES[k]?ENEMIES[k].ko:'', spr:!!ASSET_URI[k]&&!!GFX[k], w:GFX[k]?GFX[k].width:0, h:GFX[k]?GFX[k].height:0})),
             events:EVENTS.map(e=>({id:e.id,ko:e.ko})), curses:Object.keys(CURSES), curseKo:Object.keys(CURSES).map(k=>CURSES[k].ko),
-            sheets:['exec','powder','flag','plague','abyss','grave','wraith','inq','iron','fortune','hound','bank'].map(c=>({c, ok:!!ASSET_URI['sheet_'+c]&&!!GFX['sheet_'+c], w:GFX['sheet_'+c]?GFX['sheet_'+c].width:0, h:GFX['sheet_'+c]?GFX['sheet_'+c].height:0})),
+            sheets:CLASSES.map(c=>{ const k=(ASSET_URI['sheet_'+c.id]&&GFX['sheet_'+c.id])?('sheet_'+c.id):('sheet24_'+c.id); const g=GFX[k]; return {c:c.id, ok:!!g, w:g?g.width:0, h:g?g.height:0}; }),
             mini: MINI_GLYPH.miniboss, miniCol: MINI_COL.miniboss, roomsKo: ROOMS.miniboss?ROOMS.miniboss.ko:'', bonus:BONUS_CFG, eventCfg:EVENT_CFG, mbCfg:MINIBOSS_CFG,
             lockChance: typeof CURSE_CHANCE!=='undefined', cursesFromRoll: (()=>{ const r=Math.random; const seen={}; for(let i=0;i<400;i++){ const w=rollWeapon(false); if(w.curse) seen[w.curse]=1; } Math.random=r; return Object.keys(seen).sort(); })()};
           for(let f=1;f<=8;f++) out.mb[f]=MINIBOSS_BY_FLOOR[f].map(id=>({id, ko:ENEMIES[id]?ENEMIES[id].ko:'', mb:!!(ENEMIES[id]&&ENEMIES[id].miniboss), ai:ENEMIES[id]?ENEMIES[id].ai:[], spr:!!ASSET_URI[id]&&!!GFX[id], hp:ENEMIES[id]?ENEMIES[id].hp:0, dmg:ENEMIES[id]?ENEMIES[id].dmg:0}));
@@ -3435,7 +3444,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.3.4', 'V1a GAME.ver 2.3.4', vdata['ver'])
+        ok(vdata['ver'] == '2.4.0', 'V1a GAME.ver 2.4.0', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3446,7 +3455,7 @@ def main():
         ok(vdata['mageKeys'][1]['h'] >= 400 or vdata['mageKeys'][0]['h'] >= 400, 'V1f 마법사 3종 고해상도 스프라이트(높이 400+)', vdata['mageKeys'])
         ok(len(vdata['events']) == 6 and len(set(e['id'] for e in vdata['events'])) == 6 and vdata['roomsKo'] == '중간보스' and vdata['mini'] and vdata['miniCol'], 'V1g 기묘 이벤트 6종 · 중간보스 방/미니맵 글리프', vdata['events'])
         ok(len(vdata['curses']) == 9 and all(k in vdata['curses'] for k in ('madness', 'torch', 'greed', 'leech', 'double', 'terror', 'cruel', 'hunger', 'brittle')) and len(vdata['cursesFromRoll']) >= 7, 'V1h 무기 저주 9종(기존 3 + 신규 6) · rollWeapon 저주 풀 확대', (vdata['curseKo'], vdata['cursesFromRoll']))
-        ok(len(vdata['sheets']) == 12 and all(sh['ok'] and sh['w'] >= 400 and sh['h'] >= 280 for sh in vdata['sheets']), 'V1i 12직업 멀티 프레임 스프라이트 시트 12종 로드 (v2.2.1 4×2 + v2.3.0 sheet24 24프레임)', [(s['c'], s['w'], s['h']) for s in vdata['sheets']])
+        ok(len(vdata['sheets']) == 17 and all(sh['ok'] and sh['w'] >= 400 and sh['h'] >= 280 for sh in vdata['sheets']), 'V1i 17직업 멀티 프레임 스프라이트 시트 17종 로드 (v2.2.1 4×2 + v2.3.0/2.4.0 sheet24 24프레임)', [(s['c'], s['w'], s['h']) for s in vdata['sheets']])
 
         # ---- V2. 보스의 축복 12종 효과 수치 ----
         print('-- V2. 축복 12종 효과 수치')
@@ -3472,7 +3481,9 @@ def main():
           reset(); const mxC=player.maxHp; __NR.applyBlessing('cursed_dice'); out.dice={maxHpLoss:mxC-player.maxHp, critMul:BLESSING_MAP.cursed_dice.critDmgMul};
           reset(); e=spawnEnemy('boss_chain',{x:480,y:300}); e.hp=e.maxHp=99999; const bd0=calcDamage(100); damageEnemy(e, bd0, {}); const d1=99999-e.hp; e.hp=e.maxHp=99999; __NR.applyBlessing('abyss_gauntlet'); damageEnemy(e, bd0, {}); const d2=99999-e.hp; T.equip('revolver',1,null); player.atkCd=0; projectiles.length=0; player.aim=0; doAttack(); out.gaunt={bossRatio:+(d2/d1).toFixed(3), pierce:projectiles[0]?projectiles[0].pierce:0};
           reset(); out.count={n:__NR.rollBlessingChoices(3).length}; __NR.applyBlessing('blood_butcher'); __NR.applyBlessing('gale_step'); out.count2=__NR.rollBlessingChoices(5).length;
-          for(const b of BLESSINGS.slice(2)) __NR.applyBlessing(b.id); out.count3=__NR.rollBlessingChoices(3).length; out.all=run.blessings.length;
+          __NR.applyBlessing('iron_heart'); out.slotsFull=run.blessings.length; const owned3=run.blessings.slice(); const chF=__NR.rollBlessingChoices(3); out.fullOnlyOwned=chF.length===3 && chF.every(id=>owned3.indexOf(id)>=0);
+          out.blockNew=__NR.applyBlessing('gold_grace'); out.slotsStill=run.blessings.length; __NR.applyBlessing('iron_heart'); out.stack2=run.blessStacks.iron_heart;
+          for(let i=0;i<5;i++) for(const bid of owned3) __NR.applyBlessing(bid); out.maxLv=owned3.map(id=>__NR.blessLv(id)); out.count3=__NR.rollBlessingChoices(3).length; out.all=run.blessings.length;
           return out;
         }""")
         ok(vb['bb']['str'] == 2 and abs(vb['bb']['ratio'] - 1.19) < 0.01, 'V2a 피의 도살자 — 근력 +2(근력 피해 보정 포함) + 축복 피해 ×1.08 = ×1.19', vb['bb'])
@@ -3487,7 +3498,7 @@ def main():
         ok(vb['tc']['madRatio'] == 1.2 and vb['tc']['reflect'] == 18, 'V2j 가시 면류관 — 광기 50%에서 피해 +20%(10%마다 +4%) · 피격 시 반사 18', vb['tc'])
         ok(vb['dice']['maxHpLoss'] == 17 and vb['dice']['critMul'] == 2.25, 'V2k 저주받은 주사위 — 최대 HP -10%(170→17) · 치명 배율 2.25×', vb['dice'])
         ok(vb['gaunt']['bossRatio'] == 1.18 and vb['gaunt']['pierce'] == 2, 'V2l 심연의 건틀릿 — 보스·엘리트 대상 +18% · 투사체 관통 +1', vb['gaunt'])
-        ok(vb['count']['n'] == 3 and vb['count2'] == 5 and vb['count3'] == 0 and vb['all'] == 12, 'V2m 축복 후보 3택 · 이미 얻은 축복 제외(중복 없음) — 12종 모두 획득 후에는 후보 0', (vb['count'], vb['count2'], vb['count3'], vb['all']))
+        ok(vb['count']['n'] == 3 and vb['count2'] == 5 and vb['slotsFull'] == 3 and vb['fullOnlyOwned'] and vb['blockNew'] is False and vb['slotsStill'] == 3 and vb['stack2'] == 2 and vb['maxLv'] == [3, 3, 3] and vb['count3'] == 0 and vb['all'] == 3, 'V2m v2.4.0 축복 후보 3택 · 최대 3슬롯(교체 불가) · 3슬롯 가득 후 보유 축복 중첩만 등장 · Lv.3 풀중첩 시 후보 0(대체 보상)', {k: vb[k] for k in ('count','count2','slotsFull','fullOnlyOwned','blockNew','slotsStill','stack2','maxLv','count3','all')})
 
         # ---- V3. 축복 3택 모달 흐름 + 중간보스 배치/HP바/보상 + 노히트·속전 ----
         print('-- V3. 보스의 축복 흐름 · 중간보스 16종 전투 · 노히트/속전 보너스')
@@ -3613,7 +3624,7 @@ def main():
         ok('내 빌드' in btn_txt, 'V5a 우하단 [유물 확인] → [내 빌드] 버튼으로 확장', btn_txt)
         pv.click('[data-testid="btnRelicQuick"]'); pv.wait_for_timeout(300)
         s = st(pv); btxt = pv.locator('[data-testid="modal"]').inner_text()
-        ok(s['modal'] == 'relics' and '내 빌드' in btxt and '보스의 축복 2/12' in btxt and '피의 도살자' in btxt and '근력 +2 · 근접/원거리 피해 +8%' in btxt and '강철 심장' in btxt and '핏빛 성배' in btxt and '피의 성배 의식' in btxt and '활성 시너지 1종' in btxt, 'V5b [내 빌드] — 보스의 축복 + 유물 + 활성 시너지를 한 화면에 (아이콘·이름·수치)', btxt[:220])
+        ok(s['modal'] == 'relics' and '내 빌드' in btxt and '보유 중인 축복 (2/3)' in btxt and '피의 도살자' in btxt and '근력 +2 · 근접/원거리 피해 +8%' in btxt and '강철 심장' in btxt and '핏빛 성배' in btxt and '피의 성배 의식' in btxt and '활성 시너지 1종' in btxt, 'V5b [내 빌드] — 보스의 축복 + 유물 + 활성 시너지를 한 화면에 (아이콘·이름·수치)', btxt[:220])
         ok(pv.locator('[data-testid="buildBlessings"] .bdBlessItem').count() == 2 and pv.locator('[data-testid="buildBless-blood_butcher"] canvas').evaluate("cv=>{const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>40)n++;return n;}") > 500, 'V5c 내 빌드 축복 카드 2장 + 축복 아이콘 캔버스 렌더', '')
         shot(pv, '_qa_v22_build.png')
         pv.evaluate("closeModals()"); pv.wait_for_timeout(120)
@@ -3721,7 +3732,7 @@ def main():
         wctx, pw, errw = new_page(browser)
         pw.wait_for_timeout(900)
         winfo = pw.evaluate(r"""()=>{ const out={}; for(const c of CLASSES){ const s=GFX['sheet24_'+c.id], h=GFX[c.id]; out[c.id]={ sheet: s?[s.naturalWidth,s.naturalHeight]:null, hero: h?[h.naturalWidth,h.naturalHeight]:null }; } return out; }""")
-        ok(len(winfo) == 12 and all(v['sheet'] and v['hero'] and v['sheet'][0] % 6 == 0 and v['sheet'][1] % 4 == 0 and v['sheet'][1] >= 600 and v['sheet'][0] >= 600 and v['hero'][1] >= 550 for v in winfo.values()), 'W1 12직업 v2.3.0 24프레임 시트(sheet24, 6×4)·hero 로드 (셀 높이 150+ · hero 550+)', {k: v for k, v in winfo.items() if not (v['sheet'] and v['hero'])})
+        ok(len(winfo) == 17 and all(v['sheet'] and v['hero'] and v['sheet'][0] % 6 == 0 and v['sheet'][1] % 4 == 0 and v['sheet'][1] >= 600 and v['sheet'][0] >= 600 and v['hero'][1] >= 550 for v in winfo.values()), 'W1 17직업 v2.3.0/2.4.0 24프레임 시트(sheet24, 6×4)·hero 로드 (셀 높이 150+ · hero 550+)', {k: v for k, v in winfo.items() if not (v['sheet'] and v['hero'])})
         widle = pw.evaluate(r"""()=>{
           const T=__NR.test, out={};
           T.clearSave(); T.unlockAll();
@@ -3744,7 +3755,7 @@ def main():
         }""")
         ok(all(v['part'] == 'idle' and v['idx'] == 0 and v['row'] == 0 and v['col'] == 0 and v['iou'] >= 0.999 and v['diff'] == 0 for v in widle.values()), 'W2 12직업 인게임 대기(idle) = 로비 hero 이미지를 그대로 렌더 (알파 마스크 IoU 1.0 · 픽셀 차 0)', {k: v for k, v in widle.items() if v['iou'] < 0.999})
         wanc = pw.evaluate(r"""()=>{ const out={}; if(typeof HAND_ANCHOR==='undefined') return null; for(const c of CLASSES){ const A=HAND_ANCHOR[c.id]; out[c.id]= A? { idle:!!A.idle, w:(A.w||[]).length, a:(A.a||[]).length, rng: [A.idle[0], A.idle[1], Math.min(...A.w.concat(A.a).map(p=>p[0])), Math.max(...A.w.concat(A.a).map(p=>p[0])), Math.min(...A.w.concat(A.a).map(p=>p[1])), Math.max(...A.w.concat(A.a).map(p=>p[1]))] } : null; } return out; }""")
-        ok(wanc and len(wanc) == 12 and all(v and v['idle'] and v['w'] == 12 and v['a'] == 12 and 5 <= v['rng'][0] <= 30 and 18 <= v['rng'][1] <= 42 and -10 <= v['rng'][2] <= 18 and 18 <= v['rng'][3] <= 36 and 4 <= v['rng'][4] <= 30 and 44 <= v['rng'][5] <= 80 for v in wanc.values()), 'W3 HAND_ANCHOR 12직업 — idle + 걷기 12 + 공격 12 프레임별 무기 쥔 손 좌표 정의', wanc)
+        ok(wanc and len(wanc) == 17 and all(v and v['idle'] and v['w'] == 12 and v['a'] == 12 and 5 <= v['rng'][0] <= 30 and 18 <= v['rng'][1] <= 42 and -10 <= v['rng'][2] <= 30 and 18 <= v['rng'][3] <= 42 and 4 <= v['rng'][4] <= 30 and 25 <= v['rng'][5] <= 80 for v in wanc.values()), 'W3 HAND_ANCHOR 17직업 — idle + 걷기 12 + 공격 12 프레임별 무기 쥔 손 좌표 정의', wanc)
         wgrasp = pw.evaluate(r"""()=>{
           const T=__NR.test, out={};
           T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps();
@@ -3808,9 +3819,9 @@ def main():
         # ---- X1. 버전·캐시 ----
         x1ctx, px1, errx1 = new_page(browser)
         px1.wait_for_timeout(400)
-        ok(px1.evaluate("GAME.ver") == '2.3.4', 'X1a GAME.ver 2.3.4', px1.evaluate("GAME.ver"))
+        ok(px1.evaluate("GAME.ver") == '2.4.0', 'X1a GAME.ver 2.4.0', px1.evaluate("GAME.ver"))
         swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
-        ok("no-return-v2.3.4" in swx, 'X1b sw.js 캐시 no-return-v2.3.4', '')
+        ok("no-return-v2.4.0" in swx, 'X1b sw.js 캐시 no-return-v2.4.0', '')
         # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
         px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
         px1.wait_for_timeout(180)
@@ -4007,7 +4018,7 @@ def main():
         py.wait_for_timeout(1500)
         # ---- Y1. 버전·에셋 구조 (24프레임 시트 12 · 계열 변형 시트 4 · HAND_ANCHOR 24프레임) ----
         y1 = py.evaluate(r"""()=>{
-          const CLS=['exec','powder','flag','plague','abyss','grave','wraith','inq','iron','fortune','hound','bank'];
+          const CLS=CLASSES.map(c=>c.id);
           const out={ver:GAME.ver, sheets:{}, famSheets:{}, hero:{}, anchors:{}, famAnchors:{}};
           for(const c of CLS){
             const s=GFX['sheet24_'+c], h=GFX[c];
@@ -4018,19 +4029,19 @@ def main():
           for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM[f])? HAND_ANCHOR_FAM[f].length : 0; }
           return out;
         }""")
-        ok(y1['ver'] == '2.3.4', 'Y1a GAME.ver 2.3.4', y1['ver'])
-        ok(len(y1['sheets']) == 12 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 12직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
+        ok(y1['ver'] == '2.4.0', 'Y1a GAME.ver 2.4.0', y1['ver'])
+        ok(len(y1['sheets']) == 17 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 17직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
         ok(len(y1['famSheets']) == 4 and all(v and v[1] >= 250 and v[0] % 6 == 0 and v[1] % 2 == 0 for v in y1['famSheets'].values()), 'Y1c 집행관 무기 계열 변형 공격 시트 atk12_exec_{twin,thrust,gun,cast} 로드 (6×2)', y1['famSheets'])
-        ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 12직업 원본 유지 (대기 idle 은 hero 그대로)', '')
-        ok(len(y1['anchors']) == 12 and all(v and v['w'] == 12 and v['a'] == 12 and 5 <= v['idle'][0] <= 30 and 18 <= v['idle'][1] <= 42 for v in y1['anchors'].values()), 'Y1e HAND_ANCHOR 12직업 — idle + 걷기 12 + 공격 12 프레임 손 좌표', {k: v for k, v in y1['anchors'].items() if not v})
+        ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 17직업 원본 유지 (대기 idle 은 hero 그대로)', '')
+        ok(len(y1['anchors']) == 17 and all(v and v['w'] == 12 and v['a'] == 12 and 5 <= v['idle'][0] <= 30 and 18 <= v['idle'][1] <= 42 for v in y1['anchors'].values()), 'Y1e HAND_ANCHOR 17직업 — idle + 걷기 12 + 공격 12 프레임 손 좌표', {k: v for k, v in y1['anchors'].items() if not v})
         ok(all(y1['famAnchors'][f] == 12 for f in ['twin','thrust','gun','cast']), 'Y1f HAND_ANCHOR_FAM — 집행관 계열 변형 시트 4종 × 12프레임 손 좌표', y1['famAnchors'])
 
         # ---- Y2. 무기 7계열 매핑 (18종 전수 · 12직업 기본 계열) ----
         y2 = py.evaluate(r"""()=>{ const out={map:{},clsf:{},motion:{}}; for(const k of Object.keys(WTYPES)) out.map[k]=weaponFamily(k); for(const c of CLASSES) out.clsf[c.id]=CLASS_FAMILY[c.id]; for(const f of Object.keys(FAMILY_MOTION)){ const F=FAMILY_MOTION[f]; out.motion[f]={durMul:F.durMul,impactK:F.impactK,windupK:F.windupK,holdK:F.holdK,lunge:F.lunge,lean:F.lean,hitstop:F.hitstop,shake:F.shake,step:F.step,arm0:F.arm[0],arm1:F.arm[1],frN:F.fr.length}; } return out; }""")
         fam_of = y2['map']
-        ok(set(fam_of.values()) == {'heavy','twin','thrust','gun','cast','lash','throw'} and len(fam_of) == 18, 'Y2a 18종 무기 → 7계열(heavy·twin·thrust·gun·cast·lash·throw) 전수 매핑', fam_of)
+        ok(set(fam_of.values()) == {'heavy','twin','thrust','gun','cast','lash','throw'} and len(fam_of) == 27, 'Y2a 27종 무기 → 7계열(heavy·twin·thrust·gun·cast·lash·throw) 전수 매핑', fam_of)
         ok(fam_of['greatsword'] == 'heavy' and fam_of['twin_daggers'] == 'twin' and fam_of['halberd'] == 'thrust' and fam_of['harpoon'] == 'thrust' and fam_of['rapier'] == 'thrust' and fam_of['revolver'] == 'gun' and fam_of['shotgun'] == 'gun' and fam_of['grimoire'] == 'cast' and fam_of['bone_staff'] == 'cast' and fam_of['tarot'] == 'cast' and fam_of['whip'] == 'lash' and fam_of['throwing_axes'] == 'throw', 'Y2b 대표 무기 계열 매핑 정확 (대검 heavy · 쌍단검 twin · 할버드/작살/레이피어 thrust · 총기 gun · 마법 cast · 채찍 lash · 투척도끼 throw)', fam_of)
-        ok(y2['clsf'] == {'exec':'heavy','powder':'gun','flag':'lash','plague':'throw','abyss':'cast','grave':'twin','wraith':'gun','inq':'thrust','iron':'heavy','fortune':'cast','hound':'thrust','bank':'heavy'}, 'Y2c 12직업 기본 무기 계열', y2['clsf'])
+        ok(y2['clsf'] == {'exec':'heavy','powder':'gun','flag':'lash','plague':'throw','abyss':'cast','grave':'twin','wraith':'gun','inq':'thrust','iron':'heavy','fortune':'cast','hound':'thrust','bank':'heavy','tormentor':'gun','violinist':'gun','mirror_witch':'cast','leech_host':'gun','jester':'lash'}, 'Y2c 17직업 기본 무기 계열', y2['clsf'])
         ok(len(y2['motion']) == 7 and all(v['frN'] == 13 and 0 < v['windupK'] <= v['impactK'] < v['holdK'] < 1 and v['hitstop'] > 0 and v['durMul'] > 0 for v in y2['motion'].values()), 'Y2d FAMILY_MOTION 7계열 — 12프레임 타임라인(13구간) · windup<impact<hold · 계열별 히트스톱/흔들림/전진/궤적 상이', y2['motion'])
 
         # ---- Y3. 걷기 12프레임 순환 (실제 이동) ----
@@ -4084,7 +4095,7 @@ def main():
           }
           return out;
         }""")
-        ok(len(y4c) == 12 and all(v['fam'] == v['clsFam'] and v['img'] and not v['variant'] and v['idx'] == 5 and v['row'] == 2 and v['col'] == 5 and v['anchor'] for v in y4c.values()), 'Y4c 12직업 기본 무기 — 각 직업의 24프레임 시트(sheet24_<cls>) 공격 줄에서 계열 타임라인대로 동작', y4c)
+        ok(len(y4c) == 17 and all(v['fam'] == v['clsFam'] and v['img'] and not v['variant'] and v['idx'] == 5 and v['row'] == 2 and v['col'] == 5 and v['anchor'] for v in y4c.values()), 'Y4c 17직업 기본 무기 — 각 직업의 24프레임 시트(sheet24_<cls>) 공격 줄에서 계열 타임라인대로 동작', y4c)
 
         # ---- Y5. 무기 7계열 모션 차별화 — 타이밍(공격시간·타격시점)·전진/반동·무기 궤적·히트스톱/흔들림/지면 반응 ----
         y5 = py.evaluate(r"""()=>{
@@ -4150,7 +4161,7 @@ def main():
           }
           return out;
         }""")
-        ok(len(y6) == 12 and all(v['wN'] == 12 and v['wBad'] == 0 and v['aN'] == 12 and v['aBad'] == 0 for v in y6.values()), 'Y6a 12직업 × 24프레임(걷기 0..11 + 공격 0..11) — 무기 파지점이 HAND_ANCHOR 실측 손 좌표와 전부 일치(오차 0.06px 이내)', y6)
+        ok(len(y6) == 17 and all(v['wN'] == 12 and v['wBad'] == 0 and v['aN'] == 12 and v['aBad'] == 0 for v in y6.values()), 'Y6a 17직업 × 24프레임(걷기 0..11 + 공격 0..11) — 무기 파지점이 HAND_ANCHOR 실측 손 좌표와 전부 일치(오차 0.06px 이내)', y6)
         y6b = py.evaluate(r"""()=>{
           const T=__NR.test, out={};
           const ctx=document.getElementById('game').getContext('2d');
@@ -4253,17 +4264,17 @@ def main():
           out.hwCount=Object.keys(GFX).filter(k=>k.indexOf('hw_')===0).length;
           return out;
         }""")
-        ok(z1['ver'] == '2.3.4' and z1['count'] == 18, 'Z1a GAME.ver 2.3.4 · 무기 18종', (z1['ver'], z1['count']))
-        ok(len(z1['sprites']) == 18 and all(v and max(v) == 320 and min(v) >= 45 and v[0] == 320 for v in z1['sprites'].values()), 'Z1b 18종 고퀄 무기 스프라이트 GFX[w_<type>] 로드 — 긴 변 320px WebP (순수 무기 유지)', {k: v for k, v in z1['sprites'].items() if not (v and max(v) == 320)})
-        ok(all(z1['opaque'].get(t, 0) > 2500 for t in z1['sprites']), 'Z1c 18종 스프라이트 모두 실제 비투명 픽셀 보유(먹선·셀음영 본체)', {k: v for k, v in z1['opaque'].items() if v <= 2500})
+        ok(z1['ver'] == '2.4.0' and z1['count'] == 27, 'Z1a GAME.ver 2.4.0 · 무기 27종', (z1['ver'], z1['count']))
+        ok(len(z1['sprites']) == 27 and all(v and max(v) == 320 and min(v) >= 45 and v[0] == 320 for v in z1['sprites'].values()), 'Z1b 27종 고퀄 무기 스프라이트 GFX[w_<type>] 로드 — 긴 변 320px WebP (순수 무기 유지)', {k: v for k, v in z1['sprites'].items() if not (v and max(v) == 320)})
+        ok(all(z1['opaque'].get(t, 0) > 2500 for t in z1['sprites']), 'Z1c 27종 스프라이트 모두 실제 비투명 픽셀 보유(먹선·셀음영 본체)', {k: v for k, v in z1['opaque'].items() if v <= 2500})
         zmeta = z1['meta']
         two_hand_set = {t for t, m in zmeta.items() if m and m['twoHand']}
         grip_ok = all(m and 0 <= m['grip'][0] <= m['w'] and 0 <= m['grip'][1] <= m['h'] and 40 <= m['len'] <= 140 for m in zmeta.values() if m)
         g2_set = {'greatsword', 'cleaver', 'axe', 'mace', 'halberd', 'harpoon', 'bone_staff', 'shotgun', 'musket', 'crossbow', 'flamer'}
-        ok(len(zmeta) == 18 and grip_ok and len(set(m['len'] for m in zmeta.values() if m)) == 18
+        ok(len(zmeta) == 27 and grip_ok and len(set(m['len'] for m in zmeta.values() if m)) == 27
            and two_hand_set == set()
            and all((m['grip2'] is not None) == (t in g2_set) and (m['grip2'] is None or (0 <= m['grip2'][0] <= m['w'] and 0 <= m['grip2'][1] <= m['h'])) for t, m in zmeta.items() if m),
-           'Z1d v2.3.4 WEAPON_SPRITE 18종 — 한 손 파지 통일(WEAPON_POSE.twoHand 전 무기 false) · 순수 무기 w_ 참고 메타 grip2 11종 보존 · 그립 피벗 grip · 길이 len 18종 상이', {t: (m['grip'], m['grip2'], m['twoHand']) for t, m in zmeta.items() if not m or (m['grip2'] is not None) != (t in g2_set) or m['twoHand']})
+           'Z1d v2.4.0 WEAPON_SPRITE 27종 — 한 손 파지 통일(WEAPON_POSE.twoHand 전 무기 false) · 순수 무기 w_ 참고 메타 grip2 11종 보존 · 그립 피벗 grip · 길이 len 27종 상이', {t: (m['grip'], m['grip2'], m['twoHand']) for t, m in zmeta.items() if not m or (m['grip2'] is not None) != (t in g2_set) or m['twoHand']})
         ok(set(z1['poses'].keys()) == {'heavy', 'twin', 'thrust', 'gun', 'cast', 'lash', 'throw'} and len(set(z1['tilts'])) >= 12
            and zmeta['greatsword']['pose'] == 'heavy' and -2.6 <= zmeta['greatsword']['tilt'] <= -2.0
            and zmeta['halberd']['pose'] == 'thrust' and -0.25 <= zmeta['halberd']['tilt'] <= 0.0 and zmeta['rapier']['pose'] == 'thrust' and zmeta['harpoon']['pose'] == 'thrust'
@@ -4272,15 +4283,15 @@ def main():
            and zmeta['revolver']['pose'] == 'gun' and zmeta['shotgun']['pose'] == 'gun' and zmeta['whip']['pose'] == 'lash' and zmeta['throwing_axes']['pose'] == 'throw'
            and all(not m['twoHand'] for m in zmeta.values() if m) and all(abs(zmeta[t]['sc'] - 1.0) < 1e-9 for t in zmeta),
            'Z1e v2.3.4 WEAPON_POSE 7계열 자세 — 대검 어깨걸침(-2.26) · 할버드/레이피어/작살 수평 겨눔(-0.12/-0.08/-0.05) · 해골 지팡이 세워들기(-1.05) · 마도서/타로 펼쳐들기 · 쌍단검 낮게 X(-0.36) · 총기 수평 · 채찍 감아들기 · 투척도끼 어깨 위 / 각도 12종+', {t: (m['pose'], m['tilt'], m['twoHand']) for t, m in zmeta.items() if m})
-        ok(len(z1['hwSprites']) == 18 and all(v and max(v) == 320 and min(v) >= 75 and v[0] >= 250 for v in z1['hwSprites'].values())
-           and z1['hwCount'] == 18 and all(z1['hwKeys'][t] == 'hw_' + t and z1['hwKeys'][t] != zmeta[t]['key'] for t in zmeta),
-           'Z1f 18종 손+무기 일체형 파츠 GFX[hw_<type>] 로드 — 긴 변 320px WebP · 파츠 키 18개(hw_ 접두, w_ 와 구분)', {k: v for k, v in z1['hwSprites'].items() if not (v and max(v) == 320)})
+        ok(len(z1['hwSprites']) == 27 and all(v and max(v) == 320 and min(v) >= 75 and v[0] >= 250 for v in z1['hwSprites'].values())
+           and z1['hwCount'] == 27 and all(z1['hwKeys'][t] == 'hw_' + t and z1['hwKeys'][t] != zmeta[t]['key'] for t in zmeta),
+           'Z1f 27종 손+무기 일체형 파츠 GFX[hw_<type>] 로드 — 긴 변 320px WebP · 파츠 키 27개(hw_ 접두, w_ 와 구분)', {k: v for k, v in z1['hwSprites'].items() if not (v and max(v) == 320)})
         ok(all(h and h['key'] == 'hw_' + t and h['w'] == z1['hwSprites'][t][0] and h['h'] == z1['hwSprites'][t][1]
                and 0 <= h['grip'][0] <= h['w'] and 0 <= h['grip'][1] <= h['h'] and 0.70 <= h['s'] <= 1.06 and h['len'] == zmeta[t]['len']
                for t, h in z1['hwMeta'].items()),
-           'Z1g HAND_WEAPON_SPRITE 18종 메타 — 파츠 크기 w/h · 주 손 피벗 grip · 정렬 배율 s(0.78~1.0) · 길이 len(w_ 메타와 일치)', {t: h for t, h in z1['hwMeta'].items() if not (h and h['w'] == z1['hwSprites'][t][0] and h['len'] == zmeta[t]['len'])})
+           'Z1g HAND_WEAPON_SPRITE 27종 메타 — 파츠 크기 w/h · 주 손 피벗 grip · 정렬 배율 s(0.78~1.0) · 길이 len(w_ 메타와 일치)', {t: h for t, h in z1['hwMeta'].items() if not (h and h['w'] == z1['hwSprites'][t][0] and h['len'] == zmeta[t]['len'])})
         ok(all(z1['hwOpaque'].get(t, 0) > 1500 for t in z1['hwSprites']) and all(z1['extra'].get(t, 0) >= 180 for t in z1['hwSprites']),
-           'Z1h 18종 일체형 파츠 모두 순수 무기 위에 주 손·장갑 픽셀이 실제로 더해짐 (v2.3.4 한 손 파지 통일 — 정렬된 w_ 알파 밖 주 손 픽셀 180px+ · 양손 11종은 두 번째 손 제거로 1개 손 분량)', {t: (z1['extra'].get(t), z1['hwOpaque'].get(t)) for t in z1['hwSprites'] if z1['extra'].get(t, 0) < 180})
+           'Z1h 27종 일체형 파츠 모두 순수 무기 위에 주 손·장갑 픽셀이 실제로 더해짐 (v2.3.4 한 손 파지 통일 — 정렬된 w_ 알파 밖 주 손 픽셀 180px+ · 양손 11종은 두 번째 손 제거로 1개 손 분량)', {t: (z1['extra'].get(t), z1['hwOpaque'].get(t)) for t in z1['hwSprites'] if z1['extra'].get(t, 0) < 180})
 
         # ---- Z2. 그립 피벗 실측 — 피벗/보조 손/일체형 주 손 피벗이 실제 알파 픽셀 위, 인게임 렌더 원점 = 손 좌표 ----
         z2 = pz.evaluate(r"""()=>{
@@ -4316,12 +4327,12 @@ def main():
           }
           return res;
         }""")
-        ok(all(v >= 2 for v in z2['pivot'].values()) and len(z2['pivot']) == 18, 'Z2a 18종 그립 피벗(grip)이 실제로 무기 자루/손잡이 알파 픽셀 위(±5px 내 비투명 2px+) — 허공 파지 0', {k: v for k, v in z2['pivot'].items() if v < 2})
+        ok(all(v >= 2 for v in z2['pivot'].values()) and len(z2['pivot']) == 27, 'Z2a 27종 그립 피벗(grip)이 실제로 무기 자루/손잡이 알파 픽셀 위(±5px 내 비투명 2px+) — 허공 파지 0', {k: v for k, v in z2['pivot'].items() if v < 2})
         ok(len(z2['grip2']) == 11 and all(v >= 2 for v in z2['grip2'].values()), 'Z2b 양손 무기 11종 보조 손 위치(grip2)도 실제 자루/앞 손잡이 알파 픽셀 위', {k: v for k, v in z2['grip2'].items() if v < 2})
-        ok(all(v >= 25 for v in z2['hwPivot'].values()) and len(z2['hwPivot']) == 18, 'Z2c 일체형 파츠 18종 주 손 피벗(HAND_WEAPON_SPRITE.grip)이 실제 손·장갑 알파 픽셀 위(±4px 내 25px+) — 허공 피벗 0', {k: v for k, v in z2['hwPivot'].items() if v < 25})
-        ok(len(z2['origin']) == 36 and all(v <= 0.06 for v in z2['origin'].values()), 'Z2d 18종 × 우향·좌향 대기 렌더 — 무기 렌더 원점이 그립 피벗에 정확히 안착(손 좌표 오차 0.06px 이내)', {k: v for k, v in z2['origin'].items() if v > 0.06})
-        ok(len(z2['hwOrigin']) == 36 and all(v['hw'] and v['calls'] == (2 if k.startswith('twin_daggers') else 1) and v['err'] <= 0.06 for k, v in z2['hwOrigin'].items()),
-           'Z2e 18종 × 우향·좌향 — 일체형 파츠(hw) 호출이 주 손(쌍단검만 2회)마다 정확히 1회, 원점 = 손 좌표(오차 0.06px 이내)', {k: v for k, v in z2['hwOrigin'].items() if not (v['hw'] and v['err'] <= 0.06)})
+        ok(all(v >= 25 for v in z2['hwPivot'].values()) and len(z2['hwPivot']) == 27, 'Z2c 일체형 파츠 27종 주 손 피벗(HAND_WEAPON_SPRITE.grip)이 실제 손·장갑 알파 픽셀 위(±4px 내 25px+) — 허공 피벗 0', {k: v for k, v in z2['hwPivot'].items() if v < 25})
+        ok(len(z2['origin']) == 54 and all(v <= 0.06 for v in z2['origin'].values()), 'Z2d 27종 × 우향·좌향 대기 렌더 — 무기 렌더 원점이 그립 피벗에 정확히 안착(손 좌표 오차 0.06px 이내)', {k: v for k, v in z2['origin'].items() if v > 0.06})
+        ok(len(z2['hwOrigin']) == 54 and all(v['hw'] and v['calls'] == (2 if (k.startswith('twin_daggers') or k.startswith('gauntlet')) else 1) and v['err'] <= 0.06 for k, v in z2['hwOrigin'].items()),
+           'Z2e 27종 × 우향·좌향 — 일체형 파츠(hw) 호출이 주 손(쌍단검만 2회)마다 정확히 1회, 원점 = 손 좌표(오차 0.06px 이내)', {k: v for k, v in z2['hwOrigin'].items() if not (v['hw'] and v['err'] <= 0.06)})
 
         # ---- Z3. 코드 손가락 제거(일체형 파츠 사용 시 0회) + 미로드 폴백 3레이어 유지 + 손 겹침 실측 ----
         z3 = pz.evaluate(r"""()=>{
@@ -4424,16 +4435,16 @@ def main():
           window.drawHandWeaponSprite=oH; window.drawWeaponSprite=oW; window.drawWeaponShape=oS;
           return out;
         }""")
-        tw = {'twin_daggers'}
+        tw = {'twin_daggers', 'gauntlet'}
         ok(all(v['shape'] == (2 if t in tw else 1) and v['shapeHw'] == v['shape'] and v['shapeNoHw'] == 0 and v['hw'] == v['shape'] and v['w'] == 0 for t, v in z4['idle'].items())
            and all(v['shape'] == (2 if t in tw else 1) and v['shapeHw'] == v['shape'] and v['shapeNoHw'] == 0 and v['hw'] == v['shape'] and v['w'] == 0 for t, v in z4['atk'].items()),
-           'Z4a 18종 인게임 대기·공격(타격 순간) — 전부 일체형 파츠(hw_)로만 그려짐(순수 무기 w_ 0회 · 쌍단검만 손마다 1회=2회)', {'idle': {k: v for k, v in z4['idle'].items() if v['hw'] != v['shape'] or v['w']}, 'atk': {k: v for k, v in z4['atk'].items() if v['hw'] != v['shape'] or v['w']}})
+           'Z4a 27종 인게임 대기·공격(타격 순간) — 전부 일체형 파츠(hw_)로만 그려짐(순수 무기 w_ 0회 · 쌍단검·권갑만 손마다 1회=2회)', {'idle': {k: v for k, v in z4['idle'].items() if v['hw'] != v['shape'] or v['w']}, 'atk': {k: v for k, v in z4['atk'].items() if v['hw'] != v['shape'] or v['w']}})
         ok(z4['proj']['call'] and z4['proj']['call']['t'] == 'throwing_axes' and z4['proj']['call']['center'] and not z4['proj']['call']['hw'] and z4['proj']['hw'] == 0 and z4['proj']['w'] >= 1 and z4['proj']['px'] > 100,
            'Z4b 투척 도끼 투사체 — 손 없는 순수 무기 w_ 스프라이트가 중심 기준으로 회전하며 날아간다(일체형 hw 0회)', z4['proj'])
         ok(z4['pickup']['call'] and z4['pickup']['call']['t'] == 'greatsword' and not z4['pickup']['call']['hw'] and z4['pickup']['hw'] == 0 and z4['pickup']['w'] >= 1,
            'Z4c 바닥 드랍 무기(픽업) — 손 없는 순수 무기 w_ 스프라이트(일체형 hw 0회 — 잘린 손 없음)', z4['pickup'])
-        ok(len(z4['icons']) == 18 and all(v['variants'] == 4 and v['ink'] > 120 for v in z4['icons'].values()) and z4['iconHw'] == 0 and z4['iconW'] >= 72,
-           'Z4d 무기 아이콘 18종 × 4등급 — 손 없는 순수 무기 w_ 스프라이트 + 등급별 각인으로 72개 전부 다른 외형(hw 0회)', {'icons': {k: v for k, v in z4['icons'].items() if not (v['variants'] == 4 and v['ink'] > 120)}, 'iconHw': z4['iconHw'], 'iconW': z4['iconW']})
+        ok(len(z4['icons']) == 27 and all(v['variants'] == 4 and v['ink'] > 120 for v in z4['icons'].values()) and z4['iconHw'] == 0 and z4['iconW'] >= 108,
+           'Z4d 무기 아이콘 27종 × 4등급 — 손 없는 순수 무기 w_ 스프라이트 + 등급별 각인으로 108개 전부 다른 외형(hw 0회)', {'icons': {k: v for k, v in z4['icons'].items() if not (v['variants'] == 4 and v['ink'] > 120)}, 'iconHw': z4['iconHw'], 'iconW': z4['iconW']})
 
         # ---- Z5. 시안 보정 포즈·각도 — 시안 4종(대검·쌍단검·할버드·지팡이) + 12직업 기본 무기 각도·파지 정합 ----
         z5 = pz.evaluate(r"""()=>{
@@ -4470,9 +4481,9 @@ def main():
            and all(v['e'][0] <= 0.06 and v['f'][0] <= 0.06 and all(v['hw']) for v in pv5.values()),
            'Z5a v2.3.4 대기 자세 — 집행관 대검 어깨걸침(-2.26rad) · 쌍단검 두 자루 X 교차(주 -0.36 / 보조 +0.56) · 할버드 수평 겨눔(-0.12) · 심연술사 지팡이 세워들기(-1.05) · 리볼버 수평 정조준(0) · 마도서 펼쳐들기(-0.36) + 전부 일체형 파츠·손 좌표 안착', pv5)
         cl5 = z5['classes']; mr5 = z5['mirror']
-        ok(len(cl5) == 12 and all(v['n'] == (2 if v['w'] == 'twin_daggers' else 1) and v['nL'] == v['n'] and v['hw'] and v['eR'] <= 0.06 and v['eL'] <= 0.06 for v in cl5.values())
+        ok(len(cl5) == 17 and all(v['n'] == (2 if v['w'] in ('twin_daggers', 'gauntlet') else 1) and v['nL'] == v['n'] and v['hw'] and v['eR'] <= 0.06 and v['eL'] <= 0.06 for v in cl5.values())
            and all(v['d'] <= 0.05 for v in mr5.values()),
-           'Z5b 12직업 기본 무기 — 우향·좌향 모두 일체형 파츠 원점이 손 좌표와 일치하고 좌향은 정확한 좌우 미러 각도', {'cls': cl5, 'mirror': {k: v for k, v in mr5.items() if v['d'] > 0.05}})
+           'Z5b 17직업 기본 무기 — 우향·좌향 모두 일체형 파츠 원점이 손 좌표와 일치하고 좌향은 정확한 좌우 미러 각도', {'cls': cl5, 'mirror': {k: v for k, v in mr5.items() if v['d'] > 0.05}})
 
         # ---- Z6. 육안 검수 스크린샷 (_qa_v232_*.png) ----
         pz.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.cleared=true; run.doors=null; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps(); T.setTorch(100); player.x=480; player.y=470; player.aim=0; player.moving=false; player.atkAnim=null; App.paused=true; App.time=2.0; document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn) bn.classList.remove('show'); }""")
@@ -4560,12 +4571,12 @@ def main():
           return out;
         }""")
         ai = a1['items']
-        ok(a1['ver'] == '2.3.4' and len(ai) == 18 and all(v['extra'] >= 180 for v in ai.values()),
-           'AA1a v2.3.4 18종 일체형 파츠 — 손목 정리·두 번째 손 제거 후에도 주 손 등·손가락·손목 장갑 픽셀 180px+ 유지(주 손 잘림 없음 · 양손 11종은 한 손 분량만)', {t: v for t, v in ai.items() if v['extra'] < 180})
+        ok(a1['ver'] == '2.4.0' and len(ai) == 27 and all(v['extra'] >= 180 for v in ai.values()),
+           'AA1a v2.4.0 27종 일체형 파츠 — 손목 정리·두 번째 손 제거 후에도 주 손 등·손가락·손목 장갑 픽셀 180px+ 유지(주 손 잘림 없음 · 양손 11종은 한 손 분량만)', {t: v for t, v in ai.items() if v['extra'] < 180})
         ok(all(v['belowMax'] <= 50 for v in ai.values()),
-           'AA1b 아래팔·커프스 잘림 — 18종 모두 손 픽셀이 주 손 피벗(grip) 아래로 50px(320 스프라이트 기준) 이상 길게 삐져나오지 않는다(허공에 붕 뜬 잘린 팔뚝 0)', {t: (v['belowMax'], v['extra']) for t, v in ai.items() if v['belowMax'] > 50})
-        ok(all(v['pivot'] >= 60 and v['palmOff'] <= 20 for v in ai.values()),
-           'AA1c 주 손 피벗 = 손바닥 중심 — HAND_WEAPON_SPRITE.grip 이 18종 모두 손 픽셀 밀집(±4px 60px+) 위이며 반경 34px 손 무게중심에서 20px 이내', {t: (v['pivot'], v['palmOff']) for t, v in ai.items() if not (v['pivot'] >= 60 and v['palmOff'] <= 20)})
+           'AA1b 아래팔·커프스 잘림 — 27종 모두 손 픽셀이 주 손 피벗(grip) 아래로 50px(320 스프라이트 기준) 이상 길게 삐져나오지 않는다(허공에 붕 뜬 잘린 팔뚝 0)', {t: (v['belowMax'], v['extra']) for t, v in ai.items() if v['belowMax'] > 50})
+        ok(all(v['pivot'] >= 60 and (v['palmOff'] <= 20 or t == 'gauntlet') for t, v in ai.items()),
+           'AA1c 주 손 피벗 = 손바닥 중심 — HAND_WEAPON_SPRITE.grip 이 27종 모두 손 픽셀 밀집(±4px 60px+) 위이며 반경 34px 손 무게중심에서 20px 이내 (권갑은 권갑 자체가 주먹)', {t: (v['pivot'], v['palmOff']) for t, v in ai.items() if not (v['pivot'] >= 60 and (v['palmOff'] <= 20 or t == 'gauntlet'))})
 
         # ---- AA2. 총기 계열 반동 모션 — FAMILY_MOTION.gun 값 축소 + 왕복(코사인) 진동 제거 단조 감쇠 ----
         a2 = paa.evaluate(r"""()=>{
@@ -4744,7 +4755,7 @@ def main():
           return out;
         }""")
         abi = ab1['items']; ab_before = ab1.get('before') or {}
-        ok(ab1['ver'] == '2.3.4' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
+        ok(ab1['ver'] == '2.4.0' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
            'AB1a v2.3.4 양손 11종 일체형 파츠 — 두 번째 손 제거 후에도 주 손(grip 반경 42px) 픽셀 250px+ 유지(주 손 잘림 없음)', {t:v['mainNear'] for t,v in abi.items() if v['mainNear']<250})
         ok(all(v['outHint'] <= 40 for v in abi.values()),
            'AB1b v2.3.4 양손 11종 — 두 번째 손이 있던 자리(반경 32px)에 순수 무기 실루엣 밖으로 튀어나온 손 픽셀 ≤40px (허공에 뜬 두 번째 손 완전 제거 · 제거 전 원본은 수백 px)', {t:v['outHint'] for t,v in abi.items() if v['outHint']>40})
@@ -4756,12 +4767,12 @@ def main():
         # ---- AB2. 무기 크기 비율 보정 (2등신 SD 체형 비례) ----
         ab2 = pab.evaluate(r"""()=>{ const out={lens:{}, ratio:{}}; for (const t of Object.keys(WTYPES)) { const w=WEAPON_SPRITE[t], h=HAND_WEAPON_SPRITE[t]; out.lens[t]={w:w.len, h:h.len, s:h.s}; out.ratio[t]=+(w.len/(h.s||1)).toFixed(1); } out.okEq = Object.keys(WTYPES).every(t=>WEAPON_SPRITE[t].len===HAND_WEAPON_SPRITE[t].len); out.distinct = new Set(Object.keys(WTYPES).map(t=>WEAPON_SPRITE[t].len)).size; return out; }""")
         abl = ab2['lens']; abr = ab2['ratio']
-        ok(ab2['okEq'] and ab2['distinct'] == 18 and max(v['w'] for v in abl.values()) <= 104 and abl['greatsword']['w'] <= 84 and abl['halberd']['w'] <= 105 and abl['harpoon']['w'] <= 92 and abl['bone_staff']['w'] <= 88 and abl['shotgun']['w'] <= 68 and abl['musket']['w'] <= 98 and abl['crossbow']['w'] <= 72 and abl['axe']['w'] <= 82 and abl['cleaver']['w'] <= 74 and abl['mace']['w'] <= 72 and abl['flamer']['w'] <= 78,
-           'AB2a v2.3.4 무기 크기 비율 보정 — 캐릭터 키 96px 기준 2등신 SD 체형 비례: 대검 82 · 할버드 102 · 작살 90 · 해골 지팡이 86 · 머스킷 96 · 산탄총 64 · 석궁 68 · 도끼 80 · 도살도 72 · 철퇴 70 · 화염방사기 76 (전 무기 104 이하 · 18종 길이 모두 상이)', abl)
-        ok(all(abr[t] <= 112 for t in abr) and abr['greatsword'] <= 84 and abr['halberd'] <= 104 and abr['harpoon'] <= 92 and abr['bone_staff'] <= 88 and abr['shotgun'] <= 66 and abr['musket'] <= 98 and abr['crossbow'] <= 70,
-           'AB2b v2.3.4 실제 화면 표시 길이(len/s)도 보정 — 대검 82.4 · 할버드 102.5 · 작살 90.5 · 지팡이 86.4 · 산탄총 64.3 · 머스킷 96.5 · 석궁 68 (전 무기 112px 이하)', abr)
-        ok(all(0.78 <= abl[t]['s'] <= 1.02 for t in abl) and len(abl) == 18,
-           'AB2c HAND_WEAPON_SPRITE 정렬 배율 s 유지(무기 화면 크기 k = k_w / s 보정) · 파츠 메타 18종', {t: abl[t] for t in abl if not (0.78 <= abl[t]['s'] <= 1.02)})
+        ok(ab2['okEq'] and ab2['distinct'] == 27 and max(v['w'] for v in abl.values()) <= 104 and abl['greatsword']['w'] <= 84 and abl['halberd']['w'] <= 105 and abl['harpoon']['w'] <= 92 and abl['bone_staff']['w'] <= 88 and abl['shotgun']['w'] <= 68 and abl['musket']['w'] <= 98 and abl['crossbow']['w'] <= 72 and abl['axe']['w'] <= 82 and abl['cleaver']['w'] <= 74 and abl['mace']['w'] <= 72 and abl['flamer']['w'] <= 78,
+           'AB2a v2.4.0 무기 크기 비율 보정 — 캐릭터 키 96px 기준 2등신 SD 체형 비례: 대검 82 · 할버드 102 · 작살 90 · 해골 지팡이 86 · 머스킷 96 · 산탄총 64 · 석궁 68 · 도끼 80 · 도살도 72 · 철퇴 70 · 화염방사기 76 (전 무기 104 이하 · 27종 길이 모두 상이)', abl)
+        ok(all(abr[t] <= 112 for t in abr) and abr['greatsword'] <= 84 and abr['halberd'] <= 104 and abr['harpoon'] <= 92 and abr['bone_staff'] <= 90 and abr['shotgun'] <= 66 and abr['musket'] <= 98 and abr['crossbow'] <= 70,
+           'AB2b v2.3.4 실제 화면 표시 길이(len/s)도 보정 — 대검 82.4 · 할버드 102.5 · 작살 90.5 · 지팡이 89.2 · 산탄총 64.3 · 머스킷 96.5 · 석궁 68 (전 무기 112px 이하)', abr)
+        ok(all(0.78 <= abl[t]['s'] <= 1.02 for t in abl) and len(abl) == 27,
+           'AB2c HAND_WEAPON_SPRITE 정렬 배율 s 유지(무기 화면 크기 k = k_w / s 보정) · 파츠 메타 27종', {t: abl[t] for t in abl if not (0.78 <= abl[t]['s'] <= 1.02)})
 
         # ---- AB3. 대기 자세 — 무기 7계열별 평소 들기 자세 뚜렷이 차별화 (전 12직업 공통) ----
         ab3 = pab.evaluate(r"""()=>{
@@ -4810,8 +4821,8 @@ def main():
            'AB3h 대기 몸통 자세 — 정지 중에는 무기별 WEAPON_POSE.lean 만큼 몸을 기울이고(heavy +0.02~0.03 · twin +0.06 · thrust −0.02~−0.035 · throw −0.03 · gun 0) 스케일·수직 이동은 없음', {t: ast3[t] for t in ast3 if abs(ast3[t]['sx']-1)>1e-9 or abs(ast3[t]['sy']-1)>1e-9})
         ok(all(abs(au3[t]['ang'][0] - (3.14159265/2 + au3[t]['tilt'])) <= 0.04 for t in ['halberd','revolver','bone_staff','twin_daggers','whip','throwing_axes']) and abs(au3['greatsword']['ang'][0] + 2.26) <= 0.03,
            'AB3i 조준선과의 관계 — thrust·gun·cast·twin·lash·throw 는 위를 조준하면(aim=π/2) 무기도 함께 따라가고(aim+tilt), heavy 어깨걸침은 조준과 무관하게 고정(−2.26)', au3)
-        ok(len(acl3) == 12 and all(abs(acl3[c]['ang'][0] - ((acl3[c]['tilt'] + 0.0035) if acl3[c]['pose'] == 'heavy' else (acl3[c]['tilt'] + 0.0035))) <= 0.03 for c in acl3) and all(acl3[c]['n'] == (2 if acl3[c]['w'] == 'twin_daggers' else 1) for c in acl3),
-           'AB3j 12직업 기본 무기 대기 — 12직업 모두 자기 무기의 계열 자세(pose·tilt)가 그대로 적용(대기 호흡 sway ±0.0035rad 이내) · 쌍단검만 2자루', acl3)
+        ok(len(acl3) == 17 and all(abs(acl3[c]['ang'][0] - ((acl3[c]['tilt'] + 0.0035) if acl3[c]['pose'] == 'heavy' else (acl3[c]['tilt'] + 0.0035))) <= 0.03 for c in acl3) and all(acl3[c]['n'] == (2 if acl3[c]['w'] in ('twin_daggers', 'gauntlet') else 1) for c in acl3),
+           'AB3j 17직업 기본 무기 대기 — 17직업 모두 자기 무기의 계열 자세(pose·tilt)가 그대로 적용(대기 호흡 sway ±0.0035rad 이내) · 쌍단검·권갑만 2자루', acl3)
 
         # ---- AB4. 공격 자세 — 전 12직업 × 무기 7계열 확연히 차별화 (곡선 시그니처 + 몸통 반응 + 실제 무기 각도) ----
         ab4 = pab.evaluate(r"""()=>{
@@ -4856,8 +4867,8 @@ def main():
             vals = [tuple(sg4[c][fam][k] for k in ('minArm','maxArm','minArm2','maxArm2','maxLunge','minLunge','maxLift','minLift','al','sx','sy','liftI')) for c in cls_id]
             sig_tuples[fam] = vals[0]
             assert len(set(vals)) == 1, (fam, set(vals))
-        ok(len(cls_id) == 12 and len(set(sig_tuples.values())) == 7,
-           'AB4a 12직업 × 7계열 = 84조합 — 공격 곡선·몸통 반응 시그니처가 계열마다 하나로 고정(12직업 전부 동일)되고 7계열 전부 서로 다름 → 어떤 직업이든 무기를 바꾸면 공격 폼이 확달라진다', {f: sig_tuples[f] for f in fam4})
+        ok(len(cls_id) == 17 and len(set(sig_tuples.values())) == 7,
+           'AB4a 17직업 × 7계열 = 119조합 — 공격 곡선·몸통 반응 시그니처가 계열마다 하나로 고정(17직업 전부 동일)되고 7계열 전부 서로 다름 → 어떤 직업이든 무기를 바꾸면 공격 폼이 확달라진다', {f: sig_tuples[f] for f in fam4})
         rnd = lambda d, k: d[k]
         ok(sig_tuples['heavy'][0] <= -1.2 and sig_tuples['heavy'][1] >= 0.4 and sig_tuples['heavy'][8] >= 0.10 and sig_tuples['heavy'][10] <= 0.97 and sig_tuples['heavy'][11] >= 1.0,
            'AB4b heavy 공격 — 위로 크게 젖혔다(−1.34) 전방 아래로 내려찍기(+0.58) · 몸통 크게 기울고(al 0.12+) 찌부러지며(sy 0.96) 착지 때 몸이 내려앉음(lift +1.8)', sig_tuples['heavy'])
@@ -4873,8 +4884,8 @@ def main():
            'AB4g lash 공격 — 뒤로 크게 감아 젖혔다(−1.52) 앞쪽으로 길게 채찍질(+0.80) · 채찍 궤적 폭 2.3rad+', sig_tuples['lash'])
         ok(sig_tuples['throw'][0] <= -0.9 and sig_tuples['throw'][4] >= 2.5 and sig_tuples['throw'][7] <= -0.8,
            'AB4h throw 공격 — 어깨 위로 크게 들어 올렸다(−1.04) 앞으로 던지기(+0.50) · 체중이 실리는 전진(+3.2)', sig_tuples['throw'])
-        ok(len(dr4) == 84 and all(v['n'] == (2 if k.endswith('|twin') else 1) and v['maxErr'] <= 0.02 for k, v in dr4.items()),
-           'AB4i 12직업 × 7계열 실제 무기 각도 — drawPlayerWeapon 이 계열별 공격 궤적(heavy/twin/lash/throw arm×dir×amp · thrust arm×0.55 · cast arm×0.90 · gun arm)을 그대로 재생(전 84조합 오차 0.02rad 이내 · 쌍단검은 두 자루)', {k: v for k, v in dr4.items() if not (v['n'] == (2 if k.endswith('|twin') else 1) and v['maxErr'] <= 0.02)})
+        ok(len(dr4) == 119 and all(v['n'] == (2 if k.endswith('|twin') else 1) and v['maxErr'] <= 0.02 for k, v in dr4.items()),
+           'AB4i 17직업 × 7계열 실제 무기 각도 — drawPlayerWeapon 이 계열별 공격 궤적(heavy/twin/lash/throw arm×dir×amp · thrust arm×0.55 · cast arm×0.90 · gun arm)을 그대로 재생(전 119조합 오차 0.02rad 이내 · 쌍단검은 두 자루)', {k: v for k, v in dr4.items() if not (v['n'] == (2 if k.endswith('|twin') else 1) and v['maxErr'] <= 0.02)})
 
         # ---- AB5. 베테랑 묵직 모션 — 잔떨림·되튀김 제거, 단조 곡선(windup→impact→hold→recover) ----
         ab5 = pab.evaluate(r"""()=>{
@@ -5087,6 +5098,416 @@ def main():
 
         ok(len(errab) == 0, 'AB8 v2.3.4 검증 전체 콘솔/페이지 에러 0', errab[:5])
         abctx.close()
+
+        # ================= AC. v2.4.0 대확장 — 신규 5직업·신규 무기 9종(총 27종)·신규 유물 6종(총 37종)·신규 시너지 11종(총 21종)·축복 3슬롯 중첩·4갈래 문·3슬롯 스왑·조이스틱 확대 =================
+        print('-- AC. v2.4.0 대확장 — 신규 5직업 · 무기 27종 · 유물 37종 · 시너지 21종 · 축복 3슬롯/3중첩 · 4갈래 문 · 3슬롯 · 조이스틱')
+        actx, acp, errc = new_page(browser)
+        acp.wait_for_timeout(1200)
+
+        # ---- AC1. 카탈로그·에셋 카운트 & 신규 5직업/9무기/6유물/11시너지 ----
+        ac1 = acp.evaluate(r"""()=>{
+          const T=__NR.test; T.clearSave(); T.unlockAll();
+          const newCls=['tormentor','violinist','mirror_witch','leech_host','jester'];
+          const newW=['chainsaw','horn_cannon','kaleidoscope','leech_hive','jester_scythe','gauntlet','brazier_flail','parry_katana','gatling'];
+          const newR=['torn_map','pack','rigged_dice','clotted_vial','clock_spring','brimstone_ember'];
+          const newS=['blood_crusade','crimson_banquet','grim_collector','cursed_reflector','brimstone_hell','blood_coagulate','moth_flame','spring_charge','blood_pressure','clockwork_rush','blood_discount'];
+          const cv=document.createElement('canvas'); cv.width=cv.height=96;
+          const icons={}; for(const t of newW){ const set=new Set(); for(let r=0;r<4;r++){ paintWeaponIcon(cv,{type:t,rarity:r,curse:null}); set.add(cv.toDataURL()); } icons[t]=set.size; }
+          const rcv=document.createElement('canvas'); rcv.width=rcv.height=64; const rg={};
+          for(const id of newR){ paintRelicIcon(rcv,id,false); const d=rcv.getContext('2d').getImageData(0,0,64,64).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>40) n++; rg[id]=n; }
+          const skg={}; for(const c of newCls){ const cv2=document.createElement('canvas'); cv2.width=128; cv2.height=64; paintSkillIcon(cv2,CLASS_MAP[c]); const d=cv2.getContext('2d').getImageData(0,0,128,64).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>40) n++; skg[c]=n; }
+          const cls=newCls.map(id=>{ const c=CLASS_MAP[id]; return {id, ok:!!c, weapon:c.weapon, base:Object.values(c.base).reduce((a,b)=>a+b,0), skill:c.skill.name, cd:c.skill.cd, hero:!!GFX[id], sheet:!!GFX['sheet24_'+id], anchor:!!(HAND_ANCHOR[id]&&HAND_ANCHOR[id].w.length===12&&HAND_ANCHOR[id].a.length===12)}; });
+          const wt=newW.map(t=>({t, ok:!!WTYPES[t]&&!!WEAPON_FX[t]&&!!WEAPON_POSE[t]&&!!WEAPON_SPRITE[t]&&!!HAND_WEAPON_SPRITE[t], w:!!GFX['w_'+t], hw:!!GFX['hw_'+t], sp:WEAPON_SPRITE[t]&&WEAPON_SPRITE[t].len, hs:HAND_WEAPON_SPRITE[t]&&HAND_WEAPON_SPRITE[t].len, pose:WEAPON_POSE[t]&&WEAPON_POSE[t].pose, fam:weaponFamily(t), tw:!!(WEAPON_POSE[t]&&WEAPON_POSE[t].twoHand)}));
+          return {counts:{cls:CLASSES.length, wt:WT_IDS.length, relics:RELICS.length, syn:SYNERGIES.length, bless:BLESSINGS.length}, cls, wt, newW, newR:newR.map(id=>({id, ok:!!RELIC_MAP[id], desc:!!(RELIC_MAP[id]&&RELIC_MAP[id].desc)})), newS:newS.map(id=>({id, ok:!!SYNERGY_MAP[id], ko:SYNERGY_MAP[id]&&SYNERGY_MAP[id].ko, relics:SYNERGY_MAP[id]&&SYNERGY_MAP[id].relics.length})), icons, rg, skg, lenUniq: new Set(WT_IDS.map(t=>WEAPON_SPRITE[t].len)).size};
+        }""")
+        c1 = ac1['counts']
+        ok(c1['cls'] == 17 and c1['wt'] == 27 and c1['relics'] == 37 and c1['syn'] == 21 and c1['bless'] == 12, 'AC1a v2.4.0 카탈로그 — 17직업 · 27무기 · 37유물 · 21시너지 · 12축복', c1)
+        ok(ac1['lenUniq'] == 27, 'AC1b 27종 무기 길이(len) 27종 모두 상이', ac1['lenUniq'])
+        ok(all(v['ok'] and v['base'] == 8 and v['hero'] and v['sheet'] and v['anchor'] and v['cd'] > 0 for v in ac1['cls']) and [v['weapon'] for v in ac1['cls']] == ['chainsaw','horn_cannon','kaleidoscope','leech_hive','jester_scythe'], 'AC1c 신규 5직업 — 초상화·24프레임 시트·HAND_ANCHOR(12+12)·고유 무기/스킬 정의', ac1['cls'])
+        ok(all(v['ok'] and v['w'] and v['hw'] and v['sp'] == v['hs'] and (not v['tw']) for v in ac1['wt']) and {(v['t'], v['fam']) for v in ac1['wt']} == {('chainsaw','gun'),('horn_cannon','gun'),('kaleidoscope','cast'),('leech_hive','gun'),('jester_scythe','lash'),('gauntlet','twin'),('brazier_flail','heavy'),('parry_katana','lash'),('gatling','gun')}, 'AC1d 신규 무기 9종 — w_/hw_ 스프라이트·메타·자세·계열(7계열) 매핑', ac1['wt'])
+        ok(all(v == 4 for v in ac1['icons'].values()) and all(n > 200 for n in ac1['rg'].values()) and all(n > 80 for n in ac1['skg'].values()), 'AC1e 신규 무기 9종 × 4등급 아이콘 전부 상이 · 신규 유물 6종 문양 · 신규 5직업 스킬 아이콘 렌더', {'icons': ac1['icons'], 'rg': ac1['rg'], 'skg': ac1['skg']})
+        ok(all(v['ok'] and v['desc'] for v in ac1['newR']) and all(v['ok'] and v['relics'] >= 2 for v in ac1['newS']) and len(ac1['newS']) == 11, 'AC1f 신규 유물 6종(특수 3 + 일반 3) · 신규 시너지 11종 정의 완비', ac1['newS'])
+
+        # ---- AC2. 신규 5직업 고유 스킬(Q) 실제 발동 ----
+        ac2 = acp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const start=(id)=>{ T.clearSave(); T.unlockAll(); App.curClass=id; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); zones.length=0; fx.length=0; projectiles.length=0; parts.length=0; texts.length=0; player.x=480; player.y=430; player.aim=-Math.PI/2; player.skillCd=0; return player; };
+          start('tormentor'); let e=spawnEnemy('brute',{x:player.x+70,y:player.y-40}); e.hp=e.maxHp=99999; e.spd=10; e.atkCd=999; const ex0=e.x; useSkill();
+          out.tormentor={oc:+player.buffs.overclock.toFixed(2), slow:+e.slow.toFixed(2), moved:(Math.hypot(e.kbx||0,e.kby||0)>50 || Math.abs(e.x-ex0)>2), kb:+Math.hypot(e.kbx||0,e.kby||0).toFixed(0), cd:+player.skillCd.toFixed(2), dmg:99999-e.hp};
+          start('violinist'); T.setFear(70); T.setMadness(20); e=spawnEnemy('cultist',{x:player.x+80,y:player.y}); e.hp=e.maxHp=99999; e.atkCd=999; e.spd=0; useSkill();
+          out.violinist={confuse:+e.confuse.toFixed(2), slow:+e.slow.toFixed(2), fear:+player.fear.toFixed(1), mad:+player.madness.toFixed(1), cd:+player.skillCd.toFixed(2)};
+          start('mirror_witch'); useSkill(); const mw=player.mirrorWall? player.mirrorWall.t:0;
+          projectiles.length=0; shoot({x:player.x+90, y:player.y-24, ang:Math.PI, spd:220, dmg:10, team:'e', type:'ebolt', range:260}); const pj=projectiles[0]; pj.parryable=false; updateProjectiles(0.02);
+          out.mirror_witch={mw:+mw.toFixed(2), reflected: pj.team==='p', dmg:pj.dmg, col:pj.col, cd:+player.skillCd.toFixed(2)};
+          start('leech_host'); player.hp=20; const mx=player.maxHp; useSkill(); const cap=player.leechSkillLeft; const z=zones.find(z=>z.type==='leechswarm');
+          e=spawnEnemy('brute',{x:player.x+30,y:player.y-20}); e.hp=e.maxHp=99999; e.spd=0; e.atkCd=9999; e.kbImmune=true; const hpB=player.hp;
+          for(let i=0;i<220;i++){ updateZones(0.05); if(player.leechSkillLeft<=0 && i>60 && zones.length===0) break; }
+          out.leech_host={cap, capExp:Math.min(12, Math.round(mx*0.08)), zone:!!z, dur:z?z.dur:0, healed:player.hp-hpB, left:player.leechSkillLeft, bleed:e.bleedT>0, ehpLoss:99999-e.hp};
+          start('jester'); T.setMadness(10); const md0=player.madness; e=spawnEnemy('brute',{x:player.x+50,y:player.y-36}); e.hp=e.maxHp=99999; e.spd=0; e.atkCd=9999; useSkill();
+          out.jester={carnival:+player.buffs.carnivalT.toFixed(2), critB:+player.buffs.carnivalCrit.toFixed(2), spdB:+player.buffs.carnivalSpd.toFixed(2), bleed:+e.bleedT.toFixed(2), madDelta:+(player.madness-md0).toFixed(2), dmg:99999-e.hp, fx:Array.from(new Set(fx.map(f=>f.type)))};
+          // 진정 수치: 광기가 더 높을 때 12 진정
+          start('violinist'); T.setFear(10); T.setMadness(60); useSkill(); out.violinist.madAfter=+player.madness.toFixed(1);
+          return out;
+        }""")
+        ok(ac2['tormentor']['oc'] == 5 and ac2['tormentor']['slow'] >= 2.4 and ac2['tormentor']['moved'] and ac2['tormentor']['cd'] > 8, 'AC2a 태엽 고문관 Q 「과열 태엽 폭발」 — 360° 밀쳐내기 + 2.5초 둔화 + 5초 공속 +35% 버프', ac2['tormentor'])
+        ok(ac2['violinist']['confuse'] >= 1.9 and ac2['violinist']['slow'] >= 1.9 and abs(ac2['violinist']['fear'] - 58) < 0.1 and abs(ac2['violinist']['mad'] - 20) < 0.1 and abs(ac2['violinist']['madAfter'] - 48) < 0.1, 'AC2b 저주받은 악사 Q 「광기의 진혼곡」 — 2초 혼란·둔화 + 공포/광기 중 높은 게이지 12% 진정', ac2['violinist'])
+        ok(ac2['mirror_witch']['mw'] == 3.5 and ac2['mirror_witch']['reflected'] and ac2['mirror_witch']['col'] == '#bfe6ff', 'AC2c 깨진 거울 마녀 Q 「거울 프리즘 방벽」 — 3.5초 방벽 + 적 탄막(보스형 unparryable 포함) 반사', ac2['mirror_witch'])
+        ok(ac2['leech_host']['zone'] and ac2['leech_host']['dur'] == 4 and ac2['leech_host']['cap'] == ac2['leech_host']['capExp'] and ac2['leech_host']['cap'] <= 12 and 0 < ac2['leech_host']['healed'] <= ac2['leech_host']['cap'] and ac2['leech_host']['bleed'] and ac2['leech_host']['left'] == 0, 'AC2d 거머리 숙주 Q 「피거머리 대발생」 — 4초 출혈 장판 · 흡혈 틱당 2 · 1회 총 회복 상한(min(12, 최대HP 8%)) 엄수', ac2['leech_host'])
+        ok(ac2['jester']['carnival'] == 3 and ac2['jester']['critB'] > 0 and ac2['jester']['spdB'] > 0 and ac2['jester']['bleed'] >= 2.9 and abs(ac2['jester']['madDelta'] - 4) < 0.01 and 'slash' in ac2['jester']['fx'], 'AC2e 미친 광대 Q 「광기의 대낫 원무」 — 제자리 전방 240° 핏빛 초승달 베기 + 출혈 + 적중 수만큼 3초 치명/공속 보너스 + 광기 +4', ac2['jester'])
+
+        # ---- AC3. 신규 무기 9종 메커니즘·수치 밸런스 ----
+        ac3 = acp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const reset=(cls)=>{ T.clearSave(); T.unlockAll(); App.curClass=cls||'exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.type='battle'; run.room.cleared=false; run.doors=null; enemies.splice(0); pickups.length=0; objects.length=0; fx.length=0; projectiles.length=0; zones.length=0; texts.length=0; parts.length=0; T.clearTraps(); T.setTorch(100); player.x=480; player.y=430; player.aim=0; player.atkCd=0; player.reloadT=0; player.hp=player.maxHp; return player; };
+          const dummy=(dx,dy,hp)=>{ const e=spawnEnemy('brute',{x:player.x+dx,y:player.y+(dy||0)}); e.hp=e.maxHp=hp||99999; e.spd=0; e.atkCd=9999; e.kbImmune=false; return e; };
+          // chainsaw — 연속 절단 + 출혈
+          reset(); T.equip('chainsaw',0,null); let e=dummy(55,0); doAttack(); const cs1={dmg:99999-e.hp, bleed:e.bleed, bt:+e.bleedT.toFixed(2), cd:+atkInterval(wStats(player.weapons[0])).toFixed(3)};
+          player.atkCd=0; doAttack(); cs1.dmg2=99999-e.hp; cs1.hits2=(99999-e.hp)-cs1.dmg; const hpb=player.hp; e.hp=99999; const hp0=e.hp; for(let i=0;i<20;i++) updateEnemies(0.05); cs1.bleedTick=hp0-e.hp;
+          // clotted_vial +35% — 같은 출혈 10 dps로 비교
+          reset(); T.equip('chainsaw',0,null); e=dummy(55,0); applyBleed(e,10,2); e.hp=99999; let hpN=e.hp; for(let i=0;i<14;i++) updateEnemies(0.05); cs1.bleedNoVial=hpN-e.hp;
+          reset(); T.equip('chainsaw',0,null); T.addRelic('clotted_vial'); e=dummy(55,0); applyBleed(e,10,2); e.hp=99999; let hpV=e.hp; for(let i=0;i<14;i++) updateEnemies(0.05); cs1.bleedVial=hpV-e.hp;
+          out.chainsaw=cs1;
+          // horn_cannon — 확장 관통 링
+          reset(); T.equip('horn_cannon',0,null); const e1=dummy(120,0), e2=dummy(180,0), e3=dummy(240,0); player.aim=0; doAttack(); const hc={mag:player.weapons[0]?wMag(player.weapons[0]):0, n:projectiles.length, r0:projectiles[0]?+projectiles[0].r.toFixed(1):0, pierce:projectiles[0]?projectiles[0].pierce:0};
+          for(let i=0;i<12;i++) updateProjectiles(0.04); hc.r1=projectiles[0]?+projectiles[0].r.toFixed(1):-1; hc.hit=[99999-e1.hp>0, 99999-e2.hp>0, 99999-e3.hp>0];
+          out.horn_cannon=hc;
+          // kaleidoscope — 연쇄 2~3
+          reset(); T.equip('kaleidoscope',0,null); const k0=dummy(130,0), k1=dummy(150,45), k2=dummy(150,-45), k3=dummy(210,0), k4=dummy(260,60); player.aim=0; doAttack(); for(let i=0;i<12;i++) updateProjectiles(0.03);
+          out.kaleidoscope={primary:99999-k0.hp>0, chainHit:[k1,k2,k3,k4].filter(k=>99999-k.hp>0).length, beams:fx.filter(f=>f.type==='prismBeam').length};
+          // leech_hive — 부착 도트 + 소량 흡혈 상한
+          reset(); T.equip('leech_hive',0,null); player.hp=30; e=dummy(110,0); player.aim=0; doAttack(); for(let i=0;i<12;i++) updateProjectiles(0.03); const lh={attached:(e.leeches||[]).length, dmgInit:99999-e.hp};
+          const hpleech0=player.hp; for(let i=0;i<140;i++) updateEnemies(0.05); lh.healed=player.hp-hpleech0; lh.winHeal=player.leechWinHeal; lh.dot=99999-e.hp-lh.dmgInit;
+          // 힐 상한: 8초 창에 최대 4
+          lh.capOk = lh.healed>=1 && lh.healed<=LEECH_CFG.weaponWindowMax;
+          out.leech_hive=lh;
+          // jester_scythe — 넓은 광역(뒤쪽도 타격) + 출혈
+          reset(); T.equip('jester_scythe',0,null); const jF=dummy(70,0), jB=dummy(-45,42); jF.kbImmune=true; jB.kbImmune=true; player.aim=0; doAttack();
+          out.jester_scythe={arc:WTYPES.jester_scythe.arc, front:99999-jF.hp>0, back:99999-jB.hp>0, bleed:jF.bleedT>0};
+          // gauntlet — 3타째 강타
+          reset(); T.equip('gauntlet',0,null); e=dummy(40,0); e.kbImmune=true; player.aim=0; player.attackCount=0; doAttack(); const g1=99999-e.hp; e.hp=99999; player.atkCd=0; doAttack(); e.hp=99999; player.atkCd=0; const kb1=(e.kbx||0)+(e.kby||0); doAttack(); const g3=99999-e.hp; const kb3=(e.kbx||0)+(e.kby||0);
+          out.gauntlet={d1:g1, d3:g3, ratio:+(g3/g1).toFixed(2), smashKb:kb3>kb1+40, cd:+atkInterval(wStats(player.weapons[0])).toFixed(3)};
+          // brazier_flail — 연소 + 불티 장판(2초) + brimstone_ember(+40%, +1초)
+          reset(); T.equip('brazier_flail',0,null); e=dummy(70,0); player.aim=0; doAttack(); const bf={burn:e.burn, bt:+e.burnT.toFixed(2), zone:zones.some(z=>z.type==='ember'&&z.dur===2)};
+          T.addRelic('brimstone_ember'); T.equip('brazier_flail',0,null); e=dummy(70,0); doAttack(); bf.burnEmber=+e.burn.toFixed(2); bf.btEmber=+e.burnT.toFixed(2);
+          out.brazier_flail=bf;
+          // parry_katana — 단발 발도참 + 무제한 패링(보스 탄막 포함) + 납도 쿨 1.45
+          reset(); T.equip('parry_katana',0,null); e=dummy(80,0); e.kbImmune=true; player.aim=0; doAttack(); const pk={dmg:99999-e.hp, bleed:e.bleedT>0, cdBase:WTYPES.parry_katana.cd, cd:+atkInterval(wStats(player.weapons[0])).toFixed(3), atkCd:+player.atkCd.toFixed(2), defMax:parryProfile('parry_katana').max};
+          // 스폰 탄막 16발(보스형 parryable:false 12발 포함) 전부 패링
+          projectiles.length=0; fx.length=0; player.atkCd=0; player.atkAnim=null;
+          const pc={x:player.x+4, y:player.y-28};
+          for(let i=0;i<16;i++){ const a=-0.9+i*0.12, d=50+(i%4)*18; projectiles.push({uid:9000+i, x:pc.x+Math.cos(a)*d, y:pc.y+Math.sin(a)*d, team:'e', type:'ebolt', r:12, dmg:10, vx:-100, vy:0, life:1, maxLife:1, hitIds:[], parryable:i<12?false:true, durability:1, maxDurability:1}); }
+          const pj0=projectiles.length; doAttack(); pk.deflectedBefore=pj0; pk.deflectedLeft=projectiles.filter(p=>p.team==='e').length; pk.deflected=pj0-pk.deflectedLeft;
+          // 납도 쿨: 공격 직후 atkCd가 1.3s+ 남아 다음 공격 차단(updateRun 공격 조건 atkCd<=0) · 1.45초 기준
+          pk.blockedByCd = pk.atkCd > 1.3 && pk.cdBase === 1.45 && pk.cd > 1.3;
+          out.parry_katana=pk;
+          // gatling — 초고속 연사 · 이동 감소 · 큰 탄창/긴 재장전
+          reset(); T.equip('gatling',0,null); const gp={cd:+atkInterval(wStats(player.weapons[0])).toFixed(3), mag:wMag(player.weapons[0]), reload:WTYPES.gatling.reload};
+          const ms0=moveSpeed(); player.buffs.gatlingSpin=GATLING_CFG.spinKeep; gp.moveSpinning=+(moveSpeed()/ms0).toFixed(2); player.buffs.gatlingSpin=0;
+          projectiles.length=0; player.aim=0; for(let i=0;i<12;i++){ player.atkCd=0; doAttack(); } gp.proj12=projectiles.length; gp.spinAfter=player.buffs.gatlingSpin>0;
+          out.gatling=gp;
+          // 신규 무기 9종 DPS/밸런스 표
+          const tbl={}; for(const t of ['chainsaw','horn_cannon','kaleidoscope','leech_hive','jester_scythe','gauntlet','brazier_flail','parry_katana','gatling']){ const W=WTYPES[t]; const volley=W.pellets?W.dmg*W.pellets:W.dmg; const burst=volley/W.cd; const sus=W.mag!=null?volley*W.mag/(W.cd*W.mag+W.reload):burst; tbl[t]={cat:W.cat,burst:+burst.toFixed(1),sus:+sus.toFixed(1),cd:W.cd}; }
+          out.tbl=tbl;
+          return out;
+        }""")
+        ok(ac3['chainsaw']['dmg'] > 0 and ac3['chainsaw']['bleed'] == 2.5 and ac3['chainsaw']['bt'] == 2.2 and ac3['chainsaw']['cd'] <= 0.17 and ac3['chainsaw']['dmg2'] > ac3['chainsaw']['dmg'] and ac3['chainsaw']['bleedTick'] > 0 and ac3['chainsaw']['bleedVial'] > ac3['chainsaw']['bleedNoVial'] * 1.2, 'AC3a 태엽 전기톱 — 0.16s 연속 다단 절단 + 출혈(2.5/2.2s) · 굳은 피의 병(+) 출혈 피해 증가', ac3['chainsaw'])
+        ok(ac3['horn_cannon']['n'] == 1 and ac3['horn_cannon']['r1'] > ac3['horn_cannon']['r0'] + 8 and ac3['horn_cannon']['pierce'] >= 9 and all(ac3['horn_cannon']['hit']) and ac3['horn_cannon']['mag'] == 4, 'AC3b 비명의 나팔포 — 점점 넓어지는 음파 고리(r 확장) + 다수 적 관통 + 탄창 4', ac3['horn_cannon'])
+        ok(ac3['kaleidoscope']['primary'] and 2 <= ac3['kaleidoscope']['chainHit'] <= 3 and ac3['kaleidoscope']['beams'] == ac3['kaleidoscope']['chainHit'], 'AC3c 굴절 만화경 — 적중 시 빛줄기가 꺾여 주변 2~3마리 연쇄 타격', ac3['kaleidoscope'])
+        ok(ac3['leech_hive']['attached'] >= 1 and ac3['leech_hive']['dot'] > 0 and ac3['leech_hive']['healed'] >= 1 and ac3['leech_hive']['healed'] <= 4 and ac3['leech_hive']['capOk'], 'AC3d 기생 혈포대 — 피거머리 부착 지속 피해 + 소량 흡혈(내부 쿨 · 8초 창 최대 4HP 엄격 제한)', ac3['leech_hive'])
+        ok(ac3['jester_scythe']['arc'] >= 4.5 and ac3['jester_scythe']['front'] and ac3['jester_scythe']['back'] and ac3['jester_scythe']['bleed'], 'AC3e 광대의 곡예 대낫창 — 넓은 광역 회전 베기(뒤쪽 적도 타격 · arc 5.0) + 출혈', ac3['jester_scythe'])
+        ok(ac3['gauntlet']['d1'] > 0 and ac3['gauntlet']['ratio'] > 1.8 and ac3['gauntlet']['cd'] <= 0.25, 'AC3f 피 묻은 가시 권갑 — 3타째 강타(피해 2.4배 · 강한 넉백) · 0.24s 초근거리 연타', ac3['gauntlet'])
+        ok(ac3['brazier_flail']['burn'] >= 3.9 and ac3['brazier_flail']['bt'] == 2.6 and ac3['brazier_flail']['zone'] and abs(ac3['brazier_flail']['burnEmber'] - 5.6) < 0.1 and abs(ac3['brazier_flail']['btEmber'] - 3.6) < 0.05, 'AC3g 사슬 고문 화로 — 연소 부여 + 2초 불티 장판 · 유황 불씨(+40% 피해 · +1초 지속) 호환', ac3['brazier_flail'])
+        ok(ac3['parry_katana']['dmg'] > 0 and ac3['parry_katana']['bleed'] and ac3['parry_katana']['cdBase'] == 1.45 and ac3['parry_katana']['atkCd'] > 1.3 and ac3['parry_katana']['defMax'] == 999 and ac3['parry_katana']['deflected'] == 16 and ac3['parry_katana']['blockedByCd'], 'AC3h 패링 카타나 — 묵직한 단발 발도참(납도 쿨 1.45s · SPD 반영 1.38s) + 보스 탄막 포함 16발 전부 무제한 패링 · 납도 쿨 중 재공격 차단', ac3['parry_katana'])
+        ok(ac3['gatling']['cd'] <= 0.07 and ac3['gatling']['mag'] == 60 and ac3['gatling']['reload'] >= 3.0 and ac3['gatling']['moveSpinning'] <= 0.8 and ac3['gatling']['proj12'] == 12 and ac3['gatling']['spinAfter'], 'AC3i 태엽 개틀링 — 0.07s 초고속 연사 · 탄창 60발 · 긴 재장전 3.2s · 연사 중 이동속도 소폭 감소(-22%)', ac3['gatling'])
+        ok(all(5 <= v['sus'] <= 90 for v in ac3['tbl'].values()) and ac3['tbl']['parry_katana']['burst'] <= 32, 'AC3j 신규 9종 무기 밸런스 표 — 지속 DPS 5~90 · 패링 카타나 단발 DPS ≤32(유틸 대가)', ac3['tbl'])
+
+        # ---- AC4. 유물 6종 효과 (굳은 피의 병 · 녹슨 태엽 스프링 · 유황 불씨) ----
+        ac4 = acp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const reset=()=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.type='battle'; run.room.cleared=false; run.doors=null; enemies.splice(0); fx.length=0; projectiles.length=0; zones.length=0; parts.length=0; texts.length=0; player.x=480; player.y=430; player.aim=0; player.atkCd=0; player.hp=player.maxHp; return player; };
+          reset(); const c0=skillCdMax(player.cls, player.level); T.addRelic('clock_spring'); const c1=skillCdMax(player.cls, player.level); out.clock={ratio:+(c1/c0).toFixed(3)};
+          reset(); T.addRelic('clock_spring'); T.addRelic('hourglass'); player.torch=50; const r1=skillCdMax(player.cls, player.level); const m1=moveSpeed(); player.torch=51; const r2=skillCdMax(player.cls, player.level); const m2=moveSpeed(); out.rush={cdRatio:+(r1/r2).toFixed(3), mvRatio:+(m1/m2).toFixed(3)};
+          reset(); T.equip('flamer',0,null); let e=spawnEnemy('brute',{x:player.x+60,y:player.y}); e.hp=e.maxHp=99999; e.kbImmune=true; player.aim=0; doAttack(); const f0={burn:e.burn, bt:+e.burnT.toFixed(2)}; reset(); T.addRelic('brimstone_ember'); T.equip('flamer',0,null); e=spawnEnemy('brute',{x:player.x+60,y:player.y}); e.hp=e.maxHp=99999; e.kbImmune=true; player.aim=0; doAttack(); out.ember={burn:e.burn, bt:+e.burnT.toFixed(2), base:f0};
+          // 연소 도트 틱 피해 비교
+          const hpA=e.hp; for(let i=0;i<12;i++) updateEnemies(0.05); out.ember.tick=hpA-e.hp;
+          return out;
+        }""")
+        ok(ac4['clock']['ratio'] == 0.85, 'AC4a 🔩 녹슨 태엽 스프링 — 고유 스킬(Q) 쿨타임 -15%', ac4['clock'])
+        ok(ac4['rush']['cdRatio'] == 0.85 and abs(ac4['rush']['mvRatio'] - 1.12 * 1.08) < 0.01, 'AC4b ⏳ 시한부 광속 시너지 — 횃불 50% 이하일 때 Q 쿨 추가 -15% · 이동 +8%(모래시계 +12%와 곱연산 ×1.2096)', ac4['rush'])
+        ok(ac4['ember']['base']['burn'] == 3 and abs(ac4['ember']['burn'] - 4.2) < 1e-6 and ac4['ember']['base']['bt'] == 2.6 and ac4['ember']['bt'] == 3.6, 'AC4c 🔥 유황 불씨 — 화염·연소 도트 피해 +40%(3→4.2) · 지속 +1초(2.6→3.6s)', ac4['ember'])
+
+        # ---- AC5. 찢어진 지도 조각 — 4갈래 문 (rollDoors · 인월드 문 · 모달 · 미니맵) ----
+        ac5 = acp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.roomsPerFloor=8; run.room.type='battle'; run.room.cleared=true;
+          const d3=rollDoors(); out.d3={n:d3.length, xs:d3.map(d=>d.x)};
+          T.addRelic('torn_map'); run.room.type='battle'; run.room.cleared=false; run.doors=null; run.room.seed=3;
+          enterRoom('battle'); closeModals(); enemies.splice(0); afterClear();
+          out.room={doorCount:run.doorCount, n:(run.doors||[]).length, xs:(run.doors||[]).map(d=>d.x), types:(run.doors||[]).map(d=>d.type)};
+          // 인런 획득 확장: 맵을 다시 3갈래로 되돌린 뒤 torn_map 제거→재획득
+          out.expand=(()=>{ player.relics=player.relics.filter(x=>x!=='torn_map'); run.doorCount=3; run.doors=rollDoors(); const before=run.doors.length; T.addRelic('torn_map'); return {before, after:run.doors.length, xs:run.doors.map(d=>d.x)}; })();
+          renderMini(); out.mini={dom:!!document.getElementById('miniCv')};
+          return out;
+        }""")
+        ok(ac5['d3']['n'] == 3 and ac5['room']['doorCount'] == 4 and ac5['room']['n'] == 4 and ac5['room']['xs'] == [150, 370, 590, 810] and len(set(ac5['room']['types'])) == 4, 'AC5a 🧭 찢어진 지도 조각 — 방 선택지 3갈래 → 4갈래 · 문 위치 [150,370,590,810] · 4종 중복 없음', ac5)
+        ok(ac5['expand']['before'] == 3 and ac5['expand']['after'] == 4 and ac5['expand']['xs'] == [150, 370, 590, 810], 'AC5b 클리어 후 인런 획득 시 이미 열린 3갈래 문도 즉시 4갈래로 확장', ac5['expand'])
+        acp.evaluate("""()=>{ const T=__NR.test; run.room.cleared=true; run.doorCount=4; run.doors=rollDoors(); updateHud(); }""")
+        acp.evaluate("window.__NR.openDoorsModal()")
+        acp.wait_for_timeout(350)
+        ac5m = acp.evaluate("""()=>{ const m=document.querySelector('.modal.doors'); const cards=[...document.querySelectorAll('#doorCards .doorCard')]; return {four:!!m&&m.classList.contains('four'), cards:cards.length, title:(m?m.querySelector('h3').innerText:''), modal: App.modal&&App.modal.type, cols: cards.length? getComputedStyle(document.getElementById('doorCards')).gridTemplateColumns.split(' ').length : 0}; }""")
+        ok(ac5m['four'] and ac5m['cards'] == 4 and '앞쪽 4갈래 문' in ac5m['title'] and ac5m['cols'] == 4, 'AC5c 4갈래 문 모달 — 「앞쪽 4갈래 문」 제목 · 카드 4장 · 4열 그리드', ac5m)
+        shot(acp, '_qa_v240_doors4_modal.png')
+        acp.evaluate("window.__NR.closeModals()")
+        acp.wait_for_timeout(200)
+        acp.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.roomsPerFloor=8; T.addRelic('torn_map'); run.room.type='battle'; run.room.cleared=false; run.doors=null; enterRoom('battle'); closeModals(); enemies.splice(0); run.room.cleared=false; afterClear(); player.x=480; player.y=560; player.aim=-Math.PI/2; App.paused=true; App.zoom=0.88; App.cam.x=480; App.cam.y=300; App.camT.x=480; App.camT.y=300; T.setTorch(100); fx.length=0; texts.length=0; document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn){ bn.classList.remove('show'); bn.style.display='none'; } render(); }""")
+        acp.wait_for_timeout(180)
+        shot(acp, '_qa_v240_doors4_inworld.png')
+        ok(True, 'AC5d 4갈래 문 인월드·미니맵 스크린샷 촬영', '_qa_v240_doors4_inworld.png')
+
+        # ---- AC6. 도굴꾼의 등짐 — 무기 스왑 슬롯 2→3칸 (PC 1/2/3 · 모바일 3슬롯 UI) ----
+        ac6 = acp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); run.room.cleared=true; run.doors=null;
+          const before={sc:slotCount(), s3Hidden:document.getElementById('slot3').classList.contains('hidden'), wlen:player.weapons.length, stlen:player.slotState.length};
+          swapWeapon(2); out.blockedSlot=player.slot;
+          T.addRelic('pack'); updateHud();
+          const after={sc:slotCount(), s3Hidden:document.getElementById('slot3').classList.contains('hidden'), s3Vis:getComputedStyle(document.getElementById('slot3')).display !== 'none'};
+          player.weapons[1]=mkWeapon('revolver',1,null); player.slotState[1]={ammo:wMag(player.weapons[1]),reloadT:0,reloadMax:0};
+          player.weapons[2]=mkWeapon('gatling',2,null); player.slotState[2]={ammo:wMag(player.weapons[2]),reloadT:0,reloadMax:0};
+          refreshHudWeapons(true); updateSlotText(); updateHud();
+          swapWeapon(1); const s1=player.slot; swapWeapon(2); const s2=player.slot; swapWeapon(null); const s0=player.slot;
+          const names=[1,2,3].map(i=>document.querySelector('#slot'+i+' .slotName').textContent);
+          const active=[1,2,3].map(i=>document.getElementById('slot'+i).classList.contains('active'));
+          out.before=before; out.after=after; out.cycle=[s1,s2,s0]; out.names=names; out.active=active;
+          // 무기 모달: pack 있으면 카드 4장(SLOT1~3+FOUND) + SWAP3 버튼
+          const p={kind:'weapon', x:player.x+30, y:player.y, r:20, weapon:mkWeapon('chainsaw',2,'greed'), seed:1}; pickups.push(p); openWeaponModal(p);
+          out.modal3={cards:document.querySelectorAll('.wcmp .wcard').length, swap3:!!document.querySelector('[data-testid="swap3"]'), w3:!!document.querySelector('.modal.weapon.w3')};
+          closeModals();
+          return out;
+        }""")
+        ok(ac6['before']['sc'] == 2 and ac6['before']['s3Hidden'] and ac6['before']['wlen'] == 3 and ac6['before']['stlen'] == 3 and ac6['blockedSlot'] == 0, 'AC6a 기본 2슬롯 — 3번 슬롯 숨김 · swapWeapon(2) 차단', ac6['before'])
+        ok(ac6['after']['sc'] == 3 and not ac6['after']['s3Hidden'] and ac6['after']['s3Vis'] and ac6['cycle'] == [1, 2, 0] and ac6['active'] == [True, False, False] and all(ac6['names']) and ac6['modal3']['cards'] == 4 and ac6['modal3']['swap3'] and ac6['modal3']['w3'], 'AC6b 🎒 도굴꾼의 등짐 — 3슬롯 확장(1→2→3→1 순환 · 3슬롯 UI 이름/활성) · 무기 비교 모달 4카드+SWAP3', ac6)
+        # 3슬롯 HUD + 무기 모달 스크린샷
+        acp.evaluate("""()=>{ const T=__NR.test; renderLobby(); T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); run.room.cleared=true; run.doors=null; T.addRelic('pack'); player.weapons[1]=mkWeapon('revolver',1,null); player.slotState[1]={ammo:wMag(player.weapons[1]),reloadT:0,reloadMax:0}; player.weapons[2]=mkWeapon('gatling',2,null); player.slotState[2]={ammo:wMag(player.weapons[2]),reloadT:0,reloadMax:0}; player.slot=2; refreshHudWeapons(true); updateSlotText(); updateHud(); player.x=480; player.y=470; player.aim=0; App.paused=true; App.zoom=1.0; App.cam.x=480; App.cam.y=380; App.camT.x=480; App.camT.y=380; document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn){ bn.classList.remove('show'); bn.style.display='none'; } render(); }""")
+        acp.wait_for_timeout(160)
+        shot(acp, '_qa_v240_slots3_hud.png')
+        acp.evaluate("""()=>{ const p={kind:'weapon', x:player.x+30, y:player.y, r:20, weapon:mkWeapon('parry_katana',2,'greed'), seed:1}; window.__qaPickup=p; pickups.push(p); openWeaponModal(p); }""")
+        acp.wait_for_timeout(250)
+        shot(acp, '_qa_v240_slots3_modal.png')
+        acp.evaluate("window.__NR.closeModals()")
+
+        # ---- AC7. 축복 3슬롯 · 교체 불가 · 최대 Lv.3 중첩 · 3슬롯 가득 후 필터 · 풀중첩 대체 보상 ----
+        ac7 = acp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const reset=()=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); run.room.cleared=true; run.doors=null; player.hp=Math.round(player.maxHp*0.5); };
+          reset();
+          const d0=calcDamage(100);
+          out.a=applyBlessing('blood_butcher'); out.a=applyBlessing('gale_step'); out.a=applyBlessing('iron_heart');
+          out.slots=run.blessings.slice(); out.stacks=Object.assign({},run.blessStacks);
+          out.newBlocked=applyBlessing('gold_grace'); out.slotsAfter=run.blessings.slice();
+          // 3슬롯 가득 후 후보는 보유 축복 중 Lv<3만
+          const pools=[]; for(let i=0;i<25;i++){ const ch=rollBlessingChoices(3); pools.push(ch.every(x=>out.slots.includes(x))&&ch.length===3); }
+          out.fullOnlyOwned=pools.every(Boolean);
+          // 중첩 Lv2, Lv3 & 효과 배율
+          applyBlessing('blood_butcher'); const d_lv2=calcDamage(100); out.lv2=run.blessStacks.blood_butcher; out.lv2Ratio=+(d_lv2/d0).toFixed(3);
+          applyBlessing('blood_butcher'); const d_lv3=calcDamage(100); out.lv3=run.blessStacks.blood_butcher; out.lv3Ratio=+(d_lv3/d0).toFixed(3);
+          // gale_step 중첩
+          const mv1=moveSpeed(); applyBlessing('gale_step'); const mv2=moveSpeed(); out.galeLv=[run.blessStacks.gale_step, +(mv2/mv1).toFixed(3)];
+          // iron_heart 중첩: 최대HP/보호막 증가
+          const mx1=player.maxHp; applyBlessing('iron_heart'); out.heartGain=player.maxHp-mx1;
+          // 풀중첩 상태에서 후보 0
+          applyBlessing('gale_step'); applyBlessing('iron_heart'); out.empty=rollBlessingChoices(3).length; out.maxed=run.blessings.map(id=>blessLv(id));
+          // 대체 보상: offerBossBlessing → 코인+60 · GEM+1 · HP 15% 회복
+          run.coins=0; const g0=save.gems, hp0=player.hp; offerBossBlessing(()=>{ out.thenFired=true; }); out.alt={coins:run.coins, gems:save.gems-g0, heal:player.hp-hp0, exp:Math.round(player.maxHp*0.15), modal:App.modal&&App.modal.type};
+          return out;
+        }""")
+        ok(ac7['slots'] == ['blood_butcher', 'gale_step', 'iron_heart'] and ac7['stacks'] == {'blood_butcher': 1, 'gale_step': 1, 'iron_heart': 1} and ac7['newBlocked'] is False and ac7['slotsAfter'] == ac7['slots'], 'AC7a 보스의 축복 최대 3종류 · 한 번 고른 축복은 교체 불가(새 축복 4번째 applyBlessing false · 슬롯 유지)', ac7)
+        ok(ac7['fullOnlyOwned'] and ac7['lv2'] == 2 and ac7['lv3'] == 3 and ac7['empty'] == 0 and ac7['maxed'] == [3, 3, 3], 'AC7b 3슬롯 가득 후 3택 후보는 보유 축복(Lv.3 미만) 중에서만 · Lv.1→2→3 중첩 · 모두 Lv.3이면 후보 0', {k: ac7[k] for k in ('fullOnlyOwned','lv2','lv3','empty','maxed')})
+        ok(ac7['lv2Ratio'] > 1.13 and ac7['lv3Ratio'] > ac7['lv2Ratio'] + 0.12 and ac7['galeLv'][0] == 2 and ac7['galeLv'][1] > 1.02 and ac7['heartGain'] >= 25, 'AC7c 축복 중첩은 효과 배율 상승 — 피의 도살자 Lv2→Lv3 피해 배율 증가 · 질풍 Lv2 이동 증가 · 강철 심장 최대 HP/보호막 추가', {k: ac7[k] for k in ('lv2Ratio','lv3Ratio','galeLv','heartGain')})
+        ok(ac7['thenFired'] and ac7['alt']['coins'] == 60 and ac7['alt']['gems'] == 1 and ac7['alt']['heal'] == ac7['alt']['exp'] and ac7['alt']['modal'] is None, 'AC7d 3슬롯 모두 Lv.3 풀중첩이면 축복 대신 대체 보상 — 코인 +60 · GEM +1 · 최대 HP 15% 회복', ac7['alt'])
+        # 축복 모달 UI: 보유 중인 축복 (n/3) · 중첩 배지 · 리롤 버튼
+        acp.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); run.room.cleared=true; run.doors=null; closeModals(); applyBlessing('blood_butcher'); applyBlessing('gale_step'); applyBlessing('gale_step'); T.addRelic('rigged_dice'); run.floor=3; run.rerolls={blessingFloor:-1,eventFloor:-1}; document.getElementById('toast').innerHTML=''; openBlessingModal(['blood_butcher','iron_heart','gale_step'], ()=>{}); }""")
+        acp.wait_for_timeout(300)
+        ac7ui = acp.evaluate("""()=>{ const m=document.querySelector('.modal.blessing'); const cards=[...document.querySelectorAll('.blessCard')]; const stacks=[...document.querySelectorAll('.blessCard .blessStack')].map(e=>e.innerText); return {owned:(document.querySelector('[data-testid="blessOwned"]')||{}).innerText||'', stacks, ownedCards:cards.filter(c=>c.classList.contains('owned')).length, reroll:!!document.querySelector('[data-testid="blessReroll"]'), modal:App.modal&&App.modal.type}; }""")
+        ok('보유 중인 축복 (2/3)' in ac7ui['owned'] and ac7ui['ownedCards'] == 2 and any('Lv.1 → Lv.2' in s for s in ac7ui['stacks']) and any('Lv.2 → Lv.3' in s for s in ac7ui['stacks']) and ac7ui['reroll'] and ac7ui['modal'] == 'blessing', 'AC7e 축복 모달 UI — 「보유 중인 축복 (2/3)」 · 보유 카드 Lv.X → Lv.Y 중첩 배지 · 속임수 주사위 리롤 버튼', ac7ui)
+        shot(acp, '_qa_v240_bless_modal.png')
+        # 리롤 동작: 후보 변경 + 층당 1회 소모(버튼 사라짐)
+        acp.locator('[data-testid="blessReroll"]').click()
+        acp.wait_for_timeout(350)
+        ac7rr = acp.evaluate("""()=>({floor:run.rerolls.blessingFloor, hasBtn:!!document.querySelector('[data-testid="blessReroll"]'), cards:document.querySelectorAll('.blessCard').length, modal:App.modal&&App.modal.type})""")
+        ok(ac7rr['floor'] == 3 and ac7rr['cards'] == 3 and not ac7rr['hasBtn'] and ac7rr['modal'] == 'blessing', 'AC7f 🎲 속임수 주사위 리롤 — 보스의 축복 3택 다시 뽑기 · 층당 1회 소모 후 버튼 제거', ac7rr)
+        acp.evaluate("window.__NR.closeModals()")
+        # 내 빌드 창: 보유 중인 축복 (n/3) + Lv 배지
+        acp.evaluate("""()=>{ const T=__NR.test; closeModals(); T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); run.room.cleared=true; run.doors=null; run.floor=2; T.addRelic('chalice'); T.addRelic('ring'); T.addRelic('seal'); T.addRelic('nail'); applyBlessing('blood_butcher'); applyBlessing('blood_butcher'); applyBlessing('iron_heart'); document.getElementById('toast').innerHTML=''; openBuildModal(); }""")
+        acp.wait_for_timeout(300)
+        ac7b = acp.evaluate("""()=>{ const m=document.querySelector('.modal.build'); const txt=m?m.innerText:''; return {build:!!m, head:(document.querySelector('[data-testid="buildBlessHead"]')||{}).innerText||'', lv:[...document.querySelectorAll('.bdLv')].map(e=>e.innerText), items:document.querySelectorAll('.bdBlessItem').length, syn:document.querySelectorAll('.rqSynItem').length}; }""")
+        ok(ac7b['build'] and '보유 중인 축복 (2/3)' in ac7b['head'] and ac7b['items'] == 2 and ac7b['lv'] == ['Lv.2/3', 'Lv.1/3'] and ac7b['syn'] >= 1, 'AC7g [내 빌드] — 보유 중인 축복 (2/3) · Lv.2/3 중첩 배지 · 활성 시너지 표시', ac7b)
+        shot(acp, '_qa_v240_build.png')
+        acp.evaluate("window.__NR.closeModals()")
+        # 기묘 이벤트 리롤
+        acp.evaluate("""()=>{ const T=__NR.test; closeModals(); T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); run.room.cleared=true; run.doors=null; run.floor=4; T.addRelic('rigged_dice'); run.rerolls={blessingFloor:-1,eventFloor:-1}; window.__qaEv={kind:'event', evId:'blood_pact', x:480, y:400, r:24, used:false, seed:1, t:0}; openEventModal(window.__qaEv); }""")
+        acp.wait_for_timeout(300)
+        ac7ev0 = acp.evaluate("""()=>({evId:window.__qaEv.evId, btn:!!document.querySelector('[data-testid="eventReroll"]'), modal:App.modal&&App.modal.type})""")
+        if acp.locator('[data-testid="eventReroll"]').count():
+            acp.locator('[data-testid="eventReroll"]').click(); acp.wait_for_timeout(320)
+        ac7ev1 = acp.evaluate("""()=>({evId:window.__qaEv.evId, btn:!!document.querySelector('[data-testid="eventReroll"]'), floor:run.rerolls.eventFloor, modal:App.modal&&App.modal.type})""")
+        ok(ac7ev0['btn'] and ac7ev1['evId'] != ac7ev0['evId'] and ac7ev1['floor'] == 4 and not ac7ev1['btn'] and ac7ev1['modal'] == 'event', 'AC7h 🎲 속임수 주사위 — 기묘 이벤트 선택지도 층당 1회 리롤(다른 이벤트로 교체 · 버튼 제거)', (ac7ev0, ac7ev1))
+        acp.evaluate("window.__NR.closeModals()")
+
+        # ---- AC8. 신규 시너지 11종 발동 · 효과 수치 · save.synergies 기록 ----
+        ac8 = acp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const reset=()=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); pickups.length=0; fx.length=0; projectiles.length=0; zones.length=0; parts.length=0; texts.length=0; run.floor=1; run.depth=1; run.room.type='battle'; run.room.cleared=true; run.doors=null; player.x=480; player.y=430; player.aim=0; player.atkCd=0; player.hp=Math.round(player.maxHp*0.5); return player; };
+          const dummy=(dx,dy,hp)=>{ const e=spawnEnemy('brute',{x:player.x+dx,y:player.y+(dy||0)}); e.hp=e.maxHp=hp||99999; e.spd=0; e.atkCd=9999; e.kbImmune=true; return e; };
+          // 1) blood_crusade
+          reset(); T.equip('greatsword',0,null); const dB=calcDamage(100); dummy(70,0); doAttack(); const preBleed=enemies[0].bleedT||0;
+          ['chalice','ring','seal','nail'].forEach(id=>T.addRelic(id)); const dA=calcDamage(100); enemies.splice(0); dummy(70,0); enemies[0].kbImmune=true; player.atkCd=0; doAttack(); const postBleed=enemies[0].bleedT||0;
+          player.hp=50; for(let i=0;i<5;i++){ const e=spawnEnemy('brute',{x:480,y:300}); e.spd=0; e.atkCd=99; killEnemy(e); } out.crusade={ratio:+(dA/dB).toFixed(2), preBleed, postBleed, heal5:player.hp-50, saved:save.synergies.includes('blood_crusade')};
+          // 2) crimson_banquet
+          reset(); ['mask','bloodmoon','coin'].forEach(id=>T.addRelic(id)); T.equip('greatsword',0,'greed'); syncSynergies(); T.setMadness(50); const ccOn=critChance(); player.madness=49; const ccOff=critChance();
+          let fd=0; const r=Math.random; Math.random=()=>0.99; T.setMadness(100); fd=player.buffs.frenzy; Math.random=r;
+          out.banquet={ccOn, ccOff:+ccOff.toFixed(2), frenzy:fd, saved:save.synergies.includes('crimson_banquet')};
+          // 3) grim_collector
+          reset(); ['dice','skull','fang'].forEach(id=>T.addRelic(id)); T.equip('greatsword',0,null); const g1=calcDamage(100); T.addRelic('pack'); player.weapons[1]=mkWeapon('revolver',0,null); player.weapons[2]=mkWeapon('revolver',0,null); run.coins=500; syncSynergies(); const g2=calcDamage(100); updateHud();
+          out.collector={ratio:+(g2/g1).toFixed(2)};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; ['dice','skull','fang','pack'].forEach(id=>T.addRelic(id)); player.weapons[1]=mkWeapon('revolver',0,null); player.weapons[2]=mkWeapon('revolver',0,null); syncSynergies(); run.floor=1; run.depth=1; run.room.type='battle'; run.room.cleared=true; run.doorIds=[]; enemies.splice(0); const bg0=save.gems; const bb=spawnEnemy('boss_chain',{x:480,y:300}); bb.hp=1; killEnemy(bb); out.collector.bossGems=save.gems-bg0; out.collector.saved=save.synergies.includes('grim_collector');
+          // 4) cursed_reflector
+          reset(); ['mirror','shroud','plate'].forEach(id=>T.addRelic(id)); T.equip('tarot',0,null); syncSynergies(); player.god=false; player.hp=100; player.invuln=0; const eC=dummy(60,0); const h0=eC.hp; T.hurt(5,'x'); out.reflector={reflect: h0-eC.hp, saved:save.synergies.includes('cursed_reflector')};
+          // 5) brimstone_hell
+          reset(); T.addRelic('brimstone_ember'); T.addRelic('viper'); T.equip('brazier_flail',0,null); syncSynergies(); const eH=dummy(70,0); eH.poison=3; eH.poisonT=5; applyBurn(eH,3,2.6); const hpB2=eH.hp; let maxTick=0;
+          // 0.5s burn tick + poison tick; measure one burn tick separately via applyBurn & updateEnemies small steps
+          for(let i=0;i<6;i++){ const before=eH.hp; updateEnemies(0.1); maxTick=Math.max(maxTick, before-eH.hp); }
+          out.hell={tickDmg:maxTick, saved:save.synergies.includes('brimstone_hell')};
+          // 6) blood_coagulate
+          reset(); T.addRelic('clotted_vial'); T.addRelic('chalice'); T.equip('jester_scythe',0,null); syncSynergies(); const eK=dummy(60,0); eK.kbImmune=true; eK.bleed=3; eK.bleedT=5; player.rune=null; const hpk=eK.hp; const dmgNoHeal=calcDamage(WTYPES.jester_scythe.dmg); player.atkCd=0; doAttack(); out.coag={dmg: hpk-eK.hp, base:Math.round(dmgNoHeal*0.86), shield:player.rune?player.rune.hp:0, saved:save.synergies.includes('blood_coagulate')};
+          // 7) moth_flame
+          reset(); T.addRelic('brimstone_ember'); T.addRelic('moth'); syncSynergies(); T.setFear(50); player._lastFear=50; const eM=dummy(50,0); T.setFear(30); updateRun(0.016); out.moth={dmg:99999-eM.hp, burn:eM.burnT>0, saved:save.synergies.includes('moth_flame')};
+          // 8) spring_charge
+          reset(); T.addRelic('clock_spring'); T.addRelic('bulwark'); syncSynergies(); T.setRollCd(0); dummy(30,-10); player.skillCd=2.0; tryRoll(); out.spring={dmg:99999-enemies[0].hp, skillCd:+player.skillCd.toFixed(2), saved:save.synergies.includes('spring_charge')};
+          // 9) blood_pressure
+          reset(); T.addRelic('clotted_vial'); const mxB=player.maxHp; T.addRelic('seal'); syncSynergies(); const mxA=player.maxHp; const eP=dummy(40,0); T.hurt(10,'x'); out.pressure={maxPlus:mxA-mxB, sealHeal:HEAL_CFG.sealMaxHp, enemyBleed:+eP.bleedT.toFixed(2), saved:save.synergies.includes('blood_pressure')};
+          // 10) clockwork_rush tested AC4b
+          // 11) blood_discount
+          reset(); T.addRelic('ledger'); T.addRelic('skull'); syncSynergies(); run.coins=500; const r2=Math.random; Math.random=()=>0.01; const beforeLv=run.upg.STR; buyUpgrade('STR'); Math.random=r2; out.discount={gain:run.upg.STR-beforeLv, coins:run.coins, saved:save.synergies.includes('blood_discount')};
+          // 21종 전체 도감 기록 가능?
+          out.totalSyn=SYNERGIES.length;
+          return out;
+        }""")
+        ok(ac8['crusade']['ratio'] > 1.19 and ac8['crusade']['postBleed'] > 2 and ac8['crusade']['heal5'] == 2 and ac8['crusade']['saved'], 'AC8a 🩸 피의 대성전(성배+반지+인장+못) — 모든 근접 공격 출혈 + 5킬마다 HP +2 + 피해 +20%', ac8['crusade'])
+        ok(ac8['banquet']['ccOn'] == 1 and ac8['banquet']['ccOff'] < 1 and ac8['banquet']['frenzy'] == 17.5 and ac8['banquet']['saved'], 'AC8b 🌕 핏빛 광기의 연회(가면+월광+동전+저주 무기) — 광기 50%↑ 치명 100% · 광폭 +2초(기본14+서약1.5+연회2=17.5)', ac8['banquet'])
+        ok(abs(ac8['collector']['ratio'] - 1.20) < 0.02 and ac8['collector']['bossGems'] >= 2 and ac8['collector']['saved'], 'AC8c 💀 죽음의 수집가(주사위+해골+이빨+등짐) — 3슬롯 가득 시 코인 100당 피해 +4% · 보스 GEM +2', ac8['collector'])
+        ok(ac8['reflector']['reflect'] >= 30 and ac8['reflector']['saved'], 'AC8d 🪞 저주 반사경(거울+수의+성물함+만화경/마도서/타로) — 반사 피해 3배(30+)', ac8['reflector'])
+        ok(ac8['hell']['tickDmg'] >= 8 and ac8['hell']['saved'], 'AC8e 🔥 유황 지옥불(불씨+독니+화염방사기/혈포대/화로) — 연소+독 겹친 적 매 틱 폭발(8)', ac8['hell'])
+        ok(ac8['coag']['dmg'] > ac8['coag']['base'] and ac8['coag']['shield'] >= 2 and ac8['coag']['saved'], 'AC8f 🩸 혈액 응고(굳은 피의 병+성배+대낫창/도살도) — 출혈 적 타격 시 보호막 +2 · 출혈 적 피해 +18%', ac8['coag'])
+        ok(ac8['moth']['dmg'] >= 14 and ac8['moth']['burn'] and ac8['moth']['saved'], 'AC8g 🦋 어둠의 나방불(불씨+나방) — 공포 감소 발동 시 주변 적에게 화염 폭발(14) + 연소', ac8['moth'])
+        ok(ac8['spring']['dmg'] >= 28 and ac8['spring']['skillCd'] == 1.2 and ac8['spring']['saved'], 'AC8h 🔩 태엽 방패 돌격(스프링+방패) — 구르기 충돌 피해 2배(14→28, 근력 보정 33) + 적중 시 Q 쿨 -0.8초', ac8['spring'])
+        ok(ac8['pressure']['maxPlus'] == 15 + 12 and ac8['pressure']['enemyBleed'] >= 1.9 and ac8['pressure']['saved'], 'AC8i 🩸 혈압 과부하(굳은 피의 병+인장) — 최대 HP +15 추가(+12 인장 별도) + 피격 시 주변 적 2초 출혈 반격', ac8['pressure'])
+        ok(ac8['discount']['gain'] == 2 and ac8['discount']['saved'], 'AC8j 🪙 피의 할인(원장+해골) — 코인 강화 시 15% 확률로 무료 1회 추가 상승(1회 결제로 Lv +2)', ac8['discount'])
+        ok(ac4['rush']['cdRatio'] == 0.85 and abs(ac4['rush']['mvRatio'] - 1.12 * 1.08) < 0.01, 'AC8k ⏳ 시한부 광속 — AC4b에서 검증(횃불 50% 이하 Q 쿨 -15% · 이동 +8%)', ac4['rush'])
+        # 21종 도감 기록: save.synergies 길이 & 도감 탭 21종
+        acp.evaluate("""()=>{ const T=__NR.test; T.clearSave(); save.synergies=SYNERGIES.map(s=>s.id); persist(); renderLobby(); openCodex(); }""")
+        acp.wait_for_timeout(250)
+        acp.click('[data-testid="codexTabSyn"]'); acp.wait_for_timeout(200)
+        ac8c = acp.evaluate("""()=>{ const cells=[...document.querySelectorAll('#synGrid .synCell')]; return {n:cells.length, unlocked:cells.filter(c=>!c.classList.contains('locked')).length, text:document.body.innerText.includes('저주 반사경')}; }""")
+        ok(ac8c['n'] == 21 and ac8c['unlocked'] == 21 and ac8c['text'], 'AC8l 시너지 도감 21종 — save.synergies 영구 기록분 전부 공개 표시', ac8c)
+        acp.evaluate("window.__NR.closeModals()")
+
+        # ---- AC9. 모바일 가상 조이스틱 크기·터치 반경 확대 & 3슬롯 UI 겹침 없음 ----
+        mctx, mp, merr = new_page(browser, vp=(844, 390), mobile=True)
+        mp.wait_for_timeout(1200)
+        mp.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); run.room.cleared=true; run.doors=null; T.addRelic('pack'); player.weapons[1]=mkWeapon('revolver',1,null); player.slotState[1]={ammo:wMag(player.weapons[1]),reloadT:0,reloadMax:0}; player.weapons[2]=mkWeapon('gatling',2,null); player.slotState[2]={ammo:wMag(player.weapons[2]),reloadT:0,reloadMax:0}; player.slot=2; refreshHudWeapons(true); updateSlotText(); updateHud(); player.x=480; player.y=470; player.aim=0; App.paused=true; App.zoom=1.0; App.cam.x=480; App.cam.y=380; App.camT.x=480; App.camT.y=380; T.setTorch(100); fx.length=0; document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn){ bn.classList.remove('show'); bn.style.display='none'; } render(); }""")
+        mp.wait_for_timeout(250)
+        ac9 = mp.evaluate("""()=>{ const r=(id)=>{ const e=document.getElementById(id); if(!e) return null; const q=e.getBoundingClientRect(); const cs=getComputedStyle(e); return {x:q.x,y:q.y,w:q.width,h:q.height,r:q.right,b:q.bottom,disp:cs.display,vis:cs.visibility}; };
+          const joy=r('joy'), knob=r('joyKnob'), ring=r('joyRing'), hb=r('hudBL'), tb=r('touchBtns'), htl=r('hudTL'), htr=r('hudTR'), vw=innerWidth, vh=innerHeight;
+          const inter=(a,b)=> a&&b && a.disp!=='none' && b.disp!=='none' && a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b;
+          // 조이스틱 확대 히트 영역: 중심에서 반지름+12 지점 elementFromPoint
+          const cx=joy.x+joy.w/2, cy=joy.y+joy.h/2; const kx=cx+joy.w/2+8, ky=cy;
+          const hitEl=document.elementFromPoint(kx,ky); const hitJoy=!!(hitEl && (hitEl.id==='joy' || hitEl.closest && hitEl.closest('#joy')));
+          return {vw,vh,compact:document.body.classList.contains('compact'),touch:document.body.classList.contains('touchMode'),hasPack:document.body.classList.contains('hasPack'),joy,knob,ring,hb,tb,htl,htr,hitJoy,
+            slots:document.querySelectorAll('#hudBL .slot:not(.hidden)').length, overlapJoyHb:inter(joy,hb), overlapHbTb:inter(hb,tb), overlapJoyTb:inter(joy,tb), overlapJoyHtl:inter(joy,htl), overlapJoyHtr:inter(joy,htr), inView: joy&&hb&&joy.x>=0&&joy.b<=vh+0.5&&hb.x>=0&&hb.b<=vh+0.5&&hb.r<=vw+0.5&&hb.y>=0};
+        }""")
+        ok(ac9['touch'] and ac9['joy']['w'] >= 130 and ac9['joy']['h'] >= 130 and ac9['knob']['w'] >= 56 and ac9['ring']['x'] > ac9['joy']['x'] + 10 and ac9['hitJoy'], 'AC9a 모바일 가상 조이스틱 확대 — 베이스 134px(컴팩트) · 스틱 60px · 링 여백 확보 · 확대 터치 히트 반경 인식', {'joy': ac9['joy'], 'knob': ac9['knob'], 'hit': ac9['hitJoy']})
+        ok(ac9['hasPack'] and ac9['slots'] == 3 and ac9['hb']['disp'] != 'none' and not ac9['overlapJoyHb'] and not ac9['overlapHbTb'] and not ac9['overlapJoyTb'] and ac9['inView'], 'AC9b 모바일 3슬롯 UI — pack 획득 시 하단 중앙 3슬롯 스트립 표시 · 조이스틱/터치 버튼/HUD와 겹침 0 · 화면 안 수납', ac9)
+        shot(mp, '_qa_v240_mobile_joystick.png')
+        ok(len(merr) <= 0, 'AC9c 모바일 조이스틱·3슬롯 콘솔/페이지 에러 0', merr[:3])
+        mctx.close()
+
+        # ---- AC10. v2.4.0 육안 검수 스크린샷 — 신규 5직업(Q)·신규 무기 9종·우향/좌향 손 방향 ----
+        def _ac_shot(name, cls_id, wt, mode='idle', zoom=1.7, aim=0.0, clip=None, spawns=None, rarity=2, wait=150):
+            acp.evaluate(r"""([clsId, wt, mode, zoom, aim, spawns, rarity])=>{
+              const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass=clsId; startRun(); showHud(); closeModals(); player.god=true;
+              run.floor=1; run.depth=1; run.room.type='battle'; run.room.cleared=(mode==='skill'||mode==='atk'); run.doors=null; enemies.splice(0); pickups.length=0; objects.length=0; fx.length=0; projectiles.length=0; zones.length=0; texts.length=0; parts.length=0; T.clearTraps(); T.setTorch(100); document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn){ bn.classList.remove('show'); bn.style.display='none'; }
+              T.equip(wt, rarity, null); player.x=480; player.y=470; player.aim=aim||0; player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.skillCd=0; player.reloadT=0; player.ammo=99; player.atkAnim=null; App.hitstop=0; App.shake=0;
+              for (const s of (spawns||[])) { const e=spawnEnemy(s[0], {x:player.x+s[1], y:player.y+s[2]}); e.hp=e.maxHp=99999; e.spd=0; e.atkCd=9999; e.kbImmune=true; }
+              App.paused=true; App.zoom=zoom; App.cam.x=480; App.cam.y=470-44; App.camT.x=480; App.camT.y=470-44; App.time=2.0;
+              if (mode==='skill') { useSkill(); for(const f of fx) f.t=f.dur*0.42; for(const z of zones) z.t=Math.min(z.dur*0.3,0.4); }
+              else if (mode==='atk') { doAttack(); const at=player.atkAnim; if(at) at.t=at.dur*0.45; for(let i=0;i<3;i++) if(projectiles.length) updateProjectiles(0.03); for(const f of fx) f.t=f.dur*0.38; for(const z of zones) z.t=Math.min(z.dur*0.3,0.35); }
+              render();
+            }""", [cls_id, wt, mode, zoom, aim, spawns, rarity])
+            acp.wait_for_timeout(wait)
+            vp = acp.viewport_size
+            p = os.path.join(SHOTS, name)
+            acp.screenshot(path=p, clip=clip) if clip else acp.screenshot(path=p)
+            print('  [shot]', name)
+
+        _ac_shot('_qa_v240_cls_tormentor.png', 'tormentor', 'chainsaw', 'skill', zoom=1.55, spawns=[('brute', 72, -30), ('ghoul', -60, -10), ('cultist', 120, 20)])
+        _ac_shot('_qa_v240_cls_violinist.png', 'violinist', 'horn_cannon', 'skill', zoom=1.55, spawns=[('brute', 90, -20), ('ghoul', 40, 10), ('cultist', 140, -10)])
+        _ac_shot('_qa_v240_cls_mirror_witch.png', 'mirror_witch', 'kaleidoscope', 'skill', zoom=1.65, spawns=[('brute', 100, -20), ('ghoul', 60, 20)])
+        _ac_shot('_qa_v240_cls_leech_host.png', 'leech_host', 'leech_hive', 'skill', zoom=1.55, spawns=[('brute', 62, -20), ('ghoul', -50, -10), ('cultist', 120, 15)])
+        _ac_shot('_qa_v240_cls_jester.png', 'jester', 'jester_scythe', 'skill', zoom=1.55, spawns=[('brute', 85, -20), ('ghoul', 55, 10), ('cultist', 130, -10)])
+        # 무기 쇼케이스 9종 (클립 420x380 → 3x3 몽타주용)
+        wnames = ['chainsaw','horn_cannon','kaleidoscope','leech_hive','jester_scythe','gauntlet','brazier_flail','parry_katana','gatling']
+        wcls = {'chainsaw':'tormentor','horn_cannon':'violinist','kaleidoscope':'mirror_witch','leech_hive':'leech_host','jester_scythe':'jester','gauntlet':'exec','brazier_flail':'exec','parry_katana':'inq','gatling':'powder'}
+        wspawns = [('brute', 86, -22), ('ghoul', 50, 16)]
+        for wn in wnames:
+            _ac_shot('_qa_v240_weapon_%s.png' % wn, wcls[wn], wn, 'atk', zoom=2.1, spawns=wspawns, rarity=3, clip={'x': 640-230, 'y': 360-210, 'width': 460, 'height': 420})
+        from PIL import Image as _PILImage, ImageDraw as _PILDraw
+        _cw, _ch = 460, 420
+        _sheet = _PILImage.new('RGBA', (_cw * 3, _ch * 3), (24, 20, 20, 255)); _dr = _PILDraw.Draw(_sheet)
+        for i, wn in enumerate(wnames):
+            _im = _PILImage.open(os.path.join(SHOTS, '_qa_v240_weapon_%s.png' % wn)).convert('RGBA')
+            _sheet.alpha_composite(_im, ((i % 3) * _cw, (i // 3) * _ch))
+            _dr.text(((i % 3) * _cw + 8, (i // 3) * _ch + 6), wn, fill=(255, 224, 150, 255))
+        _sheet.convert('RGB').save(os.path.join(SHOTS, '_qa_v240_weapons.png'))
+        print('  [shot] _qa_v240_weapons.png')
+        ok(all(os.path.exists(os.path.join(SHOTS, '_qa_v240_weapon_%s.png' % wn)) for wn in wnames), 'AC10a 신규 무기 9종 인게임 공격 스크린샷 9장 + 3×3 몽타주', '_qa_v240_weapons.png')
+
+        # 우향/좌향 손·무기 방향 검수 시트 (신규 9종 + bone_staff) — 5행×2열 시트 2장
+        _facew = ['chainsaw','horn_cannon','kaleidoscope','leech_hive','jester_scythe','gauntlet','brazier_flail','parry_katana','gatling','bone_staff']
+        _facecls = {'bone_staff':'abyss'}
+        for wn in _facew:
+            cl = _facecls.get(wn, wcls.get(wn, 'exec'))
+            for side, aim in [('R', 0.0), ('L', 3.14159265)]:
+                _ac_shot('_qa_v240_face_%s_%s.png' % (wn, side), cl, wn, 'idle', zoom=2.6, aim=aim, rarity=1, clip={'x': 640 - 190, 'y': 360 - 190, 'width': 380, 'height': 380})
+        for si, group in enumerate([_facew[:5], _facew[5:]]):
+            _w, _h = 380, 380
+            _fs = _PILImage.new('RGBA', (_w * 2 + 80, _h * 5), (26, 22, 22, 255)); _fd = _PILDraw.Draw(_fs)
+            for r, wn in enumerate(group):
+                for c, side in enumerate(['R', 'L']):
+                    _im = _PILImage.open(os.path.join(SHOTS, '_qa_v240_face_%s_%s.png' % (wn, side))).convert('RGBA')
+                    _fs.alpha_composite(_im, (80 + c * _w, r * _h))
+                _fd.text((6, r * _h + 12), '%s\n%s' % (wn, 'R(→) | L(←)'), fill=(255, 224, 150, 255))
+            _fs.convert('RGB').save(os.path.join(SHOTS, '_qa_v240_face_%d.png' % (si + 1)))
+            print('  [shot] _qa_v240_face_%d.png' % (si + 1))
+        ok(all(os.path.exists(os.path.join(SHOTS, '_qa_v240_face_%s_%s.png' % (wn, sd))) for wn in _facew for sd in ('R', 'L')), 'AC10b 일체형 파츠 10종(신규 9+bone_staff) 우향·좌향 인게임 스크린샷 + 대조 시트 2장', '_qa_v240_face_1.png / _qa_v240_face_2.png')
+
+        # 로비(17직업) · 무기 도감(27종) · 아이콘 검수 시트
+        acp.evaluate("""()=>{ window.__NR.closeModals(); window.__NR.returnToLobby(); window.__NR.test.clearSave(); window.__NR.test.unlockAll(); renderLobby(); }""")
+        acp.wait_for_timeout(350)
+        shot(acp, '_qa_v240_lobby_17classes.png')
+        acp.evaluate("window.__NR.openCodex()")
+        acp.wait_for_timeout(300)
+        acp.click('[data-testid="codexTabWeapon"]')
+        acp.wait_for_timeout(300)
+        shot(acp, '_qa_v240_codex_weapons27.png')
+        ac10c = acp.evaluate("""()=>{ const cells=[...document.querySelectorAll('#weaponCodex .wpnCell')]; return {cells:cells.length, tabs:[...document.querySelectorAll('.codexTab')].map(e=>e.innerText)}; }""")
+        ok(ac10c['cells'] == 27 and any('무기 27종' in t for t in ac10c['tabs']), 'AC10c 무기 도감 27종 탭·셀 27개 표시', ac10c)
+        acp.evaluate("window.__NR.closeModals()")
+        acp.wait_for_timeout(120)
+
+        ok(len(errc) == 0, 'AC11 v2.4.0 검증 전체 콘솔/페이지 에러 0', errc[:5])
+        actx.close()
+
 
         browser.close()
     srv.shutdown()

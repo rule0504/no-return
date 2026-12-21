@@ -107,7 +107,7 @@ body.compact #lobbyMain{grid-template-columns:33.5% minmax(0,1fr) 27.5%;gap:6px;
 body.compact #lobbyMain .ironPanel{border-width:8px;border-image-width:8px;padding:3px 5px 4px}
 body.compact .ironPanel h2{font-size:11.5px;margin:-1px -1px 4px;padding:3px 12px 2px;letter-spacing:.5px;display:flex;align-items:baseline;justify-content:center;gap:5px}
 body.compact .ironPanel h2 small{display:inline;font-size:7px;letter-spacing:1.5px;margin:0}
-body.compact #classGrid{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:1px;overflow-y:auto;overflow-x:hidden;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+body.compact #classGrid{grid-template-columns:repeat(4,1fr);grid-template-rows:none;grid-auto-rows:56px;gap:4px;padding:1px;overflow-y:auto;overflow-x:hidden;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 body.compact .classTile{min-height:0;padding:1px 1px 13px;border-width:3px;border-image-width:3px}
 body.compact .classTile .cName{font-size:9.5px;letter-spacing:0}
 body.compact .classTile .lockOverlay{padding:1px 1px 12px;gap:1px}
@@ -194,9 +194,9 @@ body.compact #relicRow{max-width:150px;gap:3px}
 body.compact .relicIco{width:24px;height:24px}
 body.compact .relicIco canvas{width:20px;height:20px}
 body.compact #hintBar{display:none}
-body.compact #joy{left:8px;bottom:10px;width:110px;height:110px}
-body.compact #joyRing{inset:18px}
-body.compact #joyKnob{width:44px;height:44px;margin:-22px 0 0 -22px}
+body.compact #joy{left:8px;bottom:8px;width:134px;height:134px}
+body.compact #joyRing{inset:22px}
+body.compact #joyKnob{width:60px;height:60px;margin:-30px 0 0 -30px}
 body.compact #touchBtns{right:8px;bottom:8px;width:176px;height:158px}
 body.compact .tBtn.big{width:82px;height:82px;font-size:15px}
 body.compact .tBtn#tRoll{right:88px;bottom:6px;width:56px;height:56px;font-size:11px}
@@ -639,3 +639,44 @@ body.narrowHead:not(.compact) .headAcct .acctIco{font-size:15px}
 body.narrowHead #hintBar{display:none}
 /* v2.2.2 — 하단 키보드 힌트바가 좌우 HUD 버튼과 겹치는 좁은 폭(1280 이하)에서는 숨긴다 */
 @media (max-width:1319px){ #hintBar{display:none} }
+
+
+/* ================= v2.4.0 — 4갈래 문 · 3슬롯 스왑 · 축복 3슬롯 중첩 배지 · 모바일 3슬롯 · 조이스틱 확대 ================= */
+.slot.hidden{display:none!important}
+.modal.doors.four{width:min(980px,96vw)}
+.modal.doors.four #doorCards{grid-template-columns:repeat(4,1fr)}
+.modal.weapon.w3{width:min(980px,96vw)}
+.wcmp.wcmp3{grid-template-columns:repeat(4,1fr)}
+body.compact .modal.doors.four .doorCard canvas{width:46px;height:46px}
+body.compact .modal.doors.four .doorCard .dName{font-size:11.5px}
+body.compact .modal.doors.four .doorCard .dDesc{font-size:8.5px}
+body.compact .wcmp.wcmp3 .wcard canvas{width:44px;height:44px}
+body.compact .wcmp.wcmp3 .wcard .wName{font-size:10.5px}
+body.compact .wcmp.wcmp3 .wcard .wStats{font-size:8.5px}
+
+/* 보스의 축복 — 보유/중첩 배지 */
+.blessCard.owned{border-color:#ffb648;box-shadow:0 0 0 1px #ffd77a88,0 0 18px #ff9a2e55, inset 0 0 18px #ff9a2e22}
+.blessFrame{position:relative;display:block}
+.blessStack{position:absolute;right:4px;top:4px;z-index:3;font-family:var(--title);font-weight:700;font-size:10px;letter-spacing:.5px;
+  padding:1px 6px;border-radius:3px;background:linear-gradient(180deg,#3a2a1a,#1a1008);color:#ffe6a8;border:1.5px solid #b9965c;box-shadow:0 2px 5px #000a}
+.blessStack.owned{background:linear-gradient(180deg,#b8862c,#5a3a08);color:#fff6d8;border-color:#ffe08a;box-shadow:0 0 10px #ffb64888,0 2px 5px #000a}
+.blessRerollRow{display:flex;justify-content:center;margin-top:10px}
+.goldReroll{border-color:#ffcf6e!important;background-image:linear-gradient(180deg,rgba(255,220,140,.22),rgba(0,0,0,.28)),linear-gradient(180deg,#8a6420,#3e2a08)!important;color:#fff2c4!important}
+.bdLv{display:inline-block;margin-left:4px;padding:0 5px;border-radius:3px;font-family:var(--title);font-size:10.5px;font-weight:700;
+  background:linear-gradient(180deg,#b8862c,#5a3a08);color:#fff6d8;border:1px solid #ffe08a;vertical-align:middle}
+.bdHead small{font-weight:400}
+@media (max-width:700px){ .wcmp.wcmp3{grid-template-columns:repeat(2,1fr)} }
+
+/* 모바일 — 도굴꾼의 등짐(pack) 획득 시 하단 중앙에 3슬롯 스트립 표시 (조이스틱·터치 버튼과 겹치지 않게) */
+body.touchMode.hasPack #hudBL{display:flex;left:50%;bottom:6px;transform:translateX(-50%);gap:4px;flex-wrap:nowrap;align-items:flex-end}
+body.touchMode.hasPack #hudBL #hudBtns{display:none}
+body.touchMode.hasPack #hudBL .slot{width:58px;height:66px;border-width:4px;border-image-width:4px;pointer-events:auto}
+body.touchMode.hasPack #hudBL .slot canvas{left:4px;top:2px;width:46px;height:46px}
+body.touchMode.hasPack #hudBL .slot .slotKey{font-size:8px;padding:0 3px;left:2px;top:1px}
+body.touchMode.hasPack #hudBL .slot .slotName{font-size:7.5px;bottom:10px;padding:0 1px}
+body.touchMode.hasPack #hudBL .slot .slotRar{font-size:6px;letter-spacing:0;padding:1px 0}
+body.touchMode.hasPack #hudBL .slot .slotReload{bottom:10px;height:3px;left:2px;right:2px}
+body.touchMode.hasPack #slotWrap::before{display:none}
+body.compact.touchMode.hasPack #hudBL{bottom:4px}
+body.tiny.touchMode.hasPack #hudBL .slot{width:48px;height:58px}
+body.tiny.touchMode.hasPack #hudBL .slot canvas{width:38px;height:38px}

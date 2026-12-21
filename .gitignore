@@ -1,3 +1,5 @@
 qa_last.log
 __pycache__/
 art_src/
+.qa_logs/
+shots/_inspect_*

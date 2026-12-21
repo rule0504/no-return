@@ -842,6 +842,8 @@ const SPR_H = { skeleton: 68, ghoul: 62, cultist: 88, stalker: 88, brute: 96, bo
   mb_iron_torturer: 130, mb_brazier_golem: 130, mb_void_exec: 130, mb_eye_herald: 128 };
 function enemySprKey(e) { if (e.type === 'brute') return GFX['flesh_giant'] ? 'flesh_giant' : 'skeleton'; return e.type; }
 function enemySprH(e) { const h = SPR_H[e.type] || 68; if (e.miniboss) return h; return e.cursed ? h * 1.35 : (e.elite && !e.boss && e.type !== 'brute' ? h * 1.13 : h); }
+/* 혼란 표시용 소용돌이 */
+function c_arc_spiral(ctx) { ctx.beginPath(); for (let i = 0; i < 22; i++) { const a = i * 0.52, r = 1.5 + i * 0.42; const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.7; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } }
 
 function drawEnemy(ctx, e, t) {
   const dir = (e.face || 1) < 0 ? -1 : 1;
@@ -930,6 +932,24 @@ function drawEnemy(ctx, e, t) {
       ctx.save(); ctx.translate(e.x, e.y); ctx.strokeStyle = 'rgba(255,70,50,' + (0.35 + k * 0.5) + ')'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, -e.r, e.r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); ctx.restore();
     }
+    /* v2.4.0 상태이상 시각 표시 — 혼란 소용돌이 · 출혈 핏방울 · 피거머리 부착 */
+    ctx.save(); ctx.translate(e.x, e.y);
+    if (e.confuse > 0) {
+      ctx.save(); ctx.translate(0, -h - 14); ctx.rotate(t * 3.2); ctx.strokeStyle = '#ffd76b'; ctx.lineWidth = 2.2; ctx.beginPath(); c_arc_spiral(ctx); ctx.stroke(); ctx.restore();
+    }
+    if ((e.bleedT || 0) > 0) {
+      for (let i = 0; i < 3; i++) { const bx = Math.sin(t * 4 + i * 2.1 + (e.uid || 0)) * e.r * 0.55, by = -h * 0.42 + ((t * 26 + i * 13) % (h * 0.5)); ctx.globalAlpha = 0.75; ctx.fillStyle = '#d6242e'; ctx.beginPath(); ctx.ellipse(bx, by, 2.2, 3.6, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#0a0709'; ctx.lineWidth = 1; ctx.stroke(); }
+    }
+    if (e.leeches && e.leeches.length) {
+      for (let i = 0; i < e.leeches.length; i++) {
+        const lx = Math.sin(t * 5 + i * 2.4) * e.r * 0.5, ly = -h * (0.38 + i * 0.16) + Math.sin(t * 7 + i) * 3;
+        ctx.save(); ctx.translate(lx, ly); ctx.rotate(Math.sin(t * 6 + i) * 0.5);
+        ctx.fillStyle = '#0a0709'; ctx.beginPath(); ctx.ellipse(0, 0, 8.5, 5.2, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#c2282f'; ctx.beginPath(); ctx.ellipse(0, 0, 6.6, 3.6, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ff8a8a'; ctx.beginPath(); ctx.arc(3.4, -0.8, 1.3, 0, TAU); ctx.fill(); ctx.restore();
+      }
+    }
+    ctx.restore();
     return;
   }
   ctx.save();
@@ -1180,11 +1200,12 @@ function drawPickup(ctx, p, t) {
    ============================================================ */
 const ROOM = { W: 960, H: 600, F: { x1: 58, y1: 136, x2: 902, y2: 566 } };
 const DOOR_X = [230, 480, 730];
+const DOOR_X4 = [150, 370, 590, 810];   // v2.4.0 찢어진 지도 조각 — 4갈래 문 배치
 const DOOR_Y = 136;
 const TORCH_X = [161, 404, 556, 799];
 const PILLAR_X = [120, 355, 605, 840];
 
-function paintRoomBg(cv, floor, seed) {
+function paintRoomBg(cv, floor, seed, doorCount) {
   const c = cv.getContext('2d');
   const rnd = _seed(seed * 7919 + floor * 31);
   const W = ROOM.W, H = ROOM.H, F = ROOM.F;
@@ -1421,7 +1442,9 @@ function paintRoomBg(cv, floor, seed) {
     _poly(c, [cx - 4, top - 12, cx, top - 19, cx + 4, top - 12, cx + 3, top - 2, cx - 3, top - 2], '#5c4e42', 1.6);
     c.restore();
   };
-  DOOR_X.forEach(x => arch(x, 96));
+  /* v2.4.0 찢어진 지도 조각 — 4갈래 문 방은 아치 4개를 그린다 */
+  const _archXs = (doorCount >= 4 && typeof DOOR_X4 !== 'undefined') ? DOOR_X4 : DOOR_X;
+  _archXs.forEach(x => arch(x, 96));
 
   // ---- side pillars (textured stone columns) ----
   for (const px of PILLAR_X) {
@@ -2198,7 +2221,9 @@ const RELIC_SHAPE = {
   coin: '#e6b84c', gear: '#a9adb5', hand: '#c9a45c', ring: '#ff4a6a', shroud: '#e0d8ff',
   mirror: '#9fd6e8', hunter: '#e0b44a', fang: '#f0e0c8',
   nail: '#b8b0a8', scope: '#8fb6c8', hourglass: '#d9b86a', wick: '#ff9a3a', skull: '#e6dcc2', feather: '#5a4a6a',
-  emblem: '#d9ae4a', censer: '#8a7a5a', ledger: '#c9a45c', viper: '#7fc06a', bulwark: '#8a8f96', bloodmoon: '#c2282f', moth: '#c9b8d8'
+  emblem: '#d9ae4a', censer: '#8a7a5a', ledger: '#c9a45c', viper: '#7fc06a', bulwark: '#8a8f96', bloodmoon: '#c2282f', moth: '#c9b8d8',
+  /* v2.4.0 신규 유물 6종 */
+  torn_map: '#d9c08a', pack: '#b08a5c', rigged_dice: '#e0c07a', clotted_vial: '#c2282f', clock_spring: '#a9adb5', brimstone_ember: '#ff8a3a'
 };
 function drawRelicGlyph(c, id, col) {
   c.save(); c.translate(0, 0); c.strokeStyle = INK; c.lineWidth = 2.4; c.lineJoin = 'round'; c.lineCap = 'round';
@@ -2251,6 +2276,20 @@ function drawRelicGlyph(c, id, col) {
     case 'bloodmoon': c.beginPath(); c.arc(0, 0, 12, 0, 6.28); F('#c2282f'); c.fillStyle = '#1a0b10'; c.beginPath(); c.arc(5, -4, 10, 0, 6.28); c.fill(); break;
     case 'moth': for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(sx * 15, -14, sx * 14, 0); c.quadraticCurveTo(sx * 12, 10, 0, 4); c.closePath(); F('#c9b8d8'); }
       c.fillStyle = INK; c.beginPath(); c.ellipse(0, 2, 2.2, 9, 0, 0, 6.28); c.fill(); break;
+    /* v2.4.0 신규 유물 6종 */
+    case 'torn_map': c.beginPath(); c.moveTo(-14, -11); c.lineTo(-3, -14); c.lineTo(-1, -6); c.lineTo(5, -5); c.lineTo(4, 4); c.lineTo(14, 9); c.lineTo(11, 14); c.lineTo(1, 10); c.lineTo(-2, 14); c.lineTo(-14, 9); c.closePath(); F('#d9c08a');
+      c.beginPath(); c.moveTo(-8, -3); c.lineTo(-2, 2); c.lineTo(-6, 6); c.moveTo(1, -2); c.lineTo(7, 1); c.stroke(); c.fillStyle = '#c2282f'; c.beginPath(); c.arc(6, -8, 2.6, 0, 6.28); c.fill(); break;
+    case 'pack': c.beginPath(); c.roundRect(-11, -8, 22, 21, 5); F('#b08a5c'); c.beginPath(); c.moveTo(-7, -8); c.quadraticCurveTo(-7, -15, 0, -15); c.quadraticCurveTo(7, -15, 7, -8); c.stroke();
+      c.beginPath(); c.roundRect(-8, 0, 16, 8, 2.5); F('#7a5a34'); c.fillStyle = '#e0b44a'; c.beginPath(); c.arc(0, 4, 1.8, 0, 6.28); c.fill(); break;
+    case 'rigged_dice': c.save(); c.rotate(-0.25); c.beginPath(); c.roundRect(-11, -11, 22, 22, 4); F('#e0c07a');
+      c.fillStyle = INK; for (const [x, y] of [[-5, -5], [5, 5], [0, 0]]) { c.beginPath(); c.arc(x, y, 2, 0, 6.28); c.fill(); }
+      c.restore(); c.fillStyle = '#d6453a'; c.beginPath(); c.arc(10, -9, 3.2, 0, 6.28); c.fill(); break;
+    case 'clotted_vial': c.beginPath(); c.roundRect(-7, -5, 14, 18, 4); F('#8a1a22'); c.beginPath(); c.roundRect(-3.5, -12, 7, 8, 2); F('#cdbf9e');
+      c.beginPath(); c.roundRect(-6, 3, 12, 8, 3); F('#c2282f'); c.fillStyle = '#ff9a9a'; c.beginPath(); c.ellipse(-2.5, 5, 2, 1.4, -0.5, 0, 6.28); c.fill(); break;
+    case 'clock_spring': c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 1.35, r = 12 - i * 1.9; i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); } c.lineWidth = 3.6; c.strokeStyle = INK; c.stroke(); c.lineWidth = 2.2; c.strokeStyle = '#a9adb5'; c.stroke();
+      c.beginPath(); c.moveTo(-12, 10); c.lineTo(12, 10); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.strokeStyle = '#8a8f96'; c.lineWidth = 1.6; c.stroke(); break;
+    case 'brimstone_ember': c.beginPath(); c.moveTo(0, -15); c.quadraticCurveTo(11, -4, 8, 6); c.quadraticCurveTo(4, 14, 0, 13); c.quadraticCurveTo(-8, 13, -10, 3); c.quadraticCurveTo(-11, -5, -4, -8); c.quadraticCurveTo(-2, -11, 0, -15); c.closePath(); F('#ff8a3a');
+      c.beginPath(); c.moveTo(0, -4); c.quadraticCurveTo(5, 2, 3, 8); c.quadraticCurveTo(0, 12, -3, 8); c.quadraticCurveTo(-6, 2, 0, -4); c.closePath(); F('#ffe08a'); break;
     default: c.beginPath(); c.arc(0, 0, 12, 0, 6.28); F(col);
   }
   c.restore();
@@ -2286,6 +2325,12 @@ function paintSkillIcon(cv, cls) {
     case 'fortune': for (let i = -1; i <= 1; i++) { c.save(); c.rotate(i * .5); c.strokeRect(-5, -12, 10, 22); c.restore(); } break;
     case 'hound': c.beginPath(); c.moveTo(-12, 1); c.quadraticCurveTo(0, -12, 12, 1); c.stroke(); c.beginPath(); c.moveTo(0, -9); c.lineTo(0, 12); c.stroke(); break;
     case 'bank': _circ(c, 0, 0, 10, '#ffd76b', 2.4); c.beginPath(); c.moveTo(-4, 0); c.lineTo(4, 0); c.stroke(); break;
+    /* v2.4.0 신규 5직업 스킬 아이콘 */
+    case 'tormentor': _circ(c, 0, 0, 9, '#ffd76b', 2.2); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; c.beginPath(); c.moveTo(Math.cos(a) * 12, Math.sin(a) * 12); c.lineTo(Math.cos(a) * 16, Math.sin(a) * 16); c.stroke(); } c.beginPath(); c.arc(0, 0, 4, 0, 6.28); c.stroke(); break;
+    case 'violinist': for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(-6 + i * 6, 0, 9 - i * 2, -1.1, 1.1); c.stroke(); } c.beginPath(); c.moveTo(-12, 0); c.lineTo(13, 0); c.stroke(); break;
+    case 'mirror_witch': _poly(c, [0, -14, 11, -3, 6, 12, -6, 12, -11, -3], '#bfeaff', 2.4); c.beginPath(); c.moveTo(0, -14); c.lineTo(0, 12); c.moveTo(-11, -3); c.lineTo(11, -3); c.stroke(); break;
+    case 'leech_host': c.beginPath(); c.moveTo(-12, 6); c.quadraticCurveTo(-8, -14, 8, -9); c.quadraticCurveTo(15, -7, 11, 2); c.quadraticCurveTo(2, -1, 0, 8); c.quadraticCurveTo(-1, 13, -12, 6); c.closePath(); c.fill(); _circ(c, 8, -4, 2, '#1a1216', 1); break;
+    case 'jester': c.beginPath(); c.arc(2, 2, 14, -2.5, 0.65); c.stroke(); c.beginPath(); c.moveTo(-9, -9); c.lineTo(-14, 4); c.lineTo(-1, 1); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-6, 2); c.lineTo(8, -6); c.stroke(); break;
   }
   c.restore();
 }

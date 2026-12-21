@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.3.4' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.4.0' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -88,7 +88,23 @@ const CLASSES = [
     pal: { cloak: '#3e2e22', cloak2: '#1e1610', hood: '#30241a', trim: '#b04a2a', glow: '#ff9a5a', eye: '#ffd2a8' }, head: 'fur' },
   { id: 'bank', ko: '파산자', en: 'BANKRUPT', base: { STR: 1, SPD: 1, VIT: 1, GREED: 4, SANITY: 1 }, weapon: 'mace',
     skill: { name: '코인 산탄', short: '코인산탄', desc: '보유 코인 일부를 흩뿌려 폭딜한다. 코인이 많을수록 강해진다.', cd: 8 },
-    pal: { cloak: '#4a3e2a', cloak2: '#231c10', hood: '#3a2f1e', trim: '#e0b44a', glow: '#ffd76b', eye: '#fff0b0' }, head: 'tophat' }
+    pal: { cloak: '#4a3e2a', cloak2: '#231c10', hood: '#3a2f1e', trim: '#e0b44a', glow: '#ffd76b', eye: '#fff0b0' }, head: 'tophat' },
+  /* v2.4.0 신규 5직업 (총 17직업, 로비 200 GEM 해금) */
+  { id: 'tormentor', ko: '태엽 고문관', en: 'CLOCKWORK TORMENTOR', base: { STR: 3, SPD: 2, VIT: 2, GREED: 0, SANITY: 1 }, weapon: 'chainsaw',
+    skill: { name: '과열 태엽 폭발', short: '태엽폭발', desc: '주변 360° 적을 밀쳐내며 2.5초 둔화. 5초간 내 공격속도 +35% 가속.', cd: 10 },
+    pal: { cloak: '#5a3e24', cloak2: '#2a1c0e', hood: '#7a5a2e', trim: '#d99a3a', glow: '#ffcf6e', eye: '#ffe7b0' }, head: 'clockwork' },
+  { id: 'violinist', ko: '저주받은 악사', en: 'CURSED VIOLINIST', base: { STR: 1, SPD: 2, VIT: 1, GREED: 1, SANITY: 3 }, weapon: 'horn_cannon',
+    skill: { name: '광기의 진혼곡', short: '진혼곡', desc: '광역 음파를 울려 범위 내 적을 2초간 혼란·둔화. 내 공포·광기 중 높은 게이지 12% 진정.', cd: 11 },
+    pal: { cloak: '#3a2830', cloak2: '#1a1014', hood: '#2a1c22', trim: '#b04a52', glow: '#ff8a8a', eye: '#ffd9d9' }, head: 'bandage' },
+  { id: 'mirror_witch', ko: '깨진 거울 마녀', en: 'BROKEN MIRROR WITCH', base: { STR: 1, SPD: 1, VIT: 2, GREED: 1, SANITY: 3 }, weapon: 'kaleidoscope',
+    skill: { name: '거울 프리즘 방벽', short: '프리즘방벽', desc: '3.5초간 회전하는 거울 파편 방벽을 전개해 적의 원거리 탄막을 반사하고 스친 적에게 파편 피해를 준다.', cd: 12 },
+    pal: { cloak: '#3a3e5a', cloak2: '#1a1c2c', hood: '#2c3048', trim: '#9fd6e8', glow: '#bfeaff', eye: '#e6f6ff' }, head: 'veil' },
+  { id: 'leech_host', ko: '거머리 숙주', en: 'LEECH HOST', base: { STR: 2, SPD: 1, VIT: 3, GREED: 0, SANITY: 2 }, weapon: 'leech_hive',
+    skill: { name: '피거머리 대발생', short: '피거머리', desc: '굶주린 피거머리 떼를 풀어 4초간 주변 적에게 달라붙어 지속 출혈 피해. 회복은 틱당 2, 1회당 최대 12(최대 HP 8%)로 엄격히 제한.', cd: 12 },
+    pal: { cloak: '#4a3e30', cloak2: '#221a12', hood: '#6a5a42', trim: '#b03a3a', glow: '#ff8a7a', eye: '#ffe0d8' }, head: 'bandage' },
+  { id: 'jester', ko: '미친 광대', en: 'MAD JESTER', base: { STR: 3, SPD: 2, VIT: 1, GREED: 1, SANITY: 1 }, weapon: 'jester_scythe',
+    skill: { name: '광기의 대낫 원무', short: '대낫원무', desc: '제자리에서 전방 240° 거대한 핏빛 초승달 호를 크게 휘쓸어 베고 출혈을 남긴다. 적중한 적 수만큼 3초간 치명타·공속 보너스, 광기 +4.', cd: 11 },
+    pal: { cloak: '#6a1c22', cloak2: '#221014', hood: '#4a1418', trim: '#d9ae4a', glow: '#ff5a5a', eye: '#ffe0a0' }, head: 'jester' }
 ];
 const CLASS_MAP = {};
 CLASSES.forEach(c => CLASS_MAP[c.id] = c);
@@ -133,6 +149,11 @@ const WTYPES = {
   mace: { ko: '가시 철퇴', en: 'SPIKED MACE', cat: 'melee', dmg: 40, cd: 0.82, range: 96, arc: 1.25, kb: 260, desc: '강한 넉백과 기절' },
   axe: { ko: '처형인 도끼', en: 'EXECUTIONER AXE', cat: 'melee', dmg: 40, cd: 0.75, range: 100, arc: 1.55, kb: 125, desc: '처형용 큰 도끼' },
   rapier: { ko: '핏빛 레이피어', en: 'BLOOD RAPIER', cat: 'melee', dmg: 20, cd: 0.42, range: 104, arc: 0.42, kb: 38, desc: '길고 빠른 찌르기' },
+  /* v2.4.0 신규 이색 무기 — 근접 */
+  chainsaw: { ko: '태엽 전기톱', en: 'CLOCKWORK CHAINSAW', cat: 'melee', dmg: 8, cd: 0.16, range: 86, arc: 0.95, kb: 14, bleed: [2.5, 2.2], desc: '짧은 주기 연속 다단 절단 · 출혈' },
+  gauntlet: { ko: '피 묻은 가시 권갑', en: 'BLOODSTAINED SPIKED GAUNTLETS', cat: 'melee', dmg: 13, cd: 0.24, range: 64, arc: 1.05, kb: 26, twinWield: true, smashEvery: 3, smashMul: 2.4, smashKb: 230, desc: '초근거리 좌·우 펀치 연타 · 3타째 강한 넉백 강타' },
+  jester_scythe: { ko: '광대의 곡예 대낫창', en: "JESTER'S ACROBAT SCYTHE", cat: 'melee', dmg: 34, cd: 0.66, range: 126, arc: 5.0, kb: 110, bleed: [3, 2.6], desc: '넓은 광역 회전 베기 · 출혈' },
+  parry_katana: { ko: '패링 카타나', en: 'PARRY KATANA', cat: 'melee', dmg: 44, cd: 1.45, range: 150, arc: 2.2, kb: 130, bleed: [4, 2.6], deflectMax: 999, iaido: true, desc: '묵직한 단발 발도참 · 출혈 · 탄막 무제한 패링 (납도 쿨 1.45초)' },
   /* mid */
   shotgun: { ko: '더블배럴 샷건', en: 'DOUBLE-BARREL SHOTGUN', cat: 'mid', dmg: 9, cd: 0.58, mag: 3, reload: 1.15, pellets: 6, spread: 0.42, range: 320, pspd: 900, life: 0.34, kb: 50, desc: '탄창 3발 근중거리 산탄' },
   whip: { ko: '철제 사슬채찍', en: 'IRON CHAIN WHIP', cat: 'mid', dmg: 24, cd: 0.5, range: 185, arc: 0.5, kb: 95, desc: '긴 사거리 채찍' },
@@ -140,13 +161,20 @@ const WTYPES = {
   halberd: { ko: '톱니 할버드', en: 'SERRATED HALBERD', cat: 'mid', dmg: 32, cd: 0.68, range: 134, arc: 1.95, kb: 150, desc: '넓은 중거리 휘두르기' },
   flamer: { ko: '유황 화염방사기', en: 'BRIMSTONE FLAMER', cat: 'mid', dmg: 8, cd: 0.18, mag: 16, reload: 1.7, range: 205, arc: 0.66, desc: '탄창 16발 화염 분사 · 연소' },
   throwing_axes: { ko: '투척 도끼', en: 'THROWING AXES', cat: 'mid', dmg: 19, cd: 0.36, mag: 5, reload: 0.85, range: 350, pspd: 780, life: 0.6, kb: 30, desc: '탄창 5개 회전 투척' },
+  /* v2.4.0 신규 이색 무기 — 중거리 */
+  kaleidoscope: { ko: '굴절 만화경', en: 'REFRACTION KALEIDOSCOPE', cat: 'mid', dmg: 16, cd: 0.42, range: 340, pspd: 720, life: 0.52, kb: 24, chain: 3, desc: '적중 시 빛줄기가 꺾여 주변 2~3마리 연쇄 타격' },
+  leech_hive: { ko: '기생 혈포대', en: 'LEECH HIVE LAUNCHER', cat: 'mid', dmg: 12, cd: 0.5, range: 330, pspd: 640, life: 0.56, kb: 18, leech: true, desc: '살아있는 피거머리 발사 · 달라붙어 지속 피해 · 소량 흡혈' },
+  brazier_flail: { ko: '사슬 고문 화로', en: 'CHAINED TORTURE BRAZIER', cat: 'mid', dmg: 30, cd: 0.72, range: 128, arc: 1.75, kb: 140, burn: true, ember: true, desc: '사슬 화로를 크게 휘둘러 넓은 타격 · 연소 · 짧은 불티 장판' },
   /* long */
   revolver: { ko: '플린트락 리볼버', en: 'FLINTLOCK REVOLVER', cat: 'long', dmg: 14, cd: 0.26, mag: 6, reload: 1.0, range: 430, pspd: 880, life: 0.62, kb: 24, desc: '탄창 6발 연사 권총' },
   musket: { ko: '장총 머스켓', en: 'LONG MUSKET', cat: 'long', dmg: 52, cd: 0.8, mag: 1, reload: 1.1, range: 620, pspd: 1350, life: 0.7, pierce: 3, kb: 110, desc: '탄창 1발 관통 저격' },
   bone_staff: { ko: '해골 지팡이', en: 'BONE STAFF', cat: 'long', dmg: 14, cd: 0.34, range: 400, pspd: 520, life: 1.3, homing: 3.8, desc: '유도 해골탄' },
   grimoire: { ko: '피의 마도서', en: 'BLOOD GRIMOIRE', cat: 'long', dmg: 11, cd: 0.44, range: 360, bolts: 3, spread: 0.3, pspd: 700, life: 0.62, desc: '3갈래 핏빛 탄' },
   crossbow: { ko: '심연 석궁', en: 'ABYSSAL CROSSBOW', cat: 'long', dmg: 27, cd: 0.48, mag: 4, reload: 1.0, range: 480, pspd: 1050, life: 0.6, pierce: 2, kb: 60, desc: '탄창 4발 관통 볼트' },
-  tarot: { ko: '저주 타로 덱', en: 'CURSED TAROT DECK', cat: 'long', dmg: 17, cd: 0.38, range: 340, pspd: 620, life: 0.9, bounce: 3, desc: '적 사이를 튕기는 카드' }
+  tarot: { ko: '저주 타로 덱', en: 'CURSED TAROT DECK', cat: 'long', dmg: 17, cd: 0.38, range: 340, pspd: 620, life: 0.9, bounce: 3, desc: '적 사이를 튕기는 카드' },
+  /* v2.4.0 신규 이색 무기 — 원거리 */
+  horn_cannon: { ko: '비명의 나팔포', en: 'SCREAMING HORN CANNON', cat: 'long', dmg: 22, cd: 0.55, mag: 4, reload: 1.25, range: 460, pspd: 560, life: 0.9, pierce: 9, kb: 45, grow: true, desc: '점점 넓어지며 적을 관통하는 붉은 음파 고리' },
+  gatling: { ko: '태엽 개틀링 기관총', en: 'CLOCKWORK GATLING', cat: 'long', dmg: 6, cd: 0.07, mag: 60, reload: 3.2, range: 400, pspd: 900, life: 0.5, kb: 12, gatling: true, desc: '초고속 다총열 연사 · 연사 중 이동 -22% · 탄창 60발 / 긴 재장전 3.2초' }
 };
 const WT_IDS = Object.keys(WTYPES);
 const CAT_KO = { melee: '근거리', mid: '중거리', long: '원거리' };
@@ -183,7 +211,14 @@ const RELICS = [
   { id: 'viper', ko: '독사의 이빨', desc: '공격 적중 시 15% 확률로 중독 (초당 2, 3초)' },
   { id: 'bulwark', ko: '가시 박힌 방패', desc: '구르기 시작 시 주변 적에게 14 피해' },
   { id: 'bloodmoon', ko: '핏빛 월광', desc: '광기 60% 이상일 때 치명타 확률 +12%' },
-  { id: 'moth', ko: '죽음나방', desc: '피격 시 25% 확률로 공포 -10' }
+  { id: 'moth', ko: '죽음나방', desc: '피격 시 25% 확률로 공포 -10' },
+  /* v2.4.0 신규 유물 6종 (총 37종) — 특수 3종 + 일반 3종 */
+  { id: 'torn_map', ko: '찢어진 지도 조각', glyph: '🧭', special: true, desc: '다음 방 선택지가 3갈래 → 4갈래로 늘어난다 (문·미니맵·UI 정상 동작)' },
+  { id: 'pack', ko: '도굴꾼의 등짐', glyph: '🎒', special: true, desc: '무기 스왑 슬롯이 2칸 → 3칸으로 확장된다 (PC 1/2/3 · 모바일 3슬롯)' },
+  { id: 'rigged_dice', ko: '속임수 주사위', glyph: '🎲', special: true, desc: '보스의 축복 3택과 기묘 이벤트 선택지를 층당 1회 리롤할 수 있다' },
+  { id: 'clotted_vial', ko: '굳은 피의 병', glyph: '🩸', desc: '출혈 피해 +35%' },
+  { id: 'clock_spring', ko: '녹슨 태엽 스프링', glyph: '🔩', desc: '고유 스킬(Q) 쿨타임 -15%' },
+  { id: 'brimstone_ember', ko: '유황 불씨', glyph: '🔥', desc: '화염·연소 도트 피해 +40% · 지속 +1초' }
 ];
 const RELIC_MAP = {};
 RELICS.forEach(r => RELIC_MAP[r.id] = r);
@@ -199,7 +234,19 @@ const SYNERGIES = [
   { id: 'exec_nail', ko: '처형인의 대못', icon: '🔪', relics: ['claw', 'nail'], desc: '근접 치명타 시 1.5초 출혈 + 처치 시 구르기 쿨 -0.4초' },
   { id: 'light_gear', ko: '가벼운 톱니날개', icon: '⚡', relics: ['gear', 'feather'], desc: '구르기 직후 1.5초간 공속 +25% (구르기 쿨 +10%)' },
   { id: 'ghost_mirror', ko: '망령의 부서진 거울', icon: '💀', relics: ['hand', 'mirror'], desc: '시체 폭발 반경 +25%, 피격 반사 피해 +6' },
-  { id: 'silent_sanctuary', ko: '침묵의 성소', icon: '🕯️', relics: ['bone', 'candle'], desc: '공포 50% 이상일 때 이동속도 +10%, 캠프·고해소 정화량 +15%' }
+  { id: 'silent_sanctuary', ko: '침묵의 성소', icon: '🕯️', relics: ['bone', 'candle'], desc: '공포 50% 이상일 때 이동속도 +10%, 캠프·고해소 정화량 +15%' },
+  /* v2.4.0 신규 유물 시너지 11종 (총 21종) — 대형/장비 연동 6종 + 소형 2유물 5종 */
+  { id: 'blood_crusade', ko: '피의 대성전', icon: '🩸', relics: ['chalice', 'ring', 'seal', 'nail'], desc: '모든 근접 공격에 출혈 부여 · 5킬마다 HP +2 · 피해 +20%' },
+  { id: 'crimson_banquet', ko: '핏빛 광기의 연회', icon: '🌕', relics: ['mask', 'bloodmoon', 'coin'], curseWeapon: true, desc: '광기 50% 이상일 때 치명타 확률 100% · 광폭 지속 +2초 (저주 무기 1개 이상 장착)' },
+  { id: 'grim_collector', ko: '죽음의 수집가', icon: '💀', relics: ['dice', 'skull', 'fang', 'pack'], minWeapons: 3, desc: '3슬롯 가득 장착 시 보유 코인 100당 피해 +4% · 보스 젬 +2' },
+  { id: 'cursed_reflector', ko: '저주 반사경', icon: '🪞', relics: ['mirror', 'shroud', 'plate'], weapons: ['kaleidoscope', 'grimoire', 'tarot'], desc: '반사 피해 3배 · 피격 시 30% 확률로 적 탄막 반사 (만화경·마도서·타로 중 1종 장착)' },
+  { id: 'brimstone_hell', ko: '유황 지옥불', icon: '🔥', relics: ['brimstone_ember', 'viper'], weapons: ['flamer', 'leech_hive', 'brazier_flail'], desc: '연소+독 겹친 적 매 틱 폭발(8) · 처치 시 주변 전이 (화염방사기·혈포대·화로 중 1종 장착)' },
+  { id: 'blood_coagulate', ko: '혈액 응고', icon: '🩸', relics: ['clotted_vial', 'chalice'], weapons: ['jester_scythe', 'cleaver'], desc: '출혈 적 타격 시 보호막 +2 · 출혈 적 피해 +18% (대낫창·도살도 중 1종 장착)' },
+  { id: 'moth_flame', ko: '어둠의 나방불', icon: '🦋', relics: ['brimstone_ember', 'moth'], desc: '공포 감소 발동 시 주변 적에게 화염 폭발(14) + 연소' },
+  { id: 'spring_charge', ko: '태엽 방패 돌격', icon: '🔩', relics: ['clock_spring', 'bulwark'], desc: '구르기 충돌 피해 2배(28) · 적중 시 Q 쿨타임 -0.8초' },
+  { id: 'blood_pressure', ko: '혈압 과부하', icon: '🩸', relics: ['clotted_vial', 'seal'], desc: '최대 HP +15 추가 · 피격 시 주변 적 2초 출혈 반격' },
+  { id: 'clockwork_rush', ko: '시한부 광속', icon: '⏳', relics: ['clock_spring', 'hourglass'], desc: '횃불 50% 이하일 때 Q 쿨타임 추가 -15% · 이동속도 +8%' },
+  { id: 'blood_discount', ko: '피의 할인', icon: '🪙', relics: ['ledger', 'skull'], desc: '코인 강화 시 15% 확률로 무료 1회 추가 상승' }
 ];
 const SYNERGY_MAP = {};
 SYNERGIES.forEach(s => SYNERGY_MAP[s.id] = s);
@@ -440,7 +487,17 @@ const WEAPON_FX = {
   bone_staff:    { muzzle: 'bone',      hit: 'arcane', col: '#b48bff' },
   grimoire:      { muzzle: 'grimoire',  hit: 'arcane', col: '#ff5a5a' },
   crossbow:      { muzzle: 'crossbow',  hit: 'bolt',   col: '#c59bff' },
-  tarot:         { muzzle: 'tarot',     hit: 'arcane', col: '#ff8ac0' }
+  tarot:         { muzzle: 'tarot',     hit: 'arcane', col: '#ff8ac0' },
+  /* v2.4.0 신규 이색 무기 9종 */
+  chainsaw:      { style: 'chainsaw',   hit: 'slash',  col: '#d9a45a' },
+  gauntlet:      { style: 'twin',       hit: 'blunt',  col: '#e0c8a0' },
+  jester_scythe: { style: 'jester',     hit: 'slash',  col: '#ff3a4a' },
+  parry_katana:  { style: 'katana',     hit: 'pierce', col: '#ff8a8a' },
+  brazier_flail: { style: 'greatsword', hit: 'flame',  col: '#ff8a3a' },
+  kaleidoscope:  { muzzle: 'kaleido',   hit: 'arcane', col: '#8fe8ff' },
+  leech_hive:    { muzzle: 'leech',     hit: 'pierce', col: '#e04a5a' },
+  horn_cannon:   { muzzle: 'horn',      hit: 'arcane', col: '#ff3a5a' },
+  gatling:       { muzzle: 'gatling',   hit: 'gun',    col: '#ffd76b' }
 };
 
 /* ---------------- projectile hit shapes (1:1 — 그려지는 실루엣과 동일한 판정 도형) ---------------- */
@@ -456,6 +513,11 @@ const PROJ_SHAPE = {
   grimoire:      { k: 'circle', r: 11.5 },
   tarot:         { k: 'circle', r: 17 },
   coin:          { k: 'circle', r: 12.5 },
+  /* v2.4.0 신규 투사체 */
+  kaleidoscope:  { k: 'circle', r: 13 },
+  leech_hive:    { k: 'circle', r: 12 },
+  horn_cannon:   { k: 'circle', r: 15 },
+  gatling:       { k: 'box', fwd: 14, back: 10, hw: 3.2 },
   /* enemy */
   ebolt:         { k: 'box', fwd: 11, back: 15, hw: 12.8 },
   chain:         { k: 'box', fwd: 14.2, back: 22.5, hw: 14 },
@@ -499,7 +561,17 @@ const WEAPON_POSE = {
   flamer:        { pose: 'gun',    twoHand: false, tilt: 0.01,  px: 11, py: -38, sc: 1.0,  lean: 0.0,   crouch: 0 },
   throwing_axes: { pose: 'throw',  twoHand: false, tilt: -1.22, px: 12, py: -42, sc: 1.0,  lean: -0.03, crouch: 0 },
   grimoire:      { pose: 'cast',   twoHand: false, tilt: -0.36, px: 13, py: -34, sc: 1.0,  lean: 0.03,  crouch: 0 },
-  tarot:         { pose: 'cast',   twoHand: false, tilt: -0.42, px: 13, py: -34, sc: 1.0,  lean: 0.03,  crouch: 0 }
+  tarot:         { pose: 'cast',   twoHand: false, tilt: -0.42, px: 13, py: -34, sc: 1.0,  lean: 0.03,  crouch: 0 },
+  /* v2.4.0 신규 무기 9종 */
+  chainsaw:      { pose: 'gun',    twoHand: false, tilt: 0.02,  px: 10, py: -36, sc: 1.0,  lean: 0.01,  crouch: 2 },
+  gauntlet:      { pose: 'twin',   twoHand: false, tilt: -0.16, px: 10, py: -30, sc: 1.0,  lean: 0.06,  crouch: 5 },
+  jester_scythe: { pose: 'thrust', twoHand: false, tilt: -0.22, px: 10, py: -38, sc: 1.0,  lean: -0.03, crouch: 3 },
+  parry_katana:  { pose: 'thrust', twoHand: false, tilt: -0.14, px: 11, py: -34, sc: 1.0,  lean: 0.02,  crouch: 4 },
+  brazier_flail: { pose: 'heavy',  twoHand: false, tilt: -2.18, px: 9,  py: -42, sc: 1.0,  lean: 0.02,  crouch: 0 },
+  kaleidoscope:  { pose: 'cast',   twoHand: false, tilt: -0.52, px: 12, py: -34, sc: 1.0,  lean: 0.02,  crouch: 0 },
+  leech_hive:    { pose: 'gun',    twoHand: false, tilt: 0.02,  px: 11, py: -36, sc: 1.0,  lean: 0.0,   crouch: 0 },
+  horn_cannon:   { pose: 'gun',    twoHand: false, tilt: -0.04, px: 10, py: -38, sc: 1.0,  lean: 0.0,   crouch: 0 },
+  gatling:       { pose: 'gun',    twoHand: false, tilt: 0.0,   px: 10, py: -37, sc: 1.0,  lean: 0.0,   crouch: 2 }
 };
 
 /* v2.3.1 고퀄 먹선·셀음영 무기 스프라이트 메타 (art_src/v231/w_<type>.webp, 긴 변 320px)
@@ -523,7 +595,17 @@ const WEAPON_SPRITE = {
   grimoire:      { key: 'w_grimoire',      w: 320, h: 227, grip: [55, 165],  grip2: null,       len: 56 },
   tarot:         { key: 'w_tarot',         w: 320, h: 296, grip: [92, 222],  grip2: null,       len: 52 },
   whip:          { key: 'w_whip',          w: 320, h: 60,  grip: [55, 36],   grip2: null,       len: 88 },
-  throwing_axes: { key: 'w_throwing_axes', w: 320, h: 129, grip: [82, 44],   grip2: null,       len: 42 }
+  throwing_axes: { key: 'w_throwing_axes', w: 320, h: 129, grip: [82, 44],   grip2: null,       len: 42 },
+  /* v2.4.0 신규 무기 9종 — 스프라이트 실측 후 w/h/grip/len 확정 */
+  chainsaw: { key: 'w_chainsaw', w: 320, h: 95, grip: [36, 58], grip2: null, len: 60 },
+  gauntlet: { key: 'w_gauntlet', w: 320, h: 175, grip: [160, 96], grip2: null, len: 48 },
+  jester_scythe: { key: 'w_jester_scythe', w: 320, h: 166, grip: [68, 78], grip2: null, len: 100 },
+  parry_katana: { key: 'w_parry_katana', w: 320, h: 78, grip: [92, 44], grip2: null, len: 104 },
+  brazier_flail: { key: 'w_brazier_flail', w: 320, h: 108, grip: [33, 79], grip2: null, len: 78 },
+  kaleidoscope: { key: 'w_kaleidoscope', w: 320, h: 136, grip: [60, 67], grip2: null, len: 54 },
+  leech_hive: { key: 'w_leech_hive', w: 320, h: 118, grip: [46, 74], grip2: null, len: 58 },
+  horn_cannon: { key: 'w_horn_cannon', w: 320, h: 144, grip: [52, 76], grip2: null, len: 94 },
+  gatling: { key: 'w_gatling', w: 320, h: 140, grip: [86, 52], grip2: null, len: 98 }
 };
 
 /* v2.3.2 '손+무기' 일체형 파츠 메타 (art_src/v232/hw_<type>.webp, 긴 변 320px)
@@ -545,11 +627,21 @@ const HAND_WEAPON_SPRITE = {
   musket:        { key: 'hw_musket',        w: 320, h:  85, grip: [ 82,  46], s: 0.995, len: 96,  off: [ 1, 1] },
   crossbow:      { key: 'hw_crossbow',      w: 320, h: 175, grip: [112, 106], s: 1.000, len: 68,  off: [ 0, 1] },
   flamer:        { key: 'hw_flamer',        w: 320, h: 125, grip: [ 86,  62], s: 0.895, len: 76,  off: [33, 1] },
-  bone_staff:    { key: 'hw_bone_staff',    w: 320, h: 123, grip: [ 62,  33], s: 0.995, len: 86,  off: [ 1, 1] },
+  bone_staff:    { key: 'hw_bone_staff',    w: 320, h: 79,  grip: [ 77,  44], s: 0.964, len: 86,  off: [ 6, 6] },
   grimoire:      { key: 'hw_grimoire',      w: 320, h: 197, grip: [ 56, 122], s: 0.860, len: 56,  off: [44, 1] },
   tarot:         { key: 'hw_tarot',         w: 253, h: 320, grip: [ 98, 220], s: 0.780, len: 52,  off: [ 2, 2] },
   whip:          { key: 'hw_whip',          w: 320, h: 111, grip: [ 55,  40], s: 1.000, len: 88,  off: [ 0, 1] },
-  throwing_axes: { key: 'hw_throwing_axes', w: 320, h: 164, grip: [ 86,  48], s: 1.000, len: 42,  off: [ 0, 17] }
+  throwing_axes: { key: 'hw_throwing_axes', w: 320, h: 164, grip: [ 86,  48], s: 1.000, len: 42,  off: [ 0, 17] },
+  /* v2.4.0 신규 무기 9종 — 파츠 실측 후 w/h/grip/s/off 확정 (긴 변 320px) */
+  chainsaw: { key: 'hw_chainsaw', w: 320, h: 119, grip: [45, 61], s: 0.950, len: 60, off: [10, 6] },
+  gauntlet: { key: 'hw_gauntlet', w: 320, h: 162, grip: [177, 89], s: 0.925, len: 48, off: [24, 0] },
+  jester_scythe: { key: 'hw_jester_scythe', w: 320, h: 172, grip: [71, 81], s: 0.964, len: 100, off: [6, 6] },
+  parry_katana: { key: 'hw_parry_katana', w: 320, h: 93, grip: [89, 56], s: 0.964, len: 104, off: [6, 6] },
+  brazier_flail: { key: 'hw_brazier_flail', w: 320, h: 123, grip: [42, 85], s: 0.964, len: 78, off: [6, 6] },
+  kaleidoscope: { key: 'hw_kaleidoscope', w: 320, h: 143, grip: [64, 70], s: 0.964, len: 54, off: [6, 6] },
+  leech_hive: { key: 'hw_leech_hive', w: 320, h: 125, grip: [50, 77], s: 0.964, len: 58, off: [6, 6] },
+  horn_cannon: { key: 'hw_horn_cannon', w: 320, h: 150, grip: [61, 74], s: 0.964, len: 94, off: [6, 6] },
+  gatling: { key: 'hw_gatling', w: 320, h: 147, grip: [89, 53], s: 0.964, len: 98, off: [6, 6] }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).
@@ -592,6 +684,11 @@ const HAND_ANCHOR = {
   bank    : { idle: [14,24],
              w: [[16.0,24.3],[10.3,19.3],[12.2,24.9],[12.2,26.2],[16.0,24.7],[14.0,24.0],[11.6,24.3],[12.2,24.6],[13.5,25.3],[16.0,24.9],[14.0,24.0],[9.7,26.1]],
              a: [[14.7,23.1],[10.3,23.7],[17.0,50.0],[12.0,55.0],[7.0,55.0],[12.0,12.0],[6.0,8.0],[8.0,7.0],[19.8,38.2],[18.5,30.9],[17.2,25.8],[14.1,25.9]] },
+  tormentor: { idle: [19, 33], w: [[22.9,30.5],[23.6,34.4],[25.5,34.7],[25.5,33.8],[25.5,34.7],[23.6,34.4],[22.9,30.5],[22.9,29.4],[24.2,30.0],[24.2,30.6],[24.2,30.0],[22.9,29.4]], a: [[17.9,30.6],[14.7,30.6],[17.9,31.3],[27.3,29.1],[35.6,24.9],[35.6,36.3],[34.3,35.4],[34.9,23.4],[31.8,25.6],[28.6,25.9],[22.3,29.4],[21.0,29.7]] },
+  violinist: { idle: [14, 30], w: [[16.6,30.5],[17.2,32.5],[19.8,31.9],[19.1,31.6],[19.8,31.9],[17.2,32.5],[16.6,30.5],[16.0,26.8],[17.2,27.5],[17.2,27.8],[17.2,27.5],[16.0,26.8]], a: [[11.6,27.1],[8.4,27.6],[12.2,27.2],[21.0,27.2],[28.6,23.7],[31.1,23.7],[30.5,22.4],[28.6,22.7],[24.8,23.7],[22.3,24.6],[15.3,29.7],[14.7,27.8]] },
+  mirror_witch: { idle: [16, 32], w: [[19.1,37.8],[20.4,38.5],[22.3,36.5],[22.3,36.9],[22.3,36.5],[20.4,38.5],[19.1,37.8],[16.6,37.6],[17.2,28.2],[16.0,27.2],[17.2,28.2],[16.6,37.6]], a: [[12.2,35.7],[9.0,35.4],[11.6,22.1],[19.8,25.4],[29.2,37.9],[32.4,39.5],[31.1,39.2],[28.6,37.7],[24.2,36.5],[22.3,23.4],[17.9,36.5],[16.6,36.7]] },
+  leech_host: { idle: [20, 30], w: [[24.8,27.0],[25.5,32.0],[28.0,29.1],[28.0,29.6],[28.0,29.1],[25.5,32.0],[24.8,27.0],[24.8,26.8],[26.1,27.5],[26.1,28.1],[26.1,27.5],[24.8,26.8]], a: [[20.4,27.8],[17.2,28.4],[20.4,29.7],[29.9,27.5],[37.5,22.4],[39.3,21.8],[38.7,20.8],[36.8,20.8],[33.7,23.4],[31.1,24.6],[24.2,27.1],[22.9,27.3]] },
+  jester: { idle: [17, 32], w: [[19.1,32.3],[20.4,33.4],[22.3,32.6],[22.3,31.5],[22.3,32.6],[20.4,33.4],[19.1,32.3],[19.1,29.4],[19.8,29.4],[20.4,30.3],[19.8,29.4],[19.1,29.4]], a: [[14.1,30.9],[10.9,31.6],[14.1,31.3],[23.6,29.4],[31.8,25.3],[34.3,24.6],[31.1,34.8],[31.1,23.7],[28.0,25.9],[24.8,26.5],[18.5,30.3],[17.2,30.9]] }
 };
 /* v2.3.0 집행관 무기 계열 변형 공격 시트(atk12_exec_<fam>) 전용 손 좌표 12프레임 */
 const HAND_ANCHOR_FAM = {
@@ -610,9 +707,13 @@ const WEAPON_FAMILY = {
   halberd: 'thrust', rapier: 'thrust', harpoon: 'thrust',
   shotgun: 'gun', revolver: 'gun', musket: 'gun', crossbow: 'gun', flamer: 'gun',
   bone_staff: 'cast', grimoire: 'cast', tarot: 'cast',
-  whip: 'lash', throwing_axes: 'throw'
+  whip: 'lash', throwing_axes: 'throw',
+  /* v2.4.0 신규 9종 */
+  chainsaw: 'gun', gauntlet: 'twin', jester_scythe: 'lash', parry_katana: 'lash', brazier_flail: 'heavy',
+  kaleidoscope: 'cast', leech_hive: 'gun', horn_cannon: 'gun', gatling: 'gun'
 };
-const CLASS_FAMILY = { exec: 'heavy', powder: 'gun', flag: 'lash', plague: 'throw', abyss: 'cast', grave: 'twin', wraith: 'gun', inq: 'thrust', iron: 'heavy', fortune: 'cast', hound: 'thrust', bank: 'heavy' };
+const CLASS_FAMILY = { exec: 'heavy', powder: 'gun', flag: 'lash', plague: 'throw', abyss: 'cast', grave: 'twin', wraith: 'gun', inq: 'thrust', iron: 'heavy', fortune: 'cast', hound: 'thrust', bank: 'heavy',
+  tormentor: 'gun', violinist: 'gun', mirror_witch: 'cast', leech_host: 'gun', jester: 'lash' };
 function weaponFamily(wtype) { return (typeof WEAPON_FAMILY !== 'undefined' && WEAPON_FAMILY[wtype]) || 'heavy'; }
 
 /* v2.3.4 베테랑다운 묵직한 공격 타임라인 — fr[i] = i번 프레임이 시작되는 공격 진행률 k(0..1).
@@ -683,9 +784,10 @@ const BOSS_P2 = {
    무거운 무기 = 최대 3발 · 내구도 2씩(강력한 패링) / 중거리 근접 = 최대 2발 / 빠른 무기 = 최대 1발.
    보스 탄막·광선(beam)·보스 거대 탄은 parryable=false 로 상쇄 불가. */
 const PARRY_CFG = {
-  heavy: { max: 3, power: 2, types: ['greatsword', 'cleaver', 'axe', 'mace'] },
-  mid:   { max: 2, power: 1, types: ['halberd', 'whip'] },
-  fast:  { max: 1, power: 1, types: ['twin_daggers', 'rapier'] }
+  heavy: { max: 3, power: 2, types: ['greatsword', 'cleaver', 'axe', 'mace', 'brazier_flail', 'jester_scythe'] },
+  mid:   { max: 2, power: 1, types: ['halberd', 'whip', 'chainsaw'] },
+  fast:  { max: 1, power: 1, types: ['twin_daggers', 'rapier', 'gauntlet'] },
+  unlimited: { max: 999, power: 99, types: ['parry_katana'] }
 };
 function parryProfile(wtype) {
   for (const k in PARRY_CFG) { if (PARRY_CFG[k].types.indexOf(wtype) >= 0) return { kind: k, max: PARRY_CFG[k].max, power: PARRY_CFG[k].power }; }
@@ -697,3 +799,20 @@ const BOSS_HIT_CAP = 0.07;
 
 /* v2.3.3 화염방사기 연소(burn) 도트 — 적중한 적에게 부여·갱신, 0.5초마다 tick 피해. 보스 단발 7% 상한은 그대로 적용된다 */
 const BURN_DOT = { dps: 3, dur: 2.6, tick: 0.5, col: '#ff9a3a' };
+
+
+/* ---------------- v2.4.0 신규 시스템 상수 ---------------- */
+const BLESS_MAX = 3;                 // 보스의 축복 최대 장착 종류 (교체 불가 · 종류당 최대 Lv.3 중첩)
+const BLESS_MAX_STACK = 3;
+/* 출혈(burn과 별개의 붉은 도트) — 0.5초마다 tick, clotted_vial +35% · blood_rite +35% */
+const BLEED_DOT = { tick: 0.5, col: '#ff4a5a', dotCol: '#ff7a86' };
+/* v2.4.0 피거머리 흡혈 엄격 제한 — 무기: 내부 쿨 1.0s · 8초 창당 최대 4HP / Q 스킬: 틱당 2 · 1회당 최대 12HP(또는 최대 HP 8%) */
+const LEECH_CFG = {
+  tick: 0.5,
+  weaponTickHeal: 1, weaponHealCd: 1.0, weaponWindow: 8.0, weaponWindowMax: 4,
+  skillTickHeal: 2, skillMaxHpPct: 0.08, skillMaxCap: 12, skillDur: 4.0, skillR: 170
+};
+/* v2.4.0 사슬 고문 화로 — 바닥 불티 장판 2초 */
+const EMBER_CFG = { dur: 2.0, r: 70, tick: 0.5, dmg: 8, burnDps: 3, burnDur: 2.0 };
+/* v2.4.0 태엽 개틀링 — 연사 중 이동속도 소폭 감소 · 공속 하한 0.06s */
+const GATLING_CFG = { moveMul: 0.78, spinKeep: 0.35, minCd: 0.06 };
