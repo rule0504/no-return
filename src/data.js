@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.3.1' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.3.2' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -513,6 +513,33 @@ const WEAPON_SPRITE = {
   tarot:         { key: 'w_tarot',         w: 320, h: 296, grip: [92, 222],  grip2: null,       len: 52 },
   whip:          { key: 'w_whip',          w: 320, h: 60,  grip: [55, 36],   grip2: null,       len: 98 },
   throwing_axes: { key: 'w_throwing_axes', w: 320, h: 129, grip: [82, 44],   grip2: null,       len: 44 }
+};
+
+/* v2.3.2 '손+무기' 일체형 파츠 메타 (art_src/v232/hw_<type>.webp, 긴 변 320px)
+   손·장갑·손목이 무기 자루를 감싼 한 그림 파츠 — 인게임 들기 무기만 이 파츠로 그리고, 바닥 드롭·투척 투사체·HUD/도감 아이콘은
+   손 없는 순수 무기 w_<type>(WEAPON_SPRITE)를 그대로 쓴다.
+   w/h = 파츠 크기(px), grip = 주 손 파지 피벗(파츠 px — 기존 w_ 그립 좌표를 정렬 변환한 위치),
+   s = w_<type> 대비 파츠의 무기 배율(표시 크기 보정 k = k_w / s), len = w_ 무기 화면 길이(등급 0, 등급 이펙트 기준),
+   off = 파츠 캔버스 안에서 w_<type> 이 놓인 픽셀 오프셋(정합 실측 — QA 손 픽셀 검증용) */
+const HAND_WEAPON_SPRITE = {
+  greatsword:    { key: 'hw_greatsword',    w: 320, h: 114, grip: [ 61,  47], s: 1.00, len: 100, off: [-1, 1] },
+  axe:           { key: 'hw_axe',           w: 320, h: 130, grip: [ 85,  63], s: 1.00, len:  96, off: [-1, 1] },
+  mace:          { key: 'hw_mace',          w: 320, h: 138, grip: [ 84,  62], s: 1.00, len:  84, off: [0, 0] },
+  cleaver:       { key: 'hw_cleaver',       w: 320, h: 156, grip: [ 77,  51], s: 1.00, len:  86, off: [-1, 1] },
+  twin_daggers:  { key: 'hw_twin_daggers',  w: 320, h: 130, grip: [ 68,  47], s: 1.00, len:  50, off: [0, 1] },
+  halberd:       { key: 'hw_halberd',       w: 320, h:  82, grip: [162,  45], s: 1.00, len: 134, off: [0, 6] },
+  harpoon:       { key: 'hw_harpoon',       w: 320, h:  96, grip: [142,  27], s: 1.00, len: 118, off: [0, 1] },
+  rapier:        { key: 'hw_rapier',        w: 320, h:  92, grip: [ 49,  57], s: 0.98, len: 104, off: [8, 16] },
+  revolver:      { key: 'hw_revolver',      w: 320, h: 156, grip: [ 89,  93], s: 0.88, len:  46, off: [38, 1] },
+  shotgun:       { key: 'hw_shotgun',       w: 320, h: 107, grip: [100,  49], s: 1.00, len:  82, off: [0, 1] },
+  musket:        { key: 'hw_musket',        w: 320, h:  85, grip: [112,  41], s: 0.98, len: 122, off: [2, 2] },
+  crossbow:      { key: 'hw_crossbow',      w: 320, h: 175, grip: [112, 109], s: 1.00, len:  80, off: [0, 1] },
+  flamer:        { key: 'hw_flamer',        w: 320, h: 125, grip: [ 88,  73], s: 0.90, len:  90, off: [32, 1] },
+  bone_staff:    { key: 'hw_bone_staff',    w: 320, h: 123, grip: [ 75,  34], s: 1.00, len: 112, off: [0, 1] },
+  grimoire:      { key: 'hw_grimoire',      w: 320, h: 197, grip: [ 91, 143], s: 0.86, len:  64, off: [44, 1] },
+  tarot:         { key: 'hw_tarot',         w: 253, h: 320, grip: [ 74, 175], s: 0.78, len:  52, off: [2, 2] },
+  whip:          { key: 'hw_whip',          w: 320, h: 111, grip: [ 55,  37], s: 1.00, len:  98, off: [0, 1] },
+  throwing_axes: { key: 'hw_throwing_axes', w: 320, h: 164, grip: [ 82,  61], s: 1.00, len:  44, off: [0, 17] }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).

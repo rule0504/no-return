@@ -4262,18 +4262,23 @@ function drawPlayerWeapon(c, p, dir) {
     hy = by + WP.py + walkBob * 0.3 - Math.sin(p.aim) * kick;
   }
 
-  // ---- v2.3.1 무기 파지 3레이어: ① 손등(무기 뒤) → ② 무기 스프라이트 → ③ 감싸 쥔 손가락·엄지(무기 앞) ----
+  // ---- v2.3.2 '손+무기' 일체형 파츠 — 손·장갑·무기가 한 그림으로 그려진 hw_<type> 를 주 손 피벗에 그린다.
+  //      일체형 파츠가 로드돼 있으면 코드 손가락(wHandBack/wHandFront)·보조 손 두 번째 손을 그리지 않는다(양손 무기는 두 손이 파츠에 포함).
+  //      파츠 미로드 폴백 시에만 v2.3.1 3레이어(손등 → 무기 → 손가락) 경로를 쓴다.
+  const HW = (typeof handWeaponSpriteInfo === 'function') ? handWeaponSpriteInfo(w.type) : null;
   const wsc = WP.sc * (0.86 + w.rarity * 0.04);
-  drawWeaponArm(c, p, cls, dir, hx, hy, ang, !!WP.twoHand, pal, bx, by);        // 주 손: 손등(뒤 레이어)
-  const g2 = WP.twoHand ? weaponGrip2World(w.type, hx, hy, ang, wsc) : null;     // 양손 무기: 보조 손(자루 앞쪽/전방 손잡이)
-  if (g2) wHandBack(c, g2.x, g2.y, ang, 3.7, pal);
-  // 쌍단검 반대 손: 손등(뒤 레이어)
+  const g2 = (!HW && WP.twoHand) ? weaponGrip2World(w.type, hx, hy, ang, wsc) : null;   // 양손 무기 보조 손(폴백 전용 — 일체형은 두 손이 파츠에)
+  if (!HW) {
+    drawWeaponArm(c, p, cls, dir, hx, hy, ang, !!WP.twoHand, pal, bx, by);        // 주 손: 손등(뒤 레이어)
+    if (g2) wHandBack(c, g2.x, g2.y, ang, 3.7, pal);
+  }
+  // 쌍단검 반대 손 — 일체형 파츠는 같은 파츠를 반대 손에도 하나 더 배치한다
   let ox = 0, oy = 0, oa = 0;
   if (w.type === 'twin_daggers') {
     if (p._hand2X != null) { ox = p._hand2X; oy = p._hand2Y; }
     else { ox = bx - dir * 9 - Math.cos(p.aim) * 2; oy = by - 31 + walkBob * 0.5 + (p.atkAnim ? ap.arm * 4 * dir : 0); }
     oa = p.atkAnim ? (p.atkAnim.aim + 0.62 - ap.arm * (ap.dir || 1) * 0.8) : (p.aim + 0.55 * dir + sway * 1.4);
-    drawWeaponArm(c, p, cls, dir, ox, oy, oa, false, pal, bx, by);
+    if (!HW) drawWeaponArm(c, p, cls, dir, ox, oy, oa, false, pal, bx, by);
   }
 
   // ---- 희귀도 오라 + 궤도 파편 ----
@@ -4306,19 +4311,21 @@ function drawPlayerWeapon(c, p, dir) {
     c.save(); c.translate(x, y); c.rotate(a); if (Math.cos(a) < 0) c.scale(1, -1);
     const sc = WP.sc * (0.86 + w.rarity * 0.04) * (scMul || 1);
     c.scale(sc, sc);
-    const opt = solo ? { solo: true } : undefined;
+    const opt = HW ? { hw: true, solo: !!solo } : (solo ? { solo: true } : undefined);
     if (w.rarity >= 2 && p.atkAnim) { c.save(); _glow(c, R.glow, w.rarity === 3 ? 18 : 12); drawWeaponShape(c, w.type, w.rarity, App.time, opt); c.restore(); }
     else drawWeaponShape(c, w.type, w.rarity, App.time, opt);
     c.restore();
   };
-  // 주 손 무기 → ③ 손가락·엄지가 자루 앞을 감싸 쥔다 (쌍단검은 양손에 각각 한 자루 solo)
+  // 주 손 무기 — 일체형 파츠(hw)면 손가락·엄지·보조 손이 이미 파츠 안에 들어 있다
   drawHeld(hx, hy, ang, 1, w.type === 'twin_daggers');
-  wHandFront(c, hx, hy, ang, 4.0, pal);
-  if (g2) wHandFront(c, g2.x, g2.y, ang, 3.7, pal);
-  // 쌍단검 — 반대 손에도 역수 단검 하나 더 + 그 손의 손가락
+  if (!HW) {
+    wHandFront(c, hx, hy, ang, 4.0, pal);
+    if (g2) wHandFront(c, g2.x, g2.y, ang, 3.7, pal);
+  }
+  // 쌍단검 — 반대 손에도 역수 단검 하나 더 (일체형 파츠면 같은 파츠를 하나 더, 폴백이면 코드 손가락)
   if (w.type === 'twin_daggers') {
     drawHeld(ox, oy, oa, 0.92, true);
-    wHandFront(c, ox, oy, oa, 3.9, pal);
+    if (!HW) wHandFront(c, ox, oy, oa, 3.9, pal);
   }
 }
 

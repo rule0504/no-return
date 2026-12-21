@@ -325,6 +325,34 @@ function weaponSpriteInfo(type) {
   if (!sp || !img) return null;
   return { sp: sp, img: img, k: sp.len / (sp.w * 0.86) };
 }
+/* v2.3.2 '손+무기' 일체형 파츠 — GFX['hw_<type>'] (손·장갑이 자루를 감싼 한 그림) + HAND_WEAPON_SPRITE 피벗 메타.
+   k = (w_ 무기 배율) / s — 파츠는 손이 붙은 만큼 캔버스가 커져서 무기 화면 크기를 w_ 와 똑같이 맞춘다. */
+function handWeaponSpriteInfo(type) {
+  const sp = (typeof HAND_WEAPON_SPRITE !== 'undefined') ? HAND_WEAPON_SPRITE[type] : null;
+  const img = (sp && typeof GFX !== 'undefined') ? GFX[sp.key] : null;
+  if (!sp || !img) return null;
+  const w0 = (typeof WEAPON_SPRITE !== 'undefined') ? WEAPON_SPRITE[type] : null;
+  const kw = w0 ? (w0.len / (w0.w * 0.86)) : (sp.len / (sp.w * 0.86));
+  return { sp: sp, img: img, k: kw / (sp.s || 1) };
+}
+function _weaponSpriteFx(ctx, sp, rarity, t, opt) {
+  // 등급별 잔불/파편 (어둡고 절제된 이펙트) — grip 원점, 길이 L 기준 비례 위치 (투사체 center 모드에서는 판정 원 안에 들어오게 축소)
+  const L = sp.len * (opt.k || 1) * (opt.center ? 0.42 : 1);
+  ctx.save();
+  if (rarity === 1) { ctx.shadowColor = '#7f97b0'; ctx.shadowBlur = 5; _circ(ctx, L * 0.34, -L * 0.12, 1.3, '#a9bdd0', 0); }
+  else if (rarity === 2) {
+    ctx.shadowColor = '#7a1616'; ctx.shadowBlur = 7;
+    _circ(ctx, L * 0.26 + Math.sin(t * 4) * 2.5, -L * 0.16, 1.6, '#c2544a', 0);
+    _circ(ctx, L * 0.56 + Math.cos(t * 3) * 2.5, L * 0.1, 1.3, '#a83a32', 0);
+  } else if (rarity === 3) {
+    ctx.shadowColor = '#5a3a9a'; ctx.shadowBlur = 8;
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.6 + i * 2.1, rr = L * 0.34;
+      _poly(ctx, [L * 0.44 + Math.cos(a) * rr, L * 0.06 + Math.sin(a) * rr * 0.6, L * 0.44 + Math.cos(a) * rr + 3, L * 0.06 + Math.sin(a) * rr * 0.6 - 5, L * 0.44 + Math.cos(a) * rr + 6, L * 0.06 + Math.sin(a) * rr * 0.6 + 2], '#8468bc', 1.2);
+    }
+  }
+  ctx.restore();
+}
 function drawWeaponSprite(ctx, type, rarity, t, opt) {
   const info = weaponSpriteInfo(type);
   if (!info) return false;
@@ -350,28 +378,33 @@ function drawWeaponSprite(ctx, type, rarity, t, opt) {
     ctx.drawImage(img, -sp.grip[0] * kk, -sp.grip[1] * kk, sp.w * kk, sp.h * kk);
   }
   ctx.restore();
-  // 등급별 잔불/파편 (어둡고 절제된 이펙트) — grip 원점, 길이 L 기준 비례 위치 (투사체 center 모드에서는 판정 원 안에 들어오게 축소)
-  const L = sp.len * (opt.k || 1) * (opt.center ? 0.42 : 1);
+  _weaponSpriteFx(ctx, sp, rarity, t, opt);
+  return true;
+}
+/* v2.3.2 '손+무기' 일체형 파츠 렌더 — 주 손 파지 피벗(grip)을 원점에 두고 파츠 전체(손·장갑·무기)를 한 번에 그린다.
+   인게임 들기 무기 전용(opt.hw) — 아이콘·바닥 드롭·투척 투사체는 손 없는 w_<type> 를 쓴다. */
+function drawHandWeaponSprite(ctx, type, rarity, t, opt) {
+  const info = handWeaponSpriteInfo(type);
+  if (!info) return false;
+  const sp = info.sp, img = info.img, k = info.k;
+  opt = opt || {};
+  t = t || 0;
   ctx.save();
-  if (rarity === 1) { ctx.shadowColor = '#7f97b0'; ctx.shadowBlur = 5; _circ(ctx, L * 0.34, -L * 0.12, 1.3, '#a9bdd0', 0); }
-  else if (rarity === 2) {
-    ctx.shadowColor = '#7a1616'; ctx.shadowBlur = 7;
-    _circ(ctx, L * 0.26 + Math.sin(t * 4) * 2.5, -L * 0.16, 1.6, '#c2544a', 0);
-    _circ(ctx, L * 0.56 + Math.cos(t * 3) * 2.5, L * 0.1, 1.3, '#a83a32', 0);
-  } else if (rarity === 3) {
-    ctx.shadowColor = '#5a3a9a'; ctx.shadowBlur = 8;
-    for (let i = 0; i < 3; i++) {
-      const a = t * 1.6 + i * 2.1, rr = L * 0.34;
-      _poly(ctx, [L * 0.44 + Math.cos(a) * rr, L * 0.06 + Math.sin(a) * rr * 0.6, L * 0.44 + Math.cos(a) * rr + 3, L * 0.06 + Math.sin(a) * rr * 0.6 - 5, L * 0.44 + Math.cos(a) * rr + 6, L * 0.06 + Math.sin(a) * rr * 0.6 + 2], '#8468bc', 1.2);
-    }
-  }
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (rarity >= 2) { ctx.shadowColor = rarity === 3 ? '#5a3a9a' : '#7a1616'; ctx.shadowBlur = rarity === 3 ? 10 : 7; }
+  else if (rarity === 1) { ctx.shadowColor = '#2c3c4c'; ctx.shadowBlur = 4; }
+  const kk = k * (opt.k || 1);
+  ctx.drawImage(img, -sp.grip[0] * kk, -sp.grip[1] * kk, sp.w * kk, sp.h * kk);
   ctx.restore();
+  _weaponSpriteFx(ctx, sp, rarity, t, opt);
   return true;
 }
 function drawWeaponShape(ctx, type, rarity, t, opt) {
   const R = RARITY[rarity], M = WMETAL[rarity] || WMETAL[0];
   const solo = !!(opt && opt.solo);   // 쌍단검을 한 손에 하나씩 따로 그릴 때(들고 있는 손) 한 자루만 그린다
   t = t || 0;
+  /* v2.3.2 들고 있는 무기(opt.hw)는 '손+무기' 일체형 파츠 우선 — 파츠 미로드 시 아래 v2.3.1 순수 무기로 폴백 */
+  if (opt && opt.hw && typeof drawHandWeaponSprite === 'function' && drawHandWeaponSprite(ctx, type, rarity, t, opt)) return;
   /* v2.3.1 고퀄 스프라이트 우선 — 미로드(초기 프레임)일 때만 아래 절차적 도형 폴백 */
   if (typeof drawWeaponSprite === 'function' && drawWeaponSprite(ctx, type, rarity, t, opt)) return;
   const metal = _wGrad(ctx, M, -14, 14), wood = _wWood(ctx, M, -6, 8);
