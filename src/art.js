@@ -1198,18 +1198,53 @@ function drawPickup(ctx, p, t) {
 /* ============================================================
    ROOM BACKGROUND (baked)
    ============================================================ */
-const ROOM = { W: 960, H: 600, F: { x1: 58, y1: 136, x2: 902, y2: 566 } };
+/* v2.5.0 파티 인원별 대형 방 — 기준 좌표(960×600)를 방 배율(1.0x / 1.8x / 2.4x)만큼 월드 좌표로 확장한다.
+   ROOM.W/H/F 는 현재 run.partySize 의 배율이 적용된 월드 좌표(읽기 전용 getter), ROOM.BW/BH/BF 는 기준 좌표. */
+const ROOM = {
+  BW: 960, BH: 600, BF: { x1: 58, y1: 136, x2: 902, y2: 566 },
+  _s: 0, _w: 960, _h: 600, _f: null,
+  sync() {
+    const s = (typeof partyRoomScale === 'function') ? partyRoomScale() : 1;
+    if (s !== this._s || !this._f) {
+      this._s = s; this._w = 960 * s; this._h = 600 * s;
+      this._f = { x1: 58 * s, y1: 136 * s, x2: 902 * s, y2: 566 * s };
+    }
+  },
+  get S() { this.sync(); return this._s; },
+  get W() { this.sync(); return this._w; },
+  get H() { this.sync(); return this._h; },
+  get F() { this.sync(); return this._f; }
+};
 const DOOR_X = [230, 480, 730];
 const DOOR_X4 = [150, 370, 590, 810];   // v2.4.0 찢어진 지도 조각 — 4갈래 문 배치
 const DOOR_Y = 136;
 const TORCH_X = [161, 404, 556, 799];
 const PILLAR_X = [120, 355, 605, 840];
+/* v2.5.0 현재 방 배율이 반영된 문·횃불·기둥 월드 좌표(기준 배율 1.0 이면 기존 배열 그대로) */
+const _roomScaleCache = { s: 0, d3: null, d4: null, torches: null, pillars: null };
+function roomScaleCache() {
+  const s = ROOM.S;
+  if (_roomScaleCache.s !== s) {
+    _roomScaleCache.s = s;
+    _roomScaleCache.d3 = s === 1 ? DOOR_X : DOOR_X.map(x => x * s);
+    _roomScaleCache.d4 = s === 1 ? DOOR_X4 : DOOR_X4.map(x => x * s);
+    _roomScaleCache.torches = s === 1 ? TORCH_X : TORCH_X.map(x => x * s);
+    _roomScaleCache.pillars = s === 1 ? PILLAR_X : PILLAR_X.map(x => x * s);
+  }
+  return _roomScaleCache;
+}
+function doorXs3() { return roomScaleCache().d3; }
+function doorXs4() { return roomScaleCache().d4; }
+function doorXsForCount(n) { return (n >= 4) ? roomScaleCache().d4 : roomScaleCache().d3; }
+function torchXs() { return roomScaleCache().torches; }
+function pillarXs() { return roomScaleCache().pillars; }
+function doorYNow() { return DOOR_Y * ROOM.S; }
 
 function paintRoomBg(cv, floor, seed, doorCount) {
   const c = cv.getContext('2d');
   const rnd = _seed(seed * 7919 + floor * 31);
-  const W = ROOM.W, H = ROOM.H, F = ROOM.F;
-  const SC = cv.width / ROOM.W;
+  const W = ROOM.BW, H = ROOM.BH, F = ROOM.BF;   // v2.5.0 배경은 항상 기준 960×600 좌표로 굽고, 월드에서 방 배율만큼 확대해 그린다
+  const SC = cv.width / ROOM.BW;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, cv.width, cv.height);
   c.setTransform(SC, 0, 0, SC, 0, 0);
@@ -1659,6 +1694,12 @@ function torchDarkSprite() {
 }
 function drawWallTorches(c, t) {
   const lit = torchLitK();
+  /* v2.5.0 대형 방 — 횃불은 기준 좌표(960×600)로 그린 뒤 방 배율만큼 확대해 벽 등잔 위치를 맞춘다 */
+  const _rs = ROOM.S;
+  if (_rs !== 1) { c.save(); c.scale(_rs, _rs); drawWallTorchesInner(c, t, lit); c.restore(); }
+  else drawWallTorchesInner(c, t, lit);
+}
+function drawWallTorchesInner(c, t, lit) {
   for (const tx of TORCH_X) {
     if (lit <= 0.001) {
       // 소등 상태 — 불꽃·빛무리 없이 그을린 쇠등잔 실루엣만 조용히 남는다
@@ -1811,6 +1852,18 @@ function doorIconCanvas(type) {
   return _doorIconCache[key];
 }
 function drawDoor(ctx, cx, type, state, t, floor, opts) {
+  /* v2.5.0 대형 방 — 문은 기준 좌표(중심 cx/S, y 40..136)로 그린 뒤 방 배율만큼 확대해 벽 아치와 맞춘다 */
+  const S = ROOM.S;
+  if (S !== 1) {
+    const cb = cx / S;
+    ctx.save(); ctx.translate(cx, 0); ctx.scale(S, S); ctx.translate(-cb, 0);
+    drawDoorInner(ctx, cb, type, state, t, floor, opts);
+    ctx.restore();
+    return;
+  }
+  drawDoorInner(ctx, cx, type, state, t, floor, opts);
+}
+function drawDoorInner(ctx, cx, type, state, t, floor, opts) {
   opts = opts || {};
   const w = 92, h = 96, x = cx - w / 2, y = 40;
   ctx.save();
@@ -1998,7 +2051,12 @@ function drawDoorPanel(c, d, t, idx) {
 
 /* south (entrance) gate — sealed behind */
 function drawBackGate(ctx, t, sealed) {
-  const cx = 480, w = 110, h = 30, y = ROOM.F.y2 - 12;
+  const S = ROOM.S;
+  if (S !== 1) { ctx.save(); ctx.scale(S, S); drawBackGateInner(ctx, t, sealed); ctx.restore(); return; }
+  drawBackGateInner(ctx, t, sealed);
+}
+function drawBackGateInner(ctx, t, sealed) {
+  const cx = 480, w = 110, h = 30, y = ROOM.BF.y2 - 12;
   ctx.save();
   ctx.fillStyle = '#0b0709'; ctx.fillRect(cx - w / 2, y, w, h);
   ctx.strokeStyle = sealed ? '#a41c26' : '#4a3e42'; ctx.lineWidth = sealed ? 5 : 4;

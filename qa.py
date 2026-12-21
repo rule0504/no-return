@@ -1382,7 +1382,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.4.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.3.4 캐시 갱신)', '')
+        ok('no-return-v2.5.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.0 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3148,9 +3148,9 @@ def main():
             return edge;
           };
           const wt=[], pt=[]; const torX=TORCH_X[0];
-          for(let i=0;i<18;i++){ App.time = i*0.15; wt.push(measure(torX, 96, 1, 0, 90)); pt.push(measure(player.x, player.y-20, -1, 0, 330)); }
+          for(let i=0;i<18;i++){ App.time = i*0.15; wt.push(measure(torX, 96, -1, 0, 90)); pt.push(measure(player.x, player.y-20, -1, 0, 330)); }
           const rng=(a)=>+(Math.max(...a)-Math.min(...a)).toFixed(1);
-          const dsrc=drawDarkness.toString(), tsrc=drawWallTorches.toString();
+          const dsrc=drawDarkness.toString(), tsrc=(typeof drawWallTorchesInner==='function'?drawWallTorchesInner:drawWallTorches).toString();
           return {wtRange: rng(wt), ptRange: rng(pt), wt: wt.map(v=>+v.toFixed(1)), ptMean: +(pt.reduce((a,b)=>a+b,0)/pt.length).toFixed(1),
             srcFastGone: !dsrc.includes('Math.sin(App.time * 9 + tx) * 4') && !dsrc.includes('Math.sin(App.time * 8) * 8') && !dsrc.includes('Math.sin(App.time * 2.2) * 8') && !dsrc.includes('Math.sin(App.time * 3.1 + e.uid) * 6'),
             srcSlow: dsrc.includes('Math.sin(App.time * 1.1 + tx) * 1.2') && tsrc.includes('Math.sin(t * 1.2 + tx * 0.7)') && !tsrc.includes('t * 11') && !tsrc.includes('t * 17') && !tsrc.includes('t * 12 + tx) * 0.05')};
@@ -3291,7 +3291,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.4.0' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.5.0' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3444,7 +3444,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.4.0', 'V1a GAME.ver 2.4.0', vdata['ver'])
+        ok(vdata['ver'] == '2.5.0', 'V1a GAME.ver 2.5.0', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3819,9 +3819,9 @@ def main():
         # ---- X1. 버전·캐시 ----
         x1ctx, px1, errx1 = new_page(browser)
         px1.wait_for_timeout(400)
-        ok(px1.evaluate("GAME.ver") == '2.4.0', 'X1a GAME.ver 2.4.0', px1.evaluate("GAME.ver"))
+        ok(px1.evaluate("GAME.ver") == '2.5.0', 'X1a GAME.ver 2.5.0', px1.evaluate("GAME.ver"))
         swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
-        ok("no-return-v2.4.0" in swx, 'X1b sw.js 캐시 no-return-v2.4.0', '')
+        ok("no-return-v2.5.0" in swx, 'X1b sw.js 캐시 no-return-v2.5.0', '')
         # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
         px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
         px1.wait_for_timeout(180)
@@ -4029,7 +4029,7 @@ def main():
           for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM[f])? HAND_ANCHOR_FAM[f].length : 0; }
           return out;
         }""")
-        ok(y1['ver'] == '2.4.0', 'Y1a GAME.ver 2.4.0', y1['ver'])
+        ok(y1['ver'] == '2.5.0', 'Y1a GAME.ver 2.5.0', y1['ver'])
         ok(len(y1['sheets']) == 17 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 17직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
         ok(len(y1['famSheets']) == 4 and all(v and v[1] >= 250 and v[0] % 6 == 0 and v[1] % 2 == 0 for v in y1['famSheets'].values()), 'Y1c 집행관 무기 계열 변형 공격 시트 atk12_exec_{twin,thrust,gun,cast} 로드 (6×2)', y1['famSheets'])
         ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 17직업 원본 유지 (대기 idle 은 hero 그대로)', '')
@@ -4264,7 +4264,7 @@ def main():
           out.hwCount=Object.keys(GFX).filter(k=>k.indexOf('hw_')===0).length;
           return out;
         }""")
-        ok(z1['ver'] == '2.4.0' and z1['count'] == 27, 'Z1a GAME.ver 2.4.0 · 무기 27종', (z1['ver'], z1['count']))
+        ok(z1['ver'] == '2.5.0' and z1['count'] == 27, 'Z1a GAME.ver 2.5.0 · 무기 27종', (z1['ver'], z1['count']))
         ok(len(z1['sprites']) == 27 and all(v and max(v) == 320 and min(v) >= 45 and v[0] == 320 for v in z1['sprites'].values()), 'Z1b 27종 고퀄 무기 스프라이트 GFX[w_<type>] 로드 — 긴 변 320px WebP (순수 무기 유지)', {k: v for k, v in z1['sprites'].items() if not (v and max(v) == 320)})
         ok(all(z1['opaque'].get(t, 0) > 2500 for t in z1['sprites']), 'Z1c 27종 스프라이트 모두 실제 비투명 픽셀 보유(먹선·셀음영 본체)', {k: v for k, v in z1['opaque'].items() if v <= 2500})
         zmeta = z1['meta']
@@ -4571,7 +4571,7 @@ def main():
           return out;
         }""")
         ai = a1['items']
-        ok(a1['ver'] == '2.4.0' and len(ai) == 27 and all(v['extra'] >= 180 for v in ai.values()),
+        ok(a1['ver'] == '2.5.0' and len(ai) == 27 and all(v['extra'] >= 180 for v in ai.values()),
            'AA1a v2.4.0 27종 일체형 파츠 — 손목 정리·두 번째 손 제거 후에도 주 손 등·손가락·손목 장갑 픽셀 180px+ 유지(주 손 잘림 없음 · 양손 11종은 한 손 분량만)', {t: v for t, v in ai.items() if v['extra'] < 180})
         ok(all(v['belowMax'] <= 50 for v in ai.values()),
            'AA1b 아래팔·커프스 잘림 — 27종 모두 손 픽셀이 주 손 피벗(grip) 아래로 50px(320 스프라이트 기준) 이상 길게 삐져나오지 않는다(허공에 붕 뜬 잘린 팔뚝 0)', {t: (v['belowMax'], v['extra']) for t, v in ai.items() if v['belowMax'] > 50})
@@ -4755,7 +4755,7 @@ def main():
           return out;
         }""")
         abi = ab1['items']; ab_before = ab1.get('before') or {}
-        ok(ab1['ver'] == '2.4.0' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
+        ok(ab1['ver'] == '2.5.0' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
            'AB1a v2.3.4 양손 11종 일체형 파츠 — 두 번째 손 제거 후에도 주 손(grip 반경 42px) 픽셀 250px+ 유지(주 손 잘림 없음)', {t:v['mainNear'] for t,v in abi.items() if v['mainNear']<250})
         ok(all(v['outHint'] <= 40 for v in abi.values()),
            'AB1b v2.3.4 양손 11종 — 두 번째 손이 있던 자리(반경 32px)에 순수 무기 실루엣 밖으로 튀어나온 손 픽셀 ≤40px (허공에 뜬 두 번째 손 완전 제거 · 제거 전 원본은 수백 px)', {t:v['outHint'] for t,v in abi.items() if v['outHint']>40})
@@ -5507,6 +5507,373 @@ def main():
 
         ok(len(errc) == 0, 'AC11 v2.4.0 검증 전체 콘솔/페이지 에러 0', errc[:5])
         actx.close()
+
+
+        # ================= AD. v2.5.0 2~4인 실시간 파티 · 전 층 대형 방(1.8x/2.4x) · 몹 HP 1.8/2.5/3.2x · 랭킹 모드 분리 =================
+        print('-- AD. v2.5.0 2~4인 파티 · 대형 방(1.8x/2.4x)·카메라 추적 · 몹 HP 배율 · 랭킹 1/2/3/4인 분리')
+        import re as _re_ad
+        MOCK_WS_JS = r"""
+(() => {
+  const CH = (window.__NR_MOCK_CH = window.__NR_MOCK_CH || {});
+  window.__NR_PARTY_SENT = [];
+  class MockWS {
+    constructor(url) { this.url = url; this.readyState = 0; this.topic = null;
+      setTimeout(() => { this.readyState = 1; if (this.onopen) this.onopen({}); }, 5); }
+    send(txt) {
+      let m; try { m = JSON.parse(txt); } catch (e) { return; }
+      if (m.event === 'phx_join') { this.topic = m.topic; (CH[m.topic] = CH[m.topic] || new Set()).add(this);
+        setTimeout(() => { this._emit({ topic: m.topic, event: 'phx_reply', ref: m.ref, join_ref: '1', payload: { status: 'ok', response: {} } }); }, 5); return; }
+      if (m.event === 'phx_leave') { if (this.topic && CH[this.topic]) CH[this.topic].delete(this); this.topic = null; return; }
+      if (m.event === 'heartbeat') { this._emit({ topic: 'phoenix', event: 'phx_reply', ref: m.ref, payload: { status: 'ok' } }); return; }
+      if (m.event === 'broadcast') {
+        const ev = m.payload && m.payload.event;
+        window.__NR_PARTY_SENT.push({ ev: ev, at: Date.now(), sz: txt.length });
+        if (window.__busOut) window.__busOut(JSON.stringify({ topic: this.topic, kind: 'broadcast', payload: m.payload }));
+        return;
+      }
+      if (m.event === 'presence') { if (window.__busOut) window.__busOut(JSON.stringify({ topic: this.topic, kind: 'presence', payload: m.payload })); return; }
+    }
+    _emit(obj) { if (this.onmessage) this.onmessage({ data: JSON.stringify(obj) }); }
+    close() { this.readyState = 3; if (this.topic && CH[this.topic]) CH[this.topic].delete(this); }
+  }
+  window.__NR_PARTY_WS = MockWS;
+  window.__busDeliver = (raw) => {
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const set = CH[m.topic]; if (!set) return;
+    for (const c of Array.from(set)) {
+      if (c.readyState !== 1) continue;
+      if (m.kind === 'broadcast') c._emit({ topic: m.topic, event: 'broadcast', payload: m.payload });
+      else if (m.kind === 'presence') c._emit({ topic: m.topic, event: 'presence_diff', payload: { joins: { [String(m.payload.key)]: { metas: [m.payload] } }, leaves: {} } });
+    }
+  };
+})();
+"""
+        adctx = browser.new_context(viewport={'width': 1280, 'height': 720}, device_scale_factor=1)
+        adctx.add_init_script(MOCK_WS_JS)
+        adp = adctx.new_page()      # 호스트
+        adg = adctx.new_page()      # 게스트
+        err_ad, err_ag = [], []
+        adp.on('console', lambda m: err_ad.append('console::' + m.text) if m.type == 'error' else None)
+        adp.on('pageerror', lambda e: err_ad.append('pageerror::' + str(e)))
+        adg.on('console', lambda m: err_ag.append('console::' + m.text) if m.type == 'error' else None)
+        adg.on('pageerror', lambda e: err_ag.append('pageerror::' + str(e)))
+        _ad_pages = [adp, adg]
+        def _ad_bus(idx):
+            def f(s):
+                for pg2 in _ad_pages:
+                    try: pg2.evaluate("m => window.__busDeliver && window.__busDeliver(m)", s)
+                    except Exception: pass
+            return f
+        for _i, _pg in enumerate(_ad_pages): _pg.expose_function('__busOut', _ad_bus(_i))
+        adp.goto(URL); adp.wait_for_timeout(1100)
+        adg.goto(URL); adg.wait_for_timeout(1100)
+
+        # ---- AD1. 로비 [👥 파티 플레이] 버튼 → 방 만들기(초대 코드) → 파티 대기실 ----
+        adp.evaluate("()=>{ window.__NR_PARTY_ID='hostA'; const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; }")
+        adg.evaluate("()=>{ window.__NR_PARTY_ID='guestB'; App.curClass='flag'; save.classes.flag.unlocked=true; }")
+        ok_ad1 = adp.evaluate("""()=>{ const b=document.getElementById('btnParty'); return {vis:!!b && b.offsetParent!==null, txt:b?b.innerText:'', hp:!!document.getElementById('btnEnter')}; }""")
+        ok(ok_ad1['vis'] and '파티 플레이' in ok_ad1['txt'] and ok_ad1['hp'], 'AD1a 로비에 [👥 파티 플레이] 버튼 표시(기존 1-1 출정 유지)', ok_ad1)
+        adp.click('#btnParty'); adp.wait_for_timeout(300)
+        md_ad = adp.evaluate("""()=>({modal:__NR.state().modal, create:!!document.querySelector('[data-testid="partyCreate"]'), join:!!document.querySelector('[data-testid="partyJoin"]'), inp:!!document.getElementById('partyCodeInput')})""")
+        ok(md_ad['modal'] == 'party' and md_ad['create'] and md_ad['join'] and md_ad['inp'], 'AD1b [파티 플레이] 모달 — 방 만들기 · 4~6자리 초대 코드 입력/코드로 참가', md_ad)
+        shot(adp, '_qa_v250_party_modal.png')
+        adp.click('[data-testid="partyCreate"]'); adp.wait_for_timeout(600)
+        host1 = adp.evaluate("()=>{ const p=__NR.party.state(); return {st:p.status, code:p.code, host:p.host, n:p.members.length, modal:__NR.state().modal, txt:document.querySelector('[data-testid=\"partyCodeTxt\"]')?document.querySelector('[data-testid=\"partyCodeTxt\"]').textContent:'', cards:document.querySelectorAll('[data-testid=\"partyLobbyCard\"]').length, empty:document.querySelectorAll('[data-testid=\"partySlotEmpty\"]').length}; }")
+        ok(host1['st'] == 'lobby' and host1['host'] and bool(_re_ad.match(r'^\d{4,6}$', host1['code'])) and host1['txt'] == host1['code'] and host1['cards'] == 1 and host1['empty'] == 1 and host1['modal'] == 'partyLobby', 'AD1c 방 만들기 → 파티 대기실 · 4~6자리 초대 코드 생성·표시 · 빈 자리 안내 · 방장 1명', host1)
+        shot(adp, '_qa_v250_party_lobby_host.png')
+
+        # ---- AD2. 코드로 참가 → 대기실(참가자·직업·준비) → 방장 출격 → 2인 1.8x 협동 ----
+        adg.click('#btnParty'); adg.wait_for_timeout(200)
+        adg.fill('[data-testid="partyCodeInput"]', host1['code']); adg.click('[data-testid="partyJoin"]'); adg.wait_for_timeout(900)
+        join_st = adp.evaluate("()=>__NR.party.state().members.map(m=>({id:m.id,cls:m.cls,ready:m.ready,host:m.host,isMe:m.isMe}))")
+        gst = adg.evaluate("()=>{ const p=__NR.party.state(); return {st:p.status, n:p.members.length, hostFound:p.members.some(m=>m.host&&m.id==='hostA'), me:p.members.find(m=>m.isMe)||null, cards:document.querySelectorAll('[data-testid=\"partyLobbyCard\"]').length}; }")
+        ok(len(join_st) == 2 and join_st[0]['isMe'] and join_st[1]['cls'] == 'flag' and gst['st'] == 'lobby' and gst['n'] == 2 and gst['hostFound'] and gst['cards'] == 2, 'AD2a 게스트 코드로 참가 → 대기실 참가자 2명(호스트+게스트 직업 flag) · 양쪽 목록 동기화', (join_st, gst))
+        dis1 = adp.evaluate("()=>{ const b=document.querySelector('[data-testid=\"partyStartBtn\"]'); return {dis:!!b.disabled, shown:b.style.display!=='none'}; }")
+        ok(dis1['shown'] and dis1['dis'], 'AD2b 방장 출격 버튼 — 준비 전에는 비활성', dis1)
+        adg.click('[data-testid="partyReadyBtn"]'); adg.wait_for_timeout(450)
+        rdy = adp.evaluate("()=>{ const p=__NR.party.state(); const b=document.querySelector('[data-testid=\"partyStartBtn\"]'); const g=p.members.find(m=>!m.isMe); return {gReady:g.ready, can:!b.disabled, states:[...document.querySelectorAll('[data-testid=\"partyLobbyState\"]')].map(e=>e.innerText)}; }")
+        ok(rdy['gReady'] and rdy['can'] and any('준비 완료' in x for x in rdy['states']), 'AD2c 게스트 [준비 완료] → 호스트 대기실에 준비 상태 반영 · 출격 버튼 활성', rdy)
+        shot(adp, '_qa_v250_party_lobby_ready.png')
+        adp.evaluate("()=>{ window.__NR_PARTY_SENT.length = 0; }")
+        adp.click('[data-testid="partyStartBtn"]'); adp.wait_for_timeout(1300)
+        hrun = adp.evaluate("()=>{ const s=__NR.state(); return {mode:__NR.App.mode, modal:s.modal, partySize:__NR.run.partySize, host:__NR.run.partyHost, S:ROOM.S, W:ROOM.W, H:ROOM.H, enemies:__NR.enemies.length, room:s.run.roomType, hud:document.getElementById('partyHud')&&!document.getElementById('partyHud').classList.contains('hidden'), cards:document.querySelectorAll('[data-testid=\"partyCard\"]').length, code:document.querySelector('[data-testid=\"partyCode\"]')?document.querySelector('[data-testid=\"partyCode\"]').innerText:''}; }")
+        grun = adg.evaluate("()=>{ const s=__NR.state(); return {mode:__NR.App.mode, partySize:__NR.run.partySize, host:__NR.run.partyHost, S:ROOM.S, W:ROOM.W, enemies:__NR.enemies.length, room:__NR.run.room.type, seed:__NR.run.room.seed, hud:!!document.getElementById('partyHud'), cards:document.querySelectorAll('[data-testid=\"partyCard\"]').length}; }")
+        ok(hrun['mode'] == 'run' and hrun['partySize'] == 2 and hrun['host'] and hrun['S'] == 1.8 and hrun['W'] == 1728 and hrun['enemies'] > 0 and hrun['hud'] and hrun['cards'] == 2 and host1['code'] in hrun['code'], 'AD2d 방장 [출격] → 2인 파티 출정 · 1.8x 방(1728×1080) · 파티 HUD(방 코드·카드 2)·몹 스폰', hrun)
+        ok(grun['mode'] == 'run' and grun['partySize'] == 2 and not grun['host'] and grun['S'] == 1.8 and grun['W'] == 1728 and grun['enemies'] == hrun['enemies'] and grun['hud'] and grun['cards'] == 2, 'AD2e 게스트도 같은 순간 출정 · 같은 1.8x 방 · 호스트 몹 스냅샷 수신(보간 렌더)', grun)
+        hseed = adp.evaluate("()=>[__NR.run.room.type, __NR.run.room.seed, __NR.run.depth]")
+        ok(grun['room'] == hseed[0] and grun['seed'] == hseed[1], 'AD2f 호스트가 정한 방 타입·시드가 게스트에게 그대로 동기화', (hseed, grun))
+
+        # 위치 동기화 + 12Hz 이하 스로틀 + 이벤트 브로드캐스트
+        adp.evaluate("()=>{ window.__NR_PARTY_SENT.length = 0; window.__NR.test.teleport(ROOM.W*0.60, ROOM.H*0.70); __NR.App.keys.KeyD = true; }")
+        adp.wait_for_timeout(1200)
+        adp.evaluate("()=>{ __NR.App.keys.KeyD = false; }"); adp.wait_for_timeout(250)
+        sent = adp.evaluate("()=>{ const a=window.__NR_PARTY_SENT; const by={}; for(const x of a){ by[x.ev]=(by[x.ev]||0)+1; } return {by, bytes:a.reduce((s,x)=>s+x.sz,0), total:a.length}; }")
+        posn = sent['by'].get('pos', 0); esn = sent['by'].get('es', 0)
+        ok(1 <= posn <= 16 and 3 <= esn <= 12 and sent['total'] <= 40, 'AD2g 통신 최적화 — 위치(pos) 12Hz 이하 스로틀(1.2초에 %d회) · 몹 스냅샷(es) 8Hz(≈%d회) · 총 %d메시지' % (posn, esn, sent['total']), sent)
+        hpos = adp.evaluate("()=>[__NR.state().player.x, __NR.state().player.y]")
+        gview = adg.evaluate("()=>{ const m=__NR.party.members()[0]; return {mx:m?Math.round(m.x):null, rx:m?Math.round(m.rx):null, my:m?Math.round(m.y):null, down:!!m.down, hp:m.hp}; }")
+        ok(gview['mx'] is not None and abs(gview['mx'] - hpos[0]) <= 6 and abs(gview['my'] - hpos[1]) <= 6, 'AD2h 게스트가 호스트 위치(pos)를 수신해 보간 렌더 — 좌표 일치', (gview, hpos))
+
+        # 게스트 공격 피해 → 호스트 몹 HP 감소 (dmg 이벤트)
+        huid = adp.evaluate("()=>{ const e=__NR.enemies.find(e=>!e.dead && !e.boss); e.hp=e.maxHp=500; return e.uid; }")
+        adp.wait_for_timeout(450)
+        gdmg = adg.evaluate("(uid)=>{ const e=__NR.enemies.find(e=>e.uid===uid && !e.dead); if(!e) return null; e.hp=500; __NR.damageEnemy(e, 60, {}); return e.uid; }", huid)
+        adg.wait_for_timeout(500)
+        hhp = adp.evaluate("(uid)=>{ const e=__NR.enemies.find(e=>e.uid===uid); return e? e.hp : null; }", huid)
+        ok(hhp is not None and 425 <= hhp <= 455, 'AD2i 게스트 타격 → 피해 이벤트(dmg)로 호스트 권위 몹 HP 감소 (500→%s)' % hhp, (huid, gdmg, hhp))
+
+        # 게스트 → 호스트 원격 피격/빈사/부활
+        adg.evaluate("()=>{ __NR.player.god=false; __NR.player.invuln=0; __NR.player.hp=5; __NR.hurtPlayer(50,'시험용 일격'); }"); adg.wait_for_timeout(600)
+        gdown = adg.evaluate("()=>({down:!!__NR.player.down, downT:+__NR.player.downT.toFixed(1), hp:__NR.player.hp, mode:__NR.App.mode, modal:__NR.state().modal})")
+        hsee = adp.evaluate("()=>{ const m=__NR.party.members()[0]; return {down:m.down, downT:+m.downT.toFixed(1), hp:m.hp}; }")
+        ok(gdown['down'] and gdown['mode'] == 'run' and gdown['modal'] is None and 13 < gdown['downT'] <= 15 and hsee['down'], 'AD2j HP 0 → 바로 사망하지 않고 빈사(다운, 15초) · 이동·공격 불가 · 호스트 화면에도 빈사 상태 동기화', (gdown, hsee))
+        adg.evaluate("()=>{ window.__dpos=[__NR.player.x, __NR.player.y, __NR.fx.length]; __NR.player.atkCd=0; __NR.App.keys.KeyD=true; __NR.doAttack(); __NR.App.keys.KeyD=false; }"); adg.wait_for_timeout(320)
+        adk = adg.evaluate("()=>{ const p=__NR.player; return {down:!!p.down, moved:Math.hypot(p.x-__dpos[0], p.y-__dpos[1]), atkCd:p.atkCd, fxAdd:__NR.fx.length-__dpos[2], atkAnim:!!p.atkAnim, swingT:p.swingT}; }")
+        ok(adk['down'] and adk['moved'] < 1 and adk['atkCd'] == 0 and adk['fxAdd'] == 0 and not adk['atkAnim'], 'AD2k 빈사 중 이동·공격 차단(키 입력 이동 0 · doAttack 무시)', adk)
+        adp.evaluate("()=>{ const m=__NR.party.members()[0]; __NR.test.teleport(m.rx, m.ry + 18); }"); adp.wait_for_timeout(200)
+        nit = adp.evaluate("()=>{ const it=__NR.nearestInteractTarget(); return it? [it.kind, it.label] : null; }")
+        ok(nit is not None and nit[0] == 'revive', 'AD2l 빈사 아군 근처 → 최우선 상호작용 대상 [쓰러진 아군 부활]', nit)
+        shot(adp, '_qa_v250_party_down_revive.png')
+        adp.evaluate("()=>{ __NR.interact(); }"); adp.wait_for_timeout(1700)
+        grev = adg.evaluate("()=>({down:!!__NR.player.down, hp:__NR.player.hp, maxHp:__NR.player.maxHp})")
+        ok((not grev['down']) and abs(grev['hp'] - round(grev['maxHp'] * 0.30)) <= 1, 'AD2m 아군이 다가가 E(상호작용) 부활 → 빈사 해제 · HP 30%%(%s/%s)' % (grev['hp'], grev['maxHp']), grev)
+
+        # 방 정리(클리어) → 문 동기화 → 방장 문 확정 → 같은 다음 방(시드)으로 이동
+        adp.evaluate("()=>{ __NR.test.killEnemies(); }"); adp.wait_for_timeout(800)
+        hclr = adp.evaluate("()=>({cleared:__NR.run.room.cleared, doors:(__NR.run.doors||[]).map(d=>d.type), modal:__NR.state().modal})")
+        gclr = adg.evaluate("()=>({cleared:__NR.run.room.cleared, doors:(__NR.run.doors||[]).map(d=>d.type), enemies:__NR.enemies.length, modal:__NR.state().modal})")
+        ok(hclr['cleared'] and len(hclr['doors']) == 3 and gclr['cleared'] and gclr['doors'] == hclr['doors'] and gclr['enemies'] == 0 and gclr['modal'] is None, 'AD2n 전투 클리어 → 게스트도 같은 문 목록(3갈래) 동기화 · 남은 몹 0', (hclr, gclr))
+        gblk = adg.evaluate("()=>{ const d=__NR.run.doors[0]; __NR.test.teleport(d.x, 172*ROOM.S*0.5+ d.x*0); return null; }")
+        # 게스트는 문을 확정할 수 없다 (방장 확정)
+        bidx = hclr['doors'].index('battle')
+        gblk2 = adg.evaluate("(idx)=>{ closeModals(); App.modal=null; __NR.confirmDoor(idx); return {depth:__NR.run.depth}; }", bidx)
+        ok(gblk2['depth'] == 1, 'AD2o 게스트 confirmDoor 차단 — 문 선택은 방장 확정', gblk2)
+        adp.evaluate("(idx)=>{ __NR.confirmDoor(idx); }", bidx); adp.wait_for_timeout(800)
+        hnx = adp.evaluate("()=>({type:__NR.run.room.type, depth:__NR.run.depth, seed:__NR.run.room.seed, partySize:__NR.run.partySize})")
+        gnx = adg.evaluate("()=>({type:__NR.run.room.type, depth:__NR.run.depth, seed:__NR.run.room.seed, partySize:__NR.run.partySize, enemies:__NR.enemies.length})")
+        ok(hnx['depth'] == 2 and gnx['depth'] == 2 and gnx['type'] == 'battle' and gnx['type'] == hnx['type'] and gnx['seed'] == hnx['seed'], 'AD2p 방장 문 확정 → 게스트도 같은 다음 방(타입·층·시드)으로 전환', (hnx, gnx))
+        adp.wait_for_timeout(500)
+        gen = adg.evaluate("()=>__NR.enemies.length")
+        ok(gen == adp.evaluate("()=>__NR.enemies.length") and gen > 0, 'AD2q 다음 방 몹 스냅샷도 게스트에 동기화 (%d마리)' % gen, gen)
+
+        # 다음 방 진입 시 빈사 자동 소생 (게스트를 쓰러뜨린 뒤 방장이 다음 방으로)
+        adg.evaluate("()=>{ __NR.player.god=false; __NR.player.invuln=0; __NR.player.hp=1; __NR.hurtPlayer(50,'시험용 일격'); }"); adg.wait_for_timeout(350)
+        adp.evaluate("()=>{ __NR.run.room.cleared=true; __NR.run.doors=__NR.run.doors||[{type:'battle',idx:0,x:ROOM.W/2,sealed:false}]; __NR.confirmDoor(0); }"); adp.wait_for_timeout(800)
+        gauto = adg.evaluate("()=>({down:!!__NR.player.down, hp:__NR.player.hp, maxHp:__NR.player.maxHp, depth:__NR.run.depth})")
+        ok((not gauto['down']) and abs(gauto['hp'] - round(gauto['maxHp'] * 0.30)) <= 1 and gauto['depth'] == 3, 'AD2r 다음 방 진입 시 빈사 아군 자동 소생(HP 30%%)', gauto)
+
+        # 파티 HUD/전투 스크린샷 — 2인 1.8x 방에서 두 캐릭터가 함께 있는 장면
+        adp.evaluate("""()=>{ const p=__NR.player; p.god=true; __NR.run.room.cleared=false; __NR.enemies.splice(0); __NR.test.spawnEnemy('skeleton', 150, -60); __NR.test.spawnEnemy('ghoul', -170, -40); const m=__NR.party.members()[0]; p.x=ROOM.W*0.5; p.y=ROOM.H*0.66; }""")
+        adg.evaluate("()=>{ const p=__NR.player; p.god=true; p.x=ROOM.W*0.5+70; p.y=ROOM.H*0.66+20; __NR.App.cam.x=ROOM.W*0.5+35; __NR.App.cam.y=ROOM.H*0.66-20; }")
+        adp.wait_for_timeout(500)
+        adp.evaluate("()=>{ const p=__NR.player; p.buffs.lightT=6; }")
+        adg.evaluate("()=>{ const p=__NR.player; p.buffs.lightT=6; }")
+        adp.wait_for_timeout(300)
+        shot(adp, '_qa_v250_party_2p_battle.png')
+        shot(adg, '_qa_v250_party_2p_guest_view.png')
+
+        # 전멸 — 전원 빈사 → 게임 오버
+        adg.evaluate("()=>{ __NR.player.god=false; __NR.player.invuln=0; __NR.player.hp=1; __NR.hurtPlayer(50,'시험'); }")
+        adp.evaluate("()=>{ __NR.player.god=false; __NR.player.invuln=0; __NR.player.hp=1; __NR.hurtPlayer(50,'시험'); }")
+        adp.wait_for_timeout(1400)
+        hwipe = adp.evaluate("()=>({mode:__NR.App.mode, modal:__NR.state().modal})")
+        gwipe = adg.evaluate("()=>({mode:__NR.App.mode, modal:__NR.state().modal})")
+        ok(hwipe['mode'] == 'dead' and hwipe['modal'] == 'death' and gwipe['mode'] == 'dead' and gwipe['modal'] == 'death', 'AD2s 파티원 전원 빈사 → 전멸(게임 오버) · 양쪽 사망 정산 모달', (hwipe, gwipe))
+        shot(adp, '_qa_v250_party_wipe.png')
+        # 정산 후 로비 복귀 + 파티 정리
+        adp.click('[data-testid="deathReturn"]'); adp.wait_for_timeout(300)
+        adg.click('[data-testid="deathReturn"]'); adg.wait_for_timeout(300)
+        ok(adp.evaluate("()=>({lobby:__NR.state().mode, st:__NR.party.state().status, hud:document.getElementById('partyHud').classList.contains('hidden')})")['st'] == 'idle', 'AD2t 사망 정산 후 로비 귀환 — 파티 채널·HUD 정리', '')
+        # 2인 랭킹 기록 확인(사망 정산에서 party_size=2로 저장)
+        rl2 = adp.evaluate("()=>{ const l=__NR.cloud.rankLocal(); return l.map(r=>[r.party_size, r.best_floor]); }")
+        ok(any(x[0] == 2 for x in rl2), 'AD2u 파티(2인) 사망 정산 → 로컬 랭킹에 party_size=2 기록', rl2)
+        ok(len(err_ad) == 0 and len(err_ag) == 0, 'AD2v 호스트↔게스트 파티 흐름 콘솔/페이지 에러 0', (err_ad[:4], err_ag[:4]))
+
+        # ---- AD3. 전 층 대형 방 크기(1.0x/1.8x/2.4x)·좌표 확장·카메라 추적 ----
+        ad3 = adp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const setup=(n)=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun({partySize:n, party:true, host:true}); showHud(); closeModals(); player.god=true; return {S:ROOM.S, W:ROOM.W, H:ROOM.H, F:{x1:ROOM.F.x1,y1:ROOM.F.y1,x2:ROOM.F.x2,y2:ROOM.F.y2}, doors:doorXsFor(3), doors4:doorXsFor(4), torches:torchXs(), bg:[bgCv.width,bgCv.height], px:Math.round(player.x), py:Math.round(player.y)}; };
+          out.n1=setup(1); out.n2=setup(2); out.n3=setup(3); out.n4=setup(4);
+          return out;
+        }""")
+        exp = {1:(1.0,960,600),2:(1.8,1728,1080),3:(1.8,1728,1080),4:(2.4,2304,1440)}
+        ok(all(abs(ad3['n%d'%n]['S']-exp[n][0])<1e-6 and ad3['n%d'%n]['W']==exp[n][1] and ad3['n%d'%n]['H']==exp[n][2] for n in (1,2,3,4)), 'AD3a 인원별 방 배율 — 솔로 1.0x(960×600) · 2인 1.8x(1728×1080) · 3인 1.8x · 4인 2.4x(2304×1440)', ad3)
+        ok(ad3['n1']['F']=={'x1':58,'y1':136,'x2':902,'y2':566} and ad3['n1']['doors']==[230,480,730] and ad3['n1']['bg']==[1200,800], 'AD3b 솔로(1.0x)는 기존 좌표·문·배경(1200×800) 그대로', ad3['n1'])
+        ok(abs(ad3['n2']['F']['x2']-902*1.8)<0.01 and ad3['n2']['doors']==[230*1.8,480*1.8,730*1.8] and abs(ad3['n4']['F']['y2']-566*2.4)<0.01 and len(ad3['n4']['doors4'])==4 and ad3['n4']['doors4'][3]==810*2.4 and ad3['n4']['bg']==[2880,1920], 'AD3c 1.8x/2.4x — 바닥 경계·3/4갈래 문·횃불 좌표가 방 배율에 비례 확장 · 배경 해상도도 배율만큼', (ad3['n2'], ad3['n4']))
+        ok(abs(ad3['n4']['px']-2304/2)<1 and abs(ad3['n4']['py']-505*2.4)<1 and ad3['n2']['px']==864 and ad3['n1']['px']==480, 'AD3d 시작 위치·중앙 좌표도 방 배율에 비례', (ad3['n1']['px'], ad3['n2']['px'], ad3['n4']['px'], ad3['n4']['py']))
+        # 전 층(1~8층) 모든 방 타입에서 방 배율·카메라 추적·클램프 확인 (실제 updateRun 스텝)
+        cam = adp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun({partySize:4, party:true, host:true}); showHud(); closeModals(); player.god=true;
+          const types=['battle','treasure','camp','confession','altar','rift','boss','miniboss'];
+          out.floors=[];
+          for(let f=1; f<=8; f++){
+            const row={floor:f, rooms:[]};
+            for(const ty of types){
+              run.floor=f; run.depth=2; enterRoom(ty); closeModals(); App.modal=null; player.god=true; enemies.splice(0); traps.length=0;
+              const W=ROOM.W, H=ROOM.H, F=ROOM.F;
+              player.x=F.x2-40; player.y=F.y2-40; player.invuln=999;
+              for(let i=0;i<40;i++) updateRun(0.03);
+              const vw=App.W/App.zoom, vh=App.H/App.zoom;
+              const inBounds = player.x>F.x1 && player.x<F.x2 && player.y>F.y1 && player.y<F.y2;
+              const camFollow = Math.abs(App.camT.x - Math.min(W-vw/2, Math.max(vw/2, player.x))) < 0.01 && Math.abs(App.camT.y - Math.min(H-vh/2, Math.max(vh/2, player.y-26))) < 0.01;
+              row.rooms.push({ty, S:ROOM.S, inBounds, camFollow, cx:Math.round(App.cam.x), W:Math.round(W)});
+            }
+            out.floors.push(row);
+          }
+          // 방 경계 클램프: 왼쪽 위 구석으로 가도 카메라가 방 밖을 보지 않는다
+          run.floor=3; run.depth=2; enterRoom('battle'); closeModals(); App.modal=null; player.god=true; enemies.splice(0);
+          player.x=ROOM.F.x1+20; player.y=ROOM.F.y1+30; for(let i=0;i<60;i++) updateRun(0.03);
+          const vw=App.W/App.zoom, vh=App.H/App.zoom;
+          out.clampTL={camT:[+App.camT.x.toFixed(1), +App.camT.y.toFixed(1)], half:[+(vw/2).toFixed(1), +(vh/2).toFixed(1)], H:ROOM.H};
+          out.vwRound=vw; out.zoom=App.zoom;
+          // 보스 계단 좌표 비례
+          run.floor=1; run.depth=5; run.roomsPerFloor=5; enterRoom('boss'); closeModals(); App.modal=null; player.god=true; __NR.test.killEnemies(); spawnStairs('next'); out.stairs=objects.filter(o=>o.kind==='stairs').map(o=>[Math.round(o.x), Math.round(o.y)]); out.center=[Math.round(ROOM.W/2), Math.round(246*ROOM.S)];
+          return out;
+        }""")
+        allrooms = [r for f in cam['floors'] for r in f['rooms']]
+        ok(len(allrooms) == 8*8 and all(r['S'] == 2.4 and r['inBounds'] and r['camFollow'] for r in allrooms), 'AD3e 전 층(1~8층)×모든 방 타입(전투·보물·캠프·고해소·제단·균열·보스·중간보스) 4인 2.4x 적용 + 카메라가 내 캐릭터를 부드럽게 추적', [r for r in allrooms if not (r['S']==2.4 and r['inBounds'] and r['camFollow'])][:4])
+        ok(abs(cam['clampTL']['camT'][0] - cam['clampTL']['half'][0]) < 0.6 and cam['clampTL']['camT'][1] >= cam['clampTL']['half'][1] - 0.01 and cam['clampTL']['camT'][1] <= cam['clampTL']['H'] - cam['clampTL']['half'][1] + 0.01, 'AD3f 4인 2.4x 카메라 방 경계 클램프 — 좌상단 구석에서도 방 밖을 비추지 않는다', cam['clampTL'])
+        ok(cam['stairs'] == [cam['center']], 'AD3g 보스 클리어 계단 좌표도 방 배율에 비례(중앙, 246×2.4)', (cam['stairs'], cam['center']))
+        # 4인 2.4x 실제 전투 화면 스크린샷 (파티 HUD 4인 · 원격 파티원 3명 · 빈사 1명 포함)
+        adp.evaluate(r"""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; closeModals();
+          const tb=document.getElementById('toast'); if(tb) tb.innerHTML=''; const bn=document.getElementById('banner'); if(bn) bn.classList.remove('show');
+          startRun({partySize:4, party:true, host:true}); showHud(); closeModals(); player.god=true; run.room.cleared=false; enemies.splice(0); traps.length=0; 
+          const P=__NR.party.Party; P.code='4829'; P.id=P.id||'host4'; P.host=true;
+          const W=ROOM.W, H=ROOM.H, cx=W*0.5, cy=H*0.62;
+          P.me={id:P.id, name:'나', cls:'exec', level:1, host:true, isMe:true, hp:player.hp, maxHp:player.maxHp, down:false, downT:0, connected:true, x:cx-20, y:cy+20, rx:cx-20, ry:cy+20, aim:0, moving:false};
+          P.members=[P.me,
+            {id:'m2', name:'고행자', cls:'flag', level:1, host:false, isMe:false, hp:126, maxHp:180, down:false, downT:0, connected:true, x:cx-160, y:cy-40, rx:cx-160, ry:cy-40, aim:0, moving:false},
+            {id:'m3', name:'심연술사', cls:'abyss', level:1, host:false, isMe:false, hp:96, maxHp:150, down:false, downT:0, connected:true, x:cx+170, y:cy-66, rx:cx+170, ry:cy-66, aim:3.1, moving:false},
+            {id:'m4', name:'광대', cls:'jester', level:1, host:false, isMe:false, hp:0, maxHp:150, down:true, downT:11, connected:true, x:cx+80, y:cy+96, rx:cx+80, ry:cy+96, aim:0, moving:false}];
+          player.x=cx-20; player.y=cy+20; player.buffs.lightT=12; player.torch=100;
+          spawnEnemy('skeleton', {x: cx+230, y: cy-30}); spawnEnemy('ghoul', {x: cx-250, y: cy-70}); spawnEnemy('grave_wraith', {x: cx+40, y: cy-200});
+          enemies.forEach(e=>{ e.atkCd=999; e.spd=0; });
+          App.cam.x=App.camT.x=player.x; App.cam.y=App.camT.y=player.y-40;
+          if (typeof updatePartyHud==='function') updatePartyHud(true);
+        }""")
+        adp.wait_for_timeout(2400)
+        shot(adp, '_qa_v250_party_4p_battle.png')
+        adp.evaluate("()=>{ const P=__NR.party.Party; P.members=[]; P.me=null; P.code=''; P.host=false; if(typeof hidePartyHud==='function') hidePartyHud(); }")
+
+        # ---- AD4. 인원별 몹·엘리트·중간보스·보스 HP 배율 1.0 / 1.8 / 2.5 / 3.2 ----
+        ad4 = adp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          const runN=(n)=>{ T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun({partySize:n, party:true, host:true}); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; return n; };
+          out.mob={};
+          for(const n of [1,2,3,4]){ runN(n); enemies.splice(0); const e=spawnEnemy('skeleton',{x:ROOM.W/2,y:ROOM.H/2}); const el=spawnEnemy('brute',{x:ROOM.W/2+120,y:ROOM.H/2},{elite:true}); out.mob[n]={hp:e.maxHp, hpNow:e.hp, r:+(e.maxHp/e.maxHp).toFixed(2), elite:el.maxHp, mul:e.partyMul}; }
+          out.mb={}; out.boss={};
+          for(const n of [1,2,3,4]){
+            runN(n); run.floor=2; run.depth=3; run.roomsPerFloor=4; enterRoom('miniboss'); closeModals(); App.modal=null; const mb=enemies.find(e=>e.miniboss); out.mb[n]=mb? +(mb.maxHp / ENEMIES[mb.type].hp).toFixed(3) : 0;
+            runN(n); run.floor=1; run.depth=5; run.roomsPerFloor=5; enterRoom('boss'); closeModals(); App.modal=null; const b=enemies.find(e=>e.boss); out.boss[n]={hp:b.maxHp, mul:b.partyMul};
+          }
+          // 보스 2페이즈(30%)·분노(50%) — 스케일된 maxHp 기준
+          runN(4); run.floor=1; run.depth=5; run.roomsPerFloor=5; enterRoom('boss'); closeModals(); App.modal=null; const b=enemies.find(e=>e.boss); b.atkCd=999; b.patternT=999;
+          b.hp = Math.floor(b.maxHp*0.52); const p2At52 = checkBossP2(b);
+          b.hp = Math.floor(b.maxHp*0.29); const p2At29 = checkBossP2(b);
+          out.p2={maxHp:b.maxHp, hpNow:b.hp, p2At52, p2At29, p2:b.p2, frac:+(b.hp/b.maxHp).toFixed(2)};
+          // 2페이즈 체력 30% 수치는 배율과 무관하게 같은 비율(0.30 * 스케일 maxHp)
+          out.p2thr = Math.round(b.maxHp * 0.30);
+          return out;
+        }""")
+        m1 = ad4['mob']['1']['hp']
+        ratios = {n: round(ad4['mob'][str(n)]['hp'] / m1, 3) for n in (1,2,3,4)}
+        ok(all(abs(ratios[n] - w) <= 0.02 for n, w in ((1,1.0),(2,1.8),(3,2.5),(4,3.2))), 'AD4a 1~8층 일반 몹 HP 배율 — 솔로 1.0x · 2인 1.8x · 3인 2.5x · 4인 3.2x', (ad4['mob'], ratios))
+        ok(all(abs(ad4['mob'][str(n)]['elite'] / ad4['mob']['1']['elite'] - w) <= 0.02 for n, w in ((2,1.8),(3,2.5),(4,3.2))), 'AD4b 엘리트 몹도 같은 배율(1.8/2.5/3.2x)', {n: ad4['mob'][str(n)]['elite'] for n in (1,2,3,4)})
+        ok(all(abs(ad4['mb'][str(n)] - w) <= 0.03 for n, w in ((1,1.0),(2,1.8),(3,2.5),(4,3.2))), 'AD4c 중간보스 HP 배율 (1.0/1.8/2.5/3.2x)', ad4['mb'])
+        ok(all(abs(ad4['boss'][str(n)]['hp'] / ad4['boss']['1']['hp'] - w) <= 0.02 for n, w in ((2,1.8),(3,2.5),(4,3.2))) and ad4['boss']['4']['mul'] == 3.2, 'AD4d 보스 HP 배율 (1.8/2.5/3.2x)', ad4['boss'])
+        ok((not ad4['p2']['p2At52']) and ad4['p2']['p2At29'] and ad4['p2']['p2'] and abs(ad4['p2']['hpNow'] / ad4['p2']['maxHp'] - 0.29) < 0.01, 'AD4e 보스 2페이즈 각성 — 스케일된 maxHp의 30%% 이하에서 발동(52%% 미발동 · 29%% 발동, maxHp %s)' % ad4['p2']['maxHp'], ad4['p2'])
+
+        # ---- AD5. 랭킹 모드 분리 (솔로/2인/3인/4인 탭 · 로컬 party_size · Supabase 하위 호환) ----
+        ad5 = adp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.clearRankLocal();
+          recordRunResult({cls:'exec', floor:2, depth:3, kills:10, cleared:false, cause:'솔로 사망', synergies:0, partySize:1});
+          recordRunResult({cls:'flag', floor:3, depth:2, kills:20, cleared:false, cause:'2인 사망', synergies:0, partySize:2});
+          recordRunResult({cls:'inq', floor:4, depth:2, kills:30, cleared:true, cause:'3인 클리어', synergies:1, partySize:3});
+          recordRunResult({cls:'exec', floor:5, depth:3, kills:40, cleared:false, cause:'4인 사망', synergies:0, partySize:4});
+          // 같은 모드에서 더 좋은/나쁜 기록 — 모드별 최고 1건
+          recordRunResult({cls:'exec', floor:1, depth:1, kills:1, cleared:false, cause:'솔로 열세', synergies:0, partySize:1});
+          recordRunResult({cls:'exec', floor:6, depth:4, kills:50, cleared:true, cause:'4인 클리어', synergies:2, partySize:4});
+          const loc = __NR.cloud.rankLocal();
+          out.local = loc.map(r=>[r.party_size, r.best_floor, r.kills]);
+          out.saveRank = Array.isArray(__NR.save.rankings) ? __NR.save.rankings.map(r=>r.party_size) : null;
+          return out;
+        }""")
+        ok(sorted(x[0] for x in ad5['local']) == [1,2,3,4] and [x for x in ad5['local'] if x[0] == 1][0][1] == 2 and [x for x in ad5['local'] if x[0] == 4][0][1] == 6, 'AD5a 로컬 랭킹 — party_size(1/2/3/4) 모드별로 분리 저장 · 같은 모드에서만 최고 기록 1건 교체', ad5['local'])
+        ok(ad5['saveRank'] is not None and sorted(ad5['saveRank']) == [1,2,3,4], 'AD5b save.rankings 미러에도 party_size 4모드 기록', ad5['saveRank'])
+        rk_ad0 = {'n': 0}
+        ad_route_404 = lambda route, request: (route.fulfill(status=404, headers={'access-control-allow-origin': '*', 'content-type': 'application/json'}, body=json.dumps({'code': 'PGRST205', 'message': "Could not find the table 'public.no_return_rankings' in the schema cache"})) if request.method != 'OPTIONS' else route.fulfill(status=204, headers={'access-control-allow-origin': '*'}, body=''))
+        adp.route(_re_ad.compile(r'https://vctufuoqxyfdfcmusjhu\.supabase\.co/rest/v1/no_return_rankings.*'), ad_route_404)
+        adp.evaluate("()=>{ __NR.test.clearRankLocal(); localStorage.setItem('no-return-rankings-v1', JSON.stringify([{user_id:null, username:'솔로왕', job_id:'exec', best_floor:2, best_depth:3, cleared:false, cause:'x', kills:10, synergies:0, party_size:1, updated_at:'2026-12-22T01:00:00.000Z'},{user_id:null, username:'듀오왕', job_id:'flag', best_floor:3, best_depth:2, cleared:false, cause:'y', kills:20, synergies:0, party_size:2, updated_at:'2026-12-22T01:01:00.000Z'},{user_id:null, username:'트리오왕', job_id:'inq', best_floor:4, best_depth:2, cleared:true, cause:'z', kills:30, synergies:1, party_size:3, updated_at:'2026-12-22T01:02:00.000Z'},{user_id:null, username:'쿼드왕', job_id:'exec', best_floor:5, best_depth:3, cleared:false, cause:'w', kills:40, synergies:0, party_size:4, updated_at:'2026-12-22T01:03:00.000Z'}])); __NR.openRankingsModal(); }")
+        adp.wait_for_timeout(600)
+        tabs = adp.evaluate("()=>[...document.querySelectorAll('[data-rank-tab]')].map(b=>[b.getAttribute('data-rank-tab'), b.innerText.trim(), b.classList.contains('active')])")
+        ok(tabs == [['1','솔로',True],['2','2인',False],['3','3인',False],['4','4인',False]], 'AD5c 랭킹 모달 — [솔로][2인][3인][4인] 4개 탭(기본 솔로)', tabs)
+        tabres = {}
+        for tn, want in ((1, '솔로왕'), (2, '듀오왕'), (3, '트리오왕'), (4, '쿼드왕')):
+            if tn != 1:
+                adp.click('[data-testid="rankTab-%d"]' % tn); adp.wait_for_timeout(250)
+            t = adp.evaluate("()=>({active:[...document.querySelectorAll('[data-rank-tab].active')].map(b=>b.getAttribute('data-rank-tab')), rows:[...document.querySelectorAll('[data-testid=\"rankRow\"]')].map(e=>e.innerText), party:[...document.querySelectorAll('[data-testid=\"rankRow\"]')].map(e=>e.dataset.party)})")
+            tabres[tn] = t
+            shot(adp, '_qa_v250_rank_tab%d.png' % tn)
+        ok(all(len(tabres[tn]['rows']) == 1 and want in tabres[tn]['rows'][0] and all(p == str(tn) for p in tabres[tn]['party']) and tabres[tn]['active'] == [str(tn)] for tn, want in ((1,'솔로왕'),(2,'듀오왕'),(3,'트리오왕'),(4,'쿼드왕'))), 'AD5d 탭마다 해당 모드 기록만 분리 표시 — 솔로/2인/3인/4인 서로 섞이지 않음', tabres)
+        adp.evaluate("()=>{ __NR.closeModals(); }"); adp.wait_for_timeout(150)
+        adp.unroute(_re_ad.compile(r'https://vctufuoqxyfdfcmusjhu\.supabase\.co/rest/v1/no_return_rankings.*'))
+
+        # Supabase 하위 호환 — party_size 컬럼이 아직 없는 표(400/42703)에서 기존 컬럼 포맷으로 폴백 저장
+        rk_ad = {'calls': [], 'col': False}
+        ad_cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS'}
+        def ad_route(route, request):
+            u = request.url; meth = request.method; pd = request.post_data
+            if meth == 'OPTIONS': route.fulfill(status=204, headers=ad_cors, body=''); return
+            rk_ad['calls'].append({'m': meth, 'u': u, 'pd': pd})
+            if '/rest/v1/no_return_rankings' in u:
+                if meth == 'GET': route.fulfill(status=200, headers=dict(ad_cors, **{'content-type': 'application/json'}), body='[]'); return
+                if meth in ('POST', 'PATCH'):
+                    b = json.loads(pd or '{}')
+                    if ('party_size' in b) and not rk_ad['col']:
+                        route.fulfill(status=400, headers=dict(ad_cors, **{'content-type': 'application/json'}), body=json.dumps({'code': '42703', 'message': 'column party_size of relation no_return_rankings does not exist'})); return
+                    route.fulfill(status=201 if meth == 'POST' else 204, headers=dict(ad_cors, **{'content-type': 'application/json'}), body=''); return
+            route.fulfill(status=404, headers=ad_cors, body='{}')
+        adp.route(_re_ad.compile(r'https://vctufuoqxyfdfcmusjhu\.supabase\.co/rest/v1/no_return_rankings.*'), ad_route)
+
+        res_col = adp.evaluate(r"""async ()=>{
+          localStorage.setItem('noReturn.sb.v1', JSON.stringify({ access_token:'tok-ad', refresh_token:'rt-ad', expires_at: Date.now()+3600000, username:'tester', user:{ id:'11111111-1111-4111-8111-111111111111', email:'tester@mana.dungeon.app' } }));
+          const e = { id:'ad-rank-0001-0000-0000-000000000001', user_id:'11111111-1111-4111-8111-111111111111', username:'tester', job_id:'flag', best_floor:3, best_depth:2, cleared:false, cause:'2인 사망', kills:20, synergies:0, party_size:2, updated_at:new Date().toISOString() };
+          const r = await __NR.cloud.rankPush(e);
+          return { r, state: __NR.cloud.rankState, err: __NR.cloud.rankErr };
+        }""")
+        posts_col = [json.loads(c['pd']) for c in rk_ad['calls'] if c['m'] == 'POST' and 'no_return_rankings' in c['u']]
+        ok(res_col['r'].get('ok') is True and res_col['r'].get('legacy') is True and res_col['state'] == 'ok' and len(posts_col) == 2, 'AD5e Supabase 하위 호환 — party_size 포함 POST가 400/42703(컬럼 없음)로 실패하면 기존 컬럼 포맷으로 자동 폴백 저장 (ok · legacy · state ok)', (res_col, len(posts_col)))
+        ok(len(posts_col) == 2 and posts_col[0].get('party_size') == 2 and 'party_size' not in posts_col[1] and posts_col[1].get('best_floor') == 3 and posts_col[1].get('user_id') == '11111111-1111-4111-8111-111111111111' and res_col['state'] != 'missing', 'AD5f 폴백 본문은 party_size 없이 기존 컬럼만 · “표 없음” 오판 없음', (posts_col, res_col['state']))
+        rk_ad['calls'].clear(); rk_ad['col'] = True
+        res_col2 = adp.evaluate(r"""async ()=>{
+          const e = { id:'ad-rank-0002-0000-0000-000000000002', user_id:'11111111-1111-4111-8111-111111111111', username:'tester', job_id:'flag', best_floor:4, best_depth:1, cleared:false, cause:'2인 사망', kills:33, synergies:0, party_size:2, updated_at:new Date().toISOString() };
+          const r = await __NR.cloud.rankPush(e);
+          return { r, state: __NR.cloud.rankState };
+        }""")
+        posts_col2 = [json.loads(c['pd']) for c in rk_ad['calls'] if c['m'] == 'POST' and 'no_return_rankings' in c['u']]
+        ok(res_col2['r'].get('ok') is True and not res_col2['r'].get('legacy') and len(posts_col2) == 1 and posts_col2[0].get('party_size') == 2, 'AD5g party_size 컬럼이 있는 표에는 한 번에 party_size 포함 INSERT', (res_col2, posts_col2))
+        adp.unroute(_re_ad.compile(r'https://vctufuoqxyfdfcmusjhu\.supabase\.co/rest/v1/no_return_rankings.*'))
+        adp.evaluate("()=>{ try{ localStorage.removeItem('noReturn.sb.v1'); }catch(e){} }")
+
+        # ---- AD6. 솔로 흐름 100% 유지 ----
+        ad6 = adp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.clearRankLocal(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true;
+          out.partySize=run.partySize; out.party=!!run.party; out.S=ROOM.S; out.W=ROOM.W; out.H=ROOM.H; out.hud=document.getElementById('partyHud')? !document.getElementById('partyHud').classList.contains('hidden') : null;
+          out.hp=enemies[0]?enemies[0].maxHp:0; out.players=__NR.party.members().length;
+          const e=spawnEnemy('skeleton',{x:480,y:300}); out.mob=e.maxHp; out.mobR=+(e.maxHp/ENEMIES.skeleton.hp).toFixed(2); out.early=!!EARLY_FLOOR_BOOST;
+          __NR.test.killPlayer('시험'); out.deathModal=__NR.state().modal; out.sumParty=run.summary?run.summary.partySize:null;
+          const l=__NR.cloud.rankLocal(); out.rank=l.map(r=>[r.party_size, r.best_floor]);
+          return out;
+        }""")
+        ok(ad6['partySize'] == 1 and not ad6['party'] and ad6['S'] == 1 and ad6['W'] == 960 and ad6['H'] == 600 and not ad6['hud'] and ad6['players'] == 0 and ad6['deathModal'] == 'death' and ad6['sumParty'] == 1 and ad6['rank'] and ad6['rank'][0][0] == 1, 'AD6a 솔로 출정 — partySize 1 · 1.0x 방(960×600) · 파티 HUD 없음 · 사망 정산은 party_size 1(솔로) 기록', ad6)
+        shot(adp, '_qa_v250_solo_room.png')
+        err_ad_f = [e for e in err_ad if not ('Failed to load resource' in e and ('status of 400' in e or 'status of 404' in e))]
+        ok(len(err_ad_f) == 0, 'AD6b v2.5.0 AD 파티·대형방·랭킹 검증 콘솔/페이지 에러 0 (호스트 · 42703 폴백 시험의 의도된 400 응답 로그 제외)', err_ad_f[:5])
+        ok(len(err_ag) == 0, 'AD6c v2.5.0 AD 게스트 페이지 콘솔/페이지 에러 0', err_ag[:5])
+        adctx.close()
 
 
         browser.close()

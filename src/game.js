@@ -13,6 +13,23 @@ function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 const $ = (id) => document.getElementById(id);
 
 /* ============================================================
+   v2.5.0 파티 — 인원별 방 크기 · 몹 체력 배율
+   1인(솔로) 1.0x / 2~3인 1.8x / 4인 2.4x 방 · 체력 1.0 / 1.8 / 2.5 / 3.2
+   ============================================================ */
+const PARTY_ROOM_SCALE = { 1: 1.0, 2: 1.8, 3: 1.8, 4: 2.4 };
+const PARTY_HP_SCALE = { 1: 1.0, 2: 1.8, 3: 2.5, 4: 3.2 };
+const PARTY_MAX = 4;
+function curPartySize() { return (typeof run !== 'undefined' && run && run.partySize) ? run.partySize : 1; }
+function partyRoomScale() { return PARTY_ROOM_SCALE[curPartySize()] || 1; }
+function partyRoomScaleFor(n) { return PARTY_ROOM_SCALE[n] || 1; }
+function partyHpMul() { return PARTY_HP_SCALE[curPartySize()] || 1; }
+function partyHpMulFor(n) { return PARTY_HP_SCALE[n] || 1; }
+/* 기준 좌표 -> 현재 방 배율 월드 좌표 */
+function RX(v) { return v * partyRoomScale(); }
+function isPartyRun() { return !!(run && run.partySize && run.partySize > 1); }
+function isPartyGuest() { return !!(run && run.party && run.partySize > 1 && !run.partyHost); }
+
+/* ============================================================
    v1.3 Web Audio 다크 절차적 효과음 (외부 파일 0 — 오실레이터·노이즈 합성)
    ============================================================ */
 const SFX = (() => {
@@ -113,7 +130,7 @@ let ctx = null, cv = null;
 function defaultSave() {
   const classes = {};
   CLASSES.forEach(c => classes[c.id] = { unlocked: c.id === 'exec', level: 1, alloc: { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 0 } });
-  return { v: 1, gems: 0, totalGems: 0, classes, codex: [], synergies: [], bestFloor: 0, bestDepth: 0, runs: 0, kills: 0, remains: [], abyssUnlocked: false, blessings: [] };
+  return { v: 1, gems: 0, totalGems: 0, classes, codex: [], synergies: [], bestFloor: 0, bestDepth: 0, runs: 0, kills: 0, remains: [], abyssUnlocked: false, blessings: [], rankings: [] };
 }
 /* v2.1 저장값 호환 — 직업 레벨(MAX 10)과 자유 포인트 예산(2 + 레벨-1), 스탯 상한 10에 맞게 정리 */
 function normClassState(clsId, cs) {
@@ -143,6 +160,7 @@ function loadSave() {
         s.gems = s.gems || 0; s.totalGems = s.totalGems || 0; s.bestFloor = s.bestFloor || 0; s.bestDepth = s.bestDepth || 0;
         s.runs = s.runs || 0; s.kills = s.kills || 0;
         s.abyssUnlocked = !!s.abyssUnlocked;   // v2.0 [진·심연] 영구 해금
+        s.rankings = Array.isArray(s.rankings) ? s.rankings : [];   // v2.5.0 모드별 랭킹 미러(party_size 포함)
         return s;
       }
     }
@@ -354,9 +372,9 @@ function spawnRoomEvent(type) {
   if (Math.random() > EVENT_CFG.chance) return null;
   const ev = pick(EVENTS);
   // 상자·모닥불 등 기존 오브젝트와 겹치지 않게 좌우 중 빈 쪽에 배치
-  const occupied = objects.some(o => Math.abs(o.x - 250) < 90);
-  const x = occupied ? 710 : 250;
-  const o = { kind: 'event', evId: ev.id, x, y: 330, r: 26, used: false, seed: rand(0, 9), t: 0 };
+  const occupied = objects.some(o => Math.abs(o.x - RX(250)) < RX(90));
+  const x = occupied ? RX(710) : RX(250);
+  const o = { kind: 'event', evId: ev.id, x, y: RX(330), r: 26, used: false, seed: rand(0, 9), t: 0 };
   objects.push(o);
   return o;
 }
@@ -402,12 +420,14 @@ function rollCdMax() { let v = hasRelic('feather') ? 1.05 * 0.8 : 1.05; if (hasS
 function minibossDepth() { return Math.max(2, Math.floor(((run && run.roomsPerFloor) || 6) / 2)); }
 
 /* ---------------- Run start / end ---------------- */
-function startRun() {
+function startRun(partyOpts) {
   const clsId = App.curClass, cls = CLASS_MAP[clsId], cs = save.classes[clsId];
   const stats = classStats(clsId);
   const maxHp = PLAYER_BASE_HP + stats.VIT * 10;   // v2.1.2 기본 체력 150 + 생명(VIT)×10
   const nRooms = randRoomsForFloor(1);
+  const psize = (partyOpts && partyOpts.partySize) ? clamp(partyOpts.partySize | 0, 1, PARTY_MAX) : 1;
   run = {
+    partySize: psize, party: !!(partyOpts && partyOpts.party), partyCode: (partyOpts && partyOpts.code) || null, partyHost: !!(partyOpts && partyOpts.host),
     floor: 1, depth: 1, roomsPerFloor: nRooms, path: [], room: null, doors: null, coins: 0,
     gemsEarned: 0, gemLog: { boss: 0, rift: 0, altar: 0, coins: 0, miniboss: 0, bonus: 0, event: 0 }, upg: { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 0 },
     kills: 0, newCodex: [], newSynergies: [], fearBranches: [], madBranches: [], startTime: App.time, roomsCleared: 0, stalkerCd: 6, prevSealed: false, victory: false,
@@ -419,7 +439,7 @@ function startRun() {
   save.runs++; persist();
   const startW = mkWeapon(cls.weapon, 0, null);
   player = {
-    cls: clsId, x: 480, y: 505, r: 15, hp: maxHp, maxHp, stats, level: cs.level,
+    cls: clsId, x: RX(480), y: RX(505), r: 15, hp: maxHp, maxHp, stats, level: cs.level,
     aim: -Math.PI / 2, fear: 0, madness: 0, torch: 100, slot: 0,
     weapons: [startW, null, null], relics: [], atkCd: 0, skillCd: 0, rollCd: 0, rollT: 0, rollDir: { x: 0, y: -1 },
     invuln: 0, swingT: 0, swingDur: 0.16, swingAim: 0, swingArc: 0, swingDir: -1, swingCol: '#fff', hitFlash: 0, moving: false, rune: null,
@@ -455,9 +475,9 @@ function grantGems(n, src) {
 function spawnPosAway(minDist) {
   for (let i = 0; i < 40; i++) {
     const x = rand(ROOM.F.x1 + 55, ROOM.F.x2 - 55), y = rand(ROOM.F.y1 + 70, ROOM.F.y2 - 110);
-    if (Math.hypot(x - player.x, y - player.y) > (minDist || 180)) return { x, y };
+    if (Math.hypot(x - player.x, y - player.y) > RX(minDist || 180)) return { x, y };
   }
-  return { x: 480, y: 260 };
+  return { x: ROOM.W / 2, y: RX(260) };
 }
 /* v2.1.3 캠프 방 자동 휴식 — 방에 들어서는 순간 1회 자동 발동: 공포 0 정화 · 횃불 100% · HP 12% 회복 → 3갈래 문 자동 오픈 */
 function autoCampRest() {
@@ -468,32 +488,51 @@ function autoCampRest() {
   toast('캠프에서 공포를 정화하고 횃불을 지폈다', 'gold');
   updateHud(); afterClear();
 }
-function enterRoom(type) {
-  const rm = run.room = { type, cleared: false, resolved: false, seed: (Math.random() * 1e9) | 0, depth: run.depth, floor: run.floor, looted: false, igniteT: 0 };
+function enterRoom(type, opts) {
+  opts = opts || {};
+  const guest = isPartyGuest() && !opts.hostLocal;
+  if (opts.floor != null) run.floor = opts.floor;
+  if (opts.depth != null) run.depth = opts.depth;
+  if (opts.roomsPerFloor != null) run.roomsPerFloor = opts.roomsPerFloor;
+  if (opts.mbType) run.mbType = opts.mbType;
+  const rm = run.room = { type, cleared: !!opts.cleared, resolved: !!opts.cleared, seed: opts.seed != null ? opts.seed : ((Math.random() * 1e9) | 0), depth: run.depth, floor: run.floor, looted: false, igniteT: opts.igniteT || 0 };
   run.doors = null; run.prevSealed = true; run.fight = null;
   enemies.length = 0; projectiles.length = 0; pickups.length = 0; fx.length = 0; zones.length = 0; objects.length = 0; texts.length = 0; hounds.length = 0; mines.length = 0; telegraphs.length = 0; parts.length = 0; beams.length = 0; bossRings.length = 0; traps.length = 0;
-  player.x = 480; player.y = 505; player.invuln = 0.8; player.rollT = 0; player.swingT = 0; player.buffs.lightT = 0;
+  player.x = ROOM.W / 2; player.y = RX(505); player.invuln = 0.8; player.rollT = 0; player.swingT = 0; player.buffs.lightT = 0;
   if (hasRelic('censer')) player.torch = Math.min(100, player.torch + 4);
-  App.cam.x = App.camT.x = 480; App.cam.y = App.camT.y = 300;
+  /* v2.5.0 다음 방 진입 시 빈사(다운) 소생 — HP 30% */
+  if (player.down && typeof partyReviveSelf === 'function') partyReviveSelf('다음 방 진입');
+  App.cam.x = App.camT.x = ROOM.W / 2; App.cam.y = App.camT.y = ROOM.H / 2;
   App.hitstop = 0; App.nearDoorFlash = 0;
   /* v2.4.0 찢어진 지도 조각 — 일반 방 선택지가 4갈래로 늘어난다 (보스·중간보스 단일 문은 그대로) */
-  run.doorCount = (hasRelic('torn_map') && type !== 'boss' && type !== 'miniboss') ? 4 : 3;
+  if (opts.doorCount != null) run.doorCount = opts.doorCount;
+  else run.doorCount = (hasRelic('torn_map') && type !== 'boss' && type !== 'miniboss') ? 4 : 3;
+  /* v2.5.0 방 배율에 맞춰 배경 캔버스 해상도를 키우고 다시 굽는다 (1.0x는 기존 1200×800 그대로) */
+  if (bgCv) { const bw = Math.round(1200 * ROOM.S), bh = Math.round(800 * ROOM.S); if (bgCv.width !== bw || bgCv.height !== bh) { bgCv.width = bw; bgCv.height = bh; } }
   paintRoomBg(bgCv, run.floor, rm.seed, run.doorCount);
-  spawnRoomContent(type);
-  if (run.depth === 1) spawnRemains();
-  if (type === 'treasure') {
-    rm.cleared = true;
-    run.doors = run.depth >= run.roomsPerFloor ? [{ type: 'boss', idx: 0, x: DOOR_X[1], sealed: false }] : rollDoors();
+  if (guest) {
+    if (typeof partyGuestEnterRoom === 'function') partyGuestEnterRoom(type, opts);   // 게스트: 호스트가 보낸 방 정보·오브젝트·문 대로
+  } else {
+    spawnRoomContent(type);
+    if (run.depth === 1) spawnRemains();
+    if (type === 'treasure') {
+      rm.cleared = true;
+      run.doors = run.depth >= run.roomsPerFloor ? [{ type: 'boss', idx: 0, x: doorXs3()[1], sealed: false }] : rollDoors();
+    }
   }
   closeModals(); App.modal = null;
   refreshHudWeapons(); updateHud(); renderMini();
   const flDef = FLOORS[run.floor] || FLOORS[1];
   showBanner(run.floor + '층 ' + flDef.ko + ' · ' + ROOMS[type].ko, run.floor + '-' + run.depth + ' · ' + flDef.en + ' · ' + ROOMS[type].en, type === 'boss' ? '#ff5a50' : type === 'miniboss' ? '#ff8a4a' : type === 'rift' ? '#c59bff' : flDef.tag);
-  if (type === 'camp') autoCampRest();
-  else if (type === 'confession') openConfessionModal();
-  else if (type === 'altar') openAltarModal();
+  if (!guest) {
+    if (type === 'camp') autoCampRest();
+    else if (type === 'confession') openConfessionModal();
+    else if (type === 'altar') openAltarModal();
+  }
   // 출정(1-1)·방 이동 시 즉시 클라우드 저장
   if (typeof cloudEvent === 'function' && App.mode === 'run') cloudEvent('room');
+  /* v2.5.0 파티 호스트 — 새 방(시드·타입·문·오브젝트)을 게스트에게 전파 */
+  if (isPartyRun() && run.partyHost && !opts.silent && typeof partyHostAnnounceRoom === 'function') partyHostAnnounceRoom();
 }
 
 function spawnRoomContent(type) {
@@ -524,8 +563,8 @@ function spawnRoomContent(type) {
     // v2.0 층별 환경 함정 2~5개
     spawnTraps('battle');
     // ambient pickups
-    if (Math.random() < 0.28) pickups.push({ kind: 'rune', x: rand(110, 850), y: rand(200, 330), r: 16, seed: rand(0, 9) });
-    if (Math.random() < 0.16) pickups.push({ kind: 'heart', x: rand(110, 850), y: rand(200, 330), r: 14, seed: rand(0, 9) });
+    if (Math.random() < 0.28) pickups.push({ kind: 'rune', x: rand(RX(110), RX(850)), y: rand(RX(200), RX(330)), r: 16, seed: rand(0, 9) });
+    if (Math.random() < 0.16) pickups.push({ kind: 'heart', x: rand(RX(110), RX(850)), y: rand(RX(200), RX(330)), r: 14, seed: rand(0, 9) });
   } else if (type === 'rift') {
     const n = 4 + Math.max(0, f - 1) + (Math.random() < 0.4 ? 1 : 0);
     const pool = FLOOR_ENEMY_POOLS[f] || FLOOR_ENEMY_POOLS[1];
@@ -534,28 +573,28 @@ function spawnRoomContent(type) {
       const e = spawnEnemy(t, spawnPosAway(210));
       e.elite = true; e.maxHp = Math.round(e.maxHp * 1.3); e.hp = e.maxHp; e.dmg = Math.round(e.dmg * 1.12);
     }
-    objects.push({ kind: 'rift', x: 480, y: 250, r: 30 });
+    objects.push({ kind: 'rift', x: ROOM.W / 2, y: RX(250), r: 30 });
   } else if (type === 'boss') {
     const b = BOSSES[f];
-    spawnEnemy(b.id, { x: 480, y: 230 });
+    spawnEnemy(b.id, { x: ROOM.W / 2, y: RX(230) });
     startFightTracking('boss', b.ko);
     setTimeout(() => sfx('bell'), 320);
   } else if (type === 'miniboss') {
     // v2.2 층 절반 지점 고정 중간보스 — 층마다 2종 중 1종 랜덤 출몰
     const ids = MINIBOSS_BY_FLOOR[f] || MINIBOSS_BY_FLOOR[1];
     const id = pick(ids); run.mbType = id;
-    const mb = spawnEnemy(id, { x: 480, y: 230 }); mb.atkCd = 1.1;
+    const mb = spawnEnemy(id, { x: ROOM.W / 2, y: RX(230) }); mb.atkCd = 1.1;
     startFightTracking('miniboss', mb.def.ko);
     setTimeout(() => sfx('bell'), 320);
   } else if (type === 'treasure') {
-    objects.push({ kind: 'chest', x: 400, y: 310, r: 30, opened: false, seed: 1 });
-    if (d >= 3 || Math.random() < 0.45) objects.push({ kind: 'chest', x: 575, y: 310, r: 30, opened: false, seed: 2 });
+    objects.push({ kind: 'chest', x: RX(400), y: RX(310), r: 30, opened: false, seed: 1 });
+    if (d >= 3 || Math.random() < 0.45) objects.push({ kind: 'chest', x: RX(575), y: RX(310), r: 30, opened: false, seed: 2 });
   } else if (type === 'camp') {
-    objects.push({ kind: 'campfire', x: 480, y: 320, r: 42 });
+    objects.push({ kind: 'campfire', x: ROOM.W / 2, y: RX(320), r: 42 });
   } else if (type === 'confession') {
-    objects.push({ kind: 'confession', x: 480, y: 320, r: 42 });
+    objects.push({ kind: 'confession', x: ROOM.W / 2, y: RX(320), r: 42 });
   } else if (type === 'altar') {
-    objects.push({ kind: 'altar', x: 480, y: 330, r: 42 });
+    objects.push({ kind: 'altar', x: ROOM.W / 2, y: RX(330), r: 42 });
   }
   // v2.2 기묘 이벤트 — 비전투/탐험 방에 가끔 등장
   if (type === 'treasure' || type === 'camp' || type === 'altar' || type === 'confession') spawnRoomEvent(type);
@@ -567,10 +606,10 @@ function spawnTraps(roomType) {
   if (!cfg || roomType !== 'battle') return;
   const n = Math.floor(rand(cfg.count[0], cfg.count[1] + 1));
   for (let i = 0; i < n; i++) {
-    let x = 480, y = 330, ok = false;
+    let x = ROOM.W / 2, y = RX(330), ok = false;
     for (let tries = 0; tries < 40; tries++) {
       x = rand(ROOM.F.x1 + 82, ROOM.F.x2 - 82); y = rand(ROOM.F.y1 + 118, ROOM.F.y2 - 108);
-      if (Math.hypot(x - 480, y - 505) < 118) continue;
+      if (Math.hypot(x - ROOM.W / 2, y - RX(505)) < RX(118)) continue;
       if (traps.some(t => Math.hypot(t.x - x, t.y - y) < t.r + cfg.r + 34)) continue;
       ok = true; break;
     }
@@ -585,7 +624,7 @@ function spawnRemains() {
   const idx = save.remains.findIndex(r => r.floor === run.floor);
   if (idx < 0) return;
   const r = save.remains[idx];
-  pickups.push({ kind: 'remains', x: 220, y: 300, r: 34, seed: 3, coins: r.coins, remainIdx: idx });
+  pickups.push({ kind: 'remains', x: RX(220), y: RX(300), r: 34, seed: 3, coins: r.coins, remainIdx: idx });
 }
 
 function spawnEnemy(type, pos, opts) {
@@ -595,8 +634,10 @@ function spawnEnemy(type, pos, opts) {
   const early = (typeof EARLY_FLOOR_BOOST !== 'undefined' && f <= EARLY_FLOOR_BOOST.maxFloor && !def.boss && !def.miniboss) ? EARLY_FLOOR_BOOST : null;
   const hpMul = (def.boss || def.miniboss) ? 1 : (1 + (f - 1) * 0.55 + (d - 1) * 0.05) * (early ? early.hpMul : 1);
   const dmgMul = (def.boss || def.miniboss) ? 1 : (1 + (f - 1) * 0.3 + (d - 1) * 0.02);
+  /* v2.5.0 파티 인원별 몹 체력 배율 — 1인 1.0 / 2인 1.8 / 3인 2.5 / 4인 3.2 (일반·엘리트·중간보스·보스 전부) */
+  const pMul = partyHpMul();
   const e = {
-    uid: ++uid, type, def, x: pos.x, y: pos.y, r: def.r, hp: Math.round(def.hp * hpMul), maxHp: Math.round(def.hp * hpMul),
+    uid: ++uid, type, def, x: pos.x, y: pos.y, r: def.r, hp: Math.round(def.hp * hpMul * pMul), maxHp: Math.round(def.hp * hpMul * pMul), partyMul: pMul,
     dmg: def.dmg * dmgMul + (early ? early.dmgAdd : 0), spd: def.spd, atkCd: rand(0.4, 1.2), atkAnim: 0, face: 1, seed: rand(0, 9), moving: false,
     p2: false, p2T: 0, p2Msg: null,
     elite: !!def.elite, boss: !!def.boss, miniboss: !!def.miniboss, hitFlash: 0, kbx: 0, kby: 0, slow: 0, poison: 0, poisonT: 0, burn: 0, burnT: 0, burnAcc: 0, burnFx: 0, root: 0, weak: 0, marked: 0,
@@ -1326,6 +1367,7 @@ function leechHeal(src) {
   return amt;
 }
 function doAttack() {
+  if (!player || player.down) return;   // v2.5.0 빈사 중 공격 불가
   const w = player.weapons[player.slot]; if (!w) return;
   const W = wStats(w), R = RARITY[w.rarity];
   if (player.reloadT > 0) return;
@@ -1625,6 +1667,8 @@ function shootEnemy(e, ang, spd, dmg, type, r) {
   else if (e && (e.elite || e.cursed)) { durability = (type === 'voidorb' || type === 'chain') ? 3 : (type === 'acid' || type === 'brine' ? 2 : 3); }
   else { durability = (type === 'gold') ? 2 : 1; }
   projectiles.push({ uid: ++uid, x: e.x, y: e.y - e.r - 6, ox: e.x, oy: e.y - e.r - 6, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, ang, r: rr, range: spd * 3.4, dmg, team: 'e', type: type || 'ebolt', life: 3.4, maxLife: 3.4, pierce: 1, crit: false, kb: 0, col, hitIds: [], from: e.uid, seed: rand(0, 9), parryable, durability, maxDurability: durability });
+  /* v2.5.0 파티 호스트 — 적 탄발사 이벤트를 게스트에게도 브로드캐스트 */
+  if (typeof partyOnEnemyShot === 'function') partyOnEnemyShot(projectiles[projectiles.length - 1]);
 }
 function nearestEnemy(x, y, maxD) {
   let best = null, bd = maxD || 1e9;
@@ -1693,6 +1737,8 @@ function damageEnemy(e, amount, opts) {
     for (const o of enemies) { if (o === e || o.dead) continue; const hp = enemyHit(o); if (Math.hypot(hp.x - sx0, hp.y - sy0) < sr + hp.r) damageEnemy(o, sd, { crit: false, col: '#c2282f', fromSyn: true, kb: 20, kbA: Math.atan2(hp.y - sy0, hp.x - sx0) }); }
   }
   if (e.hp <= 0) killEnemy(e);
+  /* v2.5.0 파티 게스트 — 내 타격 피해를 호스트에 보고 (직접 피해만 · 도트 제외) */
+  if (typeof partyOnEnemyDamaged === 'function') partyOnEnemyDamaged(e, dmg, opts);
 }
 function aoeDamage(x, y, r, rawDmg, kb, opts) {
   opts = opts || {};
@@ -1710,6 +1756,8 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true;
   run.kills++; save.kills++;
+  /* v2.5.0 파티 호스트 — 몹 처치를 게스트에 알려 각자 보상·연출 처리 */
+  if (typeof partyOnEnemyKilled === 'function') partyOnEnemyKilled(e);
   const def = e.def;
   // coin drop
   let coins = Math.round(rand(def.coins[0], def.coins[1]) *
@@ -1780,6 +1828,7 @@ function dropCoins(x, y, total) {
 function hurtPlayer(amount, source) {
   if (App.mode !== 'run' || !player) return;
   if (player.god) return;
+  if (player.down) return;   // v2.5.0 빈사 중에는 추가 피해 없음
   if (player.invuln > 0 || player.rollT > 0) return;
   /* v2.2 사슬 철벽 축복 — 피격 시 1회성 무적 방어막(쿨 18초): 첫 피격을 완전히 막아낸다 */
   if (hasBlessing('chain_bulwark') && (player.blessBarrierCd || 0) <= 0) {
@@ -1859,7 +1908,10 @@ function hurtPlayer(amount, source) {
       toast('부러진 수의가 죽음을 대신 받았다!', 'violet');
       fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.9, r0: 20, r1: 200, col: '#e0d8ff' });
       updateHud();
-    } else die(srcName);
+    }
+    /* v2.5.0 파티 — HP 0 이면 바로 사망하지 않고 빈사(다운) 상태로: 15초 내 아군 부활 OR 전원 다운 시 전멸 */
+    else if (isPartyRun() && typeof partyDownPlayer === 'function') partyDownPlayer(srcName);
+    else die(srcName);
   }
 }
 function die(causeText) {
@@ -1879,16 +1931,18 @@ function die(causeText) {
     kills: run.kills, roomsCleared: run.roomsCleared, newCodex: run.newCodex.slice(), remains: coinGems >= 0 ? remainCoins : 0,
     hadRemains: remainCoins >= 20, time: Math.max(0, Math.round(App.time - run.startTime)),
     fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), totalGems: save.gems, cls: player.cls,
-    synergies: typeof activeSynergies === 'function' ? activeSynergies().length : 0, cleared: false
+    synergies: typeof activeSynergies === 'function' ? activeSynergies().length : 0, cleared: false, partySize: run.partySize || 1
   };
   run.summary = sum;
   if (typeof recordRunResult === 'function') recordRunResult(sum);   // v2.0 생존 랭킹 기록
+  if (typeof partyOnPlayerDead === 'function') partyOnPlayerDead(causeText);
   openDeathModal(sum);
 }
 
 /* ---------------- Skills ---------------- */
 function useSkill() {
   if (App.mode !== 'run' || App.modal || !player) return;
+  if (player.down) return;
   if (player.skillCd > 0) return;
   const cls = CLASS_MAP[player.cls];
   /* v2.1 레벨업 고유 스킬(Q) 성장 — 레벨에 따라 쿨타임 감소(레벨당 -3.5%) · 피해/효과 계수 상승(레벨당 +7%) */
@@ -2137,6 +2191,7 @@ function useSkill() {
 /* ---------------- Roll / Swap / Reload ---------------- */
 function tryRoll() {
   if (App.mode !== 'run' || App.modal || !player) return;
+  if (player.down) return;
   if (player.rollCd > 0 || player.rollT > 0) return;
   let dx = 0, dy = 0;
   const mv = getMoveVec();
@@ -2193,6 +2248,11 @@ function nearestInteractable() {
 /* 상호작용 가능한 대상 통합 판정 — 아이템/상자 → 캠프 모닥불·고해소·제단 → 문 */
 function nearestInteractTarget() {
   if (!run || !player || App.mode !== 'run' || !run.room) return null;
+  /* v2.5.0 파티 — 주변에 빈사 상태의 아군이 있으면 최우선 상호작용 대상: E 로 부활 */
+  if (isPartyRun() && typeof partyNearestDowned === 'function') {
+    const dm = partyNearestDowned();
+    if (dm) return { kind: 'revive', ref: dm, label: '쓰러진 아군 부활' };
+  }
   const it = nearestInteractable();
   if (it) return it;
   const px = player.x, py = player.y - 20;
@@ -2217,8 +2277,16 @@ function nearestInteractTarget() {
 }
 function interact() {
   if (App.mode !== 'run' || App.modal || !player) return;
+  if (player.down) return;
   const it = nearestInteractTarget();
   if (!it) return;
+  if (it.kind === 'revive') { if (typeof partyStartRevive === 'function') partyStartRevive(it.ref); return; }
+  /* v2.5.0 파티 게스트 — 문·계단·귀환 출구는 방장이 확정한다 */
+  if (isPartyGuest() && (it.kind === 'door' || it.kind === 'stairs' || it.kind === 'exit_gate')) {
+    toast(it.kind === 'door' ? '방장이 문을 선택하면 함께 이동한다' : '방장이 다음 층으로 이동하면 함께 내려간다', 'violet');
+    addText(player.x, player.y - 80, it.kind === 'door' ? '방장이 문을 고르는 중…' : '방장의 이동을 기다리는 중…', '#ffe6a8', false);
+    return;
+  }
   if (it.kind === 'door') { chooseDoor(it.idx); return; }
   if (it.kind === 'campfire') { openCampModal(); return; }
   if (it.kind === 'confession') { openConfessionModal(); return; }
@@ -2328,7 +2396,7 @@ function buyUpgrade(key) {
 }
 
 /* ---------------- Room clear / doors ---------------- */
-function doorXsFor(n) { return (n >= 4 && typeof DOOR_X4 !== 'undefined') ? DOOR_X4 : DOOR_X; }
+function doorXsFor(n) { return (typeof doorXsForCount === 'function') ? doorXsForCount(n) : ((n >= 4 && typeof DOOR_X4 !== 'undefined') ? DOOR_X4 : DOOR_X); }
 function rollDoorType(pool, picks) {
   for (let guard = 0; guard < 80; guard++) { const t = pool[Math.floor(Math.random() * pool.length)]; if (picks.indexOf(t) < 0 && ROOMS[t]) return t; }
   return null;
@@ -2349,26 +2417,29 @@ function afterClear() {
   if (!run.room || run.room.cleared) return;
   run.room.cleared = true; run.room.resolved = true; run.roomsCleared++;
   const type = run.room.type;
+  /* v2.5.0 파티 게스트 — 문·보상은 호스트가 정한다. 호스트의 'clear' 이벤트를 기다린다 */
+  if (isPartyGuest()) { renderMini(); updateHud(); return; }
   if (type === 'rift') {
     const g = Math.floor(rand(8, 16)); grantGems(g, 'rift');
     run.room.gemReward = g;
   }
   if (type === 'battle' && Math.random() < 0.16) {
     const id = rollRelicForDrop();
-    if (id) pickups.push({ kind: 'relic', x: 480, y: 360, r: 20, id, seed: rand(0, 9) });
+    if (id) pickups.push({ kind: 'relic', x: ROOM.W / 2, y: RX(360), r: 20, id, seed: rand(0, 9) });
   }
   if (run.depth >= run.roomsPerFloor) {
-    run.doors = [{ type: 'boss', idx: 0, x: DOOR_X[1], sealed: false }];
+    run.doors = [{ type: 'boss', idx: 0, x: doorXs3()[1], sealed: false }];
   } else if (run.depth + 1 === minibossDepth()) {
     // v2.2 각 층 절반 지점 — 고정 중간보스 방으로 이어지는 단일 문
-    run.doors = [{ type: 'miniboss', idx: 0, x: DOOR_X[1], sealed: false }];
+    run.doors = [{ type: 'miniboss', idx: 0, x: doorXs3()[1], sealed: false }];
   } else {
     run.doorCount = hasRelic('torn_map') ? 4 : 3;
     run.doors = rollDoors();
   }
   // 문은 자동으로 모달을 띄우지 않는다 — 문 앞으로 다가가면 인월드 안내 패널이 뜬다.
-  for (const d of run.doors) fx.push({ type: 'ring', x: d.x, y: 96, t: 0, dur: 0.7, r0: 10, r1: 96, col: doorColor(d.type), flat: 1 });
+  for (const d of run.doors) fx.push({ type: 'ring', x: d.x, y: RX(96), t: 0, dur: 0.7, r0: 10, r1: RX(96), col: doorColor(d.type), flat: 1 });
   renderMini(); updateHud();
+  if (isPartyRun() && run.partyHost && typeof partyHostAnnounceClear === 'function') partyHostAnnounceClear();
 }
 function doorColor(type) {
   return { battle: '#c6403a', treasure: '#d9ae4a', camp: '#e0913e', confession: '#b150a6', altar: '#5a8fd6', rift: '#9a6bff', boss: '#ff3a30', miniboss: '#ff8a4a' }[type] || '#c6403a';
@@ -2378,9 +2449,9 @@ function nearestDoor() {
   if (!run || !run.room || !run.room.cleared || !run.doors || !run.doors.length || !player) return null;
   let best = null, bd = 1e9;
   for (const d of run.doors) {
-    const dx = player.x - d.x, dy = player.y - 172;
+    const dx = player.x - d.x, dy = player.y - RX(172);
     const dist = Math.hypot(dx * 0.85, dy * 1.2);
-    if (dist < 72 && dist < bd) { bd = dist; best = d; }
+    if (dist < RX(72) && dist < bd) { bd = dist; best = d; }
   }
   return best;
 }
@@ -2403,7 +2474,7 @@ function doorHitTest(sx, sy) {
   if (!run || !run.room || !run.room.cleared || !run.doors || App.modal) return null;
   const w = screenToWorld(sx, sy);
   for (const d of run.doors) {
-    if (Math.abs(w.x - d.x) < 58 && w.y > 24 && w.y < 200) return d;
+    if (Math.abs(w.x - d.x) < RX(58) && w.y > RX(24) && w.y < RX(200)) return d;
   }
   const nd = nearestDoor();
   if (nd) {
@@ -2417,6 +2488,8 @@ function chooseDoor(idx) {
   openWarnModal(d);
 }
 function confirmDoor(idx) {
+  /* v2.5.0 파티 — 문 선택은 방장 확정 */
+  if (isPartyGuest()) { toast('방장이 문을 선택하면 함께 이동한다', 'violet'); return; }
   const d = run.doors && run.doors[idx]; if (!d) return;
   closeModals(); App.modal = null;
   run.path.push({ floor: run.floor, depth: run.depth, type: run.room.type });
@@ -2428,6 +2501,7 @@ function confirmDoor(idx) {
   else enterRoom(d.type);
 }
 function nextFloor() {
+  if (isPartyGuest()) return;   // v2.5.0 파티 — 층 이동은 방장이 확정
   closeModals(); App.modal = null;
   run.path.push({ floor: run.floor, depth: 'boss', type: 'boss' });
   run.floor++; run.depth = 1; run.roomsPerFloor = randRoomsForFloor(run.floor);
@@ -2441,19 +2515,19 @@ function spawnStairs(mode) {
   run.room.igniteT = 0;   // 벽 등불 점화 시작 (보스 방 소등 → 점화)
   // 점화 불티 + 계단 개방 충격파
   sfx('flame');
-  for (const tx of TORCH_X) { sparks(tx, 74, 12, '#ffb14a', -Math.PI / 2, 1.4, 1.6); fx.push({ type: 'ring', x: tx, y: 74, t: 0, dur: 0.6, r0: 6, r1: 62, col: '#ffcf7a' }); }
+  for (const tx of torchXs()) { sparks(tx, RX(74), 12, '#ffb14a', -Math.PI / 2, 1.4, 1.6); fx.push({ type: 'ring', x: tx, y: RX(74), t: 0, dur: 0.6, r0: 6, r1: RX(62), col: '#ffcf7a' }); }
   if (ab) {
     // 4층 [공허의 왕좌] 심연 해금 이후 — [안전 귀환 출구](왼쪽) 와 [5층 진·심연 하강 계단](오른쪽) 2개가 열린다
-    objects.push({ kind: 'exit_gate', x: 296, y: 262, r: 46, opened: true, t: 0 });
-    objects.push({ kind: 'stairs', x: 664, y: 246, r: 46, opened: true, mode: 'abyss', t: 0 });
-    fx.push({ type: 'ring', x: 296, y: 240, t: 0, dur: 0.9, r0: 18, r1: 150, col: '#ffe6a8' });
-    fx.push({ type: 'ring', x: 664, y: 246, t: 0, dur: 0.9, r0: 18, r1: 160, col: '#c59bff' });
-    addText(480, 196, '안전 귀환 출구와 심연의 계단이 열렸다', '#ffe6a8', true);
+    objects.push({ kind: 'exit_gate', x: RX(296), y: RX(262), r: 46, opened: true, t: 0 });
+    objects.push({ kind: 'stairs', x: RX(664), y: RX(246), r: 46, opened: true, mode: 'abyss', t: 0 });
+    fx.push({ type: 'ring', x: RX(296), y: RX(240), t: 0, dur: 0.9, r0: 18, r1: RX(150), col: '#ffe6a8' });
+    fx.push({ type: 'ring', x: RX(664), y: RX(246), t: 0, dur: 0.9, r0: 18, r1: RX(160), col: '#c59bff' });
+    addText(ROOM.W / 2, RX(196), '안전 귀환 출구와 심연의 계단이 열렸다', '#ffe6a8', true);
     toast('출구와 계단이 열렸다 — 보상을 챙긴 뒤 직접 걸어가 E(상호작용)로 선택하라', 'gold');
   } else {
-    objects.push({ kind: 'stairs', x: 480, y: 246, r: 46, opened: true, mode: 'next', t: 0 });
-    fx.push({ type: 'ring', x: 480, y: 246, t: 0, dur: 0.9, r0: 18, r1: 170, col: '#ffd76b' });
-    addText(480, 200, '아래층으로 내려가는 계단이 열렸다', '#ffe6a8', true);
+    objects.push({ kind: 'stairs', x: ROOM.W / 2, y: RX(246), r: 46, opened: true, mode: 'next', t: 0 });
+    fx.push({ type: 'ring', x: ROOM.W / 2, y: RX(246), t: 0, dur: 0.9, r0: 18, r1: RX(170), col: '#ffd76b' });
+    addText(ROOM.W / 2, RX(200), '아래층으로 내려가는 계단이 열렸다', '#ffe6a8', true);
     toast('벽 등불이 켜지고 계단이 열렸다 — 보상을 챙긴 뒤 계단 앞에서 E(상호작용)로 내려가라', 'gold');
   }
 }
@@ -2621,6 +2695,10 @@ function getMoveVec() {
 
 function updateRun(dt) {
   if (!player || App.mode !== 'run') return;
+  /* v2.5.0 파티 — 빈사(다운) 타이머 · 부활 채널(상호작용 유지) */
+  if (player.down) { if (typeof partyDownTick === 'function') partyDownTick(dt); if (App.mode !== 'run') return; }
+  else if (player.reviveT > 0 && typeof partyReviveTick === 'function') partyReviveTick(dt);
+  const _down = !!player.down;
   // timers
   const cds = ['atkCd', 'skillCd', 'rollCd', 'invuln', 'swingT', 'hitFlash', 'recoilT'];
   cds.forEach(k => { if (player[k] > 0) player[k] = Math.max(0, player[k] - dt); });
@@ -2730,9 +2808,9 @@ function updateRun(dt) {
   if (player.madness > 0 && aliveEnemies().length === 0 && run.room.type !== 'confession') player.madness = Math.max(0, player.madness - 0.35 * dt);
 
   // movement
-  const mv = getMoveVec();
+  const mv = _down ? { x: 0, y: 0 } : getMoveVec();
   const spd = moveSpeed();
-  if (player.rollT > 0) {
+  if (_down) { player.moving = false; } else if (player.rollT > 0) {
     player.rollT -= dt;
     const rs = spd * (player.skillRoll ? 2.9 : 2.5);
     player.x += player.rollDir.x * rs * dt; player.y += player.rollDir.y * rs * dt;
@@ -2782,7 +2860,7 @@ function updateRun(dt) {
 
   // attack — 상호작용 대상 근처에서는 터치 공격 버튼이 [상호작용]으로 바뀌므로 자동 연사되지 않는다
   const nearInteractNow = (typeof nearestInteractTarget === 'function') ? !!nearestInteractTarget() : false;
-  if ((App.mouse.down || App.keys.KeyF || (App.touchFire && !nearInteractNow)) && !App.modal && player.atkCd <= 0 && player.reloadT <= 0) {
+  if ((App.mouse.down || App.keys.KeyF || (App.touchFire && !nearInteractNow)) && !App.modal && !_down && player.atkCd <= 0 && player.reloadT <= 0) {
     doAttack();
   }
 
@@ -2928,6 +3006,8 @@ function updateAmbient(dt) {
 }
 
 function updateEnemies(dt) {
+  /* v2.5.0 파티 게스트 — 몹 AI는 호스트가 주도, 게스트는 스냅샷 보간만 */
+  if (isPartyGuest() && typeof partyGuestUpdateEnemies === 'function') { partyGuestUpdateEnemies(dt); return; }
   const pc = { x: player.x, y: player.y - 24 };
   for (const e of enemies) {
     if (e.dead) continue;
@@ -2984,7 +3064,10 @@ function updateEnemies(dt) {
     else { e.x += e.kbx * dt; e.y += e.kby * dt; e.kbx *= Math.pow(0.002, dt); e.kby *= Math.pow(0.002, dt); }
     e.x = clamp(e.x, ROOM.F.x1 + e.r, ROOM.F.x2 - e.r);
     e.y = clamp(e.y, ROOM.F.y1 + e.r + 10, ROOM.F.y2 - e.r);
-    const dx = pc.x - e.x, dy = pc.y - (e.y - e.r * 0.8), dist = Math.hypot(dx, dy) || 1;
+    /* v2.5.0 파티 호스트 — 가장 가까운 파티원(원격 포함)을 노린다 */
+    const _tg = (isPartyRun() && typeof partyPickEnemyTarget === 'function') ? partyPickEnemyTarget(e) : null;
+    const _hurt = (d, src) => { if (_tg) partyHitRemote(_tg.id, d, src); else hurtPlayer(d, src); };
+    const dx = (_tg ? _tg.x : pc.x) - e.x, dy = (_tg ? _tg.y - 24 : pc.y) - (e.y - e.r * 0.8), dist = Math.hypot(dx, dy) || 1;
     const ang = Math.atan2(dy, dx);
     e.face = dx >= 0 ? 1 : -1;
     const spd = e.spd * (e.slow > 0 ? 0.55 : 1) * (e.root > 0 ? 0 : 1) * (e.chargeT > 0 ? 4.2 : 1);
@@ -3033,11 +3116,11 @@ function updateEnemies(dt) {
 
     if (e.chargeT > 0) {
       e.chargeT -= dt; e.x += e.chargeDir.x * spd * dt; e.y += e.chargeDir.y * spd * dt; moving = true;
-      if (dist < e.r + player.r + 8) { hurtPlayer(e.dmg, e); e.chargeT = 0; }
+      if (dist < e.r + (_tg ? _tg.r : player.r) + 8) { _hurt(e.dmg, e); e.chargeT = 0; }
     } else if (e.type === 'stalker') {
       if (dist > 44) { e.x += (dx / dist) * spd * dt; e.y += (dy / dist) * spd * dt; moving = true; }
       if (dist < 78) { addFear(11 * dt * (1 - resist())); }
-      if (e.atkAnim > 0) { e.atkAnim -= dt; if (e.atkAnim <= 0 && dist < def.reach + 20) hurtPlayer(e.dmg, e); }
+      if (e.atkAnim > 0) { e.atkAnim -= dt; if (e.atkAnim <= 0 && dist < def.reach + 20) _hurt(e.dmg, e); }
       else if (dist < def.reach && e.atkCd <= 0) { e.atkAnim = def.windup; e.atkCd = def.atkCd; }
       e.atkCd -= dt;
     } else if (def.kind === 'ranged') {
@@ -3066,7 +3149,7 @@ function updateEnemies(dt) {
       }
       if (e.atkAnim > 0) {
         e.atkAnim -= dt;
-        if (e.atkAnim <= 0) { if (dist < def.reach + 16) hurtPlayer(e.dmg, e); }
+        if (e.atkAnim <= 0) { if (dist < def.reach + 16) _hurt(e.dmg, e); }
       } else if (e.atkCd <= 0 && dist < def.reach + 6) { e.atkAnim = def.windup; e.atkCd = def.atkCd; }
       e.atkCd -= dt;
     }
@@ -3844,7 +3927,7 @@ function render() {
       for (let i = 0; i < dXs.length; i++) drawDoor(c, dXs[i], null, (run.room.cleared && run.doors && run.doors.length === 1 && i === Math.floor(dXs.length / 2)) ? 'open' : 'closed', App.time, run.floor);
     }
   } else {
-    for (const x of DOOR_X) drawDoor(c, x, null, 'closed', App.time, run.floor);
+    for (const x of doorXs3()) drawDoor(c, x, null, 'closed', App.time, run.floor);
   }
   drawBackGate(c, App.time, run.prevSealed);
 
@@ -3879,6 +3962,8 @@ function render() {
   // ---- entities sorted by y ----
   const ents = [];
   if (player) ents.push({ y: player.y, draw: drawPlayer });
+  /* v2.5.0 파티 — 원격 파티원을 같은 y 정렬에 넣어 보간 렌더 */
+  if (typeof partyMembers === 'function') for (const m of partyMembers()) { if (m && m.connected !== false && (m.rx || m.ry)) ents.push({ y: m.ry, draw: (cc) => drawPartyMember(cc, m) }); }
   for (const e of enemies) if (!e.dead) ents.push({ y: e.y, draw: (cc) => drawEnemy(cc, e, App.time) });
   for (const h of hounds) ents.push({ y: h.y, draw: (cc) => drawHound(cc, h) });
   ents.sort((a, b) => a.y - b.y);
@@ -3921,8 +4006,11 @@ function render() {
   if (run.room && run.room.cleared && run.doors && run.room.type !== 'boss') {
     for (const d of run.doors) {
       c.save();
-      if (GFX.arch) { c.translate(d.x, DOOR_Y + 4); c.scale(0.66, 0.66); c.translate(-d.x, -(DOOR_Y + 4)); }
-      drawDoorEmblem(c, d.x, d.type, App.time, { hot: nearDoor && nearDoor.idx === d.idx, ey: 40 + 96 * .56 + Math.sin(App.time * 2.4 + d.x) * 1.8 });
+      /* v2.5.0 대형 방 — 문 엠블럼도 문과 같은 기준 좌표로 되돌려 방 배율만큼 확대한다 */
+      const _S = ROOM.S, _cxb = d.x / _S;
+      if (_S !== 1) { c.translate(d.x, 0); c.scale(_S, _S); c.translate(-_cxb, 0); }
+      if (GFX.arch) { c.translate(_cxb, DOOR_Y + 4); c.scale(0.66, 0.66); c.translate(-_cxb, -(DOOR_Y + 4)); }
+      drawDoorEmblem(c, _cxb, d.type, App.time, { hot: nearDoor && nearDoor.idx === d.idx, ey: 40 + 96 * .56 + Math.sin(App.time * 2.4 + _cxb) * 1.8 });
       c.restore();
     }
   }
@@ -5063,7 +5151,7 @@ function drawDarkness(c, W, H, Z, camX, camY, shX, shY) {
   if (player.buffs.lightT > 0) hole(player.x, player.y - 20, lr * 1.45, 0.7);
   // wall torches (작고 옅게) — 보스 방은 보스 격파 순간 점화(torchLitK 0→1)까지 소등, 이후 미세·저주파 숨쉬기만
   const tlit = (typeof torchLitK === 'function') ? torchLitK() : 1;
-  if (tlit > 0.02) for (const tx of TORCH_X) hole(tx, 96, (64 + Math.sin(App.time * 1.1 + tx) * 1.2) * (0.45 + 0.55 * tlit), 0.55 * Math.min(1, tlit * 1.4));
+  if (tlit > 0.02) for (const tx of torchXs()) hole(tx, RX(96), RX(64 + Math.sin(App.time * 1.1 + tx) * 1.2) * (0.45 + 0.55 * tlit), 0.55 * Math.min(1, tlit * 1.4));
   // 보스·중간보스는 어둠 속에서도 윤곽이 겨우 드러난다 (추격 압박)
   for (const e of enemies) {
     if (e.dead || !(e.boss || e.miniboss)) continue;
@@ -5077,8 +5165,12 @@ function drawDarkness(c, W, H, Z, camX, camY, shX, shY) {
     hole(e.x, e.y - ch * 0.45, 98 + Math.sin(App.time * 0.8 + e.uid) * 1.2, 0.5);
   }
   // doors glow — 클리어된 방의 열린 문은 밝게, 전투 중 닫힌 문 3개도 윤곽(철문·자물쇠)이 보이도록 약하게
-  if (run.doors && run.room.cleared) for (const dr of run.doors) hole(dr.x, 96, 88, 0.72);
-  else if (run.room.type !== 'boss') for (const dx of DOOR_X) hole(dx, 98, 62, 0.34);
+  if (run.doors && run.room.cleared) for (const dr of run.doors) hole(dr.x, RX(96), RX(88), 0.72);
+  else if (run.room.type !== 'boss') for (const dx of doorXs3()) hole(dx, RX(98), RX(62), 0.34);
+  /* v2.5.0 파티원 — 다른 파티원 주변도 은은하게 밝혀 서로의 빈사·부활 위치를 볼 수 있게 */
+  if (typeof partyMembers === 'function') {
+    for (const m of partyMembers()) { if (!m || m.isMe) continue; hole(m.rx, m.ry - 20, m.down ? RX(92) : RX(150), m.down ? 0.55 : 0.7); }
+  }
   // objects glow
   for (const o of objects) {
     if (o.kind === 'campfire') hole(o.x, o.y - 24, 165 + Math.sin(App.time * 0.9) * 1.5, 0.95);

@@ -1,4 +1,4 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.4.0 신규 5직업·신규 무기 9종(총 27종)·유물 6종(총 37종)·시너지 11종(총 21종)·축복 3슬롯 3중첩·4갈래 문·3슬롯 스왑·조이스틱 확대
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.0 2~4인 실시간 파티 플레이 · 전 층 대형 방(1.8x/2.4x) · 인원별 몹 HP 스케일링(1.8/2.5/3.2x) · 랭킹 모드 분리(솔로·2인·3인·4인)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
 > **17직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **27종**(7계열 모션 차별화 · 한 손 일체형 파츠) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 27종 도감 · 오프라인 PWA
@@ -6,6 +6,46 @@
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.5.0 2~4인 실시간 파티 플레이 · 전 층 대형 방(1.8x/2.4x) · 인원별 몹 HP 배율 · 랭킹 모드 분리
+
+사용자와 확정한 v2.5.0(`handoffs/👥-돌이킬-수-없는-길-v2-5-0-2-4인-파티-대형방-랭킹분리/plan.md`, 참고 시안 `work/murim-shots/no_return_party_coop_preview.png` · `no_return_party_room_scale_preview.png`)을 반영. **솔로 플레이는 기존 그대로(100%)**, 새 흐름은 전부 파티 전용.
+
+1. **로비 [👥 파티 플레이] → 파티 모달 · 대기실** (`src/shell.html` `#btnParty`, `src/party.js` `openPartyModal`·`openPartyLobbyModal`·`refreshPartyLobbyUI`, `src/ui.css` 파티 UI)
+   - **[방 만들기]**: 4~6자리(4자리) 초대 코드 생성 → 파티 대기실(초대 코드 큰 표시 · 참가자 카드: 초상화·이름·직업·방장 ♛·준비 상태 · 빈 자리 안내 · 최대 4인).
+   - **[코드로 참가]**: 4~6자리 숫자 입력 → 같은 실시간 채널 입장 → 호스트 대기실에 즉시 반영(입장/준비/퇴장 토스트).
+   - 파티원은 **[준비 완료]**, 방장은 모두 준비되면 **[출격 (n인)]** 활성화 → 방장이 출격을 확정하면 전원 동시 출정.
+2. **실시간 통신 — Supabase Realtime 순수 WebSocket (Phoenix 채널, `src/party.js` `PartyRT`)** — SDK 0, 마나 던전 실시간 마을과 같은 프로젝트·같은 publishable 키 (`realtime:no-return-party-<코드>` 토픽).
+   - **트래픽 최소화**: 위치 `pos` **12Hz 이하 스로틀**(변한 값만 · 정지 시 1초 하트비트 · `[x,y,aim,moving,down]` 배열) · 상태 `st` 2Hz · 몹 스냅샷 `es` 8Hz(호스트→게스트, `[uid,type,x,y,hp,maxHp,flags,r,atk,name]` 압축 배열 + 적 위험 장판/텔레그래프) · **이벤트성 브로드캐스트**: `hello`/`lobby`/`ready`/`start`/`room`/`clear`/`kill`/`shot`(적 탄 발사)/`dmg`(게스트→호스트 타격 피해)/`hit`(호스트→원격 피격)/`rev`(부활)/`wipe`(전멸)/`bye`. QA AD2g 실측: 1.2초 연속 이동에 `pos` 14회 · `es` 11회 · 총 28메시지.
+3. **협동 전투 동기화 — 호스트(Host) 권위** (`src/game.js` `enterRoom`·`afterClear`·`updateEnemies`·`damageEnemy`·`killEnemy`·`shootEnemy` 훅)
+   - 호스트가 몹 스폰·AI·방 시드·**문 선택 확정**·보스/보상·층 이동을 주도. 게스트의 `confirmDoor`/`nextFloor`는 차단(문·계단 상호작용 시 “방장이 …” 안내).
+   - 각 클라이언트는 자기 이동·공격·스킬을 즉시 로컬 반영, 원격 파티원은 `pos` 보간(`lerp`, 14/s)으로 부드럽게 렌더 (`drawPartyMember` — 걷기 24프레임 시트 · 이름 · HP 바 · 빈사 실루엣/카운트다운 · 어둠 오라).
+   - 게스트 타격은 로컬 몹(스냅샷 사본)에 즉시 피해 → 90ms 마다 `dmg` 합산 전송 → 호스트가 권위 HP에 반영·처치 → `kill` 이벤트로 게스트도 보상/연출. 적 탄은 `shot` 이벤트로 게스트에도 생성(게스트가 피격·패링 가능), 호스트의 일반·엘리트 몹은 **가장 가까운 파티원(원격 포함)** 을 추격한다(원격 피격은 `hit` 이벤트 → 게스트 `hurtPlayer`). 보스/중간보스 패턴의 위험 장판·텔레그래프도 스냅샷으로 게스트에 표시.
+   - **파티 HUD** (`#partyHud`): 방 코드 · 인원 수 · 파티원 카드(초상화·이름·직업·HP 바·생존/위험/빈사 카운트다운, 내 카드 강조).
+4. **빈사(다운) · 부활 · 전멸** (`partyDownPlayer`·`partyDownTick`·`partyStartRevive`·`partyReviveSelf`·`partyCheckWipe`·`partyWipe`)
+   - HP 0 → 사망 대신 **빈사 15초**: 이동·공격·구르기·스킬 불가(빈사 중 추가 피해 없음). 아군이 가까이(≈96px) 다가가 **E 상호작용**(HOLD 1.1초 채널) → 상대 클라이언트에 `rev` → **HP 30%** 로 부활(+1.6초 무적).
+   - **다음 방 진입 시** 빈사 아군 자동 소생(HP 30%). 15초 안에 아무도 부활시키지 못하면 그 파티원은 사망 정산. **파티원 전원 빈사 → 전멸(게임 오버, 양쪽 사망 모달)**.
+   - 낙오 대비: 파티원 이탈(`bye`/presence)·혼자 남아도 진행 가능, 재접속은 방 코드 재입장(로비).
+5. **전 층(1~8층) 인원별 대형 방 + 카메라 추적** (`src/art.js` `ROOM` getter·`paintRoomBg` 기준 960×600 굽기·`drawDoor`/`drawWallTorches`/`drawBackGate` 배율 래퍼, `src/game.js` `RX()`·`partyRoomScale`·`roomScaleCache`)
+   - **솔로 1.0x(960×600 그대로)** · **2~3인 1.8x(1728×1080)** · **4인 2.4x(2304×1440)**. `ROOM.W/H/F`·3/4갈래 문·횃불·기둥·시작/중앙/스폰/함정/오브젝트/보스 계단 좌표가 전부 배율에 비례하고, 배경 캔버스도 `1200×800×배율` 해상도로 다시 구워 선명도를 유지한다.
+   - 모든 방 타입(일반 전투·보물·캠프·고해소·제단·균열·보스·중간보스)에 전 층 적용. 1.8x/2.4x 에서 **카메라가 내 캐릭터를 부드럽게 추적**(지수 보간 9/s)하고 방 경계에서 클램프된다. 횃불 어둠 오버레이의 벽 등불·문·내 시야·**파티원 시야**도 배율 좌표로 정상 렌더.
+6. **인원별 몹·엘리트·중간보스·보스 HP 스케일링** (`PARTY_HP_SCALE`, `spawnEnemy`)
+   - **솔로 1.0x / 2인 1.8x / 3인 2.5x / 4인 3.2x** — 1~8층 일반 몹·엘리트·중간보스·보스 모두 `maxHp`/`hp`에 배율 적용(저주받은 엘리트·균열 엘리트 등 2차 배율도 그 위에 곱). 보스 2페이즈 각성(`hp <= maxHp*0.30`)·분노(50%)도 스케일된 `maxHp` 기준으로 정상 동작.
+7. **랭킹 모드 분리 — 솔로 / 2인 / 3인 / 4인** (`src/cloud.js` `rankPartyOf`·`rankDedupe`·`rankEntryOf`·`recordRunResult`·`sbRankPush`, `src/game.js` `save.rankings`·`defaultSave`, `src/ui.js` `openRankingsModal` 탭 `.rankTab`)
+   - 로컬 랭킹(`no-return-rankings-v1` + `save.rankings` 미러)과 Supabase `no_return_rankings` 모두 **`party_size`(1~4)** 기록. 모달에 **[솔로][2인][3인][4인] 4개 탭** — 모드별 최고 기록 1건만 표시·서로 섞이지 않음(기존 `party_size` 없는 옛 행은 솔로=1로 간주).
+   - **Supabase 하위 호환**: `party_size` 포함 INSERT/PATCH 가 400/42703(컬럼 없음)으로 실패하면 기존 컬럼 포맷으로 자동 폴백(칼럼 없음이 “표 없음”으로 오판되지 않게 `sbIsNoRankTable` 보정) → 랭킹 업로드가 깨지지 않는다.
+
+### Supabase SQL (권장 — 컬럼이 아직 없을 때 한 번 실행)
+```sql
+ALTER TABLE public.no_return_rankings ADD COLUMN IF NOT EXISTS party_size int DEFAULT 1;
+```
+(컬럼이 없어도 위 폴백으로 업로드는 계속된다. Realtime 채널은 공개 broadcast/presence 채널이며 표·스키마 변경이 필요 없다.)
+
+### v2.5.0 검증·배포
+- `qa.py` 신규 **AD 섹션 47체크**: 파티 모달/대기실/초대 코드 · Playwright `expose_function` 브리지 + 인메모리 목 WebSocket(`window.__NR_PARTY_WS`)으로 **호스트↔게스트 2페이지 실시간 동기화**(입장→준비→출격→스냅샷·위치/피해/처치/클리어 문/방 전환 시드/빈사·부활·전멸) · 통신 12Hz 스로틀 실측 · 1.0x/1.8x/2.4x 방 크기·좌표·배경 해상도 · 8층×8방 타입 카메라 추적/클램프 · HP 배율 1.0/1.8/2.5/3.2 · 보스 2페이즈 30% 각성 · 랭킹 4탭 분리 · Supabase 42703 폴백 · 솔로 유지 · 콘솔 에러 0.
+- `tools/qa_split.py` 전체 **12파트 1263체크 PASS** (`p1` 380 · `p2` 338 · `p3r` 190 · `pv` 71 · `pw` 9 · `px` 58 · `py` 29 · `pz` 23 · `paa` 14 · `pab` 47 · `pac` 57 · `pad` 47). 기존 체크 갱신: 버전 문자열(v2.5.0·sw 캐시) · S12e(래퍼 `drawWallTorchesInner` 기준·왼쪽 방향 측정) · V1a/X1a/X1b/Y1a/Z1a/AA1a/AB1a/`ver13` 버전 2.5.0.
+- 신규 스크린샷 `shots/_qa_v250_*.png`: `party_modal` · `party_lobby_host` · `party_lobby_ready` · `party_2p_battle` · `party_2p_guest_view` · `party_down_revive` · `party_wipe` · `party_4p_battle` · `rank_tab1..4` · `solo_room`.
+- `GAME.ver = '2.5.0'`, `sw.js` `no-return-v2.5.0`, 게임 가이드 ⑩ v2.5.0 파티 항목 갱신, `python3 build.py` → 미니앱(`5d15d564-31d3-4135-8bcc-8e2a7d1a0a82`, 저장값 `no-return-save-v1` 보존)·GitHub `rule0504/no-return` `main` 배포.
 
 ## v2.4.0 신규 5직업 · 신규 무기 9종 · 유물 6종 · 시너지 11종 · 축복 3슬롯 3중첩 · 4갈래 문 · 3슬롯 스왑 · 모바일 조이스틱 확대
 

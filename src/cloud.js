@@ -656,16 +656,22 @@ function rankCmp(a, b) {            // a 가 b 보다 나으면 양수
 function rankSort(a, b) {
   return rankCmp(b, a) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
 }
-/* 같은 유저(계정 user_id 또는 유저명)의 기록은 가장 좋은 1건만 남긴다 */
+/* v2.5.0 랭킹 모드 분리 — party_size(1 솔로 / 2 / 3 / 4인). 컬럼이 없는 옛 행은 1로 본다 */
+function rankPartyOf(r) {
+  const n = parseInt(r && r.party_size, 10);
+  return (n >= 1 && n <= 4) ? n : 1;
+}
+/* 같은 유저(계정 user_id 또는 유저명)의 기록은 모드별로 가장 좋은 1건만 남긴다 */
 function rankDedupe(list) {
   const sorted = (Array.isArray(list) ? list : []).filter(r => r && typeof r === 'object').slice().sort(rankSort);
   const seen = {}, out = [];
-  for (const r of sorted) { const k = rankUserKey(r); if (seen[k]) continue; seen[k] = 1; out.push(r); }
+  for (const r of sorted) { const k = rankUserKey(r) + '|' + rankPartyOf(r); if (seen[k]) continue; seen[k] = 1; out.push(r); }
   return out;
 }
 function rankLocalRead() {
   try {
-    const raw = JSON.parse(localStorage.getItem(RANK_LS) || '[]');
+    let raw = JSON.parse(localStorage.getItem(RANK_LS) || 'null');
+    if (!Array.isArray(raw)) raw = (typeof save !== 'undefined' && save && Array.isArray(save.rankings)) ? save.rankings : [];
     const list = Array.isArray(raw) ? raw : [];
     const clean = rankDedupe(list);
     // 기존 로컬 저장에 중복 기록이 있으면 최고 기록 1건만 남기도록 정리
@@ -673,7 +679,7 @@ function rankLocalRead() {
     return clean;
   } catch (e) { return []; }
 }
-function rankLocalWrite(a) { try { localStorage.setItem(RANK_LS, JSON.stringify(rankDedupe(a).slice(0, 30))); } catch (e) { } }
+function rankLocalWrite(a) { const clean = rankDedupe(a).slice(0, 30); try { localStorage.setItem(RANK_LS, JSON.stringify(clean)); } catch (e) { } try { if (typeof save !== 'undefined' && save) save.rankings = clean.slice(); } catch (e) { } }
 function rankBetter(a, b) {
   if (!b) return true;
   return rankCmp(a, b) > 0;
@@ -703,6 +709,7 @@ function rankEntryOf(sum) {
     cause: (sum && sum.cause) || '어둠',
     kills: (sum && sum.kills) || 0,
     synergies: (sum && sum.synergies) || 0,
+    party_size: rankPartyOf({ party_size: (sum && sum.partySize) || (typeof run !== 'undefined' && run && run.partySize) || 1 }),
     updated_at: new Date().toISOString()
   };
 }
@@ -712,8 +719,8 @@ function recordRunResult(sum) {
     if (!sum) return null;
     const e = rankEntryOf(sum);
     const list = rankLocalRead();
-    const key = rankUserKey(e);
-    const idx = list.findIndex(r => rankUserKey(r) === key);
+    const key = rankUserKey(e) + '|' + rankPartyOf(e);
+    const idx = list.findIndex(r => (rankUserKey(r) + '|' + rankPartyOf(r)) === key);
     if (idx < 0) list.push(e);
     else if (rankBetter(e, list[idx])) list[idx] = e;   // 같은 유저는 최고 기록 1건만 유지 (더 나쁜 기록은 버림)
     list.sort(rankSort);
@@ -738,28 +745,48 @@ function sbIsNoRankTable(r) {
   const d = r.d || {};
   const code = String(d.code || ''), msg = String(d.message || d.error_description || d.error || '');
   if (r.status === 401 && !msg) return false;   // 토큰 만료·비로그인 — 표 문제가 아니라 인증 문제
+  if (code === '42703' || /column .*party_size/i.test(msg)) return false;   // v2.5.0 — 컬럼 없음은 표 없음이 아니다(별도 폴백)
   return !!(r.status === 404 || r.status === 403 || code === 'PGRST205' || code === '42P01' || code === '42501' || /no_return_rankings|permission denied|does not exist/i.test(msg));
+}
+/* v2.5.0 하위 호환 — 아직 party_size 컬럼이 없는 표에서 INSERT/PATCH 가 400/42703 으로 거절된 경우 */
+function sbIsPartyColMissing(r) {
+  if (!r || r.ok) return false;
+  const d = r.d || {};
+  const code = String(d.code || ''), msg = String(d.message || d.error_description || d.error || '');
+  return !!(code === '42703' || (r.status === 400 && /party_size/i.test(msg)) || /column .*party_size/i.test(msg));
 }
 async function sbRankPush(entry) {
   const s = sbRead(); if (!s || !s.user) return { ok: false, status: 401 };
   const e = Object.assign({}, entry, { user_id: s.user.id, username: sbName() || entry.username });
+  const ps = rankPartyOf(e); e.party_size = ps;
   try {
     const gr = await sbRest(SB_RANK_TABLE + '?user_id=eq.' + encodeURIComponent(s.user.id) + '&select=*&limit=50', { method: 'GET' });
     if (!gr.ok) { const miss = sbIsNoRankTable(gr); sbRankState = miss ? 'missing' : 'err'; sbRankErr = sbErr(gr); return { ok: false, status: gr.status, missing: miss }; }
-    // 서버에 같은 유저 행이 여러 개 있어도 가장 좋은 1건만 갱신 대상으로 삼는다 (중복 행 추가 금지)
-    const mine = rankDedupe(Array.isArray(gr.d) ? gr.d : [])[0];
+    // 서버에 같은 유저 행이 여러 개 있어도 — 같은 파티 모드(party_size) 안에서 가장 좋은 1건만 갱신 대상으로 삼는다
+    const mine = rankDedupe((Array.isArray(gr.d) ? gr.d : []).filter(r => rankPartyOf(r) === ps))[0];
     if (mine && mine.id && !rankBetter(e, mine)) { sbRankState = 'ok'; sbRankErr = ''; return { ok: true, kept: true }; }
-    let wr;
+    let wr, legacy = false;
     if (mine && mine.id) {
-      const patch = { username: e.username, job_id: e.job_id, best_floor: e.best_floor, best_depth: e.best_depth, cleared: e.cleared, cause: e.cause, kills: e.kills, updated_at: e.updated_at };
+      const patch = { username: e.username, job_id: e.job_id, best_floor: e.best_floor, best_depth: e.best_depth, cleared: e.cleared, cause: e.cause, kills: e.kills, party_size: ps, updated_at: e.updated_at };
       wr = await sbRest(SB_RANK_TABLE + '?id=eq.' + encodeURIComponent(mine.id), { method: 'PATCH', body: patch, headers: { Prefer: 'return=minimal' } });
+      if (sbIsPartyColMissing(wr)) {
+        // party_size 컬럼이 없는 예전 표 — 기존 컬럼만으로 PATCH 폴백
+        legacy = true;
+        const p2 = { username: e.username, job_id: e.job_id, best_floor: e.best_floor, best_depth: e.best_depth, cleared: e.cleared, cause: e.cause, kills: e.kills, updated_at: e.updated_at };
+        wr = await sbRest(SB_RANK_TABLE + '?id=eq.' + encodeURIComponent(mine.id), { method: 'PATCH', body: p2, headers: { Prefer: 'return=minimal' } });
+      }
     } else {
-      // 서버 표 스펙 컬럼만 전송 (id·user_id·username·job_id·best_floor·best_depth·cleared·cause·kills·updated_at)
-      const row = { id: e.id, user_id: e.user_id, username: e.username, job_id: e.job_id, best_floor: e.best_floor, best_depth: e.best_depth, cleared: e.cleared, cause: e.cause, kills: e.kills, updated_at: e.updated_at };
+      // 서버 표 스펙 컬럼만 전송 (v2.5.0 party_size 포함 — 컬럼 없음 400/42703 이면 기존 포맷으로 폴백)
+      const row = { id: e.id, user_id: e.user_id, username: e.username, job_id: e.job_id, best_floor: e.best_floor, best_depth: e.best_depth, cleared: e.cleared, cause: e.cause, kills: e.kills, party_size: ps, updated_at: e.updated_at };
       wr = await sbRest(SB_RANK_TABLE, { method: 'POST', body: row, headers: { Prefer: 'return=minimal' } });
+      if (sbIsPartyColMissing(wr)) {
+        legacy = true;
+        const row2 = { id: e.id, user_id: e.user_id, username: e.username, job_id: e.job_id, best_floor: e.best_floor, best_depth: e.best_depth, cleared: e.cleared, cause: e.cause, kills: e.kills, updated_at: e.updated_at };
+        wr = await sbRest(SB_RANK_TABLE, { method: 'POST', body: row2, headers: { Prefer: 'return=minimal' } });
+      }
     }
     if (!wr.ok) { const miss = sbIsNoRankTable(wr); sbRankState = miss ? 'missing' : 'err'; sbRankErr = sbErr(wr); return { ok: false, status: wr.status, missing: miss }; }
-    sbRankState = 'ok'; sbRankErr = ''; return { ok: true };
+    sbRankState = 'ok'; sbRankErr = ''; return { ok: true, legacy: legacy };
   } catch (err) { sbRankState = 'err'; return { ok: false, status: 0 }; }
 }
 async function sbRankFetch() {

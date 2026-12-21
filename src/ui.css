@@ -680,3 +680,65 @@ body.touchMode.hasPack #slotWrap::before{display:none}
 body.compact.touchMode.hasPack #hudBL{bottom:4px}
 body.tiny.touchMode.hasPack #hudBL .slot{width:48px;height:58px}
 body.tiny.touchMode.hasPack #hudBL .slot canvas{width:38px;height:38px}
+
+/* ================= v2.5.0 파티 플레이 UI ================= */
+.ironBtn.partyBtn{background-image:
+    linear-gradient(180deg,rgba(255,255,255,0.16) 0%,rgba(255,255,255,0) 40%,rgba(0,0,0,0.36) 100%),
+    linear-gradient(180deg,rgba(58,132,150,0.95) 0%,rgba(30,78,96,0.96) 48%,rgba(14,36,48,0.98) 100%),var(--tex-iron);
+  color:#e9fbff;box-shadow:0 4px 10px #000b, 0 0 18px #3fb6d055;margin-top:8px}
+.ironBtn.partyBtn .btnMain{font-size:19px;letter-spacing:1px}
+.rankTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0 4px}
+.rankTab{font-family:var(--serif);font-weight:700;font-size:13px;padding:6px 4px;color:#c7b08e;cursor:pointer;
+  background:linear-gradient(180deg,#2a2024,#171013);border:1.5px solid #4a3a44;border-radius:3px;letter-spacing:1px}
+.rankTab:hover{filter:brightness(1.2)}
+.rankTab.active{color:#fff2e2;border-color:#d9ae6a;background:linear-gradient(180deg,#5a3a2a,#2a1712);box-shadow:0 0 12px #d9ae6a44}
+.partyDesc{font-size:12.5px;line-height:1.55;color:#d6c4a6;text-align:center;margin:6px 0 10px}
+.partyCreateRow{margin:8px 0 6px}
+.partyJoinRow{display:flex;gap:8px;align-items:stretch;margin:6px 0}
+.partyJoinRow .partyInput{flex:1;min-width:0;font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:6px;text-align:center;padding:8px 10px;
+  color:#ffe6a8;background:#120c0f;border:2px solid #4a3a44;border-radius:3px;outline:none}
+.partyJoinRow .partyInput:focus{border-color:#d9ae6a;box-shadow:0 0 10px #d9ae6a44}
+.partyJoinRow .ironBtn{width:auto;min-width:140px;flex-direction:column}
+.partyErr{min-height:16px;text-align:center;color:#ff8a80;font-size:12px;font-weight:700;font-family:var(--serif)}
+.partyCodeBox{text-align:center;font-family:var(--serif);font-size:14px;color:#cdb791;margin:8px 0 6px;letter-spacing:1px}
+.partyCodeBox b{display:inline-block;font-size:30px;letter-spacing:8px;color:#ffe6a8;padding:2px 16px;margin-left:8px;border:2px solid #8a6a3a;border-radius:5px;background:#120c0f;text-shadow:0 0 10px #ffcf7a66}
+.partyCodeBox .pConn{margin-left:10px;font-size:11px;color:#9a8469}
+.partyCodeBox .pConn[data-state="ok"]{color:#8fe09a}
+.partyLobbyList{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;max-height:46vh;overflow-y:auto;touch-action:pan-y}
+.pLobbyCard{display:flex;align-items:center;gap:9px;padding:7px 9px;background:linear-gradient(180deg,#241b1f,#120c0f);border:1.5px solid #4a3a44;border-radius:5px}
+.pLobbyCard.me{border-color:#8a6a3a;box-shadow:0 0 10px #d9ae6a22}
+.pLobbyCard canvas.pPortrait,.pCard canvas.pPortrait{width:52px;height:52px;flex:0 0 52px;background:radial-gradient(circle at 50% 40%,#3a2c33,#120c0f);border:1.5px solid #5a4a3a;border-radius:4px}
+.pLobbyName{font-family:var(--serif);font-weight:700;font-size:13.5px;color:#f0e2c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pLobbyName small{color:#9a8469;font-weight:400}
+.pLobbyName .pCrown,.pCrown{color:#ffd76b;font-style:normal;font-size:11px}
+.pLobbyCls{font-size:11.5px;color:#c9b391}
+.pLobbyCls small{color:#7f6a52;font-size:9px;letter-spacing:1px}
+.pLobbyState{font-size:11px;font-weight:700;margin-top:2px}
+.pLobbyState.host{color:#ffd76b}
+.pLobbyState.ready{color:#8fe09a}
+.pLobbyState.wait{color:#a89478}
+.pLobbySlot.empty{display:flex;align-items:center;justify-content:center;font-size:11.5px;color:#6f5d49;border:1.5px dashed #3a2e32;border-radius:5px;padding:14px 8px}
+#partyReadyBtn.readyOn{filter:brightness(1.25);box-shadow:0 4px 10px #000b,0 0 18px #8fe09a55}
+/* 인게임 파티 HUD — 좌상단 아래 파티원 카드 + 방 코드 */
+#partyHud{position:absolute;left:12px;top:186px;z-index:6;display:flex;flex-direction:column;gap:5px;pointer-events:none;max-width:230px}
+#partyHud.hidden{display:none}
+.pHudHead{font-family:var(--serif);font-size:12px;font-weight:700;color:#e9d9b8;background:rgba(10,7,9,0.82);border:1px solid #5a4a3a;border-radius:4px;padding:3px 8px;letter-spacing:1px}
+.pHudHead b{color:#ffe6a8;letter-spacing:3px;font-size:14px}
+.pHudHead span{margin-left:8px;font-size:10px;color:#9a8469;font-weight:400}
+.pCard{display:flex;align-items:center;gap:6px;padding:4px 6px;background:rgba(12,8,11,0.82);border:1px solid #4a3a44;border-radius:4px}
+.pCard.me{border-color:#8a6a3a}
+.pCard.down{border-color:#a42a30;background:rgba(40,10,12,0.86);animation:pCardDown 1s ease-in-out infinite}
+@keyframes pCardDown{0%,100%{box-shadow:0 0 0 #ff5a4a00}50%{box-shadow:0 0 10px #ff5a4a88}}
+.pCard canvas.pPortrait{width:38px;height:38px;flex:0 0 38px;border-radius:3px}
+.pCard .pInfo{flex:1;min-width:0}
+.pCard .pName{font-family:var(--serif);font-size:11.5px;font-weight:700;color:#f0e2c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pCard .pName small{color:#9a8469;font-weight:400;margin-left:4px;font-size:9.5px}
+.pHpBar{height:7px;background:#0a0709;border:1px solid #3a2e32;border-radius:2px;overflow:hidden;margin:2px 0}
+.pHpBar i{display:block;height:100%;background:linear-gradient(90deg,#d22a30,#5fd06a);transition:width .15s}
+.pCard.down .pHpBar i{background:#a42a30}
+.pCard .pState{font-size:9.5px;color:#bfae90;font-weight:700}
+.pCard.down .pState{color:#ff8a80}
+body.compact #partyHud{top:150px;max-width:190px}
+body.compact .pCard canvas.pPortrait{width:28px;height:28px;flex-basis:28px}
+body.touchMode #partyHud{top:176px}
+.modal.party,.modal.partyLobby{width:min(620px,94vw)}

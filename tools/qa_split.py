@@ -22,7 +22,8 @@ PARTS = {
     'pz': ('        # ================= Z. v2.3.2', '        # ================= AA. v2.3.3'),
     'paa': ('        # ================= AA. v2.3.3', '        # ================= AB. v2.3.4'),
     'pab': ('        # ================= AB. v2.3.4', '        # ================= AC. v2.4.0'),
-    'pac': ('        # ================= AC. v2.4.0', '\n        browser.close()\n    srv.shutdown()'),
+    'pac': ('        # ================= AC. v2.4.0', '        # ================= AD. v2.5.0'),
+    'pad': ('        # ================= AD. v2.5.0', '\n        browser.close()\n    srv.shutdown()'),
 }
 
 
@@ -31,7 +32,9 @@ def main():
     for name in names:
         a, b = PARTS[name]
         ia = src.index(a); ib = src.index(b, ia)
-        block = textwrap.dedent(src[ia:ib])
+        _raw = src[ia:ib]
+        # v2.5.0 — 블록 안에 열 0에서 시작하는 원시 문자열(목 WebSocket JS)이 있어도 안전하게 8칸 들여쓰기만 제거
+        block = '\n'.join((ln[8:] if ln.startswith('        ') else ln) for ln in _raw.split('\n')) if _raw.startswith('        ') else textwrap.dedent(_raw)
         qa.results.clear()
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, args=['--no-sandbox', '--force-color-profile=srgb'])

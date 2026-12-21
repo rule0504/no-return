@@ -131,7 +131,7 @@ function onClassTileClick(id) {
    MODAL SYSTEM
    ============================================================ */
 /* 닫기(✕ / 배경 터치 / ESC / 브라우저·안드로이드 뒤로가기)를 허용하는 모달 종류 */
-const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1, rankings: 1, stairs: 1, abyss: 1 };
+const MODAL_CLOSE_TYPES = { unlock: 1, codex: 1, doors: 1, warn: 1, weapon: 1, relic: 1, relics: 1, upg: 1, camp: 1, confession: 1, altar: 1, account: 1, guide: 1, rankings: 1, stairs: 1, abyss: 1, party: 1, partyLobby: 1 };
 let modalHistPushed = false, modalBackDownAt = 0, modalPopBound = false, modalHistIgnore = 0, histBackTimer = null;
 /* v2.2.2 — 모달을 여는 탭의 '꼬리 클릭' 차단.
    터치(모바일)는 손을 뗀 자리에서 호환 click 이벤트를 새로 히트테스트해서 보낸다.
@@ -885,7 +885,7 @@ function openVictoryModal(opts) {
     gems: run.gemsEarned, gemLog: Object.assign({}, run.gemLog), coins: run.coins, coinGems: 0, kills: run.kills, roomsCleared: run.roomsCleared,
     newCodex: run.newCodex.slice(), remains: 0, hadRemains: false, time: Math.round(App.time - run.startTime),
     fearBranches: run.fearBranches.slice(), madBranches: run.madBranches.slice(), totalGems: save.gems,
-    cls: player ? player.cls : 'exec', synergies: typeof activeSynergies === 'function' ? activeSynergies().length : 0, cleared: true };
+    cls: player ? player.cls : 'exec', synergies: typeof activeSynergies === 'function' ? activeSynergies().length : 0, cleared: true, partySize: (run && run.partySize) || 1 };
   run.summary = sum;
   if (!run.rankRecorded) { run.rankRecorded = true; if (typeof recordRunResult === 'function') recordRunResult(sum); }
   App.mode = 'victory';
@@ -949,11 +949,21 @@ function openExitGateModal() {
   m.querySelector('[data-testid="exitClose"]').addEventListener('click', () => closeModals());
   modalOpen('abyss');
 }
-/* v2.0 생존 랭킹 모달 — 로컬 기록 즉시 표시 + 서버 랭킹(public.no_return_rankings) 조회. 표가 없어도 게임은 계속 */
+/* v2.0 생존 랭킹 모달 — 로컬 기록 즉시 표시 + 서버 랭킹(public.no_return_rankings) 조회. 표가 없어도 게임은 계속
+   v2.5.0 랭킹 모드 분리 — 솔로 / 2인 / 3인 / 4인 탭(party_size) */
+let rankTabSize = 1;
 function openRankingsModal() {
+  const self = EL && EL.btnRankings ? 1 : 1;
+  rankTabSize = clamp(parseInt(rankTabSize, 10) || 1, 1, 4);
   const m = openModal(`
     <button class="closeX" data-testid="rankingsClose">✕</button>
-    <h3>🏆 생존 랭킹</h3><div class="mSub">SURVIVAL RECORD BOARD · 최고 도달 1~8층</div>
+    <h3>🏆 생존 랭킹</h3><div class="mSub">SURVIVAL RECORD BOARD · 최고 도달 1~8층 · 모드별 분리</div>
+    <div class="rankTabs" id="rankTabs" data-testid="rankTabs">
+      <button type="button" class="rankTab active" data-rank-tab="1" data-testid="rankTab-1">솔로</button>
+      <button type="button" class="rankTab" data-rank-tab="2" data-testid="rankTab-2">2인</button>
+      <button type="button" class="rankTab" data-rank-tab="3" data-testid="rankTab-3">3인</button>
+      <button type="button" class="rankTab" data-rank-tab="4" data-testid="rankTab-4">4인</button>
+    </div>
     <div class="rankStatus" id="rankStatus" data-testid="rankStatus" data-state="idle">로컬 기록 불러오는 중…</div>
     <div class="rankHead"><span>순위</span><span>유저명</span><span>직업</span><span>최고 도달</span><span>결과 · 원인</span><span>처치</span><span>시너지</span><span>날짜</span></div>
     <div id="rankRows" class="rankRows" data-testid="rankRows"></div>
@@ -961,30 +971,36 @@ function openRankingsModal() {
       <button class="ironBtn small" data-testid="rankRefresh"><span class="btnMain">새로고침</span><span class="btnSub">REFRESH</span></button>
       <button class="ironBtn small purple" data-testid="rankLogin"><span class="btnMain">계정 랭킹 등록</span><span class="btnSub">로그인하고 서버에 기록</span></button>
     </div>
-    <p class="acctFoot">로컬 기록은 항상 기기에 저장된다. 로그인하면 내 최고 기록이 서버 랭킹에 올라간다. 같은 유저의 기록은 <b>최고 기록 1건</b>만 표시된다.</p>`, 'rankings');
+    <p class="acctFoot">로컬 기록은 항상 기기에 저장된다. 로그인하면 내 최고 기록이 서버 랭킹에 올라간다. 같은 유저의 기록은 <b>모드별 최고 기록 1건</b>만 표시된다 — 솔로·2인·3인·4인 기록은 섞이지 않는다.</p>`, 'rankings');
   const renderRows = () => {
     const stEl = m.querySelector('#rankStatus'), box = m.querySelector('#rankRows');
     if (!stEl || !box) return;
     const local = rankLocalRead();
     const useServer = (sbRankState === 'ok');
     const rawRows = useServer ? (sbRankRows.length ? sbRankRows : local) : local;
-    // v2.1 유저당 최고 기록 1건만 표시
-    const rows = (typeof rankDedupe === 'function') ? rankDedupe(rawRows) : rawRows;
-    if (sbRankState === 'ok') stEl.innerHTML = `🟢 서버 랭킹 연결됨 — 서버 기록 ${sbRankRows.length}건 · 내 로컬 기록 ${local.length}건`;
+    // v2.5.0 모드 탭(party_size) 으로 필터 + 유저당 모드별 최고 기록 1건만 표시
+    const tab = clamp(rankTabSize, 1, 4);
+    const modeRows = rawRows.filter(r => ((typeof rankPartyOf === 'function' ? rankPartyOf(r) : (parseInt(r && r.party_size, 10) || 1)) === tab));
+    const rows = (typeof rankDedupe === 'function') ? rankDedupe(modeRows) : modeRows;
+    const tabBtns = m.querySelectorAll('[data-rank-tab]');
+    for (const b of tabBtns) { const on = (parseInt(b.getAttribute('data-rank-tab'), 10) === tab); b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    const tabKo = tab === 1 ? '솔로' : (tab + '인 파티');
+    if (sbRankState === 'ok') stEl.innerHTML = `🟢 서버 랭킹 연결됨 — ${tabKo} 기록 ${rows.length}건 · 전체 서버 기록 ${sbRankRows.length}건 · 내 로컬 기록 ${local.length}건`;
     else if (sbRankState === 'missing') stEl.innerHTML = `⚠️ 서버 랭킹 표 준비 필요 — Supabase SQL Editor에서 <b>no_return_rankings</b> 표를 생성하라. (지금은 로컬 기록만 표시)`;
     else if (sbRankState === 'err') stEl.innerHTML = `⚠️ 서버 랭킹에 연결할 수 없어 로컬 기록만 표시한다.`;
     else stEl.innerHTML = `⏳ 서버 랭킹 불러오는 중… (로컬 기록 ${local.length}건)`;
     stEl.dataset.state = sbRankState;
-    if (!rows.length) { box.innerHTML = `<div class="rankEmpty" data-testid="rankEmpty">아직 기록이 없다. 던전에 출정해 생존 기록을 남겨라.</div>`; return; }
+    if (!rows.length) { box.innerHTML = `<div class="rankEmpty" data-testid="rankEmpty">아직 ${tabKo} 기록이 없다. 던전에 출정해 생존 기록을 남겨라.</div>`; return; }
     const sorted = rows.slice().sort((a, b) => (typeof rankSort === 'function') ? rankSort(a, b) : (((b.cleared ? 1 : 0) - (a.cleared ? 1 : 0)) || ((b.best_floor || 0) - (a.best_floor || 0)) || ((b.best_depth || 0) - (a.best_depth || 0)) || ((b.kills || 0) - (a.kills || 0))));
     box.innerHTML = sorted.slice(0, 50).map((r, i) => {
       const cl = CLASS_MAP[r.job_id] || CLASS_MAP.exec;
       const dt = r.updated_at ? String(r.updated_at).slice(0, 16).replace('T', ' ') : '—';
       const cause = sbEsc(r.cause || (r.cleared ? '클리어' : '사망'));
-      return `<div class="rankRow${i < 3 ? ' top' : ''}" data-testid="rankRow"><span class="rkNo">${i + 1}</span><span class="rkName">${sbEsc(r.username || '익명의 생존자')}</span><span class="rkJob">${cl.ko}</span><span class="rkFloor">${r.best_floor || 1}층 · ${r.best_depth || 1}방</span><span class="rkCause ${r.cleared ? 'clear' : 'dead'}">${r.cleared ? '✔ 클리어 · ' : '☠ '}${cause}</span><span class="rkKills">${r.kills || 0}</span><span class="rkSyn">${r.synergies != null ? r.synergies : '—'}</span><span class="rkDate">${dt}</span></div>`;
+      return `<div class="rankRow${i < 3 ? ' top' : ''}" data-testid="rankRow" data-party="${tab}"><span class="rkNo">${i + 1}</span><span class="rkName">${sbEsc(r.username || '익명의 생존자')}</span><span class="rkJob">${cl.ko}</span><span class="rkFloor">${r.best_floor || 1}층 · ${r.best_depth || 1}방</span><span class="rkCause ${r.cleared ? 'clear' : 'dead'}">${r.cleared ? '✔ 클리어 · ' : '☠ '}${cause}</span><span class="rkKills">${r.kills || 0}</span><span class="rkSyn">${r.synergies != null ? r.synergies : '—'}</span><span class="rkDate">${dt}</span></div>`;
     }).join('');
   };
   window.__rankRerender = renderRows;
+  for (const b of m.querySelectorAll('[data-rank-tab]')) b.addEventListener('click', () => { rankTabSize = parseInt(b.getAttribute('data-rank-tab'), 10) || 1; renderRows(); });
   renderRows();
   m.querySelector('[data-testid="rankRefresh"]').addEventListener('click', async () => { sbRankState = 'idle'; renderRows(); await sbRankFetch(); renderRows(); });
   m.querySelector('[data-testid="rankLogin"]').addEventListener('click', () => { closeModals(); if (typeof openAccountModal === 'function') openAccountModal(); });
@@ -1008,6 +1024,7 @@ function openGameGuideModal() {
       <section class="guideCard wide"><h4>⑦ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
       <section class="guideCard wide"><h4>⑧ 보스의 축복 · 중간보스 · 기묘 이벤트 (v2.4)</h4><p>층의 <b>절반 지점</b>에는 <b>중간보스</b>(층당 2종 중 1종)가 기다린다 — 쓰러뜨리면 유물·고등급 무기·GEM을 확정 획득. 층 보스를 처치하면 <b>보스의 축복 3택</b>(12종) 중 하나를 고른다. 축복은 <b>최대 3종류</b>까지 보유하며 <b>한 번 고른 축복은 교체 불가</b> — 대신 같은 축복을 다시 고르면 <b>최대 Lv.3까지 중첩</b>되어 효과가 배율로 강해진다. 3종류가 가득 차면 후보는 <b>보유 중인 축복(Lv.3 미만)</b>에서만 나오고, 모두 Lv.3이면 대신 <b>코인 60 · GEM 1 · HP 15% 회복</b> 대체 보상을 받는다. 탐험 방에는 <b>기묘 이벤트</b> 6종이 가끔 나타난다. 보스·중간보스를 <b>무피격(노히트)</b> 또는 <b>30초 이내</b>에 격파하면 추가 GEM·코인 보너스. 우하단 <b>[내 빌드]</b>에서 축복(Lv 표시)·유물·시너지를 한눈에 확인하라.</p></section>
       <section class="guideCard wide"><h4>⑨ v2.4.0 신규 5직업 · 무기 27종 · 유물 37종 · 시너지 21종</h4><p><b>신규 직업</b>: 태엽 고문관(태엽 전기톱) · 저주받은 악사(비명의 나팔포) · 깨진 거울 마녀(굴절 만화경) · 거머리 숙주(기생 혈포대) · 미친 광대(광대의 곡예 대낫창). <b>신규 무기 9종</b>: 태엽 전기톱 · 비명의 나팔포 · 굴절 만화경 · 기생 혈포대 · 광대의 곡예 대낫창 · 피 묻은 가시 권갑 · 사슬 고문 화로 · 패링 카타나 · 태엽 개틀링. <b>특수 유물 3종</b>: 🧭 찢어진 지도 조각(방 선택지 <b>3→4갈래</b>) · 🎒 도굴꾼의 등짐(무기 <b>슬롯 3칸</b>, PC <b>1/2/3</b> · 모바일 하단 3슬롯 스트립) · 🎲 속임수 주사위(층당 1회 <b>보스의 축복·기묘 이벤트 리롤</b>). <b>일반 유물 3종</b>: 🩸 굳은 피의 병(출혈 +35%) · 🔩 녹슨 태엽 스프링(Q 쿨 -15%) · 🔥 유황 불씨(연소 +40% · +1초). <b>신규 시너지 11종</b>은 유물·무기 조합으로 해금되며 도감에서 확인할 수 있다.</p></section>
+      <section class="guideCard wide"><h4>⑩ v2.5.0 파티 플레이 (2~4인 실시간 협동)</h4><p>로비의 <b>👥 파티 플레이</b> → <b>방 만들기</b>(4~6자리 초대 코드) 또는 <b>코드로 참가</b>. 대기실에서 방장은 <b>출격</b>, 파티원은 <b>준비 완료</b>. 방장이 몹·문·다음을 정하고, <b>인원이 늘면 방도 커진다</b> — 2~3인 <b>1.8배</b>, 4인 <b>2.4배</b> 대형 방 + 카메라 추적. 몹 체력은 <b>2인 1.8배 · 3인 2.5배 · 4인 3.2배</b>. HP 0이면 바로 죽지 않고 <b>빈사</b>(15초) — 아군이 다가와 <b>E</b>로 부활하면 HP 30%, 다음 방에선 자동 소생. <b>전원 빈사면 전멸</b>. 랭킹은 <b>솔로 / 2인 / 3인 / 4인</b> 탭으로 모드별 분리 기록된다. 솔로 흐름은 그대로다.</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
@@ -1019,6 +1036,7 @@ function playDeathCss() {
   document.body.animate([{ filter: 'brightness(1.6) saturate(0.4)' }, { filter: 'none' }], { duration: 500 });
 }
 function returnToLobby() {
+  if (typeof partyLeave === 'function' && Party.status === 'run') partyLeave(true);   // v2.5.0 파티 런 종료 — 실시간 채널 정리
   run = null; player = null; enemies = []; pickups = []; fx = []; projectiles = []; zones = []; objects = []; texts = []; telegraphs = []; hounds = []; mines = []; parts = []; beams = []; bossRings = []; traps = [];
   App.mode = 'lobby'; closeModals();
   EL.hud.classList.add('hidden'); EL.lobby.classList.remove('hidden');
@@ -1167,7 +1185,8 @@ function updateHud() {
   if (!App.modal && App.mode === 'run' && run.room) {
     const it = (typeof nearestInteractTarget === 'function') ? nearestInteractTarget() : null;
     if (it) {
-      hint = it.kind === 'chest' ? '상자 열기' : it.kind === 'weapon' ? `[${wFullName(it.ref.weapon)}] 비교하기` : it.kind === 'relic' ? '정체불명의 유물 확인' : it.kind === 'remains' ? '유해 회수'
+      hint = it.kind === 'revive' ? ((it.ref && it.ref.name) || '파티원') + ' 부활시키기 (가까이서 누르기)'
+        : it.kind === 'chest' ? '상자 열기' : it.kind === 'weapon' ? `[${wFullName(it.ref.weapon)}] 비교하기` : it.kind === 'relic' ? '정체불명의 유물 확인' : it.kind === 'remains' ? '유해 회수'
         : it.kind === 'campfire' ? '캠프 모닥불 — 코인 강화' : it.kind === 'confession' ? '피의 고해소 — 광기를 다룬다' : it.kind === 'altar' ? '젬 추출 제단 — 300 코인 → 10 GEM'
         : it.kind === 'event' ? `기묘한 이벤트 — ${(EVENT_MAP[it.ref.evId] || {}).ko || '?'}`
         : it.kind === 'door' ? `${ROOMS[it.ref.type].ko} 문으로 진입`
@@ -1633,6 +1652,7 @@ function loop(ts) {
     // keep animations alive lightly
     updateFx(0);
   }
+  if (typeof partySync === 'function') partySync(dt);   // v2.5.0 파티 실시간 동기화(위치 12Hz 스로틀·이벤트 브로드캐스트·HUD)
   render();
   hudFrame(dt);
 }
@@ -1688,6 +1708,7 @@ function boot() {
   bindInput();
   installModalClickGuard();
   if (EL.btnRankings) EL.btnRankings.addEventListener('click', () => openRankingsModal());
+  const bParty = $('btnParty'); if (bParty) bParty.addEventListener('click', () => openPartyModal());
   if (EL.btnGuide) EL.btnGuide.addEventListener('click', () => openGameGuideModal());
   renderLobby();
   // load keyed high-quality sprites, then repaint whatever needs them
@@ -1790,6 +1811,13 @@ window.__NR = {
   },
   startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, hasBlessing, blessLv, blessingEffectText, synergyReqText, rollDoors, doorXsFor, applyRelicAcquire, slotCount, applyBurn, applyBleed, leechHeal, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
   updateRun, updateEnemies, updateProjectiles, updateZones, offerBossBlessing, buyUpgrade, applyEvent, startReload, hurtPlayerRaw: hurtPlayer, isInDark,
+  /* v2.5.0 파티 */ party: {
+    state: partyDebug, create: partyCreate, join: partyJoin, leave: partyLeave, toggleReady: partyToggleReady, start: partyHostStart, open: openPartyModal,
+    send: partySend, roomInfo: partyRoomInfo, announceRoom: partyHostAnnounceRoom, announceClear: partyHostAnnounceClear,
+    reviveSelf: partyReviveSelf, down: partyDownPlayer, wipe: partyWipe, downTick: partyDownTick, reviveTick: partyReviveTick, startRevive: partyStartRevive, wipeNow: partyWipe,
+    get Party() { return Party; }, get CFG() { return PARTY_CFG; }, get ROOM_SCALE() { return PARTY_ROOM_SCALE; }, get HP_SCALE() { return PARTY_HP_SCALE; },
+    members: partyMembers, nearestDowned: partyNearestDowned, pickTarget: partyPickEnemyTarget, refreshLobby: refreshPartyLobbyUI, openLobby: openPartyLobbyModal
+  },
   returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, updateSlotIcons, updateSlotText, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssStairsModal, openExitGateModal, openStairsModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, wHandBack, wHandFront, weaponGrip2World, weaponSpriteInfo, handWeaponSpriteInfo, drawWeaponShape, drawHandWeaponSprite, paintWeaponIcon, spawnTraps, recordRunResult, openBlessingModal, openBuildModal, openEventModal, applyBlessing, rollBlessingChoices, fightClearBonus, replayBonusBanner, spawnRoomEvent, applyEvent, updateMiniboss, drawTelegraph, drawEventObj, paintBlessIcon, playerSheetFrame, drawPlayerSheetFrame, applyCurseEcho,
   get BLESSINGS() { return BLESSINGS; }, get BLESSING_MAP() { return BLESSING_MAP; }, get MINIBOSS_BY_FLOOR() { return MINIBOSS_BY_FLOOR; }, get EVENTS() { return EVENTS; }, get EVENT_MAP() { return EVENT_MAP; }, get CURSES() { return CURSES; }, get CURSE_IDS() { return CURSE_IDS; }, get BONUS_CFG() { return BONUS_CFG; }, get MINIBOSS_CFG() { return MINIBOSS_CFG; }, get EVENT_CFG() { return EVENT_CFG; },
   cloud: {
