@@ -5,9 +5,11 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(BASE, 'art_src')
 out = {}
 total = 0
-files = sorted(glob.glob(os.path.join(SRC, '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v4', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v5', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v6', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v22', '*.webp')))
+files = sorted(glob.glob(os.path.join(SRC, '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v4', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v5', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v6', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v22', '*.webp'))) + sorted(glob.glob(os.path.join(SRC, 'v221', '*.webp')))
 for p in files:
     k = os.path.splitext(os.path.basename(p))[0]
+    if k.startswith('sheet_') and os.path.dirname(p).endswith('v22'):
+        continue  # v2.2.0 구 시트는 v2.2.1 로비 일치 시트(v221)로 대체
     b = open(p, 'rb').read()
     total += len(b)
     out[k] = 'data:image/webp;base64,' + base64.b64encode(b).decode('ascii')

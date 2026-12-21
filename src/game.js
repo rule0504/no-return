@@ -3848,10 +3848,30 @@ function playerSheetFrame(p) {
 function drawPlayerSheetFrame(c, img, p, W, H, bob, flash, extra) {
   extra = extra || {};
   const fr = playerSheetFrame(p), fw = img.width / 4, fh = img.height / 2;
-  const sx = fr.col * fw, sy = fr.row * fh, dy = -bob;
+  const dy = -bob;
+  // v2.2.1 — 대기(idle)는 로비 초상(hero)과 완전히 같은 이미지를 그대로 그린다 (로비↔인게임 100% 일치)
+  const hero = (fr.part === 'idle' && typeof GFX !== 'undefined' && GFX[p.cls]) ? GFX[p.cls] : null;
+  if (hero) {
+    const hw = H * hero.width / hero.height;
+    c.drawImage(hero, -hw / 2, -H + dy, hw, H);
+    if (flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45; c.drawImage(hero, -hw / 2, -H + dy, hw, H); c.restore(); }
+    return fr;
+  }
+  const sx = fr.col * fw, sy = fr.row * fh;
   c.drawImage(img, sx, sy, fw, fh, -W / 2, -H + dy, W, H);
   if (flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45; c.drawImage(img, sx, sy, fw, fh, -W / 2, -H + dy, W, H); c.restore(); }
   return fr;
+}
+
+/* v2.2.1 무기 쥔 손 — 프레임별 실제 손 좌표 (H=96 렌더 기준) */
+function playerHandAnchor(p, fr) {
+  const A = (typeof HAND_ANCHOR !== 'undefined') ? HAND_ANCHOR[p.cls] : null;
+  if (!A) return { x: 14, y: 32 };
+  const f = fr || playerSheetFrame(p);
+  if (f.part === 'atk' && A.a && A.a[f.col]) return { x: A.a[f.col][0], y: A.a[f.col][1] };
+  if (f.part === 'walk' && A.w && A.w[f.col]) return { x: A.w[f.col][0], y: A.w[f.col][1] };
+  const i = A.idle || A.w[0];
+  return { x: i[0], y: i[1] };
 }
 
 /* v2.0 걷기 다리·발 오버레이 — 왼발 딛기 → 체중 이동 → 오른발 끌며 내딛기 (묵직한 3박자) */
@@ -3874,33 +3894,20 @@ function drawPlayerLegs(c, p, cls, dir, g) {
   }
 }
 
-/* v2.0 무기 쥔 팔·손 관절 레이어 — 어깨 → 팔꿈치 → 손목(무기 파지점) */
+/* v2.2.1 무기 쥔 장갑 손 — 시트·hero에 양팔이 이미 그려져 있어 팔을 다시 긋지 않는다. 파지점에 작은 장갑 손만 얹는다 */
 function drawWeaponArm(c, p, cls, dir, hx, hy, ang, twoHand, pal, bx, by) {
-  const sh = { x: bx + dir * 4, y: by - 47 };
-  const dx = hx - sh.x, dy = hy - sh.y;
-  const el = { x: sh.x + dx * 0.48 + dir * 3.5, y: sh.y + dy * 0.5 + 6.5 };
-  const drawArm = (sx, sy, ex, ey, wx, wy, w1, w2, hand) => {
-    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
-    c.strokeStyle = '#0a0709'; c.lineWidth = w1 + 4;
-    c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(ex, ey, wx, wy); c.stroke();
-    c.strokeStyle = pal.cloak || '#3a2c33'; c.lineWidth = w1;
-    c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(ex, ey, wx, wy); c.stroke();
-    c.strokeStyle = pal.cloak2 || '#1d1418'; c.globalAlpha = 0.75; c.lineWidth = w2;
-    c.beginPath(); c.moveTo(sx + 1.5, sy + 2); c.quadraticCurveTo(ex + 1.5, ey + 2, wx, wy + 1.5); c.stroke();
-    c.globalAlpha = 1;
-    // 손 (가죽 장갑)
-    c.fillStyle = '#0a0709'; c.beginPath(); c.arc(wx, wy, 6.2, 0, TAU); c.fill();
-    c.fillStyle = '#3a2c24'; c.beginPath(); c.arc(wx, wy, 4.7, 0, TAU); c.fill();
-    c.strokeStyle = pal.trim || '#8a2a2e'; c.lineWidth = 1.3; c.beginPath(); c.arc(wx, wy, 3.2, -0.6, 1.8); c.stroke();
+  const glove = (pal && pal.cloak) || '#3a2c24';
+  const trim = (pal && pal.trim) || '#8a2a2e';
+  const hand = (x, y, r) => {
+    c.save(); c.translate(x, y); c.rotate(ang);
+    c.fillStyle = '#0a0709'; c.beginPath(); c.ellipse(0.2, 0.2, r * 5.4 / 4.2, r * 4.6 / 4.2, 0, 0, TAU); c.fill();
+    c.fillStyle = glove; c.beginPath(); c.ellipse(0.2, 0.1, r * 4.0 / 4.2, r * 3.2 / 4.2, 0, 0, TAU); c.fill();
+    c.strokeStyle = trim; c.globalAlpha = 0.85; c.lineWidth = 1.1; c.beginPath(); c.arc(0.6, 0.2, r * 0.62, -1.1, 1.25); c.stroke();
+    c.globalAlpha = 0.5; c.fillStyle = '#d9c8b8'; c.beginPath(); c.ellipse(-r * 0.1, -r * 0.36, r * 0.42, r * 0.2, 0, 0, TAU); c.fill();
     c.restore();
   };
-  drawArm(sh.x, sh.y, el.x, el.y, hx, hy, 9.5, 5, true);
-  if (twoHand) {
-    // 보조 팔 — 무기 자루 앞쪽을 받쳐 쥔다
-    const ox = hx - Math.cos(ang) * 15 + dir * 1.5, oy = hy - Math.sin(ang) * 15 + 2.5;
-    const sh2 = { x: bx - dir * 2, y: by - 44 };
-    drawArm(sh2.x, sh2.y, sh2.x + (ox - sh2.x) * 0.5 - dir * 2, (sh2.y + oy) * 0.5 + 8, ox, oy, 8.2, 4.4, true);
-  }
+  hand(hx, hy, 4.2);
+  if (twoHand) hand(hx + Math.cos(ang) * 9.0, hy + Math.sin(ang) * 9.0, 3.6);
 }
 
 function drawPlayer(c) {
@@ -3976,11 +3983,20 @@ function drawPlayer(c) {
       c.scale(dir, 1);
       c.rotate(lean + atkLean * 0.9);
       c.scale(1 + Math.abs(atkLean) * 0.35, squash);
+      // v2.2.1 무기 쥔 손 위치 — 스프라이트와 똑같은 변환을 손 좌표에 적용해 무기 파지점을 맞춘다
+      {
+        const _tx = p.x + Math.cos(p.aim) * (lunge - kick), _ty = p.y + Math.sin(p.aim) * (lunge - kick) + crouch * 0.5;
+        const _an = playerHandAnchor(p, pSheet ? playerSheetFrame(p) : null);
+        const _al = lean + atkLean * 0.9, _ca = Math.cos(_al), _sa = Math.sin(_al), _sx = 1 + Math.abs(atkLean) * 0.35;
+        const _map = (ax, ay) => { const lx = ax * _sx, ly = (-ay - (walkBob + crouch)) * squash; return [_tx + dir * (lx * _ca - ly * _sa), _ty + (lx * _sa + ly * _ca)]; };
+        const _h1 = _map(_an.x, _an.y), _h2 = _map(-_an.x * 0.94, _an.y + 1.5);
+        p._handX = _h1[0]; p._handY = _h1[1]; p._hand2X = _h2[0]; p._hand2Y = _h2[1];
+      }
       if (pSheet) drawPlayerSheetFrame(c, pSheet, p, W, H, walkBob + crouch, p.hitFlash > 0);
       else ctx_drawPlayerSprite(c, pImg, W, H, walkBob + crouch, p.hitFlash > 0);
     }
     c.restore();
-    // 걷기 다리·발 오버레이 (스프라이트 위) → 무기 쥔 팔·손 → 무기
+    // 걷기 다리·발 오버레이 (스프라이트 위) → 무기 쥔 장갑 손 → 무기
     if (!rolling) drawPlayerLegs(c, p, cls, dir, g);
     drawPlayerWeapon(c, p, dir);
     return;
@@ -4028,18 +4044,22 @@ function drawPlayerWeapon(c, p, dir) {
     ang = dir > 0 ? rel * 0.4 + WP.tilt + sway : Math.PI - (Math.abs(rel) > Math.PI / 2 ? (Math.PI - Math.abs(rel)) : rel) * 0.4 - WP.tilt - sway;
   } else if (WP.pose === 'twin') {
     ang = p.aim + WP.tilt * dir + sway;
+  } else if (WP.pose === 'cast') {
+    ang = p.aim + WP.tilt * 0.5 * dir + sway;                       // 마도서·타로·투척 도끼: 손에 살짝 기울여 듦
   } else {
-    ang = p.aim + sway;                                             // gun · cast: 조준 방향
+    ang = p.aim + sway;                                             // gun: 조준 방향
   }
-  // ---- 파지점(무기 중심) ----
-  let hx = bx + dir * WP.px + Math.cos(p.aim) * 2;
-  let hy = by + WP.py + walkBob * 0.3;
-  if (p.atkAnim) { hx += Math.cos(p.atkAnim.aim) * (ap.phase === 'windup' ? -4 * (ap.arm < 0 ? 1 : 0) : 3); hy += Math.sin(p.atkAnim.aim) * 2; }
-  let kick = 0;
-  if (p.recoilT > 0) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (w.type === 'musket' ? 5.5 : w.type === 'shotgun' ? 4.5 : w.type === 'revolver' ? 3.2 : 2.2) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
-  hx -= Math.cos(p.aim) * kick; hy -= Math.sin(p.aim) * kick;
+  // ---- 파지점 = 스프라이트의 무기 쥔 손 (v2.2.1: drawPlayer가 프레임별 손 좌표를 계산해 둔 값) ----
+  let hx, hy;
+  if (p._handX != null) { hx = p._handX; hy = p._handY; }
+  else {
+    let kick = 0;
+    if (p.recoilT > 0) { const qk = p.recoilT / (p.recoilDur || 0.16); kick = (w.type === 'musket' ? 5.5 : w.type === 'shotgun' ? 4.5 : w.type === 'revolver' ? 3.2 : 2.2) * Math.sin(clamp(qk, 0, 1) * Math.PI * 0.9 + 0.1) * qk; }
+    hx = bx + dir * WP.px + Math.cos(p.aim) * 2 - Math.cos(p.aim) * kick;
+    hy = by + WP.py + walkBob * 0.3 - Math.sin(p.aim) * kick;
+  }
 
-  // ---- 손·팔 관절 레이어 (무기 뒤) ----
+  // ---- 무기 쥔 장갑 손 (무기 뒤) ----
   drawWeaponArm(c, p, cls, dir, hx, hy, ang, !!WP.twoHand, pal, bx, by);
 
   // ---- 희귀도 오라 + 궤도 파편 ----
@@ -4079,14 +4099,13 @@ function drawPlayerWeapon(c, p, dir) {
   };
   // 쌍단검은 양손에 각각 한 자루씩(solo) — 손마다 정확히 1자루만 그린다
   drawHeld(hx, hy, ang, 1, w.type === 'twin_daggers');
-  // 쌍단검 — 낮은 쌍수 자세: 반대 손에 역수 단검 하나 더
+  // 쌍단검 — 낮은 쌍수 자세: 반대 손에도 역수 단검 하나 더 (양팔은 시트에 이미 그려져 있다)
   if (w.type === 'twin_daggers') {
-    const ox = bx - dir * 9 - Math.cos(p.aim) * 2, oy = by - 31 + walkBob * 0.5 + (p.atkAnim ? ap.arm * 4 * dir : 0);
+    let ox, oy;
+    if (p._hand2X != null) { ox = p._hand2X; oy = p._hand2Y; }
+    else { ox = bx - dir * 9 - Math.cos(p.aim) * 2; oy = by - 31 + walkBob * 0.5 + (p.atkAnim ? ap.arm * 4 * dir : 0); }
     const oa = p.atkAnim ? (p.atkAnim.aim + 0.62 - ap.arm * (ap.dir || 1) * 0.8) : (p.aim + 0.55 * dir + sway * 1.4);
-    // 보조 손 팔
-    c.save(); c.lineCap = 'round'; c.strokeStyle = '#0a0709'; c.lineWidth = 12; c.beginPath(); c.moveTo(bx - dir * 3, by - 43); c.quadraticCurveTo(ox - dir * 8, by - 30, ox, oy); c.stroke();
-    c.strokeStyle = pal.cloak || '#3a2c33'; c.lineWidth = 8; c.beginPath(); c.moveTo(bx - dir * 3, by - 43); c.quadraticCurveTo(ox - dir * 8, by - 30, ox, oy); c.stroke();
-    c.fillStyle = '#0a0709'; c.beginPath(); c.arc(ox, oy, 5.8, 0, TAU); c.fill(); c.fillStyle = '#3a2c24'; c.beginPath(); c.arc(ox, oy, 4.3, 0, TAU); c.fill(); c.restore();
+    drawWeaponArm(c, p, cls, dir, ox, oy, oa, false, pal, bx, by);
     drawHeld(ox, oy, oa, 0.92, true);
   }
 }
