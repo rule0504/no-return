@@ -49,7 +49,8 @@ function fitClassTileNames() {
     nm.style.width = 'max-content'; nm.style.maxWidth = 'none';
     let fs = base; nm.style.fontSize = fs + 'px'; nm.style.letterSpacing = compact ? '0' : '.3px';
     let guard = 0;
-    while (nm.getBoundingClientRect().width > maxW && fs > 7 && guard++ < 20) { fs -= 0.5; nm.style.fontSize = fs + 'px'; }
+    const minFs = compact ? 6 : 7;   /* v2.5.3 — 22직업의 긴 이름(가시사슬 형벌자)도 compact 타일에 한 줄로 들어오게 */
+    while (nm.getBoundingClientRect().width > maxW && fs > minFs && guard++ < 20) { fs -= 0.5; nm.style.fontSize = fs + 'px'; }
     nm.style.width = ''; nm.style.maxWidth = '';
   });
 }
@@ -331,7 +332,7 @@ function openCodex() {
         if (W.mag != null) extra.push(`탄창 ${W.mag} · 재장전 ${W.reload}s`);
         if (W.pellets) extra.push(`산탄 ${W.pellets}발`);
         if (W.bolts) extra.push(`탄 ${W.bolts}발`);
-        if (W.pierce) extra.push(`관통 ${W.pierce}`);
+        if (W.pierce) extra.push(W.pierce >= 90 ? '다중 관통' : `관통 ${W.pierce}`);
         if (W.homing) extra.push('유도탄');
         if (W.bounce) extra.push(`튕김 ${W.bounce}회`);
         if (W.pull) extra.push('끌어당김');
@@ -346,6 +347,12 @@ function openCodex() {
         if (W.twinWield) extra.push('양손 착용');
         if (W.smashEvery) extra.push(`${W.smashEvery}타째 강타`);
         if (W.gatling) extra.push('연사 중 이동 -22%');
+        /* v2.5.3 신규 무기 특성 */
+        if (W.boomerang) extra.push(W.spinBack >= 0.3 ? '왕복 2타 · 0.3초 회전 후 회수' : '왕복 2타 부메랑 회수');
+        if (W.curve) extra.push('곡선 궤적');
+        if (W.stun) extra.push(`기절 ${Math.round((W.stunChance || 0.55) * 100)}% · ${W.stun}s`);
+        if (W.critBonus) extra.push(`치명타 +${Math.round(W.critBonus * 100)}%`);
+        if (W.chainStage) extra.push('사슬 2단 타격');
         m.querySelector('#weaponInfo').innerHTML = `<b>${W.ko}</b> <small style="color:#b69ed6">${CAT_KO[W.cat]} · ${W.en}</small><br>피해 <b>${W.dmg}</b> · 공격주기 <b>${W.cd}s</b> · 사거리 <b>${W.range}</b>${extra.length ? ' · ' + extra.join(' · ') : ''}<br>${W.desc}`;
       });
       row.appendChild(cell);
@@ -1046,6 +1053,7 @@ function openGameGuideModal() {
       <section class="guideCard wide"><h4>⑧ 보스의 축복 · 중간보스 · 기묘 이벤트 (v2.4)</h4><p>층의 <b>절반 지점</b>에는 <b>중간보스</b>(층당 2종 중 1종)가 기다린다 — 쓰러뜨리면 유물·고등급 무기·GEM을 확정 획득. 층 보스를 처치하면 <b>보스의 축복 3택</b>(12종) 중 하나를 고른다. 축복은 <b>최대 3종류</b>까지 보유하며 <b>한 번 고른 축복은 교체 불가</b> — 대신 같은 축복을 다시 고르면 <b>최대 Lv.3까지 중첩</b>되어 효과가 배율로 강해진다. 3종류가 가득 차면 후보는 <b>보유 중인 축복(Lv.3 미만)</b>에서만 나오고, 모두 Lv.3이면 대신 <b>코인 60 · GEM 1 · HP 15% 회복</b> 대체 보상을 받는다. 탐험 방에는 <b>기묘 이벤트</b> 6종이 가끔 나타난다. 보스·중간보스를 <b>무피격(노히트)</b> 또는 <b>30초 이내</b>에 격파하면 추가 GEM·코인 보너스. 우하단 <b>[내 빌드]</b>에서 축복(Lv 표시)·유물·시너지를 한눈에 확인하라.</p></section>
       <section class="guideCard wide"><h4>⑨ v2.4.0 신규 5직업 · 무기 27종 · 유물 37종 · 시너지 21종</h4><p><b>신규 직업</b>: 태엽 고문관(태엽 전기톱) · 저주받은 악사(비명의 나팔포) · 깨진 거울 마녀(굴절 만화경) · 거머리 숙주(기생 혈포대) · 미친 광대(광대의 곡예 대낫창). <b>신규 무기 9종</b>: 태엽 전기톱 · 비명의 나팔포 · 굴절 만화경 · 기생 혈포대 · 광대의 곡예 대낫창 · 피 묻은 가시 권갑 · 사슬 고문 화로 · 패링 카타나 · 태엽 개틀링. <b>특수 유물 3종</b>: 🧭 찢어진 지도 조각(방 선택지 <b>3→4갈래</b>) · 🎒 도굴꾼의 등짐(무기 <b>슬롯 3칸</b>, PC <b>1/2/3</b> · 모바일 하단 3슬롯 스트립) · 🎲 속임수 주사위(층당 1회 <b>보스의 축복·기묘 이벤트 리롤</b>). <b>일반 유물 3종</b>: 🩸 굳은 피의 병(출혈 +35%) · 🔩 녹슨 태엽 스프링(Q 쿨 -15%) · 🔥 유황 불씨(연소 +40% · +1초). <b>신규 시너지 11종</b>은 유물·무기 조합으로 해금되며 도감에서 확인할 수 있다.</p></section>
       <section class="guideCard wide"><h4>⑩ v2.5.0 파티 플레이 (2~4인 실시간 협동)</h4><p>로비의 <b>👥 파티 플레이</b> → <b>방 만들기</b>(4~6자리 초대 코드) 또는 <b>코드로 참가</b>. 대기실에서 방장은 <b>출격</b>, 파티원은 <b>준비 완료</b>. 방장이 몹·문·다음을 정하고, <b>인원이 늘면 방도 커진다</b> — 2~3인 <b>1.8배</b>, 4인 <b>2.4배</b> 대형 방 + 카메라 추적. 몹 체력은 <b>2인 1.8배 · 3인 2.5배 · 4인 3.2배</b>. HP 0이면 바로 죽지 않고 <b>빈사</b>(시간 제한 없음) — 아군이 다가와 <b>E</b>로 부활하면 HP 30%, 방을 클리어하고 다음 방으로 가면 자동 소생. <b>전원 빈사면 전멸</b>. 랭킹은 <b>솔로 / 2인 / 3인 / 4인</b> 탭으로 모드별 분리 기록된다. 솔로 흐름은 그대로다.</p></section>
+      <section class="guideCard wide"><h4>⑪ v2.5.3 신규 5직업 · 무기 31종 (신규 공용 무기 4종)</h4><p><b>신규 직업</b>: 혈월의 윤무자(혈월 차크람) · 재의 등불지기(사슬 고문 화로) · 무덤 사슬잡이(철제 유성추) · 백골 수집가(뼈톱 부메랑) · 가시사슬 형벌자(눈알 룬 사슬낫). <b>신규 무기 4종</b>: <b>혈월 차크람</b>(관통 후 0.3초 회전 → 회수 왕복 2타 · 출혈) · <b>철제 유성추</b>(넓은 사슬 강타 · 강한 넉백 · 확률 기절) · <b>뼈톱 부메랑</b>(곡선 궤적으로 다수 적 훑고 회수 · 출혈) · <b>눈알 룬 사슬낫</b>(낫 베기 + 사슬 연장 2단 타격 · 출혈 · 치명타 +12%). Q 스킬: 혈월 분열 난무(5갈래 분열·벽 2회 바운스·일괄 회수) · 꺼지지 않는 업화(횃불 +20% · 공포 -12% · 화상 고리) · 사슬 지옥 회오리(끌어당김 + 강타·기절) · 해골 뼈무덤(뼈가시 덫 + 영혼불 자폭 해골 3) · 혈사슬 오망진(X자 교차 절단·강한 출혈).</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');

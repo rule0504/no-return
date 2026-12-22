@@ -2389,6 +2389,12 @@ function paintSkillIcon(cv, cls) {
     case 'mirror_witch': _poly(c, [0, -14, 11, -3, 6, 12, -6, 12, -11, -3], '#bfeaff', 2.4); c.beginPath(); c.moveTo(0, -14); c.lineTo(0, 12); c.moveTo(-11, -3); c.lineTo(11, -3); c.stroke(); break;
     case 'leech_host': c.beginPath(); c.moveTo(-12, 6); c.quadraticCurveTo(-8, -14, 8, -9); c.quadraticCurveTo(15, -7, 11, 2); c.quadraticCurveTo(2, -1, 0, 8); c.quadraticCurveTo(-1, 13, -12, 6); c.closePath(); c.fill(); _circ(c, 8, -4, 2, '#1a1216', 1); break;
     case 'jester': c.beginPath(); c.arc(2, 2, 14, -2.5, 0.65); c.stroke(); c.beginPath(); c.moveTo(-9, -9); c.lineTo(-14, 4); c.lineTo(-1, 1); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-6, 2); c.lineTo(8, -6); c.stroke(); break;
+    /* v2.5.3 신규 5직업 스킬 아이콘 */
+    case 'bloodmoon': c.beginPath(); c.arc(0, 0, 13, 0.35, 5.93); c.stroke(); for (let i = 0; i < 7; i++) { const a = 0.6 + i * 0.72; c.beginPath(); c.moveTo(Math.cos(a) * 12, Math.sin(a) * 12); c.lineTo(Math.cos(a + 0.1) * 18, Math.sin(a + 0.1) * 18); c.lineTo(Math.cos(a + 0.3) * 12, Math.sin(a + 0.3) * 12); c.closePath(); c.fill(); } _circ(c, 0, 0, 4, '#ff4a5a', 2); break;
+    case 'ash_keeper': c.beginPath(); c.moveTo(0, -15); c.quadraticCurveTo(9, -4, 5, 6); c.quadraticCurveTo(1, 12, -5, 6); c.quadraticCurveTo(-9, -3, 0, -15); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-8, 11); c.lineTo(8, 11); c.moveTo(-5, -11); c.lineTo(5, -11); c.stroke(); break;
+    case 'chain_warden': for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(0, 0, 5 + i * 4.6, i * 2.1, i * 2.1 + 4.6); c.stroke(); } _circ(c, 0, 0, 4, '#d9a45c', 2); break;
+    case 'bone_collector': _circ(c, 0, -3, 9, '#e6dcc2', 2.2); _circ(c, -3.4, -3, 2.2, '#1a1216', 0); _circ(c, 3.4, -3, 2.2, '#1a1216', 0); for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 5, 6); c.lineTo(i * 6, 16); c.lineTo(i * 5 + 3, 6); c.closePath(); c.fill(); } break;
+    case 'thorn_chainer': c.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5; if (i === 0) c.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); else c.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); } c.stroke(); c.beginPath(); c.arc(0, 0, 15, 0, 6.28); c.stroke(); break;
   }
   c.restore();
 }

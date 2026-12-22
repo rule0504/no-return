@@ -1,11 +1,63 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.2 디벗(3:2) 화면 잘림 수정 · 파티 공유 무기 드롭/원격 공격·스킬 이펙트 · 교체 드롭 · 전투 중 상호작용 차단 · 빈사 무제한 · 무기 27종 크기 보정 · 쌍단검/전기톱 V2
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.3 신규 5직업(혈월의 윤무자·재의 등불지기·무덤 사슬잡이·백골 수집가·가시사슬 형벌자) · 공용 무기 4종(혈월 차크람·철제 유성추·뼈톱 부메랑·눈알 룬 사슬낫) · 22직업 로비 · 보물방→중간보스 문 수정
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
-> **17직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **27종**(7계열 모션 차별화 · 한 손 일체형 파츠) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 27종 도감 · 오프라인 PWA
+> **22직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **31종**(7계열 모션 차별화 · 한 손 일체형 파츠) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 31종 도감 · 오프라인 PWA
 
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.5.3 신규 5직업(혈월의 윤무자·재의 등불지기·무덤 사슬잡이·백골 수집가·가시사슬 형벌자) · 공용 무기 4종 · 22직업 로비 · 보물방→중간보스 문 수정
+
+신규 직업 5종 + 신규 공용 무기 4종(총 **22직업 · 31무기**), 폰 가로 로비에서 잘리던 `[👥 파티 플레이]` 버튼 수정, 보물방 다음 문이 중간보스로 이어지지 않던 버그 수정을 반영.
+
+### 1. 신규 공용 무기 4종 (`src/data.js` · `src/game.js` · `src/art.js` · `src/party.js`)
+| 무기 | 분류·계열 | 피해 / 주기 / 사거리 | 특성 |
+|---|---|---|---|
+| **혈월 차크람** `chakram` | mid · throw | 18 / 0.48s / 260 | 일직선 관통 비행 → 최대 사거리에서 **0.30초 회전 대기** → 플레이어로 **회수**(왕복 2타 · 회수 시 `hitIds` 초기화로 다시 적중) · 출혈 2.5/2.2초 · 다중 관통 |
+| **철제 유성추** `meteor_hammer` | mid · heavy | 26 / 0.72s / 128 (원호 1.45rad) | 넓은 사슬 원호 강타 · 강한 넉백(kb 220 · knock 22) · **55% 확률 기절 0.45초**(엘리트 절반 · 보스 면제) · 사슬 궤적 ring 이펙트 · blunt 내려찍기 |
+| **뼈톱 부메랑** `bone_boomerang` | mid · throw | 14 / 0.42s / 230 | **곡선 궤적**(비행 중 진행 방향 1.9rad/s 회전 · `curve`)으로 다수 적을 훑고 돌아오는 부메랑 · 출혈 2.0/2.0초 · 다중 관통 |
+| **눈알 룬 사슬낫** `kusarigama` | melee · lash | 19 / 0.46s / 132 (원호 1.35rad) | 1단 낫 베기(whip 참격) 직후 **2단 사슬 연장 타격**(사거리 1.28배 ≈169px · 62% 피해 · 출혈) · 출혈 2.5/2.2초 · **치명타 +12%** |
+- **부메랑 궤적**(`updateProjectiles`): `boom` 투사체는 `out → (spin: spinBack초) → back` 상태 기계로 움직인다. `back`에서는 플레이어를 향해 되돌아오며 `hitIds`가 비워져 같은 적을 한 번 더 벤다(왕복 2타). 벽에 닿으면 일반 부메랑은 바로 회수, 분열 갈래(`qChild`)는 최대 2회 반사(`bounced`) 후 회수. 수명은 `shoot()`에서 `비행×2 + spinBack + 0.6초`로 연장.
+- **기절 상태이상**(`spawnEnemy` `stun: 0` · `updateEnemies`): 기절 중인 비보스 적은 이동도 공격도 하지 못한다(`e.stun -= dt` · `if (e.stun > 0 && !e.boss) continue`).
+- 아트: 각 무기 `w_<type>`(아이콘·바닥 드롭·투사체 · 320px WebP) + `hw_<type>`(손+무기 일체형 파츠 · 320px) 생성·내장, `WEAPON_SPRITE`·`HAND_WEAPON_SPRITE` 실측 등록(grip · s · off · len 44/92/66/74 — 전 31종 길이 상이) · `WEAPON_POSE`(throw/heavy/throw/thrust) · `WEAPON_FX`(chakram·bone_boomerang은 `muzzleFx('chakram'/'boomerang')`, meteor_hammer `blunt`, kusarigama `whip`) · `PROJ_SHAPE`(circle r17) · `PARRY_CFG`(meteor_hammer heavy · kusarigama mid).
+- 무기 도감(`src/ui.js`)에 새 특성(왕복 2타 · 곡선 궤적 · 기절 확률/시간 · 치명타 보정 · 사슬 2단) 표시, 가이드 ⑪ 카드 추가, `manifest.json`·로비 배지 `22 CLASSES`.
+
+### 2. 신규 5직업 (`CLASSES` 17 → 22직업)
+| 직업 | 기본 무기 | 스탯 합 | Q 스킬 | 핵심 동작 |
+|---|---|---|---|---|
+| **혈월의 윤무자** `bloodmoon` (BLOODMOON DANCER) | 혈월 차크람 | 8 (STR2·SPD3·VIT1·GREED1·SAN1) | **혈월 분열 난무** (11s) | 전방에 거대 혈월 차크람(r22) 투척 → 110px 비행 후 **5갈래 분열**(±0.26rad 간격 · 각 0.55× 피해 · r18) → 던전 벽에서 **최대 2회 바운스** → 전부 플레이어로 **일괄 회수** · 경로의 적 관통 + 강한 출혈(3.2/2.8초) |
+| **재의 등불지기** `ash_keeper` (ASH KEEPER) | 사슬 고문 화로 `brazier_flail` | 8 (STR2·SPD1·VIT3·SN2) | **꺼지지 않는 업화** (11s) | 등불 기둥을 꽂아 반지름 158 불꽃 고리 파동(피해 + 화상 4/2.6초) · **횃불 +20%** · **공포 −12%**(상한 100%·하한 0%) · `lightT 6초` 시야 확보 |
+| **무덤 사슬잡이** `chain_warden` (CHAIN WARDEN) | 철제 유성추 | 8 (STR4·VIT3·SAN1) | **사슬 지옥 회오리** (12s) | 360° 회오리(반지름 190)로 주변 적을 중앙(46px)으로 **끌어당긴 뒤**(보스 제외 · 엘리트 50%) 반지름 150 강타 + **기절 1.15초**(엘리트 0.7 · 보스 면제) |
+| **백골 수집가** `bone_collector` (BONE COLLECTOR) | 뼈톱 부메랑 | 8 (STR3·SPD2·VIT1·GR1·SAN1) | **해골 뼈무덤** (12s) | 전방에 **뼈가시 덫**(반지름 118 · 5초 지속 피해 · 둔화 1.2초) + **영혼불 해골 3마리** 소환(가장 가까운 적 추적 → 닿거나 6초 수명 만료 시 폭발 r74 · 화상 3/2초) |
+| **가시사슬 형벌자** `thorn_chainer` (THORN CHAINER) | 눈알 룬 사슬낫 | 8 (STR3·SPD2·VIT1·SAN2) | **혈사슬 오망진** (11s) | 전방 96px에 반지름 172 **핏빛 오망성 룬** → 범위 내 모든 적 **X자 교차 절단**(katana 4방향 slash) + 강한 출혈(4.0/3.4초) |
+- 아트: 직업마다 로비 초상 `hero_<cls>`(`<cls>.webp`) · 6×4 24프레임 `sheet24_<cls>` · 계열 변형 공격 시트 `atk12_<cls>_<fam>` 18장(bloodmoon·bone_collector·thorn_chainer 4종 / ash_keeper·chain_warden 3종) 생성·내장. `HAND_ANCHOR` 신규 5직업(실측 + 육안 검수) · `HAND_ANCHOR_FAM` 신규 5직업 · `CLASS_FAMILY`(bloodmoon throw · ash_keeper/chain_warden heavy · bone_collector throw · thorn_chainer lash) · `FAMILY_MOTION` 7계열 그대로 호환.
+- **사슬낫 2단**(`applyChainStage` · `player.chainQ`): `doAttack`이 0.10초 지연 큐를 넣고 `updateRun`이 처리해 1단 베기 뒤 중거리(whip) 연장 궤적을 추가 타격한다.
+- **영혼불 해골**(`skulls` · `updateSkulls` · `drawSkull`): `enterRoom`에서 초기화, `updateRun`에서 갱신, `ents`에 합류해 y 정렬 렌더.
+- **Q 아이콘**(`art.js paintSkillIcon`): 신규 5직업 전용 문양(초승달 톱니 · 등불 불꽃 · 사슬 나선 · 해골+가시 · 오망성) 추가.
+
+### 3. 파티 동기화 (`src/party.js`)
+- `partyRemoteSkillFx`에 신규 5직업 Q 시각 이펙트 추가 — bloodmoon(5갈래 분열 차크람 시각 투사체 `boom`) · ash_keeper(등불 기둥·불꽃 고리·룬) · chain_warden(360° 충격파·slash 6.28) · bone_collector(뼈가시 덫 crack + 영혼불 폭발 3연발) · thorn_chainer(오망성 rune + X자 katana slash 4방향). 전부 `remote: true` 시각 전용.
+- `partyRemoteAttackFx`에 신규 4무기 추가 — chakram(회수 궤적 `boom` 시각 투사체 noHit·피해 0) · bone_boomerang(곡선 `curve` boom 시각 투사체) · meteor_hammer(blunt slash + 사슬 궤적 ring) · kusarigama(1단 whip slash + 2단 사슬 연장 whip slash 1.28×). 원격 시각 투사체도 `updateProjectiles`의 `boom` 상태 기계로 fly→spin→back 회수 궤적을 그대로 재생하고 적 피해는 0.
+
+### 4. 로비 22직업(6줄) UI — 폰 가로 `[👥 파티 플레이]` 잘림 수정 (`src/ui.css` · `src/ui.js` · `src/shell.html`)
+- **원인**: 좌측 직업 그리드가 17→22장(5줄→6줄)으로 늘면서 타일 높이가 낮아져(≈78~85px) 비-compact에서 잠금 가격 배지와 직업명이 겹쳤고, 폰 가로(844×390, 상태바 감안 시 ≈360px) compact 중앙 패널에서 `[👥 파티 플레이]` 버튼 하단이 화면 밖으로 잘렸다.
+- **수정**: 비-compact 잠금 오버레이를 상단 정렬(`justify-content:flex-start` · 자물쇠 12px)로 바꿔 낮은 타일에서도 이름과 겹치지 않게 함. compact는 타일 높이 48px(`grid-auto-rows:48px`)로 22장 6줄이 스크롤 없이 들어오고(더 낮은 화면은 그리드 스크롤), 중앙 패널은 `#btnParty` 38px 컴팩트 스타일·`#heroSkill .hsScale` 숨김·`#btnLevelUp` 축소·gaps 2px로 압축해 **360px 높이에서도 [던전 1-1 출정]·[👥 파티 플레이]가 모두 화면 안**에 들어온다. `fitClassTileNames` 최소 글자 크기를 compact 6px로 낮춰 긴 이름(가시사슬 형벌자)도 한 줄·타일 안에 유지.
+- 검수 뷰포트: 1200×800 · 1024×600 · 844×390 · 844×360 · 915×412 · 800×360 (+ 실제 스크롤→마지막 카드 탭 동작).
+
+### 5. 보물방 → 중간보스 단일 문 버그 수정 (`src/game.js enterRoom`)
+- **원인**: `enterRoom`의 `treasure` 분기가 `depth >= roomsPerFloor`(보스 문)만 처리하고 `depth + 1 === minibossDepth()`(중간보스 문)를 빠뜨려, 보물방 클리어 뒤에는 일반 3갈래(찢어진 지도면 4갈래) 문이 열렸다.
+- **수정**: `afterClear()`와 동일하게 `run.depth + 1 === minibossDepth()`면 단일 `[{ type:'miniboss', idx:0, x: doorXs3()[1], sealed:false }]` 문을 만든다(torn_map `doorCount=4`여도 단일 문). 일반 보물방은 기존 `rollDoors()` 유지.
+
+### 6. 에셋 크기 최적화 (미니앱 20MB 한도)
+- 신규 에셋 추가로 단일 `index.html`이 23.0MB까지 커져 20MB 미니앱 한도에 걸릴 상황 → `atk12_*`(74장 q58) · `sheet24_*`(22장 q66) · 60KB 이상 대형 배경/보스 WebP(q72)를 재압축해 **index.html 19.28MB**로 내림(치수 불변 · `HAND_WEAPON_SPRITE`/`WEAPON_SPRITE` 픽셀 검증 전부 유지). 원본은 `work/no-return` 밖 `work/no-return-art-bak/v253_bak/`에 보관.
+- 신규 아트 생성 도구 `tools/gen_v253_art.py` · `tools/gen_atk12_v253.py`(NEW5 · HW9) · `tools/measure_hand_anchor_v253.py`(`tools/anchors_sel_v253.json`) · `tools/measure_hw_v253.py`.
+
+### 7. 검증 · 배포
+- `qa.py` 신규 **AG 섹션 59체크**: AG1 카탈로그/에셋/메타/손 좌표 · AG2 신규 무기 4종 실동작(차크람 spin 0.3초·왕복 2타·출혈 · 뼈톱 곡선 궤적 · 유성추 넓은 원호·넉백·기절/기절 정지/보스 면제 · 사슬낫 2단 168px) · AG3 신규 5직업 Q 실동작(분열 5·바운스 2·회수 · 횃불 +20/공포 −12 · 끌어당김+기절 · 뼈가시 덫+해골 3 자폭 · 오망진 X자+강출혈) · AG4 파티 원격 Q 5·공격 4 + 원격 boom 궤적 재생(피해 0) · AG5 보물방→중간보스 문 회귀(일반·doorCount=4·일반 보물방·마지막 방·2층·afterClear 좌표 일치) · AG6 22직업 로비 6뷰포트(이름 한 줄·겹침 0·버튼 2개 화면 안·"22 CLASSES" 배지) · AG7 폰 가로 스크롤→마지막 카드 탭 선택.
+- `tools/qa_split.py` 전체 **15파트 1396체크 PASS** (`p1` 380 · `p2` 338 · `p3r` 190 · `pv` 71 · `pw` 9 · `px` 58 · `py` 29 · `pz` 23 · `paa` 14 · `pab` 47 · `pac` 57 · `pad` 53 · `pae` 12 · `paf` 56 · **`pag` 59**), 콘솔/페이지 에러 0. 기존 QA 카운트류를 22직업·31무기(근 11/중 12/원 8 · atk12 74장 · 22×7=154조합 · 아이콘 124)에 맞춰 갱신.
+- 스크린샷 `shots/_qa_v253_*`: `new5_classes_montage`(직업별 대기·공격·Q) · `new4_weapons_montage`(무기별 공격·투사체) · 직업별 `_qa_v253_<cls>_<idle|attack|Q>.png` · `lobby_1200x800·1024x600·844x390(+scrolled·selected)`.
+- `GAME.ver = '2.5.3'`, `sw.js` `no-return-v2.5.3`, `python3 build.py` → 미니앱(`5d15d564-31d3-4135-8bcc-8e2a7d1a0a82`, 저장값 `no-return-save-v1` 보존)·GitHub `rule0504/no-return` `main` 배포(index.html **19.28MB** — 20MB 한도 이내).
 
 ## v2.5.2 디벗(3:2) 화면 잘림 · 파티 공유 무기 드롭/원격 전투 이펙트 · 교체 드롭 · 전투 중 상호작용 차단 · 빈사 무제한 · 무기 크기 · 쌍단검/전기톱 V2
 
