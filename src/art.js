@@ -2397,6 +2397,13 @@ function paintSkillIcon(cv, cls) {
     case 'thorn_chainer': c.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5; if (i === 0) c.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); else c.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); } c.stroke(); c.beginPath(); c.arc(0, 0, 15, 0, 6.28); c.stroke(); break;
     /* v2.5.4 신규 23번째 직업 스킬 아이콘 — 고딕 대가위 두 날 + 붉은 실 매듭 */
     case 'cursed_tailor': c.save(); c.rotate(-0.62); for (const dy of [-4.2, 4.2]) { c.beginPath(); c.moveTo(-9, dy); c.lineTo(14, dy * 0.3); c.stroke(); } _circ(c, -12, -5, 3.8, '#1a1216', 2.2); _circ(c, -12, 5, 3.8, '#1a1216', 2.2); c.restore(); _circ(c, 1, -1, 2.6, '#ead9b8', 0); c.save(); c.strokeStyle = '#ff4a5a'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(2, 1); c.quadraticCurveTo(14, 5, 10, 14); c.quadraticCurveTo(6, 18, -1, 14); c.stroke(); c.restore(); break;
+    /* v2.5.6 신규 6직업 스킬 아이콘 */
+    case 'blood_knight': c.save(); c.rotate(0.78); c.beginPath(); c.moveTo(-15, 0); c.lineTo(5, 0); c.stroke(); _poly(c, [4, -6, 16, 0, 4, 6], '#ff4a5a', 2); c.restore(); c.save(); c.strokeStyle = '#ff4a5a'; c.lineWidth = 2.2; c.beginPath(); c.arc(-5, 5, 7.5, 0.3, 2.7); c.stroke(); c.restore(); break;
+    case 'horn_halberdier': c.beginPath(); c.moveTo(0, -15); c.lineTo(0, 15); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, -8); c.quadraticCurveTo(s * 16, -1, 0, 8); c.quadraticCurveTo(s * 8, 0, 0, -8); c.closePath(); c.fill(); } _poly(c, [-3, 13, 0, 18, 3, 13], '#ffb14a', 1.6); break;
+    case 'blind_iaido': c.beginPath(); c.moveTo(-14, 11); c.lineTo(13, -12); c.stroke(); c.beginPath(); c.moveTo(-14, 11); c.lineTo(-8, 13); c.stroke(); c.save(); c.strokeStyle = '#ff4a5a'; c.lineWidth = 2.8; c.beginPath(); c.moveTo(-13, -7); c.quadraticCurveTo(0, -12, 13, -7); c.stroke(); c.restore(); _circ(c, 0, -3, 2.4, '#ffe6a8', 0); break;
+    case 'monster_butcher': for (const s of [-1, 1]) { c.save(); c.rotate(s * 0.62); c.beginPath(); c.rect(-3, -12, 10, 11); c.stroke(); c.beginPath(); c.moveTo(0, -1); c.lineTo(0, 13); c.stroke(); c.restore(); } break;
+    case 'blood_brawler': _circ(c, 0, 0, 9, '#ff7a5a', 2.4); for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 4.5, -5); c.lineTo(i * 4.5, 3); c.stroke(); } for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; c.beginPath(); c.moveTo(Math.cos(a) * 13, Math.sin(a) * 13); c.lineTo(Math.cos(a) * 17, Math.sin(a) * 17); c.stroke(); } break;
+    case 'mask_duelist': c.save(); c.strokeStyle = '#ff4a6a'; c.lineWidth = 2.4; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(0, 0, 4 + i * 4, i * 1.2, i * 1.2 + 4.4); c.stroke(); } c.restore(); c.beginPath(); c.moveTo(-14, 13); c.lineTo(13, -13); c.stroke(); break;
   }
   c.restore();
 }

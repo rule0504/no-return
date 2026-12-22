@@ -737,10 +737,10 @@ function partyRemoteAttackFx(m, w, aim, dir, crit) {
   const R = (typeof RARITY !== 'undefined' && RARITY[w.rarity]) || { col: '#d9c2ff', col2: '#5a3a8a' };
   const col = fxDef.col || R.col, W = wStats(w);
   const pc = { x: m.rx + Math.cos(aim) * 4, y: m.ry - 28 + Math.sin(aim) * 4 };
-  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears'].indexOf(wt) >= 0;
+  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd'].indexOf(wt) >= 0;
   if (isArc) {
     const style = fxDef.style || 'greatsword';
-    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : (wt === 'giant_shears' ? 0.28 : 0.25))))));
+    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : (wt === 'giant_shears' || wt === 'double_halberd' ? 0.28 : (wt === 'spiral_lance' ? 0.22 : 0.25)))))));
     fx.push({ type: 'slash', style: style, x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: col, col2: R.col2, r: w.rarity, wtype: wt, heavy: W.dmg >= 20, crit: !!crit, dir: dir || 1, swingDur: 0.16, remote: true });
     /* v2.5.3 철제 유성추 사슬 궤적 · 눈알 룬 사슬낫 2단 사슬 연장 궤적 */
     if (wt === 'meteor_hammer') fx.push({ type: 'ring', x: pc.x + Math.cos(aim) * W.range * 0.72, y: pc.y + Math.sin(aim) * W.range * 0.72, t: 0.04, dur: 0.26, r0: 8, r1: 44, col: '#d9a45c', flat: 1, remote: true });
@@ -753,6 +753,14 @@ function partyRemoteAttackFx(m, w, aim, dir, crit) {
       fx.push({ type: 'slash', style: 'katana', x: sx, y: sy, aim: aim - Math.PI * 0.25, range: 40, arc: 0.5, t: -0.03, dur: 0.24, col: '#ffd0d6', col2: '#7a1018', r: 3, wtype: 'giant_shears', heavy: true, dir: -1, swingDur: 0.12, remote: true });
       fx.push({ type: 'ring', x: sx, y: sy, t: 0, dur: 0.24, r0: 5, r1: 36, col: '#ff2a3a', flat: 1, remote: true });
       sparks(sx, sy, 6, '#ff6a7a', aim, 1.0, 0.95);
+    }
+    /* v2.5.6 나선 랜스 — 송곳 나선 교차 호 + 소닉 충격파 고리 2겹 · 쌍월 방천화극 — 반대 역베기 보조 호 */
+    if (wt === 'spiral_lance') {
+      fx.push({ type: 'slash', style: 'lance', x: pc.x, y: pc.y, aim: aim, range: +(W.range * 0.92).toFixed(1), arc: +(W.arc * 0.62).toFixed(3), t: -0.03, dur: slashDur * 0.86, col: '#ffd0d6', col2: '#7a1018', r: w.rarity, wtype: 'spiral_lance', heavy: false, crit: !!crit, dir: -(dir || 1), swingDur: 0.16, remote: true });
+      for (let k = 0; k < 2; k++) fx.push({ type: 'ring', x: pc.x + Math.cos(aim) * W.range * (0.46 + k * 0.24), y: pc.y + Math.sin(aim) * W.range * (0.46 + k * 0.24), t: -k * 0.03, dur: 0.26, r0: 10, r1: 46 - k * 6, col: '#ff5a6a', flat: 1, remote: true });
+    }
+    if (wt === 'double_halberd') {
+      fx.push({ type: 'slash', style: 'moonhalberd', x: pc.x, y: pc.y, aim: aim, range: +(W.range * 0.9).toFixed(1), arc: +(W.arc * 0.9).toFixed(3), t: -0.03, dur: slashDur * 0.9, col: '#ff5a3a', col2: '#5a0a14', r: w.rarity, wtype: 'double_halberd', heavy: true, crit: !!crit, dir: -(dir || 1), swingDur: 0.16, remote: true });
     }
     return;
   }
@@ -896,6 +904,88 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
       push({ type: 'shockwave', x: ex, y: ey, t: -0.30, dur: 0.5, r0: 14, r1: 106, col: '#ff3a4a', flat: 1 });
       push({ type: 'explosion', x: ex, y: ey, t: -0.30, dur: 0.4, r: 118, col: '#ff3a4a' });
       sparks(ex, ey, 16, '#ffd0d0', aim, 1.5, 1.3); bloodBurst(ex, ey, 16, aim, '#c2282f', 1.25);
+      break;
+    }
+    /* ===== v2.5.6 신규 6직업 Q 시각 이펙트 ===== */
+    case 'blood_knight': {
+      /* 피의 성창 투창 — 거대 핏빛 성창 비행 후 착탄: 충격파+창가시 고리+붉은 사슬 */
+      const C = (typeof LANCE_CFG !== 'undefined') ? LANCE_CFG : { dist: 190, fly: 0.26, r: 108 };
+      const tx = pc.x + cs * C.dist, ty = pc.y + sn * C.dist;
+      push({ type: 'q_lance', x: mx, y: my - 26, tx: tx, ty: ty, t: 0, dur: C.fly, col: '#ff3a4a' });
+      push({ type: 'rune', x: tx, y: ty, r: C.r * 0.9, t: -C.fly, dur: C.fly + 0.5, col: '#ff3a4a' });
+      push({ type: 'ring', x: tx, y: ty, t: -C.fly, dur: C.fly, r0: C.r, r1: C.r * 0.2, col: '#ff3a4a', flat: 1 });
+      push({ type: 'shockwave', x: tx, y: ty, t: -C.fly, dur: 0.5, r0: 16, r1: C.r, col: '#ff3a4a', flat: 1 });
+      push({ type: 'explosion', x: tx, y: ty, t: -C.fly, dur: 0.42, r: C.r, col: '#ff3a4a' });
+      push({ type: 'thornring', x: tx, y: ty, t: -C.fly, dur: 0.52, r0: 14, r1: C.r * 0.96 });
+      push({ type: 'thread', x: tx, y: ty, strands: [{ x: tx + cs * C.r * 0.55, y: ty - 12 }, { x: tx - cs * C.r * 0.5, y: ty + 10 }], t: -C.fly, dur: 0.55, col: '#ff2a3a' });
+      bloodBurst(tx, ty, 18, null, '#c2282f', 1.4); sparks(tx, ty, 12, '#ff8a8a', null, 1.5, 1.2);
+      break;
+    }
+    case 'horn_halberdier': {
+      /* 쌍월 파천참 — 360° 쌍월 회전 베기 + 전방 지면 초승달 파쇄 폭발 */
+      const C = (typeof CLEAVE_CFG !== 'undefined') ? CLEAVE_CFG : { spinR: 156, delay: 0.20, dist: 130, R: 146, arc: 1.25 };
+      const R = C.spinR;
+      push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 22, r1: R, col: '#ff8a4a', flat: 1 });
+      push({ type: 'slash', style: 'moonhalberd', x: pc.x, y: pc.y, aim: aim, range: R, arc: 6.28, t: 0, dur: 0.36, col: '#ffd6c2', col2: '#7a2a14', r: 3, wtype: 'double_halberd', heavy: true, dir: 1, swingDur: 0.2 });
+      push({ type: 'slash', style: 'moonhalberd', x: pc.x, y: pc.y, aim: aim, range: R * 0.86, arc: 6.28, t: -0.05, dur: 0.34, col: '#ff5a3a', col2: '#5a0a14', r: 3, wtype: 'double_halberd', heavy: true, dir: -1, swingDur: 0.2 });
+      const ex = pc.x + cs * C.dist, ey = pc.y + sn * C.dist + 4;
+      push({ type: 'slash', style: 'moonhalberd', x: ex, y: ey, aim: aim, range: C.R, arc: C.arc, t: -C.delay, dur: 0.42, col: '#ffb14a', col2: '#7a2a14', r: 3, wtype: 'double_halberd', heavy: true, dir: 1, swingDur: 0.2 });
+      push({ type: 'shockwave', x: ex, y: ey, t: -C.delay, dur: 0.46, r0: 14, r1: C.R, col: '#ffb14a', flat: 1 });
+      push({ type: 'explosion', x: ex, y: ey, t: -C.delay, dur: 0.4, r: C.R * 0.82, col: '#ff7a3a' });
+      push({ type: 'crack', x: ex, y: ey, r: Math.round(C.R * 0.9), t: -C.delay, dur: 0.85, col: '#ffb14a', seed: (uid * 41) % 1000 });
+      dustPuff(ex, ey, 8, { power: 1.2, size: 12 }); sparks(pc.x, pc.y, 14, '#ffcf6e', null, 1.6, 1.2);
+      break;
+    }
+    case 'blind_iaido': {
+      /* 심안 발도 · 납도 — 발도 태세 표식 후 1.5초 뒤 찰컥 납도 참격 일제 폭발 */
+      const C = (typeof IAIDO_CFG !== 'undefined') ? IAIDO_CFG : { stance: 1.5, parryFxR: 66, burstR: 74 };
+      push({ type: 'ring', x: mx, y: my - 26, t: 0, dur: 0.36, r0: 10, r1: 84, col: '#ffe6a8', flat: 1 });
+      push({ type: 'slash', style: 'katana', x: pc.x, y: pc.y, aim: aim, range: 64, arc: 2.4, t: 0, dur: 0.26, col: '#ffd6c2', col2: '#7a1018', r: 3, wtype: 'parry_katana', heavy: false, dir: 1, swingDur: 0.14 });
+      const t0 = -(C.stance - 0.05), bx = pc.x + cs * 62, by = pc.y + sn * 62;
+      push({ type: 'ring', x: mx, y: my - 26, t: t0, dur: 0.3, r0: 8, r1: 62, col: '#ffe6a8', flat: 1 });
+      for (let k = 0; k < 2; k++) push({ type: 'slash', style: 'katana', x: bx + (k ? 26 : -18), y: by + (k ? -14 : 12), aim: aim + (k ? 0.9 : -0.5), range: C.burstR, arc: 1.05, t: t0 - k * 0.03, dur: 0.26, col: k ? '#ffd0d6' : '#ff3a4a', col2: k ? '#7a1018' : '#5a0a14', r: 3, wtype: 'parry_katana', heavy: true, dir: k ? -1 : 1, swingDur: 0.14 });
+      push({ type: 'ring', x: bx, y: by, t: t0, dur: 0.28, r0: 6, r1: 62, col: '#ffe6a8', flat: 1 });
+      sparks(pc.x, pc.y, 10, '#fff2c4', null, 1.2, 1.0);
+      break;
+    }
+    case 'monster_butcher': {
+      /* 광란의 도축 난도질 — 전방 8연속 교차 난도질(0.06초 간격) */
+      const C = (typeof BUTCHER_CFG !== 'undefined') ? BUTCHER_CFG : { hits: 8, interval: 0.06, R: 112, arc: 1.6 };
+      for (let k = 0; k < C.hits; k++) {
+        const off = k % 2 ? 0.16 : -0.16, dir = k % 2 ? -1 : 1;
+        push({ type: 'slash', style: 'cleaver', x: pc.x, y: pc.y, aim: aim + off, range: C.R, arc: C.arc, t: -k * C.interval, dur: 0.16, col: k % 2 ? '#ff3a4a' : '#ffd0d0', col2: k % 2 ? '#5a0a14' : '#7a1018', r: 3, wtype: 'cleaver', heavy: true, dir: dir, swingDur: 0.06 });
+        push({ type: 'slash', style: 'cleaver', x: pc.x, y: pc.y, aim: aim - off, range: +(C.R * 0.86).toFixed(1), arc: +(C.arc * 0.72).toFixed(3), t: -k * C.interval - 0.02, dur: 0.14, col: '#fff0e0', col2: '#7a1018', r: 3, wtype: 'cleaver', heavy: true, dir: -dir, swingDur: 0.05 });
+      }
+      bloodBurst(pc.x + cs * 46, pc.y + sn * 46, 14, aim, '#c2282f', 1.2);
+      break;
+    }
+    case 'blood_brawler': {
+      /* 철혈 연타 · 파쇄권 — 6연속 주먹 잔상 러시 후 정권 충격파 폭발 */
+      const C = (typeof BRAWLER_CFG !== 'undefined') ? BRAWLER_CFG : { hits: 6, interval: 0.05, finalR: 118 };
+      for (let k = 0; k < C.hits; k++) {
+        const fwd = 28 + (k % 3) * 10, side = -12 + (k % 2) * 24;
+        push({ type: 'q_fist', x: pc.x + cs * (fwd + 22) - sn * side, y: pc.y + sn * (fwd + 22) + cs * side, ang: aim, t: -k * C.interval, dur: 0.16, col: k % 2 ? '#ff8a6a' : '#ff5a4a', s: k === C.hits - 1 ? 1.25 : 0.95 });
+      }
+      const t1 = -(C.hits * C.interval + 0.02), ex = pc.x + cs * 64, ey = pc.y + sn * 64;
+      push({ type: 'q_fist', x: ex + cs * 16, y: ey, ang: aim, t: t1, dur: 0.24, col: '#ff3a3a', s: 1.7 });
+      push({ type: 'explosion', x: ex, y: ey, t: t1, dur: 0.4, r: C.finalR, col: '#ff5a4a' });
+      push({ type: 'shockwave', x: ex, y: ey, t: t1, dur: 0.46, r0: 14, r1: C.finalR + 14, col: '#ff7a5a', flat: 1 });
+      push({ type: 'crack', x: ex, y: ey, r: Math.round(C.finalR * 0.85), t: t1, dur: 0.7, col: '#ffb14a', seed: (uid * 53) % 1000 });
+      sparks(ex, ey, 14, '#ffe6a8', aim, 1.5, 1.25);
+      break;
+    }
+    case 'mask_duelist': {
+      /* 심홍 결투 인장 — 원형 스텝 검무 후 0.4초 뒤 장미 인장 관통 폭발 */
+      const C = (typeof ROSE_CFG !== 'undefined') ? ROSE_CFG : { R: 148, delay: 0.4, step: 46 };
+      push({ type: 'slash', style: 'rapier', x: pc.x, y: pc.y, aim: aim, range: C.R * 0.62, arc: 6.28, t: 0, dur: 0.32, col: '#ff2a4a', col2: '#5a0a14', r: 3, wtype: 'rapier', heavy: false, dir: 1, swingDur: 0.16 });
+      push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.36, r0: 12, r1: C.R * 0.62, col: '#ff3a5a', flat: 1 });
+      const marks = [{ x: pc.x + cs * 62, y: pc.y + sn * 70 }, { x: pc.x - cs * 46, y: pc.y - sn * 40 + 10 }];
+      for (const m of marks) {
+        push({ type: 'rose', x: m.x, y: m.y, r: 28, t: 0, dur: C.delay, col: '#ff2a4a' });
+        for (let k = 0; k < 2; k++) push({ type: 'slash', style: 'rapier', x: m.x, y: m.y, aim: aim + (k ? Math.PI * 0.5 : 0), range: 72, arc: 0.62, t: -C.delay - k * 0.02, dur: 0.26, col: k ? '#ff5a8a' : '#ff2a3a', col2: '#5a0a14', r: 3, wtype: 'rapier', heavy: false, dir: k ? -1 : 1, swingDur: 0.1 });
+        push({ type: 'ring', x: m.x, y: m.y, t: -C.delay, dur: 0.28, r0: 6, r1: 62, col: '#ff2a5a', flat: 1 });
+      }
+      sparks(pc.x, pc.y, 12, '#ff8ab0', aim, 1.3, 1.0);
       break;
     }
     case 'jester': { const R = 190, ARC = 240 * Math.PI / 180; push({ type: 'slash', style: 'jester', x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: 0.44, col: '#ff2a4a', col2: '#5a0a14', r: 3, wtype: 'jester_scythe', heavy: true, dir: 1, swingDur: 0.26 }); push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 26, r1: R, col: '#ff3a4a', flat: 1 }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 20, r1: R, col: '#ff2a4a', flat: 1 }); bloodBurst(pc.x + cs * 70, pc.y + sn * 70, 18, aim, '#c2282f', 1.35); sparks(pc.x, pc.y, 12, '#ff5a6a', aim, 1.6, 1.2); break; }

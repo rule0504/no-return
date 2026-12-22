@@ -46,12 +46,15 @@ function fitClassTileNames() {
     const nm = tile.querySelector('.cName'); if (!nm) return;
     const maxW = tile.clientWidth - (compact ? 10 : 16);
     if (maxW < 12) return;
-    nm.style.width = 'max-content'; nm.style.maxWidth = 'none';
+    nm.style.width = 'max-content'; nm.style.maxWidth = 'none'; nm.style.transform = '';
     let fs = base; nm.style.fontSize = fs + 'px'; nm.style.letterSpacing = compact ? '0' : '.3px';
     let guard = 0;
     const minFs = compact ? 6 : 7;   /* v2.5.3 — 22직업의 긴 이름(가시사슬 형벌자)도 compact 타일에 한 줄로 들어오게 */
     while (nm.getBoundingClientRect().width > maxW && fs > minFs && guard++ < 20) { fs -= 0.5; nm.style.fontSize = fs + 'px'; }
-    nm.style.width = ''; nm.style.maxWidth = '';
+    /* v2.5.6 — 최소 글자 크기에서도 넘치는 긴 이름(가면 무도회 결투사 등 29직업)은 가로로만 살짝 눌러 한 줄 안에 들어오게 */
+    const w0 = nm.getBoundingClientRect().width;
+    if (w0 > maxW + 0.5) { nm.style.transformOrigin = 'center bottom'; nm.style.transform = 'scaleX(' + Math.max(0.5, maxW / w0).toFixed(3) + ')'; }
+    else { nm.style.width = ''; nm.style.maxWidth = ''; }
   });
 }
 function renderLobby() {
@@ -355,6 +358,10 @@ function openCodex() {
         if (W.chainStage) extra.push('사슬 2단 타격');
         /* v2.5.4 신규 무기 특성 */
         if (W.sweetArc) extra.push(`중앙선(±${(W.sweetArc * 180 / Math.PI).toFixed(1)}°) 적중 시 피해 +${Math.round((W.sweetMul - 1) * 100)}% · 치명타 데미지 +${Math.round((W.sweetCritAdd || 0) * 100)}% · 진홍 X자 섬광`);
+        /* v2.5.6 신규 무기 특성 */
+        if (W.shieldBreak) extra.push('방패 무시 관통');
+        if (W.sonic) extra.push('소닉 충격파 고리 2겹');
+        if (W.comboStep && W.comboThrust) extra.push(`${W.comboStep}연격 콤보(3타 찌르기 사거리 ${W.comboThrust.range} · 피해 ${W.comboThrust.mul}배)`);
         m.querySelector('#weaponInfo').innerHTML = `<b>${W.ko}</b> <small style="color:#b69ed6">${CAT_KO[W.cat]} · ${W.en}</small><br>피해 <b>${W.dmg}</b> · 공격주기 <b>${W.cd}s</b> · 사거리 <b>${W.range}</b>${extra.length ? ' · ' + extra.join(' · ') : ''}<br>${W.desc}`;
       });
       row.appendChild(cell);
@@ -1059,6 +1066,7 @@ function openGameGuideModal() {
       <section class="guideCard wide"><h4>⑩ v2.5.0 파티 플레이 (2~4인 실시간 협동)</h4><p>로비의 <b>👥 파티 플레이</b> → <b>방 만들기</b>(4~6자리 초대 코드) 또는 <b>코드로 참가</b>. 대기실에서 방장은 <b>출격</b>, 파티원은 <b>준비 완료</b>. 방장이 몹·문·다음을 정하고, <b>인원이 늘면 방도 커진다</b> — 2~3인 <b>1.8배</b>, 4인 <b>2.4배</b> 대형 방 + 카메라 추적. 몹 체력은 <b>2인 1.8배 · 3인 2.5배 · 4인 3.2배</b>. HP 0이면 바로 죽지 않고 <b>빈사</b>(시간 제한 없음) — 아군이 다가와 <b>E</b>로 부활하면 HP 30%, 방을 클리어하고 다음 방으로 가면 자동 소생. <b>전원 빈사면 전멸</b>. 랭킹은 <b>솔로 / 2인 / 3인 / 4인</b> 탭으로 모드별 분리 기록된다. 솔로 흐름은 그대로다.</p></section>
       <section class="guideCard wide"><h4>⑪ v2.5.3 신규 5직업 · 무기 31종 (신규 공용 무기 4종)</h4><p><b>신규 직업</b>: 혈월의 윤무자(혈월 차크람) · 재의 등불지기(사슬 고문 화로) · 무덤 사슬잡이(철제 유성추) · 백골 수집가(뼈톱 부메랑) · 가시사슬 형벌자(눈알 룬 사슬낫). <b>신규 무기 4종</b>: <b>혈월 차크람</b>(관통 후 0.3초 회전 → 회수 왕복 2타 · 출혈) · <b>철제 유성추</b>(넓은 사슬 강타 · 강한 넉백 · 확률 기절) · <b>뼈톱 부메랑</b>(곡선 궤적으로 다수 적 훑고 회수 · 출혈) · <b>눈알 룬 사슬낫</b>(낫 베기 + 사슬 연장 2단 타격 · 출혈 · 치명타 +12%). Q 스킬: 혈월 분열 난무(5갈래 분열·벽 2회 바운스·일괄 회수) · 꺼지지 않는 업화(횃불 +20% · 공포 -12% · 화상 고리) · 사슬 지옥 회오리(끌어당김 + 강타·기절) · 해골 뼈무덤(뼈가시 덫 + 영혼불 자폭 해골 3) · 혈사슬 오망진(X자 교차 절단·강한 출혈).</p></section>
       <section class="guideCard wide"><h4>⑫ v2.5.4 신규 23번째 직업 저주 재단사 · 32번째 무기 고딕 대가위</h4><p><b>저주 재단사</b>(고딕 대가위): 창백한 맨얼굴·붉은 실 흉터·다크 빅토리아 재단사 코트·어깨의 붉은 실타래 3개와 노란 줄자. <b>고딕 대가위</b>: 근거리 중무기(피해 22 · 주기 0.56초 · 사거리 124 · 원호 1.35rad · 출혈) — 공격 각도 <b>중앙선(±20°)</b>에 적중하면 <b>피해 +35%</b> · <b>치명타 시 치명타 데미지 +50%</b> · 진홍 X자 섬광. <b>Q 「싹둑 난도질」</b>(쿨 11초): 전방 부채꼴 초고속 4연속 가위질(0.10초 간격, 청·홍 초승달 궤적) · 피격 적을 붉은 실로 꿰매 2.5초 둔화 · 중앙선 적중 시 피해 +35%·치명타 데미지 +50% · 마지막 4타에 거대 백금-진홍 X자 일섬 폭발.</p></section>
+      <section class="guideCard wide"><h4>⑬ v2.5.6 1차 신규 6직업(총 29직업) · 신규 무기 2종(총 34종) · 카타나 이름 변경</h4><p><b>신규 직업</b>: 참상의 서약 기사(나선 랜스) · 검은 뿔 폴암 기사(쌍월 방천화극) · 맹인 납도 검객(카타나) · 괴물 도축자(도살도) · 핏빛 광투사(피 묻은 가시 권갑) · 가면 무도회 결투사(핏빛 레이피어). <b>신규 무기 2종</b>: <b>나선 랜스</b>(근거리 찌르기 · 피해 24 · 주기 0.62초 · 사거리 165 · 원호 0.42rad · 초장거리 직선 일렬 관통 · 방패 무시 관통 · 소닉 충격파 고리 2겹 · 송곳 나선 찌르기) · <b>쌍월 방천화극</b>(근거리 중무기 · 피해 22 · 주기 0.54초 · 사거리 138 · 원호 1.5rad · 출혈 — <b>3연격 콤보</b>: 1타 횡베기 → 2타 역베기 → 3타 장거리 직선 관통 찌르기(사거리 165 · 원호 0.45rad · 피해 1.35배)). 기존 <b>패링 카타나</b>의 이름이 <b>카타나</b>로 바뀌었다. <b>Q 스킬</b>: 피의 성창 투창(투척 성창 착탄 폭발 + 창가시 + 3초 붉은 사슬 속박·출혈) · 쌍월 파천참(360° 쌍월 회전 베기 후 전방 지면 초승달 파쇄 폭발 · 광역 넉백·강출혈) · 심안 발도·납도(1.5초 발도 태세 중 이동·평타·패링 · 벤 적 발도 표식 → Q 재입력/만료 시 찰칵 납도 참격 일제 폭발 · 패링 성공 시 피해 대폭 증가 · 납도 후 쿨 시작) · 광란의 도축 난도질(전방 8연속 초고속 교차 난도질 0.06초 간격 · 광역 출혈 · 처치 시 HP 회복) · 철혈 연타·파쇄권(6연속 주먹 잔상 러시 후 정권 충격파 폭발 · 강한 넉백 + 1.2초 기절) · 심홍 결투 인장(원형 스텝으로 장미 인장 각인 → 0.4초 뒤 동시 관통 폭발 · 강출혈).</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
