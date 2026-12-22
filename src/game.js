@@ -1996,6 +1996,202 @@ function roseExplode(e) {
   fx.push({ type: 'hit', x: hp.x, y: hp.y, t: 0, dur: 0.22, col: '#ff5a8a', s: 1.1, k: 'pierce' });
   sparks(hp.x, hp.y, 8, '#ff8ab0', null, 1.2, 1.0); bloodBurst(hp.x, hp.y, 10, a, '#c2282f', 1.2);
 }
+/* ============================================================
+   v2.5.7 2차 신규 5직업 Q 스킬 — 유황 방화광 · 금서 서기관 · 성채 석궁병 · 마탄의 사수 · 중갑 탄약수
+   ============================================================ */
+/* ⑦ 유황 방화광 — 유황 용광로 폭발: 360° 유황 화염 고리 폭발 + 3초 유황 불장판(0.4초마다 지속 피해·화상·둔화) */
+function pyroQCast(aim, dmgV) {
+  const C = (typeof PYRO_CFG !== 'undefined') ? PYRO_CFG : { R: 168, mul: 1.35, add: 10, kb: 190, burn: [4.0, 2.8], zoneR: 150, zoneDur: 3.0, zoneTick: 0.4, zoneMul: 0.30, zoneAdd: 2, zoneBurn: [3.2, 2.4], slow: 1.2 };
+  const pcx = player.x, pcy = player.y - 28, R = C.R;
+  fx.push({ type: 'shockwave', x: pcx, y: pcy, t: 0, dur: 0.5, r0: 22, r1: R, col: '#ffb43a', flat: 1 });
+  fx.push({ type: 'ring', x: pcx, y: pcy, t: 0, dur: 0.44, r0: 18, r1: R, col: '#ff8a2a', flat: 1 });
+  fx.push({ type: 'q_sulfuring', x: pcx, y: pcy, t: 0, dur: 0.55, r: R });
+  fx.push({ type: 'explosion', x: pcx, y: pcy, t: 0, dur: 0.42, r: R * 0.86, col: '#ff9a2e' });
+  embers(pcx, pcy, 26, '#ff9a2e', R * 0.6); smokePuff(pcx, pcy, 10, '#4a3a24', 24); sparks(pcx, pcy, 14, '#ffe08a', null, 1.8, 1.3);
+  let hits = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    if (Math.hypot(hp.x - pcx, hp.y - pcy) < R + hp.r) {
+      applyBurn(e, C.burn[0], C.burn[1]);
+      damageEnemy(e, calcDamage(dmgV * C.mul + C.add), { crit: Math.random() < critChance(), kb: C.kb, kbA: Math.atan2(hp.y - pcy, hp.x - pcx), col: '#ffb43a', hit: 'flame' });
+      hits++;
+    }
+  }
+  zones.push({ x: pcx, y: pcy + 12, r: C.zoneR, t: 0, dur: C.zoneDur, dmg: calcDamage(dmgV * C.zoneMul + C.zoneAdd), tick: 0, iv: C.zoneTick, type: 'sulfurfire', col: '#ff9a2e', burn: C.zoneBurn, slow: C.slow });
+  addText(player.x, player.y - 100, '유황 용광로 폭발!' + (hits ? ' · ' + hits + '명' : ''), '#ffb43a', true);
+  toast('유황 용광로 폭발 — 360° 유황 화염 고리 폭발 + 3초간 유황 불장판(화상·둔화)', 'gold');
+  App.shake = Math.max(App.shake, 11); App.hitstop = Math.max(App.hitstop, 0.05);
+}
+/* ⑧ 금서 서기관 — 금서 해방 · 심연 촉수: 거대 금서 환영 + 여러 갈래 심연 촉수 강타·출혈·1.8초 속박 */
+function scribeQCast(aim, dmgV) {
+  const C = (typeof SCRIBE_CFG !== 'undefined') ? SCRIBE_CFG : { R: 172, dist: 92, mul: 1.50, add: 12, bleed: [4.0, 3.2], root: 1.8, kb: 120, tentacles: 7, dur: 1.1 };
+  const tx = clamp(player.x + Math.cos(aim) * C.dist, ROOM.F.x1 + 70, ROOM.F.x2 - 70), ty = clamp(player.y + Math.sin(aim) * C.dist, ROOM.F.y1 + 60, ROOM.F.y2 - 50);
+  const R = C.R;
+  fx.push({ type: 'rune', x: tx, y: ty, r: R * 0.95, t: 0, dur: 1.2, col: '#ff3a5a' });
+  fx.push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.5, r0: 20, r1: R, col: '#ff3a5a', flat: 1 });
+  fx.push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.5, r0: 18, r1: R, col: '#b14aff', flat: 1 });
+  fx.push({ type: 'q_tome', x: tx, y: ty - 46, t: 0, dur: 1.1, r: 78 });
+  fx.push({ type: 'q_tentacles', x: tx, y: ty, t: 0, dur: C.dur, r: R, n: C.tentacles, seed: (uid * 17) % 1000 });
+  fx.push({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: R * 0.8, col: '#ff3a6a' });
+  bloodBurst(tx, ty, 22, null, '#c2282f', 1.45); smokePuff(tx, ty, 8, '#3a1a4a', 22); sparks(tx, ty, 14, '#ff8ab0', null, 1.7, 1.2);
+  let hits = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    if (Math.hypot(hp.x - tx, hp.y - ty) < R + hp.r) {
+      applyBleed(e, C.bleed[0], C.bleed[1]);
+      e.root = Math.max(e.root || 0, C.root);
+      damageEnemy(e, calcDamage(dmgV * C.mul + C.add), { crit: Math.random() < critChance(), kb: C.kb, kbA: Math.atan2(hp.y - ty, hp.x - tx), col: '#ff3a6a', hit: 'pierce' });
+      if (!e.dead) addText(e.x + rand(-6, 6), e.y - e.r - 36, '촉수 속박 1.8초', '#ff8ab0', false);
+      hits++;
+    }
+  }
+  addText(player.x, player.y - 100, '금서 해방 · 심연 촉수!' + (hits ? ' · ' + hits + '명' : ''), '#ff6a8a', true);
+  toast('금서 해방 · 심연 촉수 — 거대 금서 환영과 심연 촉수가 범위 강타·출혈·1.8초 속박', 'violet');
+  App.shake = Math.max(App.shake, 9); App.hitstop = Math.max(App.hitstop, 0.045);
+}
+/* ⑨ 성채 석궁병 — 공성 철창포: 거대 공성 철창 직선 관통·강넉백 + 벽/사거리 끝 착탄 시 충격파 파편 광역 폭발 */
+function arbalistQCast(aim, dmgV) {
+  const C = (typeof ARBALIST_CFG !== 'undefined') ? ARBALIST_CFG : { maxDist: 520, fly: 0.22, pathR: 34, mul: 1.55, add: 12, kb: 320, r: 118, endMul: 1.15, endAdd: 8, endKb: 260 };
+  const sx = player.x, sy = player.y - 28, dx = Math.cos(aim), dy = Math.sin(aim);
+  const ROOMB = { x1: ROOM.F.x1 + 10, x2: ROOM.F.x2 - 10, y1: ROOM.F.y1 + 12, y2: ROOM.F.y2 - 12 };
+  let maxT = C.maxDist;
+  if (dx > 1e-4) maxT = Math.min(maxT, (ROOMB.x2 - sx) / dx); else if (dx < -1e-4) maxT = Math.min(maxT, (ROOMB.x1 - sx) / dx);
+  if (dy > 1e-4) maxT = Math.min(maxT, (ROOMB.y2 - sy) / dy); else if (dy < -1e-4) maxT = Math.min(maxT, (ROOMB.y1 - sy) / dy);
+  maxT = Math.max(40, maxT);
+  const ex = clamp(sx + dx * maxT, ROOMB.x1, ROOMB.x2), ey = clamp(sy + dy * maxT, ROOMB.y1, ROOMB.y2);
+  const hitWall = maxT < C.maxDist - 0.5;
+  let hits = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    const rx = hp.x - sx, ry = hp.y - sy;
+    const t = clamp(rx * dx + ry * dy, 0, maxT);
+    const px = sx + dx * t, py = sy + dy * t;
+    if (Math.hypot(hp.x - px, hp.y - py) <= C.pathR + hp.r) {
+      damageEnemy(e, calcDamage(dmgV * C.mul + C.add), { crit: Math.random() < critChance(), kb: C.kb, kbA: aim, col: '#c59bff', hit: 'pierce' });
+      hits++;
+    }
+  }
+  fx.push({ type: 'q_siege', x: sx, y: sy, tx: ex, ty: ey, t: 0, dur: C.fly, col: '#c59bff', wall: hitWall });
+  fx.push({ type: 'rune', x: ex, y: ey, r: C.r * 0.8, t: -C.fly, dur: C.fly + 0.4, col: '#9a6bff' });
+  player.arbalistQ = { t: C.fly, ex: ex, ey: ey, aim: aim, dmgV: dmgV, wall: hitWall };
+  addText(player.x, player.y - 98, '공성 철창포!' + (hits ? ' · ' + hits + '명 관통' : ''), '#c59bff', true);
+  toast('공성 철창포 — 거대 철창이 경로 상 적을 모조리 관통·강넉백, 벽/사거리 끝 착탄 시 충격파 파편 광역 폭발', 'violet');
+  App.shake = Math.max(App.shake, 8); App.hitstop = Math.max(App.hitstop, 0.035);
+}
+function arbalistQImpact(q) {
+  const C = (typeof ARBALIST_CFG !== 'undefined') ? ARBALIST_CFG : { r: 118, endMul: 1.15, endAdd: 8, endKb: 260 };
+  const ex = q.ex, ey = q.ey, R = C.r;
+  fx.push({ type: 'shockwave', x: ex, y: ey, t: 0, dur: 0.48, r0: 16, r1: R, col: '#c59bff', flat: 1 });
+  fx.push({ type: 'ring', x: ex, y: ey, t: 0, dur: 0.42, r0: 14, r1: R, col: '#9a6bff', flat: 1 });
+  fx.push({ type: 'explosion', x: ex, y: ey, t: 0, dur: 0.4, r: R * 0.86, col: '#c59bff' });
+  fx.push({ type: 'crack', x: ex, y: ey, r: Math.round(R * 0.9), t: 0, dur: 0.8, col: '#c59bff', seed: (uid * 47) % 1000 });
+  dustPuff(ex, ey, 9, { power: 1.3, size: 13 }); sparks(ex, ey, 18, '#e6d9ff', null, 1.7, 1.35);
+  let hits = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    if (Math.hypot(hp.x - ex, hp.y - ey) < R + hp.r) {
+      damageEnemy(e, calcDamage(q.dmgV * C.endMul + C.endAdd), { crit: Math.random() < critChance(), kb: C.endKb, kbA: q.aim, col: '#9a6bff', hit: 'blunt' });
+      hits++;
+    }
+  }
+  addText(ex, ey - 56, '충격파 파편 폭발!' + (hits ? ' · ' + hits + '명' : ''), '#c59bff', true);
+  App.shake = Math.max(App.shake, 10); App.hitstop = Math.max(App.hitstop, 0.045);
+}
+/* ⑩ 마탄의 사수 — 일곱 번째 마탄: 방 안의 적들 사이를 최대 7번 자동 도탄 연쇄 추적 관통, 7번째 타격은 악마 불꽃 광역 폭발 */
+function freischutzQCast(aim, dmgV) {
+  const C = (typeof FREISCHUTZ_CFG !== 'undefined') ? FREISCHUTZ_CFG : { hits: 7, interval: 0.10, seekR: 460, mul: 0.62, add: 4, finalR: 138, finalMul: 1.45, finalAdd: 14, finalKb: 160 };
+  const bx = player.x + Math.cos(aim) * 26, by = player.y - 28 + Math.sin(aim) * 26;
+  let tgt = null, bs = 1e9;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    const dx = hp.x - bx, dy = hp.y - by, d = Math.hypot(dx, dy);
+    if (d > C.seekR) continue;
+    const ad = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - aim), Math.cos(Math.atan2(dy, dx) - aim)));
+    const sc = d + ad * 160;
+    if (sc < bs) { bs = sc; tgt = e; }
+  }
+  fx.push({ type: 'muzzle', x: bx, y: by, ang: aim, t: 0, dur: 0.18, col: '#66c8ff', big: true });
+  sparks(bx, by, 10, '#66c8ff', aim, 0.5, 1.3);
+  if (!tgt) {
+    const tx = clamp(bx + Math.cos(aim) * 300, ROOM.F.x1 + 20, ROOM.F.x2 - 20), ty = clamp(by + Math.sin(aim) * 300, ROOM.F.y1 + 20, ROOM.F.y2 - 20);
+    fx.push({ type: 'q_chain', x1: bx, y1: by, x2: tx, y2: ty, t: 0, dur: 0.26, colA: '#66c8ff', colB: '#ff3a4a', idx: 0 });
+    addText(player.x, player.y - 98, '일곱 번째 마탄', '#66c8ff', true);
+    toast('일곱 번째 마탄 — 방 안에 적이 없어 허공으로 발사', 'violet');
+    return;
+  }
+  player.freischutzQ = { left: C.hits, idx: 0, t: 0.02, px: bx, py: by, dmgV: dmgV, last: null, aim0: aim };
+  addText(player.x, player.y - 98, '일곱 번째 마탄!', '#66c8ff', true);
+  toast('일곱 번째 마탄 — 방 안의 적 사이를 최대 7번 자동 도탄 연쇄 추적, 7번째 타격은 악마 불꽃 광역 폭발', 'violet');
+  App.shake = Math.max(App.shake, 7); App.hitstop = Math.max(App.hitstop, 0.03);
+}
+function freischutzQHit() {
+  const q = player && player.freischutzQ; if (!q) return;
+  const C = (typeof FREISCHUTZ_CFG !== 'undefined') ? FREISCHUTZ_CFG : { hits: 7, interval: 0.10, seekR: 460, mul: 0.62, add: 4, finalR: 138, finalMul: 1.45, finalAdd: 14, finalKb: 160 };
+  const alive = enemies.filter(e => !e.dead);
+  let tgt = null, bd = 1e9;
+  for (const e of alive) { if (e === q.last) continue; const hp = enemyHit(e); const d = Math.hypot(hp.x - q.px, hp.y - q.py); if (d < bd) { bd = d; tgt = e; } }
+  if (!tgt && alive.length) tgt = alive[0];
+  if (!tgt) { player.freischutzQ = null; return; }
+  const hp = enemyHit(tgt);
+  const lastHit = q.idx >= C.hits - 1;
+  const colA = q.idx % 2 ? '#ff3a4a' : '#66c8ff', colB = q.idx % 2 ? '#66c8ff' : '#ff3a4a';
+  fx.push({ type: 'q_chain', x1: q.px, y1: q.py, x2: hp.x, y2: hp.y, t: 0, dur: 0.24, colA: colA, colB: colB, idx: q.idx, final: lastHit });
+  fx.push({ type: 'ring', x: hp.x, y: hp.y, t: 0, dur: 0.26, r0: 6, r1: lastHit ? 60 : 34, col: colA, flat: 1 });
+  sparks(hp.x, hp.y, lastHit ? 16 : 7, colA, null, 1.3, 1.15);
+  if (lastHit) {
+    const R = C.finalR, ex = tgt.x, ey = tgt.y - tgt.r * 0.35;
+    fx.push({ type: 'q_devilburst', x: ex, y: ey, t: 0, dur: 0.58, r: R });
+    fx.push({ type: 'explosion', x: ex, y: ey, t: 0, dur: 0.42, r: R, col: '#ff3a4a' });
+    fx.push({ type: 'shockwave', x: ex, y: ey, t: 0, dur: 0.5, r0: 16, r1: R + 12, col: '#66c8ff', flat: 1 });
+    fx.push({ type: 'ring', x: ex, y: ey, t: 0, dur: 0.44, r0: 12, r1: R, col: '#ff3a4a', flat: 1 });
+    sparks(ex, ey, 22, '#bfe6ff', null, 1.9, 1.5); smokePuff(ex, ey, 8, '#3a1a2a', 22);
+    for (const e of enemies) {
+      if (e.dead) continue;
+      const eh = enemyHit(e);
+      if (Math.hypot(eh.x - ex, eh.y - ey) < R + eh.r) {
+        damageEnemy(e, calcDamage(q.dmgV * C.finalMul + C.finalAdd), { crit: Math.random() < critChance(), kb: C.finalKb, kbA: Math.atan2(eh.y - ey, eh.x - ex), col: '#ff3a4a', hit: 'arcane' });
+      }
+    }
+    addText(tgt.x, tgt.y - tgt.r - 52, '일곱 번째 마탄 — 악마 불꽃 폭발!', '#bfe6ff', true);
+    App.shake = Math.max(App.shake, 12); App.hitstop = Math.max(App.hitstop, 0.055);
+  } else {
+    damageEnemy(tgt, calcDamage(q.dmgV * C.mul + C.add), { crit: Math.random() < critChance(), kb: 40, kbA: Math.atan2(hp.y - q.py, hp.x - q.px), col: colA, hit: 'pierce' });
+  }
+  q.last = tgt; q.px = hp.x; q.py = hp.y; q.idx++; q.left--;
+  if (q.left <= 0) player.freischutzQ = null;
+}
+/* ⑪ 중갑 탄약수 — 과열 탄막 폭풍: 3초간 회전 총열 풀가동 전방 부채꼴 초고속 황동 탄환·붉은 예광탄 난사(탄피·넉백·화상) + 시전 중 피해 35% 감소 */
+function heavyGunnerStart(aim, dmgV) {
+  const C = (typeof GUNNER_CFG !== 'undefined') ? GUNNER_CFG : { dur: 3.0, iv: 0.055, R: 420, spd: 960, arc: 0.66, mul: 0.20, add: 1, kb: 24, burn: [3.0, 2.0], dr: 0.35 };
+  player.gunnerQ = { t: C.dur, dur: C.dur, acc: C.iv, shot: 0, dmgV: dmgV };
+  player.buffs.gunnerGuard = C.dur;
+  fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.34, r0: 10, r1: 78, col: '#ffd76b', flat: 1 });
+  addText(player.x, player.y - 98, '과열 탄막 폭풍! (3초)', '#ffd76b', true);
+  toast('과열 탄막 폭풍 — 3초간 전방 부채꼴 초고속 황동 탄환·붉은 예광탄 난사(넉백·화상), 시전 중 받는 피해 35% 감소', 'gold');
+  App.shake = Math.max(App.shake, 5); App.hitstop = Math.max(App.hitstop, 0.025);
+}
+function heavyGunnerTick(q, dt) {
+  const C = (typeof GUNNER_CFG !== 'undefined') ? GUNNER_CFG : { dur: 3.0, iv: 0.055, R: 420, spd: 960, arc: 0.66, mul: 0.20, add: 1, kb: 24, burn: [3.0, 2.0], dr: 0.35 };
+  q.t -= dt; q.acc += dt;
+  while (q.acc >= C.iv && q.t > 0) {
+    q.acc -= C.iv; q.shot++;
+    const aim = player.aim;
+    const a = aim + (Math.random() - 0.5) * C.arc;
+    const mx = player.x + Math.cos(a) * 30, my = player.y - 28 + Math.sin(a) * 30;
+    const hot = q.shot % 3 === 0;
+    const pd = calcDamage(q.dmgV * C.mul + C.add);
+    const life = C.R / C.spd;
+    projectiles.push({ uid: ++uid, x: mx, y: my, ox: mx, oy: my, vx: Math.cos(a) * C.spd, vy: Math.sin(a) * C.spd, ang: a, r: 8, range: C.R, dmg: pd, team: 'p', type: 'gatling', life: life, maxLife: life, pierce: 1, crit: Math.random() < critChance(), kb: C.kb, kbA: a, col: hot ? '#ff5a3a' : '#ffd76b', homing: 0, bounce: 0, pull: 0, rarity: hot ? 2 : 0, curse: null, spin: 0, hitIds: [], seed: rand(0, 9), cardEffect: null, grow: 0, maxR: 0, leech: 0, chain: 0, boom: 0, boomPhase: null, spinBack: 0, curve: 0, curDir: 1, trav: 0, rspd: C.spd, aim0: a, qMoon: 0, qChild: 0, qBurn: C.burn, qTracer: hot ? 1 : 0 });
+    fx.push(Object.assign(muzzleFx('gatling', mx, my, a), { col: hot ? '#ff5a3a' : '#ffd76b', t: 0, dur: 0.12, big: q.shot % 6 === 0 }));
+    if (q.shot % 2 === 0) shellEject(player.x + Math.cos(a) * 18, player.y - 30, a);
+    sparks(mx, my, 2, hot ? '#ff8a6a' : '#ffe6a8', a, 0.28, 0.7);
+  }
+}
 function isInDark(e) {
   const d = Math.hypot(e.x - player.x, e.y - player.y);
   return d > lightRadius();
@@ -2202,6 +2398,7 @@ function hurtPlayer(amount, source) {
   }
   let dmg = amount;
   if (player.buffs.dr > 0) dmg *= 0.4;
+  if (player.buffs.gunnerGuard > 0) dmg *= 0.65;   // v2.5.7 중갑 탄약수 Q — 시전 중 받는 피해 35% 감소
   if (player.buffs.frenzy > 0) dmg *= 1.25;
   if (hasRelic('plate')) dmg *= 0.88;
   if (hasSynergy('mad_vow')) dmg *= 1.15;
@@ -2767,6 +2964,27 @@ function useSkill() {
       addText(player.x, player.y - 98, '심홍 결투 인장' + (marks ? ' · ' + marks + '명 각인' : ''), '#ff6a8a', true);
       toast('심홍 결투 인장 — 0.4초 뒤 각인된 모든 적의 심장에 관통 폭발 + 강출혈', 'red');
       App.shake = Math.max(App.shake, 6); App.hitstop = Math.max(App.hitstop, 0.03);
+    },
+    /* ===== v2.5.7 2차 신규 5직업 고유 스킬(Q) ===== */
+    sulfur_pyro() {
+      /* 유황 용광로 폭발 — 360° 유황 화염 고리 폭발 + 3초 유황 불장판(0.4초마다 지속 피해·화상·둔화) */
+      pyroQCast(aim, dmgV);
+    },
+    forbidden_scribe() {
+      /* 금서 해방 · 심연 촉수 — 거대 금서 환영 + 여러 갈래 심연 촉수 강타·출혈·1.8초 속박 */
+      scribeQCast(aim, dmgV);
+    },
+    citadel_arbalist() {
+      /* 공성 철창포 — 거대 공성 철창 직선 관통·강넉백 + 벽/사거리 끝 착탄 시 충격파 파편 광역 폭발 */
+      arbalistQCast(aim, dmgV);
+    },
+    freischutz() {
+      /* 일곱 번째 마탄 — 방 안 적들 사이 최대 7번 자동 도탄 연쇄 추적 관통, 7번째 타격은 푸른·진홍 악마 불꽃 광역 폭발 */
+      freischutzQCast(aim, dmgV);
+    },
+    heavy_gunner() {
+      /* 과열 탄막 폭풍 — 3초간 회전 총열 풀가동 전방 부채꼴 초고속 황동 탄환·붉은 예광탄 난사 + 시전 중 피해 35% 감소 */
+      heavyGunnerStart(aim, dmgV);
     }
   };
   if (C[player.cls]) C[player.cls]();
@@ -3435,6 +3653,22 @@ function updateRun(dt) {
     if (q.left <= 0) { player.brawlerQ = null; brawlerQFinal(q); }
   }
   for (const e of enemies) { if ((e.roseT || 0) > 0) { if (e.dead) { e.roseT = 0; continue; } e.roseT -= dt; if (e.roseT <= 0) roseExplode(e); } }
+  /* v2.5.7 2차 신규 5직업 Q 타이머/큐 — 성채 철창 착탄 · 마탄 연쇄 도탄 · 중갑 탄막 폭풍 + 시전 중 피해 감소 */
+  if (player.arbalistQ) { const q = player.arbalistQ; q.t -= dt; if (q.t <= 0) { player.arbalistQ = null; arbalistQImpact(q); } }
+  if (player.freischutzQ) {
+    const q = player.freischutzQ; q.t -= dt; const iv = (typeof FREISCHUTZ_CFG !== 'undefined') ? FREISCHUTZ_CFG.interval : 0.10;
+    while (q.t <= 0 && q.left > 0) { q.t += iv; freischutzQHit(); if (player.freischutzQ !== q) break; }
+    if (player.freischutzQ === q && q.left <= 0) player.freischutzQ = null;
+  }
+  if (player.buffs.gunnerGuard > 0) player.buffs.gunnerGuard = Math.max(0, player.buffs.gunnerGuard - dt);
+  if (player.gunnerQ) {
+    const q = player.gunnerQ; heavyGunnerTick(q, dt);
+    if (q.t <= 0) {
+      player.gunnerQ = null;
+      addText(player.x, player.y - 100, '과열 탄막 폭풍 종료', '#ffb14a', false);
+      embers(player.x + Math.cos(player.aim) * 40, player.y - 30, 8, '#ffb14a', 18); smokePuff(player.x + Math.cos(player.aim) * 34, player.y - 30, 4, '#4a4038', 10);
+    } else App.shake = Math.max(App.shake, 1.6);
+  }
   if (activeCurse() === 'leech') {
     player.leechT = (player.leechT || 0) + dt;
     if (player.leechT >= 5) { player.leechT = 0; if (player.hp > 1) { player.hp -= 1; addText(player.x, player.y - 80, '-1', '#ff8a80', false); updateHud(); } }
@@ -4457,6 +4691,8 @@ function updateProjectiles(dt) {
           let dmg = p.dmg;
           if (p.type === 'harpoon' && p.pull && !e.boss) { e.kbx += Math.cos(p.kbA) * p.pull * 3; e.kby += Math.sin(p.kbA) * p.pull * 3; }
           damageEnemy(e, dmg, { crit: p.crit, kb: p.kb, kbA: p.kbA, col: wfx ? wfx.col : p.col, wfx: wfx, wtype: p.type });
+          /* v2.5.7 중갑 탄약수 · 과열 탄막 폭풍 — Q 탄환 적중 시 화상 부여 */
+          if (p.qBurn && !e.dead) applyBurn(e, p.qBurn[0], p.qBurn[1]);
           /* v2.4.0 기생 혈포대 — 적에게 피거머리 부착(최대 2마리 · 3초 지속 피해 + 무기 흡혈) */
           if (p.type === 'leech_hive' && !e.dead) {
             e.leeches = e.leeches || [];
@@ -4546,7 +4782,7 @@ function updateZones(dt) {
   for (let i = zones.length - 1; i >= 0; i--) {
     const z = zones[i]; z.t += dt; z.tick += dt;
     if (z.follow && player) { z.x = player.x; z.y = player.y - 16; }
-    if (z.tick >= 0.45) {
+    if (z.tick >= (z.iv || 0.45)) {
       z.tick = 0;
       /* v2.4.0 사슬 고문 화로 불티 장판(2초): 틱마다 피해 + 연소 · 피거머리 떼: 틱마다 지속 출혈 + 제한 흡혈 */
       if (z.type === 'ember') {
@@ -4560,6 +4796,10 @@ function updateZones(dt) {
         let touched = 0;
         for (const e of enemies) { if (e.dead) continue; const hp = enemyHit(e); if (Math.hypot(hp.x - z.x, hp.y - z.y) < z.r + hp.r) { applyBleed(e, 3, 2.0); damageEnemy(e, z.dmg, { crit: false, col: '#e04a5a', dotCol: '#ff7a86', hit: 'pierce', fromSyn: true }); touched++; } }
         if (touched > 0) { leechHeal('skill'); bloodBurst(z.x, z.y, 3, null, '#c2282f', 0.5); }
+      } else if (z.type === 'sulfurfire') {
+        /* v2.5.7 유황 방화광 — 3초 유황 불장판: 0.4초마다 지속 피해 + 화상 도트 + 둔화 */
+        for (const e of enemies) { if (e.dead) continue; const hp = enemyHit(e); if (Math.hypot(hp.x - z.x, hp.y - z.y) < z.r + hp.r) { damageEnemy(e, z.dmg, { crit: false, col: '#ff9a2e', dotCol: '#ff9a2e', hit: 'flame', fromSyn: true }); if (!e.dead) { applyBurn(e, z.burn[0], z.burn[1]); e.slow = Math.max(e.slow || 0, z.slow || 1.2); } } }
+        embers(z.x + rand(-z.r * 0.6, z.r * 0.6), z.y + rand(-z.r * 0.45, z.r * 0.45), 4, '#ff9a2e', 20);
       } else
       if (z.type === 'poison' || z.type === 'tentacle' || z.type === 'holy') {
         if (z.once) { if (!z.done) { z.done = true; aoeDamage(z.x, z.y, z.r, z.dmg, 80, { col: z.col }); if (z.type === 'tentacle') enemies.forEach(e => { if (!e.dead) { const hp = enemyHit(e); if (Math.hypot(hp.x - z.x, hp.y - z.y) < z.r + hp.r) e.root = Math.max(e.root, 1.2); } }); } }
@@ -4931,7 +5171,7 @@ function drawZone(c, z) {
   const k = clamp(z.t / z.dur, 0, 1);
   const fade = k > 0.85 ? (1 - k) / 0.15 : 1;
   c.translate(z.x, z.y);
-  const col = z.type === 'poison' ? '#6fbf5a' : z.type === 'plague' ? '#9bdc4a' : z.type === 'tentacle' ? '#7a4ad8' : z.type === 'brine' ? '#4fc6d0' : z.type === 'flesh' ? '#e0503a' : z.type === 'void' ? '#b48bff' : z.type === 'ember' ? '#ff8a3a' : z.type === 'leechswarm' ? '#e04a5a' : z.type === 'bonetrap' ? '#e6dcc2' : '#ffe08a';
+  const col = z.type === 'poison' ? '#6fbf5a' : z.type === 'plague' ? '#9bdc4a' : z.type === 'tentacle' ? '#7a4ad8' : z.type === 'brine' ? '#4fc6d0' : z.type === 'flesh' ? '#e0503a' : z.type === 'void' ? '#b48bff' : z.type === 'ember' ? '#ff8a3a' : z.type === 'sulfurfire' ? '#ff9a2e' : z.type === 'leechswarm' ? '#e04a5a' : z.type === 'bonetrap' ? '#e6dcc2' : '#ffe08a';
   // scaly ink-rimmed pool base
   c.globalAlpha = (z.type === 'plague' ? 0.5 : 0.42) * fade;
   const g = c.createRadialGradient(0, 0, z.r * 0.1, 0, 0, z.r);
@@ -4968,6 +5208,16 @@ function drawZone(c, z) {
       c.globalAlpha = 0.86 * fade; c.save(); _glow(c, '#ff6a1a', 10 + fl * 6);
       c.beginPath(); c.ellipse(bx, by, 7 + (i % 3) * 2, 4 + (i % 2) * 2, a, 0, TAU); c.fillStyle = '#ff8a2a'; c.fill(); _ink(c, 2); c.stroke();
       c.fillStyle = '#fff0a8'; c.beginPath(); c.arc(bx - 1, by - 1, 2 + fl, 0, TAU); c.fill(); c.restore();
+    }
+  }
+  /* v2.5.7 유황 방화광 유황 불장판 — 3초간 타오르는 유황 화염 웅덩이 */
+  if (z.type === 'sulfurfire') {
+    for (let i = 0; i < 12; i++) {
+      const a = i * 1.9 + z.t * 0.9, rr = z.r * (0.2 + (i % 4) * 0.18), bx = Math.cos(a) * rr, by = Math.sin(a) * rr * 0.7;
+      const fl = 0.6 + 0.4 * Math.sin(z.t * 11 + i * 2.3);
+      c.globalAlpha = 0.86 * fade; c.save(); _glow(c, '#ff7a1a', 12 + fl * 8);
+      c.beginPath(); c.ellipse(bx, by, 10 + (i % 3) * 3, 5.5 + (i % 2) * 2.5, a, 0, TAU); c.fillStyle = i % 3 ? '#ff8a2a' : '#ffcf4a'; c.fill(); _ink(c, 2.2); c.stroke();
+      c.fillStyle = '#fff2b0'; c.beginPath(); c.ellipse(bx - 1.5, by - 1.5, 2.4 + fl * 1.2, 1.6 + fl, 0, 0, TAU); c.fill(); c.restore();
     }
   }
   /* v2.4.0 피거머리 떼 — 붉은 장판 위를 꿈틀거리는 거머리들 */
@@ -5488,6 +5738,92 @@ function drawFx(c, f) {
     const img = tintSprite('fx_thorns', f.col || '#ff2a4a') || GFX.fx_thorns;
     c.translate(f.x, f.y); c.scale(1, 0.82); c.rotate(f.t * 1.6); c.globalAlpha *= (0.5 + 0.5 * Math.abs(Math.sin(k * Math.PI * 3)));
     if (img) c.drawImage(img, -D * pulse / 2, -D * pulse / 2, D * pulse, D * pulse);
+  } else if (f.type === 'q_sulfuring') {
+    /* v2.5.7 유황 방화광 — 360° 거대 유황 화염 고리 (fx_flame 스프라이트를 원주에 방사 배치) */
+    const img = GFX.fx_flame, R = f.r * (0.72 + 0.28 * (1 - Math.pow(1 - k, 2)));
+    if (img) {
+      const n = 16;
+      c.save(); c.translate(f.x, f.y); c.scale(1, 0.78);
+      c.globalAlpha = Math.min(1, (1 - k) * 1.15);
+      for (let i = 0; i < n; i++) {
+        const a = i / n * TAU + f.t * 0.9, wob = 0.82 + 0.18 * Math.sin(i * 2.1 + f.t * 18);
+        const L = R * 0.78 * wob, Hh = R * 0.42 * wob;
+        c.save(); c.rotate(a); c.drawImage(img, R - L * 0.42, -Hh / 2, L, Hh); c.restore();
+      }
+      c.restore();
+    }
+  } else if (f.type === 'q_tome') {
+    /* v2.5.7 금서 서기관 — 거대한 피·보라빛 금서 환영 (펼쳐진 마도서 스프라이트를 붉게 물들여 공중에 띄우고 눈·룬 후광) */
+    const p = clamp(k, 0, 1), rise = Math.sin(Math.min(1, p * 2.2) * Math.PI * 0.5), alpha = p < 0.72 ? 1 : (1 - p) / 0.28;
+    const img = tintSprite('w_grimoire', '#ff4a6a') || GFX.w_grimoire;
+    const W = (f.r || 78) * 2.1 * (0.86 + 0.14 * rise), Hh = W * 227 / 320;
+    c.save(); c.translate(f.x, f.y - rise * 26 + Math.sin(f.t * 3.2) * 4); c.globalAlpha = alpha;
+    if (GFX.fx_rune_blood) { c.save(); c.globalAlpha = alpha * 0.55; c.rotate(f.t * 0.9); c.drawImage(GFX.fx_rune_blood, -W * 0.72, -W * 0.72 * 0.64, W * 1.44, W * 1.44 * 0.64); c.restore(); }
+    if (img) c.drawImage(img, -W / 2, -Hh / 2, W, Hh);
+    c.save(); c.globalCompositeOperation = 'lighter'; _glow(c, '#ff3a5a', 24);
+    c.fillStyle = '#ff8a9a'; c.globalAlpha = alpha * 0.95; c.beginPath(); c.arc(0, -Hh * 0.04, 7 + Math.sin(f.t * 9) * 2, 0, TAU); c.fill();
+    _poly(c, [0, -Hh * 0.04 - 14, 16, -Hh * 0.04, 0, -Hh * 0.04 + 14, -16, -Hh * 0.04], '#ff8a9a', 0);
+    c.restore(); c.restore();
+  } else if (f.type === 'q_tentacles') {
+    /* v2.5.7 금서 서기관 — 피·보라빛 심연 촉수 여러 갈래가 지면에서 솟아오른다 */
+    c.save(); c.translate(f.x, f.y);
+    const n = f.n || 7, R = f.r || 172, grow = clamp(k / 0.22, 0, 1), fade = k > 0.72 ? (1 - k) / 0.28 : 1;
+    c.globalAlpha = fade;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + 0.35, bx = Math.cos(a) * R * 0.62, by = Math.sin(a) * R * 0.42;
+      const h = (74 + (i % 3) * 16) * grow + Math.sin(f.t * 6 + i) * 6;
+      const sw = Math.sin(f.t * 3.4 + i * 1.9) * 16, sw2 = Math.sin(f.t * 5.2 + i * 2.3) * 22;
+      c.strokeStyle = '#07050a'; c.lineWidth = 18; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(bx, by); c.bezierCurveTo(bx + sw2 * .4, by - h * .35, bx + sw, by - h * .7, bx + sw * 1.1, by - h); c.stroke();
+      c.strokeStyle = i % 2 ? '#8a2a4a' : '#6a2ad8'; c.lineWidth = 12; c.stroke();
+      c.strokeStyle = i % 2 ? '#ff6a8a' : '#c59bff'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(bx - 3, by - 2); c.bezierCurveTo(bx + sw2 * .4 - 3, by - h * .35, bx + sw - 3, by - h * .7, bx + sw * 1.1 - 3, by - h * .95); c.stroke();
+      _glow(c, '#ff4a7a', 12); _circ(c, bx + sw * 1.1, by - h, 7, '#3a1030', 2.6); _circ(c, bx + sw * 1.1, by - h - 1, 2.8, '#ff7ab0', 0); _noGlow(c);
+    }
+    c.restore();
+  } else if (f.type === 'q_siege') {
+    /* v2.5.7 성채 석궁병 — 거대 공성 철창 비행 궤적 (철제 창대 + 거대 창두 + 보라 충격파 잔상) */
+    const p = clamp(k, 0, 1), px = lerp(f.x, f.tx, p), py = lerp(f.y, f.ty, p), ang = Math.atan2(f.ty - f.y, f.tx - f.x);
+    const wv = tintSprite('fx_wave_steel', f.col || '#c59bff') || GFX.fx_wave_steel;
+    c.save(); c.translate(px, py); c.rotate(ang);
+    if (wv) { c.globalAlpha *= 0.6; c.drawImage(wv, -92, -24, 92, 48); c.globalAlpha /= 0.6; }
+    _rr(c, -58, -4.5, 78, 9, 4, '#6a6e7a', 2.6);
+    _rr(c, -58, -4.5, 22, 9, 4, '#8a6a3a', 2.4);
+    _poly(c, [18, -17, 56, -9, 78, 0, 56, 9, 18, 17, 26, 0], '#c8ccd8', 3.2);
+    _poly(c, [30, -8, 58, 0, 30, 8, 36, 0], '#8a8f9e', 1.6);
+    _circ(c, 30, 0, 3.4, '#e6d9ff', 1.4);
+    _poly(c, [-58, -4, -70, -14, -50, -4], '#9a6bff', 2); _poly(c, [-58, 4, -70, 14, -50, 4], '#9a6bff', 2);
+    c.restore();
+  } else if (f.type === 'q_chain') {
+    /* v2.5.7 마탄의 사수 — 푸른·진홍 악마 마탄의 자동 도탄 궤적 (빛살 스프라이트를 잇달아 찍어 빛줄기 + 적중점) */
+    const al = Math.pow(1 - k, 0.7), x1 = f.x1, y1 = f.y1, x2 = f.x2, y2 = f.y2;
+    const dx = x2 - x1, dy = y2 - y1, len = Math.max(10, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx);
+    const wv = tintSprite('fx_wave_steel', f.colA || '#66c8ff') || GFX.fx_wave_steel;
+    const wv2 = tintSprite('fx_wave_red', f.colB || '#ff3a4a') || GFX.fx_wave_red;
+    const N = Math.max(3, Math.round(len / 46));
+    for (let i = 0; i < N; i++) {
+      const u = (i + 0.5) / N, px = lerp(x1, x2, u), py = lerp(y1, y2, u);
+      if (wv) fxSprite(c, wv, px, py, Math.max(46, len / N * 1.9), 20, ang, al * 0.62);
+      fxSprite(c, 'fx_hit', px, py, f.final ? 34 : 24, f.final ? 26 : 18, ang + i * 0.7, al * 0.55);
+    }
+    if (wv2) fxSprite(c, wv2, (x1 + x2) / 2, (y1 + y2) / 2, len * 0.8 + 20, 12, ang, al * 0.8);
+    fxSprite(c, 'fx_hit', x2, y2, f.final ? 56 : 36, f.final ? 44 : 28, ang, al);
+  } else if (f.type === 'q_devilburst') {
+    /* v2.5.7 마탄의 사수 7번째 타격 — 거대 푸른·진홍 악마 불꽃 광역 폭발 */
+    const img = GFX.fx_flame, R = (f.r || 138) * (0.6 + 0.4 * Math.pow(k, 0.5)), al = Math.min(1, (1 - k) * 1.15);
+    c.save(); c.translate(f.x, f.y); c.scale(1, 0.82); c.globalAlpha = al;
+    c.save(); c.globalCompositeOperation = 'lighter'; _glow(c, '#ff3a4a', 30); c.restore();
+    if (img) {
+      const blue = tintSprite('fx_flame', '#66c8ff') || img, red = tintSprite('fx_flame', '#ff3a4a') || img;
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * TAU + f.t * 0.5, wob = 0.84 + 0.16 * Math.sin(i * 2.4 + f.t * 16);
+        c.save(); c.rotate(a); c.drawImage(i % 2 ? red : blue, R * 0.22, -R * 0.26 * wob, R * 0.86 * wob, R * 0.52 * wob); c.restore();
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * TAU - f.t * 0.4, wob = 0.8 + 0.2 * Math.cos(i * 1.9 + f.t * 14);
+        c.save(); c.rotate(a); c.globalAlpha = al * 0.8; c.drawImage(i % 2 ? blue : red, R * 0.1, -R * 0.2 * wob, R * 0.6 * wob, R * 0.4 * wob); c.restore();
+      }
+    }
+    c.restore();
   } else if (f.type === 'pillar') {
     const img = GFX.fx_pillar;
     if (img) { const w = f.w * 2.0 * (1 - k * 0.18), h = w * img.height / img.width; fxSprite(c, 'fx_pillar', f.x, f.y + 6 - h * 0.5, w, h, 0, Math.max(0, 1 - k) * 0.96); }

@@ -988,6 +988,80 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
       sparks(pc.x, pc.y, 12, '#ff8ab0', aim, 1.3, 1.0);
       break;
     }
+    /* ===== v2.5.7 2차 신규 5직업 Q 시각 이펙트 ===== */
+    case 'sulfur_pyro': {
+      /* 유황 용광로 폭발 — 360° 유황 화염 고리 + 3초 유황 불장판(시각) */
+      const C = (typeof PYRO_CFG !== 'undefined') ? PYRO_CFG : { R: 168, zoneR: 150, zoneDur: 3.0 };
+      push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 22, r1: C.R, col: '#ffb43a', flat: 1 });
+      push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.44, r0: 18, r1: C.R, col: '#ff8a2a', flat: 1 });
+      push({ type: 'q_sulfuring', x: pc.x, y: pc.y, t: 0, dur: 0.55, r: C.R });
+      push({ type: 'explosion', x: pc.x, y: pc.y, t: 0, dur: 0.42, r: C.R * 0.86, col: '#ff9a2e' });
+      push({ type: 'ring', x: pc.x, y: pc.y + 12, t: -0.5, dur: C.zoneDur, r0: C.zoneR, r1: C.zoneR, col: '#ff9a2e', flat: 0.78 });
+      embers(pc.x, pc.y, 22, '#ff9a2e', C.R * 0.5); smokePuff(pc.x, pc.y, 8, '#4a3a24', 22); sparks(pc.x, pc.y, 12, '#ffe08a', null, 1.7, 1.25);
+      break;
+    }
+    case 'forbidden_scribe': {
+      /* 금서 해방 · 심연 촉수 — 거대 금서 환영 + 심연 촉수 7갈래 + 붉은 룬 고리 */
+      const C = (typeof SCRIBE_CFG !== 'undefined') ? SCRIBE_CFG : { R: 172, dist: 92, tentacles: 7, dur: 1.1 };
+      const tx = pc.x + cs * C.dist, ty = pc.y + sn * C.dist;
+      push({ type: 'rune', x: tx, y: ty, r: C.R * 0.95, t: 0, dur: 1.2, col: '#ff3a5a' });
+      push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.5, r0: 20, r1: C.R, col: '#ff3a5a', flat: 1 });
+      push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.5, r0: 18, r1: C.R, col: '#b14aff', flat: 1 });
+      push({ type: 'q_tome', x: tx, y: ty - 46, t: 0, dur: 1.1, r: 78 });
+      push({ type: 'q_tentacles', x: tx, y: ty, t: 0, dur: C.dur, r: C.R, n: C.tentacles, seed: (uid * 17) % 1000 });
+      push({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: C.R * 0.8, col: '#ff3a6a' });
+      bloodBurst(tx, ty, 18, null, '#c2282f', 1.35); smokePuff(tx, ty, 7, '#3a1a4a', 20); sparks(tx, ty, 12, '#ff8ab0', null, 1.6, 1.15);
+      break;
+    }
+    case 'citadel_arbalist': {
+      /* 공성 철창포 — 거대 철창 비행 + 벽/사거리 끝 충격파 파편 폭발 */
+      const C = (typeof ARBALIST_CFG !== 'undefined') ? ARBALIST_CFG : { maxDist: 520, fly: 0.22, r: 118 };
+      const dist = Math.min(C.maxDist, 360), ex = pc.x + cs * dist, ey = pc.y + sn * dist;
+      push({ type: 'q_siege', x: pc.x, y: pc.y, tx: ex, ty: ey, t: 0, dur: C.fly, col: '#c59bff' });
+      push({ type: 'rune', x: ex, y: ey, r: C.r * 0.8, t: -C.fly, dur: C.fly + 0.4, col: '#9a6bff' });
+      push({ type: 'shockwave', x: ex, y: ey, t: -C.fly, dur: 0.48, r0: 16, r1: C.r, col: '#c59bff', flat: 1 });
+      push({ type: 'ring', x: ex, y: ey, t: -C.fly, dur: 0.42, r0: 14, r1: C.r, col: '#9a6bff', flat: 1 });
+      push({ type: 'explosion', x: ex, y: ey, t: -C.fly, dur: 0.4, r: C.r * 0.86, col: '#c59bff' });
+      push({ type: 'crack', x: ex, y: ey, r: Math.round(C.r * 0.9), t: -C.fly, dur: 0.8, col: '#c59bff', seed: (uid * 47) % 1000 });
+      dustPuff(ex, ey, 8, { power: 1.2, size: 12 }); sparks(ex, ey, 16, '#e6d9ff', null, 1.6, 1.3);
+      break;
+    }
+    case 'freischutz': {
+      /* 일곱 번째 마탄 — 방 안을 가로지르는 푸른·진홍 연쇄 도탄 궤적 7타 + 마지막 악마 불꽃 폭발 */
+      const C = (typeof FREISCHUTZ_CFG !== 'undefined') ? FREISCHUTZ_CFG : { hits: 7, interval: 0.10, finalR: 138 };
+      const bx = pc.x + cs * 26, by = pc.y + sn * 26;
+      const pts = []; for (let k = 0; k < C.hits; k++) { const a = aim + (k % 2 ? 1 : -1) * (0.35 + 0.22 * ((k * 3) % 4)); const d = 90 + (k * 47) % 180; pts.push({ x: bx + Math.cos(a) * d, y: by + Math.sin(a) * d * 0.7 }); }
+      push({ type: 'muzzle', x: bx, y: by, ang: aim, t: 0, dur: 0.18, col: '#66c8ff', big: true });
+      let px = bx, py = by;
+      for (let k = 0; k < pts.length; k++) {
+        const colA = k % 2 ? '#ff3a4a' : '#66c8ff', colB = k % 2 ? '#66c8ff' : '#ff3a4a';
+        const last = k === pts.length - 1;
+        push({ type: 'q_chain', x1: px, y1: py, x2: pts[k].x, y2: pts[k].y, t: -k * C.interval, dur: 0.24, colA: colA, colB: colB, idx: k, final: last });
+        push({ type: 'ring', x: pts[k].x, y: pts[k].y, t: -k * C.interval, dur: 0.26, r0: 6, r1: last ? 60 : 34, col: colA, flat: 1 });
+        if (last) {
+          const lt = -k * C.interval, R = C.finalR;
+          push({ type: 'q_devilburst', x: pts[k].x, y: pts[k].y, t: lt, dur: 0.58, r: R });
+          push({ type: 'explosion', x: pts[k].x, y: pts[k].y, t: lt, dur: 0.42, r: R, col: '#ff3a4a' });
+          push({ type: 'shockwave', x: pts[k].x, y: pts[k].y, t: lt, dur: 0.5, r0: 16, r1: R + 12, col: '#66c8ff', flat: 1 });
+          push({ type: 'ring', x: pts[k].x, y: pts[k].y, t: lt, dur: 0.44, r0: 12, r1: R, col: '#ff3a4a', flat: 1 });
+          sparks(pts[k].x, pts[k].y, 18, '#bfe6ff', null, 1.8, 1.4);
+        }
+        px = pts[k].x; py = pts[k].y;
+      }
+      sparks(bx, by, 10, '#66c8ff', aim, 0.5, 1.3);
+      break;
+    }
+    case 'heavy_gunner': {
+      /* 과열 탄막 폭풍 — 3초간 전방 부채꼴 초고속 황동 탄환·붉은 예광탄 난사 (시각 투사체 noHit) */
+      const C = (typeof GUNNER_CFG !== 'undefined') ? GUNNER_CFG : { dur: 3.0, iv: 0.055, arc: 0.66, spd: 960, R: 420 };
+      push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.34, r0: 10, r1: 78, col: '#ffd76b', flat: 1 });
+      for (let k = 0; k < 26; k++) {
+        const a = aim + rand(-0.55, 0.55) * C.arc, mx = pc.x + cs * 26, my = pc.y + sn * 26, hot = k % 3 === 0;
+        push(Object.assign(muzzleFx('gatling', mx, my, a), { col: hot ? '#ff5a3a' : '#ffd76b', t: -k * 0.12, dur: 0.12, big: k % 6 === 0 }));
+        if (k % 4 === 0) partyShootVis(mx, my, a, C.spd, 'gatling', 240, { rarity: hot ? 2 : 0, curse: null }, hot ? '#ff5a3a' : '#ffd76b', {});
+      }
+      break;
+    }
     case 'jester': { const R = 190, ARC = 240 * Math.PI / 180; push({ type: 'slash', style: 'jester', x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: 0.44, col: '#ff2a4a', col2: '#5a0a14', r: 3, wtype: 'jester_scythe', heavy: true, dir: 1, swingDur: 0.26 }); push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 26, r1: R, col: '#ff3a4a', flat: 1 }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 20, r1: R, col: '#ff2a4a', flat: 1 }); bloodBurst(pc.x + cs * 70, pc.y + sn * 70, 18, aim, '#c2282f', 1.35); sparks(pc.x, pc.y, 12, '#ff5a6a', aim, 1.6, 1.2); break; }
     default: break;
   }
