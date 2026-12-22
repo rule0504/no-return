@@ -737,7 +737,7 @@ function partyRemoteAttackFx(m, w, aim, dir, crit) {
   const R = (typeof RARITY !== 'undefined' && RARITY[w.rarity]) || { col: '#d9c2ff', col2: '#5a3a8a' };
   const col = fxDef.col || R.col, W = wStats(w);
   const pc = { x: m.rx + Math.cos(aim) * 4, y: m.ry - 28 + Math.sin(aim) * 4 };
-  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd'].indexOf(wt) >= 0;
+  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd', 'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales'].indexOf(wt) >= 0;
   if (isArc) {
     const style = fxDef.style || 'greatsword';
     const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : (wt === 'giant_shears' || wt === 'double_halberd' ? 0.28 : (wt === 'spiral_lance' ? 0.22 : 0.25)))))));
@@ -765,7 +765,7 @@ function partyRemoteAttackFx(m, w, aim, dir, crit) {
     return;
   }
   if (wt === 'flamer') { fx.push({ type: 'flamecone', x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: 0.24, col: '#ff8a3a', seed: (uid * 13) % 100, remote: true }); return; }
-  const barrelMap = { revolver: 22, musket: 34, crossbow: 24, harpoon: 12, throwing_axes: 10, bone_staff: 24, grimoire: 18, tarot: 18, horn_cannon: 28, kaleidoscope: 18, leech_hive: 16, gatling: 30, shotgun: 26, chakram: 14, bone_boomerang: 12 };
+  const barrelMap = { revolver: 22, musket: 34, crossbow: 24, harpoon: 12, throwing_axes: 10, bone_staff: 24, grimoire: 18, tarot: 18, horn_cannon: 28, kaleidoscope: 18, leech_hive: 16, gatling: 30, shotgun: 26, chakram: 14, bone_boomerang: 12, halo_wheel: 26 };
   const barrel = barrelMap[wt] || 20;
   if (wt === 'shotgun') {
     const n = W.pellets || 6, ox = pc.x + Math.cos(aim) * barrel, oy = pc.y + Math.sin(aim) * barrel;
@@ -793,6 +793,7 @@ function partyRemoteAttackFx(m, w, aim, dir, crit) {
     mk(a, { boom: 1, boomPhase: 'out', spinBack: W.spinBack || 0, curve: W.curve ? 1 : 0, curDir: dir || 1, trav: 0, rspd: spd * 1.12, aim0: a, qMoon: 0, qChild: 0, life: outT * 2 + (W.spinBack || 0) + 0.6, maxLife: outT * 2 + (W.spinBack || 0) + 0.6 });
     fx.push(muzzleFx('boomerang', pc.x + Math.cos(a) * barrel, pc.y + Math.sin(a) * barrel, a));
   }
+  else if (wt === 'halo_wheel') { const a = aim + rand(-.015, .015); mk(a); const bx = pc.x + Math.cos(a) * barrel, by = pc.y + Math.sin(a) * barrel; fx.push(muzzleFx('halo', bx, by, a)); fx.push({ type: 'ring', x: bx, y: by, t: 0, dur: 0.3, r0: 6, r1: 34, col: '#ffe08a', flat: 1, remote: true }); }
   else { mk(aim + rand(-.02, .02)); }
 }
 /* 원격 파티원의 Q 스킬 — 해당 직업의 고유 시각 이펙트만 재생 (피해·장판·상태이상 없음) */
@@ -1063,6 +1064,67 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
       break;
     }
     case 'jester': { const R = 190, ARC = 240 * Math.PI / 180; push({ type: 'slash', style: 'jester', x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: 0.44, col: '#ff2a4a', col2: '#5a0a14', r: 3, wtype: 'jester_scythe', heavy: true, dir: 1, swingDur: 0.26 }); push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 26, r1: R, col: '#ff3a4a', flat: 1 }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 20, r1: R, col: '#ff2a4a', flat: 1 }); bloodBurst(pc.x + cs * 70, pc.y + sn * 70, 18, aim, '#c2282f', 1.35); sparks(pc.x, pc.y, 12, '#ff5a6a', aim, 1.6, 1.2); break; }
+    /* ===== v2.5.9 5대 극단 화신 Q 시각 이펙트 ===== */
+    case 'ruin_avatar': {
+      /* 대지 붕괴 · 단죄의 일격 — 용암 균열 + 충격파 + 폭열 */
+      const C = (typeof RUIN_Q_CFG !== 'undefined') ? RUIN_Q_CFG : { dist: 96, R: 150, riftR: 124 };
+      const tx = pc.x + cs * C.dist, ty = pc.y + sn * C.dist;
+      push({ type: 'q_ruin_slam', x: tx, y: ty, r: C.R, riftR: C.riftR, t: 0, dur: 1.0, seed: (uid * 23) % 1000 });
+      push({ type: 'crack', x: tx, y: ty, r: Math.round(C.riftR), t: 0, dur: 1.0, col: '#ff6a2a', seed: (uid * 37) % 1000 });
+      push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.52, r0: 22, r1: C.R, col: '#ff7a3a', flat: 1 });
+      push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.46, r0: 16, r1: C.R, col: '#ffb14a', flat: 1 });
+      push({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.44, r: C.R * 0.86, col: '#ff6a2a' });
+      embers(tx, ty, 18, '#ff8a2e', C.R * 0.55); dustPuff(tx, ty + 10, 8, { power: 1.3, size: 12 }); sparks(tx, ty, 12, '#ffe08a', null, 1.6, 1.2);
+      break;
+    }
+    case 'gale_avatar': {
+      /* 무한 잔영 난무 — 5방향 청록 잔영 + 5단 베기 궤적 */
+      const C = (typeof GALE_Q_CFG !== 'undefined') ? GALE_Q_CFG : { R: 138, dirs: 5, hits: 5, interval: 0.055 };
+      const R = C.R;
+      push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.34, r0: 12, r1: R, col: '#5af0e6', flat: 1 });
+      for (let i = 0; i < C.hits; i++) {
+        const dirA = aim + i * (Math.PI * 2 / C.dirs);
+        push({ type: 'slash', style: 'twin', x: pc.x, y: pc.y, aim: dirA, range: R, arc: 2.05, t: -i * C.interval, dur: 0.16, col: i % 2 ? '#7ff0e6' : '#c8fff8', col2: '#0e5a5e', r: 3, wtype: 'wind_claws', heavy: false, dir: i % 2 ? 1 : -1, swingDur: 0.07 });
+        push({ type: 'q_gale', x: pc.x + Math.cos(dirA) * R * 0.56, y: pc.y + Math.sin(dirA) * R * 0.56, aim: dirA, t: -i * C.interval, dur: 0.32, r: R * 0.7, cls: 'gale_avatar', idx: i, h: 96 });
+      }
+      break;
+    }
+    case 'immortal_avatar': {
+      /* 피의 요새 · 불멸의 포효 — 핏빛 가시 충격파 고리 */
+      const C = (typeof IMMORTAL_Q_CFG !== 'undefined') ? IMMORTAL_Q_CFG : { R: 142 };
+      const R = C.R;
+      push({ type: 'thornring', x: pc.x, y: pc.y, t: 0, dur: 0.56, r0: 22, r1: R, col: '#ff4a4a', clipX: pc.x, clipY: pc.y, clipR: R });
+      push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 20, r1: R, col: '#ff3a3a', flat: 1 });
+      push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.46, r0: 16, r1: R, col: '#c2282f', flat: 1 });
+      push({ type: 'explosion', x: pc.x, y: pc.y, t: 0, dur: 0.42, r: R * 0.8, col: '#c2282f' });
+      bloodBurst(pc.x, pc.y, 16, null, '#c2282f', 1.3); sparks(pc.x, pc.y, 10, '#ff9a8a', null, 1.5, 1.1);
+      break;
+    }
+    case 'desire_avatar': {
+      /* 욕망의 태엽 슬롯 — 제단 강림 + 0.5초 뒤 3릴 후속 폭발 */
+      const C = (typeof DESIRE_Q_CFG !== 'undefined') ? DESIRE_Q_CFG : { dist: 84, R1: 132, spin: 0.5, R2: 150 };
+      const tx = pc.x + cs * C.dist, ty = pc.y + sn * C.dist + 10;
+      push({ type: 'q_slot', x: tx, y: ty, t: 0, dur: C.spin + 1.05, r: 118, reels: ['crown', 'chalice', 'skull'], seed: (uid * 29) % 1000 });
+      push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.5, r0: 20, r1: C.R1, col: '#e0b44a', flat: 1 });
+      push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.44, r0: 16, r1: C.R1, col: '#ffd76b', flat: 1 });
+      push({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: C.R1 * 0.86, col: '#ffd76b' });
+      push({ type: 'shockwave', x: tx, y: ty, t: -C.spin, dur: 0.5, r0: 18, r1: C.R2, col: '#ffe08a', flat: 1 });
+      push({ type: 'explosion', x: tx, y: ty, t: -C.spin, dur: 0.44, r: C.R2 * 0.86, col: '#ffe08a' });
+      dustPuff(tx, ty + 8, 8, { power: 1.2, size: 12 }); sparks(tx, ty, 12, '#ffe08a', null, 1.6, 1.2);
+      break;
+    }
+    case 'mind_avatar': {
+      /* 정화의 천벌 — 황금 룬 + 정화 빛기둥(pillar) + q_purify */
+      const C = (typeof MIND_Q_CFG !== 'undefined') ? MIND_Q_CFG : { dist: 70, R: 140 };
+      const tx = pc.x + cs * C.dist, ty = pc.y + sn * C.dist, R = C.R;
+      push({ type: 'rune', x: tx, y: ty, r: R, t: 0, dur: 1.35, col: '#ffe08a', holy: true });
+      push({ type: 'q_purify', x: tx, y: ty, r: R, t: 0, dur: 0.95 });
+      push({ type: 'pillar', x: tx, y: ty, t: 0, dur: 0.85, w: R * 0.7, col: '#ffe08a' });
+      push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.52, r0: 18, r1: R, col: '#ffe08a', flat: 1 });
+      push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.46, r0: 14, r1: R, col: '#fff4c8', flat: 1 });
+      embers(tx, ty, 16, '#ffe9a0', R * 0.55); sparks(tx, ty, 12, '#fff8e0', null, 1.6, 1.2);
+      break;
+    }
     default: break;
   }
 }

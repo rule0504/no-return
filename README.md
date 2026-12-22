@@ -1,11 +1,47 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.8 촉수 2종·금서 고퀄 스프라이트 교체 (34직업 · 34무기)
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.9 5대 극단 화신 · 신규 무기 5종 · 정신(SANITY) Q 특화 (39직업 · 39무기)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
-> **34직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **34종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 34종 도감 · 오프라인 PWA
+> **39직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **39종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 39종 도감 · 오프라인 PWA
 
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.5.9 5대 극단 화신(39직업) · 신규 무기 5종(39무기) · 정신(SANITY) Q 특화
+
+### 1. 정신(`SANITY`) 스탯 · 인런 `정신 집중` 상향 (`src/data.js` · `src/game.js` · `src/ui.js`)
+- 로비 스탯 `SANITY`(`ST_DESC.SANITY`): 기존 `공포·광기 저항 +6% · 극복 +2%` + **Q 스킬 피해 +4% · Q 스킬 쿨타임 -2%** (포인트당).
+- 인런 코인 강화 `UPG_DESC.SANITY` (`정신 집중`): 절반 효율 — 회당 **Q 스킬 피해 +2% · Q 스킬 쿨타임 -1%**.
+- `SANITY_Q_CFG = { dmgPer: 0.04, cdPer: 0.02, upgDmgPer: 0.02, upgCdPer: 0.01, cdMin: 0.45 }` · `sanitySkillDmgMul()` / `sanitySkillCdMul()`(쿨 감소 하한 0.45) → `useSkill` 쿨·Q 피해 계산(`calcSkillDmg` 경로)에 실제 반영, `skillCdMax` 에도 적용(전 직업 Q 쿨이 SANITY 만큼 짧아짐 — 예: 집행관 9→8.64s·SANITY 10 7.2s).
+
+### 2. 신규 무기 5종 (`WTYPES` 34 → 39)
+| 무기 | 계열 | 피해 · 주기 · 사거리 · 원호 · 넉백 | 특징 | w_ 실측 (w×h · grip · len) | hw_ 실측 (w×h · grip · s · off) |
+|---|---|---|---|---|---|
+| `ruin_maul` 흑요석 파쇄 망치 | melee/heavy | 32 · 0.78s · 132 · 1.45rad · 260 | 초고딜 파쇄 내려찍기 · 참격 스타일 `maul`(핏빛 균열) | 320×152 · [80,75] · 103 | 320×164 · [80,76] · 0.9928 · [1,1] |
+| `wind_claws` 질풍의 3지 클로 | melee/twin | 14 · 0.22s · 86 · 1.25rad · 26 | 초고속 3줄기 청록 발톱 연타(twin) | 320×144 · [6,77] · 63 | 320×125 · [51,67] · 0.8522 · [46,1] |
+| `blood_tower_shield` 피의 성채 대방패 | melee/heavy | 22 · 0.60s · 118 · 1.65rad · 300 | 거대 가시 대방패 밀치기 | 170×320 · [24,152] · 59 | 207×320 · [62,152] · 0.9940 · [38,1] |
+| `avarice_scales` 탐욕의 황금 대저울 | melee/heavy | 23 · 0.56s · 135 · 1.45rad · 110 | 치명타 적중 시에만 추가 코인 드롭(`critCoin: 3` → 3코인·총 9) · 참격 스타일 `scales`(황금 초승달) | 320×129 · [125,62] · 95 | 320×130 · [125,62] · 0.9980 · [0,0] |
+| `halo_wheel` 성흔의 만다라 광륜 | ranged/cast | 20 · 0.48s · 340 · 투사체 | 회전 황금 성흔 고리 발사(r16 · 관통 2 · 수명 (340-16)/760 · `PROJ_SHAPE.halo_wheel` · 총구 `halo`) | 320×312 · [14,150] · 57 | 320×270 · [56,129] · 0.8620 · [44,0] |
+
+### 3. 신규 5대 극단 화신 (`CLASSES` 34 → 39 · 스탯 하나만 10 · 나머지 0)
+| 직업 | 스탯 10 | 시작 무기 | Q 스킬 (쿨) | 효과 |
+|---|---|---|---|---|
+| `ruin_avatar` 파괴의 화신 | STR | `ruin_maul` | 「대지 붕괴 · 단죄의 일격」(11s) | `q_ruin_slam` 전방 지면 내려찍기(폭발 r150 · 균열 r124) + `crack` + `shockwave` · 광역 초고딜+강넉백(≥250)+출혈 |
+| `gale_avatar` 질풍의 화신 | SPD | `wind_claws` | 「무한 잔영 난무」(9s) | 5방향 청록 잔영 `q_gale` 5장 + 5단 베기(0.055초 간격)+출혈 · 왕복 횡단 후 원위치 복귀 |
+| `immortal_avatar` 불멸의 화신 | VIT | `blood_tower_shield` | 「피의 요새 · 불멸의 포효」(11s) | 최대 HP 30% 보호막(상한 90) + `thornring` 가시 충격파 · 주변 적 강넉백(≥290) · 잃은 HP 비례 추가 피해 · 출혈 |
+| `desire_avatar` 욕망의 화신 | GREED | `avarice_scales` | 「욕망의 태엽 슬롯」(11s · 2단계) | 1타: 고딕 흑철 태엽 슬롯 제단(`fx_slot_altar` 337×560) 강림 낙하 충격파+넉백 → 0.5초 뒤 3릴 멈춤 후속 폭발 — 👑×3 2.2배·확정 치명·금화 14 / 🍷×3 1.5배+HP 회복+공포 -10 / 💀×3 1.3배 강출혈 · 💀2일치 1.6배 강출혈 / 불일치 1.0배·광기 +3 |
+| `mind_avatar` 깨달음의 화신 | SANITY | `halo_wheel` | 「정화의 천벌」(11s · SANITY 10 → 8.8s) | 하늘에서 `q_purify` 정화 빛기둥 + 성스러운 룬(rune holy) · 광역 피해 · 1.5초 기절 · 공포·광기 -15% · 횃불 +35% 회복 |
+
+- 아트: hero 5장(560px) · `sheet24_<cls>` 5장(6×4 · 24프레임) · 변형 `atk12_<cls>_<fam>` 16장(총 128장) · `HAND_ANCHOR` 12+12 / `HAND_ANCHOR_FAM` 실측(오버레이 검수 `shots/_v259_anchor/`) · `w_`/`hw_` 5종 · 욕망의 태엽 슬롯 심볼 `fx_slot_altar`(337×560) · `fx_slot_crown`(247×230) · `fx_slot_chalice`(149×230) · `fx_slot_skull`(151×230) · `paintSkillIcon` 5종 · 지도 아트 `SLASH_PALS.gold` + `SLASH_STYLE.scales/maul`(참격 스타일 16종).
+- 생성 파이프라인: `tools/gen_v259_art.py`(hero·w·fx·hw·walk·own·atk 변형 생성 + `--finalize` 크로마키) · `tools/gen_atk12_v259.py`(sheet24/atk12/hw 패킹) · `tools/sel_helper_v259.py` → `tools/measure_hand_anchor_v259.py` → `tools/measure_hw_v259.py` → `tools/v259_weapon_sprite.json` + `tools/anchors_sel_v259.json` → `tools/apply_v259_meta.py` → `tools/pack_assets.py` · `build.py` · `tools/shot_v259.py` · `tools/finish_v259.sh`.
+
+### 4. 파티 · UI · QA · 배포
+- `src/party.js`: 5대 화신 원격 Q 이펙트(`q_ruin_slam` · `q_gale`×5+slash · `thornring` · `q_slot` · `q_purify`+rune · 모두 `remote: true`·피해 0) · `halo_wheel` 원격 투사체(시각 전용) · `ruin_maul` 원격 참격.
+- `src/shell.html` 「39 CLASSES」 · `manifest.json` 39직업 · `GAME.ver = '2.5.9'` · `sw.js` `no-return-v2.5.9` · 게임 가이드 ⑮ 카드 · 로비 4열 39타일(10줄 `[4×9, 3]`, 마지막 카드 깨달음의 화신) 내부 세로 스크롤 유지(1200×800 · 844×390 폰 가로 검증).
+- `qa.py` **AM 섹션 18체크 신규**(버전·카탈로그 39/39·신규 스프라이트 · 화신 정의/아이콘/가이드 ⑮ · SANITY 실제 반영(로비 ×1.40·인런 ×1.20·둘 다 ×1.60 · 쿨 하한 0.45) · 화신 Q 5종 실동작(욕망 2단계 3릴 판정표 포함) · 신규 무기 5종 수치/치명타 코인/halo 투사체/wind_claws 연타 · 파티 원격 · 39직업 로비 2뷰포트 · Q 실렌더 스냅샷 5장 · 콘솔 에러 0) + 전 파트 39직업/39무기 갱신(39앵커 · atk12 128장 · 273조합 · 참격 스타일 16종). SANITY 가 전 직업 Q 쿨·피해에 반영되므로 기존 수치/반올림 여유 갱신(S2a/S2b · AJ3b/AJ3c/AJ3g · AK2 · P5c · V2i · AH3e · AG7a/AH6a 마지막 카드).
+- **전 21파트 1,378체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)** (`p1 p2 p3 pv pw px py pz paa pab pac pad pae paf pag pah pai paj pak pal pam`).
+- 핵심 검수 스샷: `shots/_v259_avatars_5Q_montage.png` · `shots/_qa_v259_<cls>_Q.png` 5장 · `shots/_v259_<cls>_Q_closeup.png` 5장 · `shots/_qa_v259_lobby_1200x800.png` · `shots/_qa_v259_lobby_844x390.png` · `shots/_qa_v252_all27_scale.png` · `shots/_v259_anchor/`.
+- `index.html` 재빌드(약 29.2MB) · `rule0504/no-return` `main` 커밋·푸시 + GitHub Pages 배포. **사용자 지시(`#25309`)에 따라 픽클 미니앱은 업데이트하지 않음.**
 
 ## v2.5.8 촉수 2종 · 금서 고퀄 먹선·셀음영 스프라이트 교체
 
