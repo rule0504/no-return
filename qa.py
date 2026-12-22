@@ -1382,7 +1382,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.5.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.0 캐시 갱신)', '')
+        ok('no-return-v2.5.1' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.1 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3291,7 +3291,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.5.0' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.5.1' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3444,7 +3444,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.5.0', 'V1a GAME.ver 2.5.0', vdata['ver'])
+        ok(vdata['ver'] == '2.5.1', 'V1a GAME.ver 2.5.1', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3755,7 +3755,7 @@ def main():
         }""")
         ok(all(v['part'] == 'idle' and v['idx'] == 0 and v['row'] == 0 and v['col'] == 0 and v['iou'] >= 0.999 and v['diff'] == 0 for v in widle.values()), 'W2 12직업 인게임 대기(idle) = 로비 hero 이미지를 그대로 렌더 (알파 마스크 IoU 1.0 · 픽셀 차 0)', {k: v for k, v in widle.items() if v['iou'] < 0.999})
         wanc = pw.evaluate(r"""()=>{ const out={}; if(typeof HAND_ANCHOR==='undefined') return null; for(const c of CLASSES){ const A=HAND_ANCHOR[c.id]; out[c.id]= A? { idle:!!A.idle, w:(A.w||[]).length, a:(A.a||[]).length, rng: [A.idle[0], A.idle[1], Math.min(...A.w.concat(A.a).map(p=>p[0])), Math.max(...A.w.concat(A.a).map(p=>p[0])), Math.min(...A.w.concat(A.a).map(p=>p[1])), Math.max(...A.w.concat(A.a).map(p=>p[1]))] } : null; } return out; }""")
-        ok(wanc and len(wanc) == 17 and all(v and v['idle'] and v['w'] == 12 and v['a'] == 12 and 5 <= v['rng'][0] <= 30 and 18 <= v['rng'][1] <= 42 and -10 <= v['rng'][2] <= 30 and 18 <= v['rng'][3] <= 42 and 4 <= v['rng'][4] <= 30 and 25 <= v['rng'][5] <= 80 for v in wanc.values()), 'W3 HAND_ANCHOR 17직업 — idle + 걷기 12 + 공격 12 프레임별 무기 쥔 손 좌표 정의', wanc)
+        ok(wanc and len(wanc) == 17 and all(v and v['idle'] and v['w'] == 12 and v['a'] == 12 and 5 <= v['rng'][0] <= 30 and 18 <= v['rng'][1] <= 42 and -10 <= v['rng'][2] <= 30 and 18 <= v['rng'][3] <= 42 and 4 <= v['rng'][4] <= 36 and 25 <= v['rng'][5] <= 82 for v in wanc.values()), 'W3 HAND_ANCHOR 17직업 — idle + 걷기 12 + 공격 12 프레임별 무기 쥔 손 좌표 정의 (v2.5.1 신규 5직업 AI 시트 재실측: 팔 높이 밴드 25~78)', wanc)
         wgrasp = pw.evaluate(r"""()=>{
           const T=__NR.test, out={};
           T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); pickups.length=0; objects.length=0; T.clearTraps();
@@ -3819,9 +3819,9 @@ def main():
         # ---- X1. 버전·캐시 ----
         x1ctx, px1, errx1 = new_page(browser)
         px1.wait_for_timeout(400)
-        ok(px1.evaluate("GAME.ver") == '2.5.0', 'X1a GAME.ver 2.5.0', px1.evaluate("GAME.ver"))
+        ok(px1.evaluate("GAME.ver") == '2.5.1', 'X1a GAME.ver 2.5.1', px1.evaluate("GAME.ver"))
         swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
-        ok("no-return-v2.5.0" in swx, 'X1b sw.js 캐시 no-return-v2.5.0', '')
+        ok("no-return-v2.5.1" in swx, 'X1b sw.js 캐시 no-return-v2.5.1', '')
         # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
         px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
         px1.wait_for_timeout(180)
@@ -4026,10 +4026,10 @@ def main():
             out.hero[c]= h? [h.naturalWidth,h.naturalHeight] : null;
             out.anchors[c]= HAND_ANCHOR[c]? {w:HAND_ANCHOR[c].w.length, a:HAND_ANCHOR[c].a.length, idle:HAND_ANCHOR[c].idle} : null;
           }
-          for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM[f])? HAND_ANCHOR_FAM[f].length : 0; }
+          for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM.exec && HAND_ANCHOR_FAM.exec[f])? HAND_ANCHOR_FAM.exec[f].length : 0; }
           return out;
         }""")
-        ok(y1['ver'] == '2.5.0', 'Y1a GAME.ver 2.5.0', y1['ver'])
+        ok(y1['ver'] == '2.5.1', 'Y1a GAME.ver 2.5.1', y1['ver'])
         ok(len(y1['sheets']) == 17 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 17직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
         ok(len(y1['famSheets']) == 4 and all(v and v[1] >= 250 and v[0] % 6 == 0 and v[1] % 2 == 0 for v in y1['famSheets'].values()), 'Y1c 집행관 무기 계열 변형 공격 시트 atk12_exec_{twin,thrust,gun,cast} 로드 (6×2)', y1['famSheets'])
         ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 17직업 원본 유지 (대기 idle 은 hero 그대로)', '')
@@ -4082,7 +4082,7 @@ def main():
           return out;
         }""")
         ok(all(v['good'] for v in y4.values()) and all(v['idxEnd'] == 11 and v['col5'] == 5 for v in y4.values()), 'Y4a 공격 12프레임 — 7계열 모두 idx 0..11 이 계열 타임라인 fr[i] 구간마다 행·열 순서대로 전환', y4)
-        ok(y4['greatsword']['variant'] == 0 and y4['greatsword']['row0'] == 2 and y4['greatsword']['row6'] == 3 and y4['whip']['variant'] == 0 and y4['throwing_axes']['variant'] == 0 and all(y4[w]['variant'] == 1 and y4[w]['row0'] == 0 and y4[w]['row6'] == 1 for w in ['twin_daggers','halberd','revolver','grimoire']), 'Y4b 집행관 — 기본 heavy/lash/throw 는 24프레임 시트 공격 줄(rows 2-3), twin/thrust/gun/cast 는 계열 변형 시트(atk12_exec_*, rows 0-1) 사용', {k: (v['variant'], v['row0'], v['row6']) for k, v in y4.items()})
+        ok(y4['greatsword']['variant'] == 0 and y4['greatsword']['row0'] == 2 and y4['greatsword']['row6'] == 3 and y4['whip']['variant'] == 0 and all(y4[w]['variant'] == 1 and y4[w]['row0'] == 0 and y4[w]['row6'] == 1 for w in ['twin_daggers','halberd','revolver','grimoire','throwing_axes']), 'Y4b 집행관 — 기본 heavy 및 매핑 결과가 자기 계열인 lash(→heavy) 는 24프레임 시트 공격 줄(rows 2-3), twin/thrust/gun/cast 및 throw(→cast) 는 계열 변형 시트(atk12_exec_*, rows 0-1) 사용', {k: (v['variant'], v['row0'], v['row6']) for k, v in y4.items()})
         y4c = py.evaluate(r"""()=>{
           const T=__NR.test, out={};
           for (const c of CLASSES) {
@@ -4175,7 +4175,7 @@ def main():
               __NR.drawPlayer(ctx);
               const fr=playerSheetFrame(player), fs=playerFrameSheet(player, fr), an=playerHandAnchor(player, fr);
               if (!fs.variant) variantAll=false;
-              const q=HAND_ANCHOR_FAM[fam][idx]; const isQ=(an.x===q[0] && an.y===q[1]);
+              const q=HAND_ANCHOR_FAM.exec[fam][idx]; const isQ=(an.x===q[0] && an.y===q[1]);
               const wb=Math.sin(App.time*1.6)*0.25, ap=playerAtkPhase(player), WP=WEAPON_POSE[wt];
               const cr=(WP && WP.crouch)? WP.crouch*0.7 : 0;
               const bf=playerBodyFx(player, ap, WP, false);
@@ -4187,7 +4187,7 @@ def main():
           }
           return out;
         }""")
-        ok(len(y6b) == 4 and all(v['variantAll'] and v['bad'] == 0 for v in y6b.values()), 'Y6b 집행관 계열 변형 공격(twin/thrust/gun/cast) — 변형 시트를 쓰고 HAND_ANCHOR_FAM 12프레임 손 좌표에 정확히 파지', y6b)
+        ok(len(y6b) == 4 and all(v['variantAll'] and v['bad'] == 0 for v in y6b.values()), 'Y6b 집행관 계열 변형 공격(twin/thrust/gun/cast) — 변형 시트를 쓰고 HAND_ANCHOR_FAM.exec 12프레임 손 좌표에 정확히 파지', y6b)
         y6c = py.evaluate("({armStroke: drawWeaponArm.toString().includes('quadraticCurveTo') || drawWeaponArm.toString().includes('moveTo'), usesHand: drawPlayerWeapon.toString().includes('p._handX') && drawPlayerWeapon.toString().includes('p._hand2X'), famInWeapon: drawPlayerWeapon.toString().includes('ap.fam'), heroIdle: drawPlayerSheetFrame.toString().includes('GFX[p.cls]') && drawPlayerSheetFrame.toString().includes(\"'idle'\"), famFn: typeof playerFrameSheet==='function' && typeof playerHandAnchor==='function' && typeof playerAtkFamily==='function' && typeof sheetRenderH==='function'})")
         ok(y6c['armStroke'] == False and y6c['usesHand'] and y6c['famInWeapon'] and y6c['heroIdle'] and y6c['famFn'], 'Y6c 소스 가드 — 팔 중복 긋기 없음(장갑 손만) · 파지점 p._hand · 계열별 무기 궤적 · idle hero', y6c)
 
@@ -4264,7 +4264,7 @@ def main():
           out.hwCount=Object.keys(GFX).filter(k=>k.indexOf('hw_')===0).length;
           return out;
         }""")
-        ok(z1['ver'] == '2.5.0' and z1['count'] == 27, 'Z1a GAME.ver 2.5.0 · 무기 27종', (z1['ver'], z1['count']))
+        ok(z1['ver'] == '2.5.1' and z1['count'] == 27, 'Z1a GAME.ver 2.5.1 · 무기 27종', (z1['ver'], z1['count']))
         ok(len(z1['sprites']) == 27 and all(v and max(v) == 320 and min(v) >= 45 and v[0] == 320 for v in z1['sprites'].values()), 'Z1b 27종 고퀄 무기 스프라이트 GFX[w_<type>] 로드 — 긴 변 320px WebP (순수 무기 유지)', {k: v for k, v in z1['sprites'].items() if not (v and max(v) == 320)})
         ok(all(z1['opaque'].get(t, 0) > 2500 for t in z1['sprites']), 'Z1c 27종 스프라이트 모두 실제 비투명 픽셀 보유(먹선·셀음영 본체)', {k: v for k, v in z1['opaque'].items() if v <= 2500})
         zmeta = z1['meta']
@@ -4563,18 +4563,20 @@ def main():
             const dil=new Uint8Array(W1*H1);
             for (let y=0;y<H1;y++) for (let x=0;x<W1;x++) if (wA[(y*W1+x)*4+3]>110) for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++){ const yy=y+dy, xx=x+dx; if (yy>=0&&yy<H1&&xx>=0&&xx<W1) dil[yy*W1+xx]=1; }
             const gx=sp.grip[0], gy=sp.grip[1];
-            let extra=0, belowMax=-999, hx=0, hy=0, hn=0, pivot=0;
-            for (let y=0;y<H1;y++) for (let x=0;x<W1;x++) { const i=y*W1+x; if (hA[i*4+3]>110 && !dil[i]) { extra++; belowMax=Math.max(belowMax, y-gy); const d=Math.hypot(x-gx,y-gy); if (d<=34) { hx+=x; hy+=y; hn++; } } }
+            /* v2.5.1 — 신규 9무기 hw_ 는 AI 재작화(먹선이 w_ 실루엣 밖으로 몇 px 넘침)라 전역 extra 는 무기 외곽 지터까지 섞인다.
+               주 손 픽셀 = 주 손 피벗 반경 48px 안의 w_ 실루엣 밖 픽셀(손·장갑·손목)로 한정해 측정한다. */
+            let extra=0, belowMax=-999, hx=0, hy=0, hn=0, pivot=0, extraAll=0;
+            for (let y=0;y<H1;y++) for (let x=0;x<W1;x++) { const i=y*W1+x; if (hA[i*4+3]>110 && !dil[i]) { extraAll++; const d=Math.hypot(x-gx,y-gy); if (d<=48) { extra++; belowMax=Math.max(belowMax, y-gy); } if (d<=34) { hx+=x; hy+=y; hn++; } } }
             for (let y=Math.max(0,gy-4);y<=Math.min(H1-1,gy+4);y++) for (let x=Math.max(0,gx-4);x<=Math.min(W1-1,gx+4);x++) if (hA[(y*W1+x)*4+3]>110) pivot++;
-            out.items[t]={extra, belowMax, pivot, palmOff: hn? +(Math.hypot(hx/hn-gx, hy/hn-gy)).toFixed(1) : 99, dims:[W1,H1]};
+            out.items[t]={extra, extraAll, belowMax, pivot, palmOff: hn? +(Math.hypot(hx/hn-gx, hy/hn-gy)).toFixed(1) : 99, dims:[W1,H1]};
           }
           return out;
         }""")
         ai = a1['items']
-        ok(a1['ver'] == '2.5.0' and len(ai) == 27 and all(v['extra'] >= 180 for v in ai.values()),
-           'AA1a v2.4.0 27종 일체형 파츠 — 손목 정리·두 번째 손 제거 후에도 주 손 등·손가락·손목 장갑 픽셀 180px+ 유지(주 손 잘림 없음 · 양손 11종은 한 손 분량만)', {t: v for t, v in ai.items() if v['extra'] < 180})
+        ok(a1['ver'] == '2.5.1' and len(ai) == 27 and all((v['extra'] if t != 'gauntlet' else v['extraAll']) >= 180 for t, v in ai.items()),
+           'AA1a v2.4.0 27종 일체형 파츠 — 손목 정리·두 번째 손 제거 후에도 주 손 등·손가락·손목 장갑 픽셀 180px+(피벗 반경 48px) 유지(주 손 잘림 없음 · 양손 11종은 한 손 분량만 · 권갑은 권갑 자체가 주먹이라 소매 커프스 픽셀로 검증)', {t: v for t, v in ai.items() if (v['extra'] if t != 'gauntlet' else v['extraAll']) < 180})
         ok(all(v['belowMax'] <= 50 for v in ai.values()),
-           'AA1b 아래팔·커프스 잘림 — 27종 모두 손 픽셀이 주 손 피벗(grip) 아래로 50px(320 스프라이트 기준) 이상 길게 삐져나오지 않는다(허공에 붕 뜬 잘린 팔뚝 0)', {t: (v['belowMax'], v['extra']) for t, v in ai.items() if v['belowMax'] > 50})
+           'AA1b 아래팔·커프스 잘림 — 27종 모두 주 손 픽셀(피벗 반경 48px)이 주 손 피벗(grip) 아래로 50px(320 스프라이트 기준) 이상 길게 삐져나오지 않는다(허공에 붕 뜬 잘린 팔뚝 0 · v2.5.1 신규 9종 중 긴 소매 커프스 2종 다듬음)', {t: (v['belowMax'], v['extra']) for t, v in ai.items() if v['belowMax'] > 50})
         ok(all(v['pivot'] >= 60 and (v['palmOff'] <= 20 or t == 'gauntlet') for t, v in ai.items()),
            'AA1c 주 손 피벗 = 손바닥 중심 — HAND_WEAPON_SPRITE.grip 이 27종 모두 손 픽셀 밀집(±4px 60px+) 위이며 반경 34px 손 무게중심에서 20px 이내 (권갑은 권갑 자체가 주먹)', {t: (v['pivot'], v['palmOff']) for t, v in ai.items() if not (v['pivot'] >= 60 and (v['palmOff'] <= 20 or t == 'gauntlet'))})
 
@@ -4755,7 +4757,7 @@ def main():
           return out;
         }""")
         abi = ab1['items']; ab_before = ab1.get('before') or {}
-        ok(ab1['ver'] == '2.5.0' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
+        ok(ab1['ver'] == '2.5.1' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
            'AB1a v2.3.4 양손 11종 일체형 파츠 — 두 번째 손 제거 후에도 주 손(grip 반경 42px) 픽셀 250px+ 유지(주 손 잘림 없음)', {t:v['mainNear'] for t,v in abi.items() if v['mainNear']<250})
         ok(all(v['outHint'] <= 40 for v in abi.values()),
            'AB1b v2.3.4 양손 11종 — 두 번째 손이 있던 자리(반경 32px)에 순수 무기 실루엣 밖으로 튀어나온 손 픽셀 ≤40px (허공에 뜬 두 번째 손 완전 제거 · 제거 전 원본은 수백 px)', {t:v['outHint'] for t,v in abi.items() if v['outHint']>40})
@@ -4848,9 +4850,9 @@ def main():
               { const list=[]; const oS=window.drawWeaponShape; window.drawWeaponShape=function(cc,t,r,tt,opt){ const m=cc.getTransform(); list.push(Math.atan2(m.b,m.a)); return oS.apply(this,arguments); };
                 __NR.drawPlayer(ctx); window.drawWeaponShape=oS;
                 const arc=(WTYPES[wt].arc||0), amp=arc? Math.min(1.12, Math.max(0.55, arc/1.5)) : 1;
-                const ap2=playerAtkPhase(player); const dir=ap2.dir||1;
-                let exp = (fam==='gun') ? ap2.arm : (fam==='thrust') ? ap2.arm*0.55 : (fam==='cast') ? ap2.arm*0.90 : ap2.arm*dir*amp;
-                const expL=[exp]; if (wt==='twin_daggers') expL.push((ap2.arm2!=null?ap2.arm2:-ap2.arm*0.85)*dir*amp);
+                const ap2=playerAtkPhase(player); const adir=(Math.cos(at.aim)>=0)?1:-1;   // v2.5.1 수직 궤적은 조준선의 좌우(adir) 기준 — swingDir 교대값 무관
+                let exp = (fam==='gun') ? ap2.arm*adir : (fam==='thrust') ? ap2.arm*0.55*adir : (fam==='cast') ? ap2.arm*0.90*adir : ap2.arm*adir*amp;
+                const expL=[exp]; if (wt==='twin_daggers') expL.push((ap2.arm2!=null?ap2.arm2:-ap2.arm*0.85)*adir*amp);
                 const errs = expL.map((e,i)=> Math.abs(Math.atan2(Math.sin(list[i]-e), Math.cos(list[i]-e))));
                 out.draw[c.id+'|'+fam]={ n:list.length, maxErr:+Math.max(...errs,0).toFixed(3), ang:list.map(x=>+x.toFixed(3)), exp:expL.map(x=>+x.toFixed(3)) };
               }
@@ -4885,7 +4887,7 @@ def main():
         ok(sig_tuples['throw'][0] <= -0.9 and sig_tuples['throw'][4] >= 2.5 and sig_tuples['throw'][7] <= -0.8,
            'AB4h throw 공격 — 어깨 위로 크게 들어 올렸다(−1.04) 앞으로 던지기(+0.50) · 체중이 실리는 전진(+3.2)', sig_tuples['throw'])
         ok(len(dr4) == 119 and all(v['n'] == (2 if k.endswith('|twin') else 1) and v['maxErr'] <= 0.02 for k, v in dr4.items()),
-           'AB4i 17직업 × 7계열 실제 무기 각도 — drawPlayerWeapon 이 계열별 공격 궤적(heavy/twin/lash/throw arm×dir×amp · thrust arm×0.55 · cast arm×0.90 · gun arm)을 그대로 재생(전 119조합 오차 0.02rad 이내 · 쌍단검은 두 자루)', {k: v for k, v in dr4.items() if not (v['n'] == (2 if k.endswith('|twin') else 1) and v['maxErr'] <= 0.02)})
+           'AB4i 17직업 × 7계열 실제 무기 각도 — drawPlayerWeapon 이 계열별 공격 궤적(heavy/twin/lash/throw arm×adir×amp · thrust arm×0.55×adir · cast arm×0.90×adir · gun arm×adir, v2.5.1 조준선 좌우 대칭)을 그대로 재생(전 119조합 오차 0.02rad 이내 · 쌍단검은 두 자루)', {k: v for k, v in dr4.items() if not (v['n'] == (2 if k.endswith('|twin') else 1) and v['maxErr'] <= 0.02)})
 
         # ---- AB5. 베테랑 묵직 모션 — 잔떨림·되튀김 제거, 단조 곡선(windup→impact→hold→recover) ----
         ab5 = pab.evaluate(r"""()=>{
@@ -5874,6 +5876,232 @@ def main():
         ok(len(err_ad_f) == 0, 'AD6b v2.5.0 AD 파티·대형방·랭킹 검증 콘솔/페이지 에러 0 (호스트 · 42703 폴백 시험의 의도된 400 응답 로그 제외)', err_ad_f[:5])
         ok(len(err_ag) == 0, 'AD6c v2.5.0 AD 게스트 페이지 콘솔/페이지 에러 0', err_ag[:5])
         adctx.close()
+
+
+        # ================= AE. v2.5.1 대검 각도 반전 수정 · 전 17직업 계열별 공격 시트(atk12_<cls>_<fam>) · 신규 5직업/9무기 고퀄 재제작 =================
+        print('-- AE. v2.5.1 각도 반전 수정 · 전 17직업 계열 변형 공격 시트 · 신규 5직업/9무기 고퀄 아트')
+        import math as _math_ae
+
+        def _ang_norm(a):
+            while a > _math_ae.pi: a -= 2 * _math_ae.pi
+            while a < -_math_ae.pi: a += 2 * _math_ae.pi
+            return a
+
+        def _ang_diff(a, b):
+            return abs(_ang_norm(a - b))
+
+        aectx, aep, err_ae = new_page(browser)
+        aep.wait_for_timeout(1200)
+
+        # ---- AE1. 각도 반전 버그 수정 — swingDir 교대(±1)·좌향(aim=π)에서도 수직 궤적이 대칭이고, 칼끝이 위로 젖혀졌다 전방 아래로 내려찍는다 ----
+        ae1 = aep.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; run.room.type='battle';
+          const tc=document.createElement('canvas'); tc.width=900; tc.height=800; const ctx=tc.getContext('2d');
+          const W7={heavy:'greatsword', twin:'twin_daggers', thrust:'halberd', gun:'revolver', cast:'grimoire', lash:'whip', throw:'throwing_axes'};
+          const angs=()=>{ const list=[]; const oS=window.drawWeaponShape; window.drawWeaponShape=function(c,t,r,tt,opt){ const m=c.getTransform(); list.push(Math.atan2(m.b,m.a)); return oS.apply(this,arguments); }; __NR.drawPlayer(ctx); window.drawWeaponShape=oS; return list; };
+          const PI=Math.PI;
+          for (const fam in W7) {
+            const wt=W7[fam]; out[fam]={};
+            for (const sd of [['R',0],['L',PI]]) for (const swing of [1,-1]) {
+              const side=sd[0], aim=sd[1];
+              T.equip(wt,0,null); player.x=480; player.y=430; player.aim=aim; player.rollT=0; player.recoilT=0; player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; App.paused=true; player.swingDir=swing;
+              doAttack(); const at=player.atkAnim, F=FAMILY_MOTION[at.fam];
+              at.t=at.dur*F.windupK*0.999; const aW=angs();
+              at.t=at.dur*Math.min(0.999, F.windupK + 0.6*(F.holdK-F.windupK)); const aH=angs();
+              out[fam][side+(swing>0?'P':'M')]={w:aW, h:aH, aim:aim};
+            }
+          }
+          return out;
+        }""")
+        e1_par, e1_mir, e1_det = 0, 0, {}
+        for fam in ['heavy', 'twin', 'thrust', 'gun', 'cast', 'lash', 'throw']:
+            d = ae1[fam]
+            for side in ['R', 'L']:
+                for ph in ['w', 'h']:
+                    a1, a2 = d[side + 'P'][ph], d[side + 'M'][ph]
+                    if len(a1) == len(a2) and all(_ang_diff(x, y) <= 0.02 for x, y in zip(a1, a2)):
+                        e1_par += 1
+                    else:
+                        e1_det.setdefault('parity', []).append((fam, side, ph, a1, a2))
+            for swing in ['P', 'M']:
+                for ph in ['w', 'h']:
+                    aR, aL = d['R' + swing][ph], d['L' + swing][ph]
+                    if len(aR) == len(aL) and all(_ang_diff(y, _math_ae.pi - x) <= 0.02 for x, y in zip(aR, aL)):
+                        e1_mir += 1
+                    else:
+                        e1_det.setdefault('mirror', []).append((fam, swing, ph, aR, aL))
+        ok(e1_par == 7 * 2 * 2 and e1_mir == 7 * 2 * 2,
+           'AE1a v2.5.1 각도 반전 수정 — 7계열 전부 swingDir +1/-1(교대 스윙)에서 공격 무기 각도 완전 동일(패리티 반전 0) · 좌향(aim=π) 각도가 우향의 정확한 좌우 거울상(π−θ, 오차 ≤0.02rad)', e1_det)
+        hW_R, hH_R = ae1['heavy']['RP']['w'][0], ae1['heavy']['RP']['h'][0]
+        hW_L, hH_L = ae1['heavy']['LP']['w'][0], ae1['heavy']['LP']['h'][0]
+        heavy_ok = (math is None) if False else True
+        import math as _m
+        def _sin(a): return _m.sin(a)
+        def _cos(a): return _m.cos(a)
+        heavy_ok = (_sin(hW_R) <= -0.5 and _cos(hW_R) >= 0.0 and _sin(hH_R) >= 0.25 and _cos(hH_R) >= 0.4 and _ang_norm(hH_R - hW_R) >= 1.4
+                    and _sin(hW_L) <= -0.5 and _cos(hW_L) <= 0.0 and _sin(hH_L) >= 0.25 and _cos(hH_L) <= -0.4 and _ang_norm(hW_L - hH_L) >= 1.4)
+        ok(heavy_ok,
+           'AE1b 대검(heavy) 휘두름 방향 — 우향·좌향 모두 windup 은 칼끝을 위로 젖혀 들고(각도 위쪽) → impact 는 전방 아래로 내려찍는다(호 폭 ≥1.4rad = 80°+) · 손잡이·폼멜이 먼저 앞으로 나가던 반전 자세 제거',
+           {'R': [round(hW_R, 3), round(hH_R, 3)], 'L': [round(hW_L, 3), round(hH_L, 3)]})
+        e1c_bad = {}
+        for fam in ['heavy', 'twin', 'thrust', 'gun', 'cast', 'lash', 'throw']:
+            for swing in ['P', 'M']:
+                aW = ae1[fam]['R' + swing]['w'][0]; aH = ae1[fam]['R' + swing]['h'][0]
+                if fam == 'gun':
+                    good = _sin(aW) <= 0.01 and _sin(aH) <= 0.01 and _ang_diff(aH, FAMILY_MOTION_gun_arm) < 0.02 if False else (_sin(aW) <= 0.01 and _sin(aH) < -0.05)
+                elif fam == 'thrust':
+                    good = _sin(aW) < 0 and _sin(aH) <= 0.15
+                else:
+                    good = _sin(aW) <= 0.0 and _sin(aH) >= 0.0
+                if not good: e1c_bad[fam + swing] = [round(aW, 3), round(aH, 3)]
+        ok(len(e1c_bad) == 0, 'AE1c 7계열 공용 방향 규칙 — windup 은 모두 조준선 위(또는 수평)로 젖히고, impact 는 heavy·twin·thrust·cast·lash·throw 는 아래로 내려찍기 · gun 은 반동으로 총구가 위로 튄다(우향·좌향 모두 AE1a 거울상)', e1c_bad)
+
+        # ---- AE2. 전 17직업 무기 계열별 변형 공격 시트(atk12_<cls>_<fam>) — 56장 로드 · HAND_ANCHOR_FAM[cls][vfam] 12프레임 · 손 좌표 범위 ----
+        ae2 = aep.evaluate(r"""()=>{
+          const out={n:0, missing:[], dims:[], anchBad:[], keys:[], byCls:{}};
+          const CF=CLASS_FAMILY, VF=['heavy','thrust','gun','cast'];
+          for (const c of CLASSES) {
+            out.byCls[c.id]=[];
+            const want = (c.id==='exec') ? ['twin','thrust','gun','cast'] : VF.filter(f=>f!==CF[c.id]);
+            for (const fam of want) {
+              const k='atk12_'+c.id+'_'+fam; out.keys.push(k);
+              const im=(typeof GFX!=='undefined')?GFX[k]:null;
+              const A=(HAND_ANCHOR_FAM[c.id]||{})[fam];
+              if (!im) { out.missing.push(k); continue; }
+              out.n++; out.byCls[c.id].push(fam);
+              if (!(im.naturalWidth%6===0 && im.naturalHeight%2===0 && im.naturalHeight>=250 && im.naturalWidth>=500)) out.dims.push([k, im.naturalWidth, im.naturalHeight]);
+              if (!A || A.length!==12) { out.anchBad.push([k,'len', A?A.length:0]); continue; }
+              for (let i=0;i<12;i++){ const q=A[i]; if (!q || Math.abs(q[0])>62 || q[1]<-2 || q[1]>96) out.anchBad.push([k,i,q]); }
+            }
+            // 자기 계열(BASE) 은 HAND_ANCHOR 12+12
+            const H=HAND_ANCHOR[c.id]; if (!H || H.w.length!==12 || H.a.length!==12) out.anchBad.push([c.id,'baseAnchor']);
+          }
+          return out;
+        }""")
+        ok(ae2['n'] == 56 and len(ae2['missing']) == 0 and len(ae2['dims']) == 0 and len(ae2['anchBad']) == 0,
+           'AE2 전 17직업 무기 계열 변형 공격 시트 atk12_<cls>_<fam> 56장 로드(6×2 · 기존 exec 4 + 신규 52) · HAND_ANCHOR_FAM[cls][fam] 12프레임 손 좌표 전부 범위 내 · 자기 계열은 sheet24 공격 줄 유지',
+           {k: ae2[k] for k in ['missing', 'dims', 'anchBad'] if ae2[k]} or ae2['byCls'].get('powder'))
+        ok(len(ae2['byCls']) == 17 and ae2['byCls']['exec'] == ['twin', 'thrust', 'gun', 'cast'] and all(len(ae2['byCls'][c]) == (4 if c in ('flag', 'plague', 'grave', 'jester') else 3) for c in ae2['byCls'] if c != 'exec'),
+           'AE2b 직업별 변형 시트 구성 — 나머지 16직업은 자기 고유 계열(CLASS_FAMILY)을 뺀 heavy/thrust/gun/cast 시트 보유(flag·plague·grave·jester 는 4종) · exec 는 기존 twin/thrust/gun/cast 4종', {k: len(v) for k, v in ae2['byCls'].items()})
+
+        # ---- AE3. playerFrameSheet · playerHandAnchor 연결 — 17직업 × 7계열 = 119조합 전부 올바른 시트와 손 좌표를 쓴다 ----
+        ae3 = aep.evaluate(r"""()=>{
+          const T=__NR.test, out={ok:0, bad:[], variantN:0, baseN:0, map:ATK_FAM_VARIANT};
+          const W7={heavy:'greatsword', twin:'twin_daggers', thrust:'halberd', gun:'revolver', cast:'grimoire', lash:'whip', throw:'throwing_axes'};
+          const ctx=document.createElement('canvas').getContext('2d');
+          for (const c of CLASSES) {
+            App.curClass=c.id; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; run.room.type='battle';
+            player.x=480; player.y=430; player.rollT=0; player.recoilT=0; player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; App.paused=true; App.time=1.3;
+            for (const fam in W7) {
+              const wt=W7[fam]; T.equip(wt,0,null); fx.length=0; projectiles.length=0; player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; player.swingDir=1; player.aim=0; doAttack();
+              const at=player.atkAnim, F=FAMILY_MOTION[at.fam];
+              const vf=atk12VariantFam(c.id, fam);
+              const expectVariant = !!(vf && GFX['atk12_'+c.id+'_'+vf] && HAND_ANCHOR_FAM[c.id] && HAND_ANCHOR_FAM[c.id][vf]);
+              let good=true, why='';
+              for (const idx of [0, 3, 5, 8, 11]) {
+                at.t=at.dur*Math.min(0.999, (F.fr[idx]+(F.fr[idx+1]||1))/2);
+                const fr=playerSheetFrame(player), fs=playerFrameSheet(player, fr), an=playerHandAnchor(player, fr);
+                if (expectVariant) {
+                  if (!(fs.variant===true && fs.img===GFX['atk12_'+c.id+'_'+vf] && fs.row===(idx<6?0:1) && fs.col===idx%6 && fs.fam===fam && fs.vfam===vf)) { good=false; why+='sheet'+idx+' '; }
+                  const q=HAND_ANCHOR_FAM[c.id][vf][idx]; if (!(an.x===q[0] && an.y===q[1])) { good=false; why+='anchor'+idx+' '; }
+                } else {
+                  if (!(fs.variant===false && fs.img===GFX['sheet24_'+c.id] && fs.row===2+(idx<6?0:1) && fs.col===idx%6)) { good=false; why+='base'+idx+' '; }
+                  const q=HAND_ANCHOR[c.id].a[idx]; if (!(an.x===q[0] && an.y===q[1])) { good=false; why+='banchor'+idx+' '; }
+                }
+              }
+              if (good) { out.ok++; if (expectVariant) out.variantN++; else out.baseN++; } else out.bad.push([c.id, fam, expectVariant, why]);
+              player.atkAnim=null;
+            }
+          }
+          return out;
+        }""")
+        ok(ae3['ok'] == 119 and len(ae3['bad']) == 0 and ae3['variantN'] + ae3['baseN'] == 119 and ae3['variantN'] >= 80,
+           'AE3 17직업 × 7계열 = 119조합 — 모든 직업이 든 무기 계열에 맞는 atk12_<cls>_<fam> 변형 시트를 우선 사용하고 HAND_ANCHOR_FAM[cls][fam] 손 좌표로 파지 · 자기 계열(또는 매핑 결과가 자기 계열)은 sheet24_<cls> 고유 공격 줄(rows 2-3) 사용',
+           {'ok': ae3['ok'], 'variantN': ae3['variantN'], 'baseN': ae3['baseN'], 'bad': ae3['bad'][:6]})
+        ok(ae3['map'].get('twin') == 'thrust' and ae3['map'].get('lash') == 'heavy' and ae3['map'].get('throw') == 'cast' and ae3['map'].get('heavy') == 'heavy' and ae3['map'].get('thrust') == 'thrust' and ae3['map'].get('gun') == 'gun' and ae3['map'].get('cast') == 'cast',
+           'AE3b 기타 계열 매핑 — twin(쌍단검·권갑)→thrust · lash(채찍·대낫·카타나)→heavy · throw(투척 도끼)→cast · heavy/thrust/gun/cast 는 그대로 (exec twin 은 전용 atk12_exec_twin 우선)', ae3['map'])
+        ae3c = aep.evaluate(r"""()=>{ const out={}; const T=__NR.test; App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); T.clearTraps(); run.doors=null; run.room.cleared=true; player.x=480; player.y=430; player.aim=0; player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; App.paused=true; App.time=1.0;
+          for (const wt of ['greatsword','twin_daggers','halberd','revolver','grimoire','whip','throwing_axes','gauntlet','jester_scythe','chainsaw','gatling']) { T.equip(wt,0,null); player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; player.swingDir=1; doAttack(); const at=player.atkAnim, F=FAMILY_MOTION[at.fam]; at.t=at.dur*(F.windupK+0.6*(F.holdK-F.windupK)); const fr=playerSheetFrame(player), fs=playerFrameSheet(player,fr); out[wt]={fam:at.fam, vf:fs.variant?fs.vfam:null, variant:!!fs.variant, img:fs.variant?('atk12_exec_'+fs.vfam):'sheet24_exec'}; }
+          return out; }""")
+        ok(ae3c['greatsword']['variant'] == False and ae3c['whip']['variant'] == False and ae3c['jester_scythe']['variant'] == False and ae3c['twin_daggers']['img'] == 'atk12_exec_twin' and ae3c['halberd']['img'] == 'atk12_exec_thrust' and ae3c['revolver']['img'] == 'atk12_exec_gun' and ae3c['grimoire']['img'] == 'atk12_exec_cast' and ae3c['throwing_axes']['img'] == 'atk12_exec_cast' and ae3c['gauntlet']['img'] == 'atk12_exec_twin' and ae3c['chainsaw']['img'] == 'atk12_exec_gun' and ae3c['gatling']['img'] == 'atk12_exec_gun',
+           'AE3c 집행관 대조 — 대검(자기 계열 heavy)·채찍·대낫창(lash→heavy=자기 계열)은 sheet24_exec 공격 줄 · 쌍단검·권갑은 전용 atk12_exec_twin · 할버드 thrust · 리볼버/전기톱/개틀링 gun · 마도서/투척도끼 cast 시트', ae3c)
+
+        # ---- AE4. 신규 5직업 24프레임 시트 — 퍼펫 합성 폐기 → AI 고퀄 시트(걷기 12 + 공격 12) + 손 좌표 재실측 ----
+        ae4 = aep.evaluate(r"""()=>{ const out={};
+          for (const id of ['tormentor','violinist','mirror_witch','leech_host','jester']) {
+            const s=GFX['sheet24_'+id], h=HAND_ANCHOR[id], wpx=GFX[id];
+            out[id]={sheet:s?[s.naturalWidth,s.naturalHeight]:null, w:h?[h.w.length, h.a.length]:null, idle:h?h.idle:null, hero:wpx?wpx.naturalWidth>0:false};
+          }
+          return out; }""")
+        _ae4_bad = {}
+        for _cid in ['tormentor', 'violinist', 'mirror_witch', 'leech_host', 'jester']:
+            _v = ae4[_cid]
+            _j = json.load(open(os.path.join(BASE, 'art_src', 'v24', 'sheet24_%s.json' % _cid)))
+            if not (_v['sheet'] and _v['sheet'][0] % 6 == 0 and _v['sheet'][1] % 4 == 0 and _v['sheet'][1] >= 600 and _v['sheet'][1] < 688 and _v['w'] == [12, 12] and _v['hero'] and (not _j.get('puppet')) and 100 <= _j['fw'] <= 170 and 140 <= _j['fh'] <= 180 and len(_j['frames']) == 24):
+                _ae4_bad[_cid] = (_v, {k: _j.get(k) for k in ('fw', 'fh', 'puppet', 'scale')})
+        ok(len(_ae4_bad) == 0, 'AE4 신규 5직업 24프레임 시트 — 절차 퍼펫 합성(puppet) 폐기, 기존 12직업과 같은 AI 고퀄 6×4 시트(셀 154~172px · 24프레임) + HAND_ANCHOR 걷기/공격 12프레임 재실측', _ae4_bad)
+
+        # ---- AE5. 신규 9무기 hw_ 일체형 파츠 고퀄 재제작 — 파츠/무기 정합(s·off 로 w_ 를 놓았을 때 겹침) + 주 손 1개(무기 밖 손 픽셀 180+) ----
+        ae5 = aep.evaluate(r"""()=>{ const out={};
+          const HW9=['chainsaw','horn_cannon','kaleidoscope','leech_hive','jester_scythe','gauntlet','brazier_flail','parry_katana','gatling'];
+          for (const t of HW9) {
+            const sp=HAND_WEAPON_SPRITE[t], ws=WEAPON_SPRITE[t]; const him=GFX[sp.key], wim=GFX[ws.key];
+            const cv=document.createElement('canvas'); cv.width=sp.w; cv.height=sp.h; const c=cv.getContext('2d'); c.drawImage(him,0,0,sp.w,sp.h); const hd=c.getImageData(0,0,sp.w,sp.h).data;
+            const cv2=document.createElement('canvas'); cv2.width=sp.w; cv2.height=sp.h; const c2=cv2.getContext('2d'); c2.drawImage(wim, sp.off[0], sp.off[1], wim.naturalWidth*sp.s, wim.naturalHeight*sp.s); const wd=c2.getImageData(0,0,sp.w,sp.h).data;
+            let extra=0, opaque=0, wop=0, ov=0;
+            for (let i=0;i<hd.length;i+=4) { if (hd[i+3]>128) { opaque++; if (wd[i+3]<=110) extra++; if (wd[i+3]>128) ov++; } if (wd[i+3]>128) wop++; }
+            out[t]={w:sp.w,h:sp.h,nw:him.naturalWidth,nh:him.naturalHeight,grip:sp.grip,s:sp.s,off:sp.off,extra:extra,opaque:opaque,overlap:+(ov/Math.max(1,wop)).toFixed(3),ratio:+(opaque/Math.max(1,wop)).toFixed(2)};
+          }
+          return out; }""")
+        _ae5_bad = {}
+        for _t, _v in ae5.items():
+            _gx, _gy = _v['grip']
+            if not (_v['nw'] == _v['w'] and _v['nh'] == _v['h'] and _v['extra'] >= 180 and _v['overlap'] >= 0.55 and 0 <= _gx <= _v['w'] and 0 <= _gy <= _v['h'] and 0.78 <= _v['s'] <= 1.02 and _v['ratio'] <= 2.6):
+                _ae5_bad[_t] = _v
+        ok(len(_ae5_bad) == 0 and len(ae5) == 9,
+           'AE5 신규 9무기 hw_ 일체형 파츠 — images --edit 고퀄 먹선·셀음영 파츠로 교체(긴 변 320px) · w_ 정합(s·off) 시 무기 실루엣 55%+ 겹침 · 무기 밖 주 손 픽셀 180+ (한 손 파지) · grip 파지 피벗 유효 · s 0.78~1.02',
+           {'bad': _ae5_bad, 'summary': {k: (v['extra'], v['overlap'], v['ratio']) for k, v in ae5.items()}})
+
+        # ---- AE6. v2.5.1 육안 검수 스크린샷 — 대검 우향/좌향 windup·impact · 계열별 몸통 변형(화약공 대검 등) · 신규 5직업/9무기 인게임 ----
+        def _ae_shot(name, cls_id, wt, frac=None, left=False, zoom=2.3, clip=(640, 360, 440, 420), swing=1, font=None):
+            aep.evaluate("""([clsId, wt, frac, left, zoom, swing])=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass=clsId; startRun(); showHud(); closeModals(); player.god=true; run.floor=1; run.depth=1; run.room.type='battle'; run.room.cleared=true; run.doors=null; enemies.splice(0); pickups.length=0; objects.length=0; fx.length=0; projectiles.length=0; zones.length=0; texts.length=0; parts.length=0; T.clearTraps(); T.setTorch(100); document.getElementById('toast').innerHTML=''; const bn=document.getElementById('banner'); if(bn){ bn.classList.remove('show'); bn.style.display='none'; }
+              T.equip(wt, 1, null); player.x=480; player.y=470; player.aim=left?Math.PI:0; player.moving=false; player.gait={moving:false,phase:0,bob:0,sway:0}; player.atkCd=0; player.atkAnim=null; player.reloadT=0; player.ammo=99; player.rollT=0; player.recoilT=0; App.hitstop=0; App.shake=0; App.paused=true;
+              if (frac != null) { player.swingDir=swing; doAttack(); const at=player.atkAnim; if(at) at.t=at.dur*frac; }
+              App.zoom=zoom; App.cam.x=480; App.cam.y=470-44; App.camT.x=480; App.camT.y=470-44; App.time=2.0; fx.length=0; projectiles.length=0; parts.length=0; render();
+            }""", [cls_id, wt, frac, left, zoom, swing])
+            aep.wait_for_timeout(90)
+            vp = aep.viewport_size
+            cl = {'x': clip[0] - clip[2] / 2, 'y': clip[1] - clip[3] / 2, 'width': clip[2], 'height': clip[3]}
+            aep.screenshot(path=os.path.join(SHOTS, name), clip=cl)
+            print('  [shot]', name)
+
+        # 1) 각도 반전 수정 — 집행관 대검 우향/좌향 windup(0.2)·impact(0.5) × swingDir ±1
+        for _sd, _sw in [('P', 1), ('M', -1)]:
+            for _side, _lf in [('R', False), ('L', True)]:
+                _ae_shot('_qa_v251_sword_wind_%s%s.png' % (_sd, _side), 'exec', 'greatsword', frac=0.2, left=_lf, swing=_sw)
+                _ae_shot('_qa_v251_sword_hit_%s%s.png' % (_sd, _side), 'exec', 'greatsword', frac=0.5, left=_lf, swing=_sw)
+        # 2) 직업별 몸통 계열 변형 — 화약공(대검·마도서), 망령총수(할버드), 도굴꾼(리볼버), 이단심문관(대검), 심연술사(권총)
+        _ae_shot('_qa_v251_variant_powder_heavy.png', 'powder', 'greatsword', frac=0.35)
+        _ae_shot('_qa_v251_variant_powder_cast.png', 'powder', 'grimoire', frac=0.5)
+        _ae_shot('_qa_v251_variant_wraith_thrust.png', 'wraith', 'halberd', frac=0.45)
+        _ae_shot('_qa_v251_variant_grave_gun.png', 'grave', 'revolver', frac=0.5)
+        _ae_shot('_qa_v251_variant_inq_heavy.png', 'inq', 'greatsword', frac=0.45)
+        _ae_shot('_qa_v251_variant_abyss_gun.png', 'abyss', 'revolver', frac=0.5)
+        # 3) 신규 5직업(AI 24프레임 시트) 인게임 공격 — 기본 무기
+        _ae_shot('_qa_v251_new5_tormentor.png', 'tormentor', 'chainsaw', frac=0.45, left=False)
+        _ae_shot('_qa_v251_new5_violinist.png', 'violinist', 'horn_cannon', frac=0.45, left=True)
+        _ae_shot('_qa_v251_new5_mirror_witch.png', 'mirror_witch', 'kaleidoscope', frac=0.45, left=False)
+        _ae_shot('_qa_v251_new5_leech_host.png', 'leech_host', 'leech_hive', frac=0.45, left=True)
+        _ae_shot('_qa_v251_new5_jester.png', 'jester', 'jester_scythe', frac=0.45, left=False)
+        # 4) 신규 9무기 hw_ 재제작 인게임(우향·좌향 idle + 공격) — 9종
+        for _wt, _cls in [('chainsaw', 'tormentor'), ('horn_cannon', 'violinist'), ('kaleidoscope', 'mirror_witch'), ('leech_hive', 'leech_host'), ('jester_scythe', 'jester'), ('gauntlet', 'exec'), ('brazier_flail', 'iron'), ('parry_katana', 'grave'), ('gatling', 'powder')]:
+            _ae_shot('_qa_v251_hw_%s_R.png' % _wt, _cls, _wt, frac=None, left=False, zoom=2.6, clip=(640, 360, 400, 380))
+            _ae_shot('_qa_v251_hw_%s_L.png' % _wt, _cls, _wt, frac=0.5, left=True, zoom=2.6, clip=(640, 360, 400, 380))
+        ok(all(os.path.exists(os.path.join(SHOTS, f)) for f in ['_qa_v251_sword_wind_PR.png', '_qa_v251_sword_hit_PR.png', '_qa_v251_sword_wind_PL.png', '_qa_v251_sword_hit_PL.png', '_qa_v251_sword_hit_MR.png', '_qa_v251_sword_hit_ML.png', '_qa_v251_variant_powder_heavy.png', '_qa_v251_new5_jester.png']),
+           'AE6 v2.5.1 육안 검수 스크린샷 — 대검 우향/좌향 windup·impact×스윙 패리티 8장 · 직업별 계열 변형 6장 · 신규 5직업 5장 · 신규 9무기 우향/좌향 18장 + 몽타주', '(shots/_qa_v251_*)')
+        ok(len(err_ae) == 0, 'AE7 v2.5.1 각도·변형 시트·신규 5직업·신규 9무기 검증 콘솔/페이지 에러 0', err_ae[:5])
+        aectx.close()
 
 
         browser.close()

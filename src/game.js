@@ -4737,16 +4737,39 @@ function playerSheetFrame(p) {
   }
   return { row: 0, col: 0, part: 'idle', idx: 0 };
 }
-/* 현재 프레임에 그릴 시트 결정 — 집행관이 계열 전용 공격 시트(twin/thrust/gun/cast) 무기를 들면 그 12프레임을 쓴다 */
+/* v2.5.1 전 17직업 무기 계열별 몸통 공격 시트(atk12_<cls>_<fam>) 선택
+   · 자기 직업 고유 계열(CLASS_FAMILY) 무기는 sheet24_<cls> 공격 줄의 고유 모션 유지(null 반환)
+   · 그 외 계열은 ATK_FAM_VARIANT 로 {heavy,thrust,gun,cast} 에 매핑(twin→thrust · lash→heavy · throw→cast)해
+     atk12_<cls>_<vfam> 12프레임 시트를 쓰고, 매핑 계열이 자기 계열이거나 시트/손 좌표가 없으면 sheet24 공격 줄로 폴백 */
+function atk12VariantFam(cls, fam) {
+  const cf = (typeof CLASS_FAMILY !== 'undefined' && CLASS_FAMILY[cls]) || null;
+  if (fam === cf) return null;
+  /* 같은 계열 이름의 전용 시트(atk12_exec_twin 등)가 있으면 그것을 우선 사용, 없으면 ATK_FAM_VARIANT 매핑 */
+  let vf = fam;
+  if (!(typeof GFX !== 'undefined' && GFX['atk12_' + cls + '_' + vf])) vf = (typeof ATK_FAM_VARIANT !== 'undefined' && ATK_FAM_VARIANT[fam]) || fam;
+  if (vf === cf) return null;
+  return vf;
+}
+function atk12VariantSheet(cls, fam) {
+  if (typeof GFX === 'undefined') return null;
+  const vf = atk12VariantFam(cls, fam);
+  if (!vf) return null;
+  const im = GFX['atk12_' + cls + '_' + vf];
+  const acc = (typeof HAND_ANCHOR_FAM !== 'undefined' && HAND_ANCHOR_FAM[cls]) ? HAND_ANCHOR_FAM[cls][vf] : null;
+  if (!im || !acc || acc.length < 12) return null;
+  return { im: im, vf: vf, anchor: acc };
+}
+/* 현재 프레임에 그릴 시트 결정 — 모든 직업이 현재 든 무기의 계열에 맞는 atk12_<cls>_<fam> 변형 시트를 우선 사용 */
 function playerFrameSheet(p, fr) {
   fr = fr || playerSheetFrame(p);
   const base = (typeof GFX !== 'undefined') ? GFX['sheet24_' + p.cls] : null;
   const w = p.weapons ? p.weapons[p.slot] : null;
   const fam = w ? weaponFamily(w.type) : (fr.fam || 'heavy');
   if (fr.part === 'atk') {
-    if (p.cls === 'exec' && typeof GFX !== 'undefined' && fam !== 'heavy' && fam !== 'lash' && fam !== 'throw' && GFX['atk12_exec_' + fam]) {
-      const im = GFX['atk12_exec_' + fam];
-      return { img: im, fw: im.width / 6, fh: im.height / 2, row: fr.idx >= 6 ? 1 : 0, col: fr.idx % 6, fam: fam, variant: true };
+    const v = atk12VariantSheet(p.cls, fam);
+    if (v) {
+      const im = v.im;
+      return { img: im, fw: im.width / 6, fh: im.height / 2, row: fr.idx >= 6 ? 1 : 0, col: fr.idx % 6, fam: fam, vfam: v.vf, variant: true };
     }
     if (base) return { img: base, fw: base.width / 6, fh: base.height / 4, row: 2 + (fr.idx >= 6 ? 1 : 0), col: fr.idx % 6, fam: fam, variant: false };
     return null;
@@ -4777,7 +4800,7 @@ function drawPlayerSheetFrame(c, img, p, W, H, bob, flash, extra) {
   return fr;
 }
 
-/* v2.3.0 무기 쥔 손 — 24프레임(걷기 0..11 · 공격 0..11) 손 좌표. 집행관 계열 변형 시트는 HAND_ANCHOR_FAM */
+/* v2.3.0 무기 쥔 손 — 24프레임(걷기 0..11 · 공격 0..11) 손 좌표. v2.5.1 변형 공격 시트는 HAND_ANCHOR_FAM[cls][fam] */
 function playerHandAnchor(p, fr) {
   const A = (typeof HAND_ANCHOR !== 'undefined') ? HAND_ANCHOR[p.cls] : null;
   if (!A) return { x: 14, y: 32 };
@@ -4785,9 +4808,8 @@ function playerHandAnchor(p, fr) {
   if (f.part === 'atk') {
     const w = p.weapons ? p.weapons[p.slot] : null;
     const fam = w ? weaponFamily(w.type) : (f.fam || 'heavy');
-    if (p.cls === 'exec' && typeof HAND_ANCHOR_FAM !== 'undefined' && fam !== 'heavy' && fam !== 'lash' && fam !== 'throw' && HAND_ANCHOR_FAM[fam] && HAND_ANCHOR_FAM[fam][f.idx]) {
-      const q = HAND_ANCHOR_FAM[fam][f.idx]; return { x: q[0], y: q[1] };
-    }
+    const v = atk12VariantSheet(p.cls, fam);
+    if (v && v.anchor[f.idx]) { const q = v.anchor[f.idx]; return { x: q[0], y: q[1] }; }
     if (A.a && A.a[f.idx]) return { x: A.a[f.idx][0], y: A.a[f.idx][1] };
   }
   if (f.part === 'walk' && A.w && A.w[f.idx]) return { x: A.w[f.idx][0], y: A.w[f.idx][1] };
@@ -5038,10 +5060,18 @@ function drawPlayerWeapon(c, p, dir) {
   let ang;
   if (p.atkAnim) {
     const fam = ap.fam || 'heavy';
-    if (fam === 'gun') ang = p.atkAnim.aim + ap.arm;                                  // 조준선 고정 + 총구 축 직선 반동
-    else if (fam === 'thrust') ang = p.atkAnim.aim + ap.arm * 0.55;                    // 낮고 길게 수평으로 겨눈 채 직선 찌르기
-    else if (fam === 'cast') ang = p.atkAnim.aim + ap.arm * 0.90;                      // 매개체를 높이 치켜올렸다 앞으로 방출
-    else ang = p.atkAnim.aim + ap.arm * (ap.dir || 1) * atkAmp;                        // heavy · twin · lash · throw 단조 휘두름 궤적
+    /* v2.5.1 각도 반전 버그 수정 — 공격 중 무기 회전(수직 궤적)의 좌우 대칭 기준을
+     매 타격마다 번갈아 뒤집히는 swingDir(ap.dir = 수평 슬래시 이펙트용 좌우 교대값)이 아니라
+     '조준선의 좌우(adir)' 로 고정한다.
+     · 우향(aim≈0, adir=+1): ang = aim + arm → windup 은 위로 젖혀 들고(arm<0) → impact 는 전방 아래로 내려찍기(arm>0)
+     · 좌향(aim≈π, adir=-1): ang = aim - arm → 우향 궤적의 정확한 좌우 거울상(위로 젖힘 → 전방 아래 내려찍기)
+     이전에는 heavy·twin·lash·throw 가 ap.dir(±1 교대)를 곱해 2번째 휘두름마다 궤적이 상하 반전됐고,
+     gun·thrust·cast 는 좌우 반전이 없어 좌향에서 좌우가 뒤집혔다(손잡이 폼멜이 먼저 나가고 칼날이 뒤따라오는 포즈의 원인). */
+    const adir = Math.cos(p.atkAnim.aim) >= 0 ? 1 : -1;
+    if (fam === 'gun') ang = p.atkAnim.aim + ap.arm * adir;                           // 조준선 고정 + 총구 축 직선 반동(반동은 양쪽 모두 위로 튄다)
+    else if (fam === 'thrust') ang = p.atkAnim.aim + ap.arm * 0.55 * adir;             // 낮고 길게 수평으로 겨눈 채 직선 찌르기
+    else if (fam === 'cast') ang = p.atkAnim.aim + ap.arm * 0.90 * adir;               // 매개체를 높이 치켜올렸다 앞으로 방출
+    else ang = p.atkAnim.aim + ap.arm * adir * atkAmp;                                 // heavy · twin · lash · throw 단조 휘두름 궤적
   } else if (WP.pose === 'heavy') {
     ang = dir > 0 ? WP.tilt + sway : Math.PI - WP.tilt - sway;      // 어깨 위/뒤로 비스듬히 걸침
   } else {
@@ -5073,7 +5103,7 @@ function drawPlayerWeapon(c, p, dir) {
   if (twinWield) {
     if (p._hand2X != null) { ox = p._hand2X; oy = p._hand2Y; }
     else { ox = bx - dir * 9 - Math.cos(p.aim) * 2; oy = by - 31 + walkBob * 0.5 + (p.atkAnim ? ap.arm * 4 * dir : 0); }
-    oa = p.atkAnim ? (p.atkAnim.aim + (ap.arm2 != null ? ap.arm2 : -ap.arm * 0.85) * (ap.dir || 1) * atkAmp) : (p.aim + (typeof TWIN_OFF_TILT !== 'undefined' ? TWIN_OFF_TILT : 0.56) * dir + sway * 1.2);
+    oa = p.atkAnim ? (p.atkAnim.aim + (ap.arm2 != null ? ap.arm2 : -ap.arm * 0.85) * (Math.cos(p.atkAnim.aim) >= 0 ? 1 : -1) * atkAmp) : (p.aim + (typeof TWIN_OFF_TILT !== 'undefined' ? TWIN_OFF_TILT : 0.56) * dir + sway * 1.2);
     if (!HW) drawWeaponArm(c, p, cls, dir, ox, oy, oa, false, pal, bx, by);
   }
 

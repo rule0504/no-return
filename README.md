@@ -1,4 +1,4 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.0 2~4인 실시간 파티 플레이 · 전 층 대형 방(1.8x/2.4x) · 인원별 몹 HP 스케일링(1.8/2.5/3.2x) · 랭킹 모드 분리(솔로·2인·3인·4인)
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.1 전 17직업 무기 계열별 몸통 공격 시트 · 대검 각도 반전 수정 · 신규 5직업/9무기 고퀄 재제작
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
 > **17직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **27종**(7계열 모션 차별화 · 한 손 일체형 파츠) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 27종 도감 · 오프라인 PWA
@@ -6,6 +6,29 @@
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.5.1 대검 각도 반전 수정 · 전 17직업 무기 계열별 몸통 공격 시트 · 신규 5직업/9무기 고퀄 재제작
+
+`handoffs/🎨-돌이킬-수-없는-길-v2-5-1-전17직업-모션-칼날각도-고퀄화/plan.md` 의 v2.5.1 아트·모션 일괄 개편을 반영.
+
+1. **대검·근접무기 '손잡이(폼멜) 먼저' 각도 반전 버그 수정 (`#23846`)** — `src/game.js` `drawPlayerWeapon`
+   - **원인**: 공격 중 수직 휘두름 궤적(heavy·twin·lash·throw)이 `ap.dir`을 곱하고 있었는데, 이는 수평 슬래시 이펙트용으로 매 타격마다 ±1로 **번갈아 뒤집히는 `swingDir`** 값이었다 → 2번째 휘두름마다(그리고 좌향에서) 궤적이 상하 반전되어 손(피벗)이 앞으로 나가는 동안 칼끝이 몸 뒤로 꺾이고 폼멜이 먼저 앞으로 나가는 자세가 됐다. gun·thrust·cast 는 좌우 반전이 없어 좌향에서 같은 문제가 있었다.
+   - **수정**: 수직 궤적의 좌우 대칭 기준을 **조준선의 좌우** `adir = cos(atkAnim.aim) >= 0 ? 1 : -1` 로 고정.
+     - 우향(aim≈0): `ang = aim + arm` — windup 은 칼끝을 위로 젖혀 들고(arm<0) → impact 는 전방 아래로 내려찍기(arm>0, 호 폭 110°).
+     - 좌향(aim≈π): `ang = aim − arm` — 우향 궤적의 정확한 좌우 거울상. `gun` 은 반동이 양쪽 모두 총구를 위로 튀기고, `thrust`·`cast` 도 좌향에서 대칭. 쌍단검 보조 손(`oa`)도 같은 `adir` 적용.
+     - 대기 자세(어깨걸침 tilt −2.12~−2.44rad)는 그대로 — windup(−1.34rad)으로 이어져 자연스럽게 어깨에서 들어 올려 내려찍는다.
+2. **전 17직업 무기 계열별 몸통 공격 시트 `atk12_<cls>_<fam>` 56장** (`tools/gen_v251_sheets.py` → `tools/gen_atk12_v251.py`)
+   - 기존에는 `exec`만 계열 변형 시트(`atk12_exec_*`)를 썼고 나머지 16직업은 기본 공격 1벌뿐이라 다른 무기를 들어도 몸통 포즈가 같았다. 이제 **모든 직업이 현재 든 무기 계열에 맞는 12프레임 몸통 공격 시트**를 쓴다.
+   - **신규 52장**(`heavy` 휘둘러 내려찍기 · `thrust` 장창 찌르기 · `gun` 조준 사격·반동 · `cast` 시전·방출)을 `images --edit`(로비 초상 `base_<cls>.png` 초록 크로마키 기반, 빈손 마임)로 생성 → 초록 키잉·연결요소 분리·발 기준선 정렬·`sheet24_<cls>.json` 과 같은 `scale` 로 6×2 WebP(q80, 장당 49~76KB = 총 3.4MB) 내장 (`art_src/v24/atk12_<cls>_<fam>.webp`).
+   - **자기 계열은 기존 고유 모션 유지**: `CLASS_FAMILY[cls]` 와 같은 계열(집행관 heavy · 화약공/망령총수/태고문관/악사/숙주 gun · 고행자/광대 lash · 역병의사 throw · 심연술사/점술사/거울 마녀 cast · 도굴꾼 twin · 이단심문관/사냥개 thrust · 철가면/파산자 heavy)은 `sheet24_<cls>` 공격 줄(rows 2-3)을 쓴다. 나머지 계열은 `ATK_FAM_VARIANT` 로 매핑: **twin→thrust · lash→heavy · throw→cast** (집행관 twin 은 전용 `atk12_exec_twin` 우선, `exec` 의 throw 도 `atk12_exec_cast` 사용).
+   - **손 좌표**: `HAND_ANCHOR_FAM` 을 `HAND_ANCHOR_FAM[cls][fam]`(중첩)으로 확장해 56시트 × 12프레임 전부 실측(`tools/measure_hand_anchor_v251.py` — 계열·프레임 구간별 후보 A/F/L/M/H/B 선택 + 육안 보정 20시트). `playerFrameSheet`·`playerHandAnchor` 에 `atk12VariantFam(cls, fam)` · `atk12VariantSheet(cls, fam)` 추가 — 시트·손 좌표가 없으면 자동으로 `sheet24` 공격 줄 폴백.
+3. **v2.4.0 신규 5직업 24프레임 시트 & 신규 9무기 `hw_` 파츠 AI 고퀄 교체**
+   - **신규 5직업**(`tormentor`·`violinist`·`mirror_witch`·`leech_host`·`jester`): 크레딧 소진으로 절차 퍼펫 합성했던 `sheet24_<cls>` 를 로비 초상 `--edit` 기반 **AI 고퀄 시트**(걷기 12 + 자기 계열 공격 12, 6×4 WebP, 셀 118~142×154~159px)로 교체. `HAND_ANCHOR` 걷기·공격 24프레임 재실측 + 육안 보정.
+   - **신규 9무기**(`chainsaw`·`horn_cannon`·`kaleidoscope`·`leech_hive`·`jester_scythe`·`gauntlet`·`brazier_flail`·`parry_katana`·`gatling`): 기존 손 잘라 붙인 합성 파츠를 `images --edit`(순수 무기 `w_` 베이스) **고퀄 먹선·셀음영 한 손 파츠**(긴 변 320px)로 교체. `tools/measure_hw_v251.py` 로 `w_` 정합 `s`·`off` 를 템플릿 매칭 실측하고 `grip` = 실제 **손바닥 중심**(가려진 손 위치와 일치). `kaleidoscope`·`horn_cannon` 은 길게 흘러내린 소매 커프스를 `tools/trim_hw_v251.py` 로 정리. `HAND_WEAPON_SPRITE` 9종 갱신 · 한 손 파지·우향/좌향 방향 정합 유지.
+4. **검증·배포**
+   - `tools/qa_split.py` 전체 **13파트 1275체크 PASS** (`p1` 380 · `p2` 338 · `p3r` 190 · `pv` 71 · `pw` 9 · `px` 58 · `py` 29 · `pz` 23 · `paa` 14 · `pab` 47 · `pac` 57 · `pad` 47 · **`pae` 12**), 콘솔/페이지 에러 0. `qa.py` 신규 **AE 섹션 12체크**: AE1a/b/c 각도 반전 수정(7계열 × 스윙 패리티 ±1 × 우향·좌향 거울상·대검 방향 규칙) · AE2/2b 변형 시트 56장 로드·구성 · AE3/3b/3c 17직업×7계열 119조합 변형 선택·매핑·손 좌표 · AE4 신규 5직업 AI 시트 · AE5 신규 9무기 hw_ 정합·한 손 · AE6 스크린샷 · AE7 에러 0. 기존 체크 갱신: AB4i(각도식 adir) · Y1f/Y4b/Y6b(HAND_ANCHOR_FAM 중첩·exec throw→cast) · W3(신규 5직업 재실측 손 좌표 범위) · AA1/AA1a/AA1b(손 픽셀 = 피벗 반경 48px — AI 재작화 외곽 지터 제외 · 권갑 예외) · 버전 문자열(v2.5.1·sw 캐시).
+   - 신규 스크린샷 `shots/_qa_v251_*`: 대검 우향/좌향 windup·impact × 스윙 패리티 8장 + 몽타주 `_qa_v251_sword_arc.png` · 직업별 계열 변형 6장 + `_qa_v251_variants.png` · 신규 5직업 5장 + `_qa_v251_new5.png` · 신규 9무기 우향 idle/좌향 공격 18장 + `_qa_v251_new9_hw.png` — 전부 육안 검수.
+   - `GAME.ver = '2.5.1'`, `sw.js` `no-return-v2.5.1`, `python3 build.py` → 미니앱(`5d15d564-31d3-4135-8bcc-8e2a7d1a0a82`, 저장값 `no-return-save-v1` 보존)·GitHub `rule0504/no-return` `main` 배포(파일 크기: index.html 19.77MB — 미니앱 페이지 한도 20MB 이내).
 
 ## v2.5.0 2~4인 실시간 파티 플레이 · 전 층 대형 방(1.8x/2.4x) · 인원별 몹 HP 배율 · 랭킹 모드 분리
 
