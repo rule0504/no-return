@@ -811,7 +811,7 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
     case 'powder': { for (let i = -1; i <= 1; i++) { const a = aim + i * 0.55, tx = pc.x + Math.cos(a) * 80, ty = pc.y + Math.sin(a) * 80; push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.4, r0: 6, r1: 26, col: '#ffb14a' }); smokePuff(tx, ty - 4, 2, '#5a4a3a', 8); } break; }
     case 'flag': { const R = 135; push({ type: 'thornring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 22, r1: R, col: '#ff6a6a', clipX: pc.x, clipY: pc.y, clipR: R }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.36, r0: 20, r1: R, col: '#ff6a6a', clipX: pc.x, clipY: pc.y, clipR: R }); bloodBurst(mx, my - 36, 8, -Math.PI / 2, '#c2282f', 0.8); break; }
     case 'plague': { const R = 118, tx = pc.x + cs * 90, ty = pc.y + sn * 90; push({ type: 'flask', x: pc.x, y: pc.y, x2: tx, y2: ty, t: 0, dur: 0.42, col: '#9be27a' }); push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.6, r0: 10, r1: R, col: '#9be27a' }); smokePuff(tx, ty - 6, 10, '#5a8a3a', 22); break; }
-    case 'abyss': { const R = 165, tx = pc.x + cs * 70, ty = pc.y + sn * 70; push({ type: 'rune', x: tx, y: ty, r: R, t: 0, dur: 3.0, col: '#b48bff' }); push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.55, r0: 20, r1: R, col: '#b48bff' }); smokePuff(tx, ty - 4, 6, '#4a2a7a', 20); break; }
+    case 'abyss': { const R = 165, tx = pc.x + cs * 70, ty = pc.y + sn * 70; push({ type: 'rune', x: tx, y: ty, r: R, t: 0, dur: 3.0, col: '#b48bff' }); push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.55, r0: 20, r1: R, col: '#b48bff' }); push({ type: 'q_void_tentacles', x: tx, y: ty, t: 0, dur: 3.0, r: R }); smokePuff(tx, ty - 4, 6, '#4a2a7a', 20); break; }
     case 'grave': { const R = 90; push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.45, r0: 14, r1: R, col: '#c9c9c9' }); sparks(pc.x, pc.y, 6, '#ffe08a', aim, 0.9, 1.1); for (let i = 0; i < 8; i++) smokePuff(mx + cs * i * 12, my - 12 + sn * i * 12, 1, '#3a3a42', 16); break; }
     case 'wraith': { for (let i = 0; i < 6; i++) { const a = aim + (i - 2.5) * 0.13, bx = pc.x + Math.cos(a) * 24, by = pc.y + Math.sin(a) * 24; partyShootVis(bx, by, a, 1000, 'revolver', 600, { rarity: 1, curse: null }, '#bfe0ff', { pierce: 2 }); push(Object.assign(muzzleFx('revolver', bx, by, a), { col: '#bfe0ff', big: i === 2, t: -i * 0.012, dur: 0.14 })); } smokePuff(pc.x + cs * 34, pc.y + sn * 34, 4, '#4a4c5a', 10); break; }
     case 'inq': { const R = 110, tx = pc.x + cs * 80, ty = pc.y + sn * 80; push({ type: 'rune', x: tx, y: ty, r: R, t: 0, dur: 1.1, col: '#ffe08a', holy: true }); push({ type: 'pillar', x: tx, y: ty, t: 0, dur: 0.75, w: 92, col: '#ffe08a' }); embers(tx, ty, 16, '#ffcf5a', 46); sparks(tx, ty, 10, '#fff2b8', -Math.PI / 2, 1.1, 1.4); break; }
@@ -1007,8 +1007,8 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
       push({ type: 'rune', x: tx, y: ty, r: C.R * 0.95, t: 0, dur: 1.2, col: '#ff3a5a' });
       push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.5, r0: 20, r1: C.R, col: '#ff3a5a', flat: 1 });
       push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.5, r0: 18, r1: C.R, col: '#b14aff', flat: 1 });
-      push({ type: 'q_tome', x: tx, y: ty - 46, t: 0, dur: 1.1, r: 78 });
       push({ type: 'q_tentacles', x: tx, y: ty, t: 0, dur: C.dur, r: C.R, n: C.tentacles, seed: (uid * 17) % 1000 });
+      push({ type: 'q_tome', x: tx, y: ty - 88, t: 0, dur: 1.1, r: 78 });   /* v2.5.8 — 촉수 다발 위로 떠오르도록 뒤에 push */
       push({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: C.R * 0.8, col: '#ff3a6a' });
       bloodBurst(tx, ty, 18, null, '#c2282f', 1.35); smokePuff(tx, ty, 7, '#3a1a4a', 20); sparks(tx, ty, 12, '#ff8ab0', null, 1.6, 1.15);
       break;

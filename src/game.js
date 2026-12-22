@@ -2031,8 +2031,8 @@ function scribeQCast(aim, dmgV) {
   fx.push({ type: 'rune', x: tx, y: ty, r: R * 0.95, t: 0, dur: 1.2, col: '#ff3a5a' });
   fx.push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.5, r0: 20, r1: R, col: '#ff3a5a', flat: 1 });
   fx.push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.5, r0: 18, r1: R, col: '#b14aff', flat: 1 });
-  fx.push({ type: 'q_tome', x: tx, y: ty - 46, t: 0, dur: 1.1, r: 78 });
   fx.push({ type: 'q_tentacles', x: tx, y: ty, t: 0, dur: C.dur, r: R, n: C.tentacles, seed: (uid * 17) % 1000 });
+  fx.push({ type: 'q_tome', x: tx, y: ty - 88, t: 0, dur: 1.1, r: 78 });   /* v2.5.8 — 촉수 다발 위로 떠오르도록 뒤에 push */
   fx.push({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: R * 0.8, col: '#ff3a6a' });
   bloodBurst(tx, ty, 22, null, '#c2282f', 1.45); smokePuff(tx, ty, 8, '#3a1a4a', 22); sparks(tx, ty, 14, '#ff8ab0', null, 1.7, 1.2);
   let hits = 0;
@@ -5243,32 +5243,36 @@ function drawZone(c, z) {
   }
   c.restore();
 }
-function drawTentacles(c, z, t) {
-  c.save(); c.globalAlpha = clamp(1 - z.t / z.dur, 0, 1) * 0.98;
-  // abyssal pool
-  const pg = c.createRadialGradient(z.x, z.y + 6, 4, z.x, z.y + 6, z.r);
-  pg.addColorStop(0, '#2a1250cc'); pg.addColorStop(.7, '#150a2e88'); pg.addColorStop(1, '#0000');
-  c.fillStyle = pg; c.beginPath(); c.ellipse(z.x, z.y + 6, z.r, z.r * 0.6, 0, 0, TAU); c.fill();
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * TAU + z.t * .6, bx = z.x + Math.cos(a) * z.r * 0.62, by = z.y + Math.sin(a) * z.r * 0.45;
-    const h = 58 + Math.sin(t * 6 + i) * 12;
-    const sway = Math.sin(t * 3.2 + i * 2) * 14, sway2 = Math.sin(t * 5 + i) * 18;
-    // thick ink outline
-    c.strokeStyle = '#07050a'; c.lineWidth = 19; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(bx, by); c.bezierCurveTo(bx + sway2 * .4, by - h * .35, bx + sway, by - h * .7, bx + sway * 1.1, by - h); c.stroke();
-    // violet body + cel highlight
-    c.strokeStyle = '#7a4ad8'; c.lineWidth = 13; c.stroke();
-    c.strokeStyle = '#c59bff'; c.lineWidth = 5; c.beginPath(); c.moveTo(bx - 3, by - 2); c.bezierCurveTo(bx + sway2 * .4 - 3, by - h * .35, bx + sway - 3, by - h * .7, bx + sway * 1.1 - 3, by - h * .95); c.stroke();
-    // suckers
-    for (let s = 1; s <= 3; s++) { const kk = s / 4; _circ(c, lerp(bx, bx + sway * 1.1, kk) + (s % 2 ? 5 : -5), by - h * kk, 2.6, '#ffd0f0', 1.4); }
-    // tip maw + eye
-    _glow(c, '#c59bff', 12);
-    _circ(c, bx + sway * 1.1, by - h, 6.5, '#2c1850', 2.6);
-    _circ(c, bx + sway * 1.1, by - h - 1, 2.6, '#ff7ad8', 0);
-    _noGlow(c);
+/* v2.5.8 — 촉수 고퀄 먹선·셀음영 스프라이트 다발 공용 렌더.
+   kind 'void' = 심연술사 Q(fx_void_tentacles) / 'crimson' = 금서 서기관 Q(fx_crimson_tentacles).
+   한 장의 고해상 스프라이트를 가로 띠 18줄로 잘라 줄마다 사인파로 좌우로 흔들어 꿈틀거림 + 호흡 스케일 + 기울기.
+   지면 룬(fx_void_rune / fx_crimson_rune)은 rune fx 가 먼저 깐다. */
+function drawTentacleCluster(c, x, y, R, age, dur, t, kind) {
+  const img = kind === 'crimson' ? GFX.fx_crimson_tentacles : GFX.fx_void_tentacles;
+  if (!img || !img.width) return;
+  const grow = clamp(age / 0.30, 0, 1), ease = 1 - Math.pow(1 - grow, 3);
+  const fade = clamp((dur - age) / 0.45, 0, 1);
+  const ph = kind === 'crimson' ? 1.3 : 0;
+  const br = 1 + 0.028 * Math.sin(t * 5.2 + ph);
+  const sw = Math.sin(t * 2.6 + ph) * 0.035;
+  const W = R * 1.86 * (0.62 + 0.38 * ease) * br, H = W * img.height / img.width;
+  c.save();
+  c.translate(x, y + R * 0.34);
+  c.rotate(sw);
+  c.globalAlpha *= fade;
+  const N = 18, sh = img.height / N, dh = H / N;
+  for (let i = 0; i < N; i++) {
+    const u = i / N, s = 1 - u;                    // 위쪽(꼭대기)일수록 크게 흔들림
+    const dx = Math.sin(t * 3.4 + u * 4.4 + ph) * W * 0.020 * s * s;
+    c.drawImage(img, 0, u * img.height, img.width, Math.min(img.height - u * img.height, sh + 0.6), -W / 2 + dx, -H + i * dh, W, dh + 0.9);
   }
   c.restore();
 }
+function drawTentacles(c, z, t) {
+  /* v2.5.8 심연술사 Q 「심연의 촉수」 — 구 코드 곡선·원형 도형 제거, fx_void_tentacles 고퀄 스프라이트 전용(지면 룬 fx_void_rune 위). */
+  drawTentacleCluster(c, z.x, z.y, z.r, z.t, z.dur, t, 'void');
+}
+
 function drawHound(c, h) {
   c.save(); c.translate(h.x, h.y);
   _ell(c, 0, 2, 18, 6, '#00000099', 0);
@@ -5645,9 +5649,15 @@ function drawFx(c, f) {
     const D = 2 * f.r / 1.112, alpha = k < 0.55 ? 1 : (1 - k) / 0.45;
     fxSprite(c, 'fx_crack', f.x, f.y, D, D * 420 / 484, ((f.seed || 0) % 100) * 0.063, alpha * 0.96);
   } else if (f.type === 'rune') {
-    const fade = k < 0.78 ? 1 : (1 - k) / 0.22, D = f.r * 2 / 0.99;
+    const fade = k < 0.78 ? 1 : (1 - k) / 0.22;
+    const img = f.holy ? (GFX.fx_rune_gold || GFX.fx_rune_blood)
+      : (f.col === '#b48bff' && GFX.fx_void_rune) ? GFX.fx_void_rune
+      : (f.col === '#ff3a5a' && GFX.fx_crimson_rune) ? GFX.fx_crimson_rune
+      : GFX.fx_rune_blood;
+    /* v2.5.8 — 심연 룬 스프라이트는 돌판이 정사각형 외곽까지 꽉 차므로 1.02 여유로 반경 = 판정 r 유지 */
+    const D = f.r * 2 / (img === GFX.fx_void_rune ? 1.02 : 0.99);
     c.translate(f.x, f.y); c.scale(1, 0.64); c.rotate(f.t * 0.35 * (f.small ? 1.4 : 1)); c.globalAlpha = fade * 0.92;
-    const img = f.holy ? (GFX.fx_rune_gold || GFX.fx_rune_blood) : GFX.fx_rune_blood; if (img) c.drawImage(img, -D / 2, -D / 2, D, D);
+    if (img) c.drawImage(img, -D / 2, -D / 2, D, D);
   } else if (f.type === 'thornring') {
     const r = lerp(f.r0, f.r1, 1 - Math.pow(1 - k, 2)), D = r * 2 / 1.036;
     c.translate(f.x, f.y); c.scale(1, 0.76); c.rotate(f.t * 0.8); c.globalAlpha = (1 - k) * 0.95;
@@ -5753,33 +5763,28 @@ function drawFx(c, f) {
       c.restore();
     }
   } else if (f.type === 'q_tome') {
-    /* v2.5.7 금서 서기관 — 거대한 피·보라빛 금서 환영 (펼쳐진 마도서 스프라이트를 붉게 물들여 공중에 띄우고 눈·룬 후광) */
+    /* v2.5.8 금서 서기관 Q — 거대 고퀄 먹선 금서 스프라이트(fx_grimoire_tome: 쇠사슬 가죽 표지·피 묻은 양피지·진홍 룬)가
+       지면에서 떠올라 반쯤 펼쳐지듯 좌우로 벌어지며 부유한다. 분홍 실루엣(tintSprite)·코드 눈/별 도형 제거, 뒤로 핏빛 룬(fx_crimson_rune). */
     const p = clamp(k, 0, 1), rise = Math.sin(Math.min(1, p * 2.2) * Math.PI * 0.5), alpha = p < 0.72 ? 1 : (1 - p) / 0.28;
-    const img = tintSprite('w_grimoire', '#ff4a6a') || GFX.w_grimoire;
-    const W = (f.r || 78) * 2.1 * (0.86 + 0.14 * rise), Hh = W * 227 / 320;
-    c.save(); c.translate(f.x, f.y - rise * 26 + Math.sin(f.t * 3.2) * 4); c.globalAlpha = alpha;
-    if (GFX.fx_rune_blood) { c.save(); c.globalAlpha = alpha * 0.55; c.rotate(f.t * 0.9); c.drawImage(GFX.fx_rune_blood, -W * 0.72, -W * 0.72 * 0.64, W * 1.44, W * 1.44 * 0.64); c.restore(); }
-    if (img) c.drawImage(img, -W / 2, -Hh / 2, W, Hh);
-    c.save(); c.globalCompositeOperation = 'lighter'; _glow(c, '#ff3a5a', 24);
-    c.fillStyle = '#ff8a9a'; c.globalAlpha = alpha * 0.95; c.beginPath(); c.arc(0, -Hh * 0.04, 7 + Math.sin(f.t * 9) * 2, 0, TAU); c.fill();
-    _poly(c, [0, -Hh * 0.04 - 14, 16, -Hh * 0.04, 0, -Hh * 0.04 + 14, -16, -Hh * 0.04], '#ff8a9a', 0);
-    c.restore(); c.restore();
-  } else if (f.type === 'q_tentacles') {
-    /* v2.5.7 금서 서기관 — 피·보라빛 심연 촉수 여러 갈래가 지면에서 솟아오른다 */
-    c.save(); c.translate(f.x, f.y);
-    const n = f.n || 7, R = f.r || 172, grow = clamp(k / 0.22, 0, 1), fade = k > 0.72 ? (1 - k) / 0.28 : 1;
-    c.globalAlpha = fade;
-    for (let i = 0; i < n; i++) {
-      const a = i / n * TAU + 0.35, bx = Math.cos(a) * R * 0.62, by = Math.sin(a) * R * 0.42;
-      const h = (74 + (i % 3) * 16) * grow + Math.sin(f.t * 6 + i) * 6;
-      const sw = Math.sin(f.t * 3.4 + i * 1.9) * 16, sw2 = Math.sin(f.t * 5.2 + i * 2.3) * 22;
-      c.strokeStyle = '#07050a'; c.lineWidth = 18; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(bx, by); c.bezierCurveTo(bx + sw2 * .4, by - h * .35, bx + sw, by - h * .7, bx + sw * 1.1, by - h); c.stroke();
-      c.strokeStyle = i % 2 ? '#8a2a4a' : '#6a2ad8'; c.lineWidth = 12; c.stroke();
-      c.strokeStyle = i % 2 ? '#ff6a8a' : '#c59bff'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(bx - 3, by - 2); c.bezierCurveTo(bx + sw2 * .4 - 3, by - h * .35, bx + sw - 3, by - h * .7, bx + sw * 1.1 - 3, by - h * .95); c.stroke();
-      _glow(c, '#ff4a7a', 12); _circ(c, bx + sw * 1.1, by - h, 7, '#3a1030', 2.6); _circ(c, bx + sw * 1.1, by - h - 1, 2.8, '#ff7ab0', 0); _noGlow(c);
-    }
+    const img = GFX.fx_grimoire_tome;
+    const W0 = (f.r || 78) * 2.55, H0 = W0 * (img && img.width ? img.height / img.width : 560 / 882);
+    const openK = clamp(p / 0.22, 0, 1), openE = 1 - Math.pow(1 - openK, 3);
+    const sx = 0.64 + 0.36 * openE + 0.05 * Math.sin(Math.min(1, p / 0.36) * Math.PI), sy = 0.84 + 0.16 * rise;
+    c.save();
+    c.translate(f.x, f.y - rise * 30 + Math.sin(f.t * 3.2) * 4);
+    c.rotate(Math.sin(f.t * 1.9) * 0.035);
+    c.globalAlpha *= alpha;
+    if (GFX.fx_crimson_rune) { c.save(); c.globalAlpha = alpha * 0.40; c.rotate(-f.t * 0.8); c.scale(1, 0.62); c.drawImage(GFX.fx_crimson_rune, -W0 * 0.68, -W0 * 0.68, W0 * 1.36, W0 * 1.36); c.restore(); }
+    if (img) { c.scale(sx, sy); c.drawImage(img, -W0 / 2, -H0 / 2, W0, H0); }
     c.restore();
+  } else if (f.type === 'q_tentacles') {
+    /* v2.5.8 금서 서기관 Q — 핏빛 룬(rune fx=fx_crimson_rune) 위로 가시 진홍·흑색 촉수 다발(fx_crimson_tentacles)이 솟구쳐 꿈틀거린다. 구 코드 곡선 도형 제거. */
+    const R = f.r || 172;
+    drawTentacleCluster(c, f.x, f.y, R, Math.max(0.001, k * f.dur), f.dur, App.time, 'crimson');
+  } else if (f.type === 'q_void_tentacles') {
+    /* v2.5.8 심연술사 Q 원격(파티) — 공허 촉수 다발(fx_void_tentacles) 재생(시각 전용) */
+    const R = f.r || 165;
+    drawTentacleCluster(c, f.x, f.y, R, Math.max(0.001, k * f.dur), f.dur, App.time, 'void');
   } else if (f.type === 'q_siege') {
     /* v2.5.7 성채 석궁병 — 거대 공성 철창 비행 궤적 (철제 창대 + 거대 창두 + 보라 충격파 잔상) */
     const p = clamp(k, 0, 1), px = lerp(f.x, f.tx, p), py = lerp(f.y, f.ty, p), ang = Math.atan2(f.ty - f.y, f.tx - f.x);

@@ -1,4 +1,4 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.7 2차 신규 5직업(34직업 완성 · 34무기 1:1 고유 주인) (34직업 · 34무기)
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.8 촉수 2종·금서 고퀄 스프라이트 교체 (34직업 · 34무기)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
 > **34직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **34종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 34종 도감 · 오프라인 PWA
@@ -6,6 +6,24 @@
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.5.8 촉수 2종 · 금서 고퀄 먹선·셀음영 스프라이트 교체
+
+- 참고 시안 `work/murim-shots/no_return_tentacles_hq_v2_preview.png` — 기존 코드 곡선/단순 실루엣 도형을 `images` CLI 로 뽑은 고퀄 먹선·셀음영 스프라이트로 교체(강한 디스필 크로마키 → `art_src/v258/*.webp` → `src/assets.js` WebP data URI 내장, 5종).
+- **심연술사(`abyss`) Q 「심연의 촉수」** (`drawTentacles` → `drawTentacleCluster('void')`):
+  - `fx_void_rune` (461×460) — 깨진 돌바닥 느낌의 보라 엘드리치 룬 마법진/균열. 지면에 눌러 그린 타원(scale 1, 0.64)으로 천천히 회전하며, `rune` fx 가 색상별로 선택(어비스 `#b48bff` → `fx_void_rune`, 금서 서기관 `#ff3a5a` → `fx_crimson_rune`, 그 외 `fx_rune_blood`).
+  - `fx_void_tentacles` (795×640) — 빨판이 선명한 흑보라 공허 촉수 다발. 한 장의 스프라이트를 가로 띠 18줄로 잘라 줄마다 사인파로 좌우로 흔들어(꿈틀거림) + 호흡 스케일 + 기울기, 등장 0.30초 팽창·종료 0.45초 페이드.
+  - 구 `createRadialGradient` 공허 웅덩이 · `bezierCurveTo` 코드 촉수 · `_circ` 빨판 도형 전부 제거.
+- **금서 서기관(`forbidden_scribe`) Q 「금서 해방 · 심연 촉수」**:
+  - `q_tome`: 분홍 실루엣(`tintSprite('w_grimoire')`) · 코드 눈/별 도형 제거 → `fx_grimoire_tome` (882×560, 쇠사슬·자물쇠 가죽 표지 · 피 묻은 양피지 · 진홍 룬 문자)가 지면에서 떠올라 좌우로 펼쳐지듯 열리며 부유(`sx 0.64→1.0 + 오버슈트`, `sy 0.84→1.0`, 기울기 흔들림). 뒤에 `fx_crimson_rune` 반투명 후광.
+  - `q_tentacles`: `fx_crimson_tentacles` (620×640, 가시 돋친 진홍·흑색 촉수 다발 + 핏빛 웅덩이)가 핏빛 룬 `fx_crimson_rune` (458×460, 가시 원형 룬 마법진) 위로 솟구쳐 꿈틀거림(`drawTentacleCluster('crimson')`).
+  - fx push 순서를 `q_tentacles` → `q_tome` 으로 바꿔 금서가 촉수 다발 위로 떠오르게 함(본게임 `scribeQCast` · 파티 `src/party.js` 동일).
+- **파티 원격(`src/party.js`)**: `abyss` 원격에 `q_void_tentacles` 추가(공허 룬 + 촉수 스프라이트가 동일하게 재생), `forbidden_scribe` 원격은 `rune`(#ff3a5a→`fx_crimson_rune`) + `q_tentacles` → `q_tome` 순서.
+- `GAME.ver = '2.5.8'` · `sw.js` `no-return-v2.5.8` · `tools/pack_assets.py` 에 `art_src/v258/*.webp` 추가 · `tools/gen_v258_art.py`(생성+`--finalize` 디스필 크로마키) · `tools/shot_v258.py`.
+- `qa.py` **AL 섹션 10체크 신규** — AL1 버전·스프라이트 5종 내장, AL2a~e N3 구 도형 금지(코드 곡선·분홍 실루엣 제거, 스프라이트 `drawImage` 전용), AL3/AL4 심연술사·금서 서기관 Q 실렌더 픽셀(보라/진홍 계열) + 프레임 간 꿈틀거림 차, AL5 파티 원격, AL6 콘솔 에러 0. 전 파트 버전 문자열 2.5.8 갱신.
+- **전 20파트 1,360체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)** (`p1 p2 p3 pv pw px py pz paa pab pac pad pae paf pag pah pai paj pak pal`).
+- 핵심 검수 스샷: `shots/_v258_ingame_tentacles_2classes.png` · `shots/_qa_v258_abyss_Q.png` · `shots/_qa_v258_forbidden_scribe_Q.png` · `shots/_v258_{abyss,forbidden_scribe}_Q_closeup.png`.
+- `index.html` 재빌드·`rule0504/no-return` `main` 커밋·푸시 + GitHub Pages 배포. **사용자 지시(`#25309`)에 따라 픽클 미니앱은 업데이트하지 않음.**
 
 ## v2.5.7 2차 신규 5직업 — 29 → 34직업 · 34무기 1:1 고유 주인 완성
 
