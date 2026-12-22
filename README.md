@@ -1,4 +1,4 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.4 신규 23번째 직업 「저주 재단사」 · 32번째 공용 무기 「고딕 대가위」 · 중앙선 스위트스팟 · 23직업 로비
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.5 시너지 HUD 1줄 압축 배지 (2개까지 칩 · 3개↑ ✦ 시너지 N 단일 배지 · 탭 상세)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
 > **23직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **32종**(7계열 모션 차별화 · 한 손 일체형 파츠) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 32종 도감 · 오프라인 PWA
@@ -6,6 +6,23 @@
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.5.5 시너지 HUD 1줄 압축 배지 — 0개 비움 · 1~2개 칩 1줄 · 3개↑ `[✦ 시너지 N]` 단일 배지 · 탭 상세
+
+좌상단 시너지 HUD(`#synRow`)가 시너지가 늘어날수록 여러 줄로 쌓여 전투 화면을 가리던 문제를 해결(v2.5.5).
+
+### 1. 1줄 압축 배지 (`src/ui.js` · `src/ui.css`)
+- 활성 시너지 **0개**: `#synRow` 비움.
+- 활성 시너지 **1~2개**: 기존처럼 아이콘+이름 칩 표시하되 `flex-wrap: nowrap; overflow: hidden`으로 1줄 고정. 각 칩 클릭/탭 → `openRelicSheet()` 상세 창(내 빌드: 축복·유물·시너지).
+- 활성 시너지 **3개 이상**: `<button type="button" class="synChip synSummary" data-testid="syn-summary">✦ 시너지 N</button>` 단일 배지 1개로 통합 — 21개 전부 활성화해도 1줄 배지 1개만 표시돼 전투 화면을 가리지 않음.
+- `#synRow`·`.synChip`·`.synSummary`에 `pointer-events: auto; cursor: pointer; touch-action: manipulation` 적용, 클릭/터치 시 `openRelicSheet()` 연결(`App.modal`이 열려 있지 않을 때 동작).
+- `GAME.ver = '2.5.5'`, `sw.js` `no-return-v2.5.5`.
+
+### 2. QA · 배포
+- `qa.py` 신규 **AI 섹션 22체크**: AI1 버전·스타일 · AI2 0개 비움 / 1개 칩 / 2개 칩 1줄 / 8개 `✦ 시너지 8` 단일 버튼 / 21개 `✦ 시너지 21` 1줄 배지 · AI3 칩·배지 클릭 → 상세 모달(시너지 8종·유물 13종 / 21종·유물 37종) · 다른 모달 열려 있을 때 무시 · 닫기 후 재열림 · AI4 폰 가로(844×390 터치) 8개 배지·탭 모달·2개 칩 1줄·21개 배지.
+- `tools/qa_split.py` 전체 **17파트 1,456체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)** (`qa_last.log`) — 기존 `pah` 38 + 신규 `pai` 22.
+- 스크린샷 `shots/_qa_v255_*`: `syn_2_chips` · `syn_8_badge` · `syn_8_modal` · `syn_21_badge` · `syn_21_modal` · `mobile_844x390_8syn` · `mobile_modal`.
+- `python3 build.py` → **index.html 19,750,932 bytes (19.75MB)** — 20MB 미니앱 한도 내. GitHub `rule0504/no-return` `main` 커밋·푸시 + 픽클 미니앱 `5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` 업데이트(`no-return-save-v1` 보존).
 
 ## v2.5.4 신규 23번째 직업 「저주 재단사」(`cursed_tailor`) · 32번째 공용 무기 「고딕 대가위」(`giant_shears`) · 중앙선 스위트스팟 · 23직업 로비
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """qa.py 를 구간별로 나눠 실행하는 러너 (단일 셸 명령 300초 제한 대응).
 usage: ./run_qa.sh tools/qa_split.py p1 [p2 ...]
-  p1 = A~N (로비~PWA) / p2 = O~R (로그인~v2.0) / p3 = S (v2.1~v2.2 신규)
+  p1 = A~N (로비~PWA) / p2 = O~R (로그인~v2.0) / p3 = S (v2.1~v2.2 신규) / pai = v2.5.5 시너지 압축 배지
 """
 import os, sys, textwrap, traceback
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27,7 +27,8 @@ PARTS = {
     'pae': ('        # ================= AE. v2.5.1', '        # ================= AF. v2.5.2'),
     'paf': ('        # ================= AF. v2.5.2', '        # ================= AG. v2.5.3'),
     'pag': ('        # ================= AG. v2.5.3', '        # ================= AH. v2.5.4'),
-    'pah': ('        # ================= AH. v2.5.4', '\n        browser.close()\n    srv.shutdown()'),
+    'pah': ('        # ================= AH. v2.5.4', '        # ================= AI. v2.5.5'),
+    'pai': ('        # ================= AI. v2.5.5', '\n        browser.close()\n    srv.shutdown()'),
 }
 
 

@@ -420,8 +420,11 @@ body.compact .acctStats{font-size:10px;gap:8px}
 #hudTR .hudFsBtn.hudMuteBtn{right:calc(100% + 44px)}
 body.compact #hudTR .hudFsBtn.hudMuteBtn{right:calc(100% + 34px)}
 .hudMuteBtn.off{color:#8f8a86;filter:grayscale(1);opacity:.85}
-#synRow{display:flex;gap:4px;flex-wrap:wrap;padding-left:2px;margin-top:2px}
-.synChip{font-family:var(--serif);font-size:10px;font-weight:700;padding:1px 7px;border-radius:2px;border:1.5px solid #c59bff;color:#f0e0ff;background:linear-gradient(180deg,#2a1740cc,#140b20d8);box-shadow:0 0 9px #c59bff66;text-shadow:0 1px 2px #000;letter-spacing:.3px;white-space:nowrap}
+/* v2.5.5 시너지 1줄 압축 배지 — 0개 비움 · 1~2개 칩(1줄 고정) · 3개↑ [✦ 시너지 N] 단일 배지 · 탭/클릭 → 상세 창 */
+#synRow{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden;align-items:center;max-width:100%;padding-left:2px;margin-top:2px;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+.synChip{font-family:var(--serif);font-size:10px;font-weight:700;line-height:1.4;padding:1px 7px;border-radius:2px;border:1.5px solid #c59bff;color:#f0e0ff;background:linear-gradient(180deg,#2a1740cc,#140b20d8);box-shadow:0 0 9px #c59bff66;text-shadow:0 1px 2px #000;letter-spacing:.3px;white-space:nowrap;flex:0 0 auto;pointer-events:auto;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+.synSummary{display:inline-flex;align-items:center;gap:3px;border-color:#d9b6ff;background:linear-gradient(180deg,#3a2160ee,#180d2af0);box-shadow:0 0 11px #c59bff88, inset 0 1px 0 #ffffff22}
+.synSummary:active{transform:translateY(1px);filter:brightness(1.15)}
 body.compact .synChip{font-size:8px;padding:0 4px;border-width:1px}
 #hudBRBtns{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 #btnRelicQuick{border-color:#9b7fd8;color:#efe2ff}

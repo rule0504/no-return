@@ -534,6 +534,8 @@ function openBuildModal() {
   modalOpen('relics');
 }
 function openRelicQuickModal() { if (typeof openBuildModal === 'function') openBuildModal(); }
+/* v2.5.5 시너지 칩·압축 배지 탭/클릭 → 유물·시너지 상세 창(내 빌드). 다른 모달이 열려 있으면 무시 */
+function openRelicSheet() { if (App.modal) return; if (typeof openBuildModal === 'function') openBuildModal(); }
 
 /* ---- v2.2 기묘 이벤트 선택 모달 ---- */
 function openEventModal(o) {
@@ -1166,13 +1168,15 @@ function updateHud() {
   if (p.mirrorWall && p.mirrorWall.t > 0) chips.push(`<span class="buffChip rune" data-testid="chipMirrorWall">프리즘 방벽 ${Math.ceil(p.mirrorWall.t)}s</span>`);
   if (typeof hasRelic === 'function') document.body.classList.toggle('hasPack', !!hasRelic('pack'));
   EL.buffRow.innerHTML = chips.join('');
-  // v1.3 활성 시너지 인장 배지
+  // v1.3 활성 시너지 인장 배지 — v2.5.5 1줄 압축 배지(0개 비움 · 1~2개 칩 1줄 · 3개↑ [✦ 시너지 N] 단일 배지)
   if (EL.synRow) {
     const syns = activeSynergies();
     const ssig = syns.map(s => s.id).join(',');
     if (EL.synRow.dataset.sig !== ssig) {
       EL.synRow.dataset.sig = ssig;
-      EL.synRow.innerHTML = syns.map(s => `<span class="synChip" title="${s.desc}" data-testid="syn-${s.id}">${s.icon || '✦'} ${s.ko}</span>`).join('');
+      if (!syns.length) EL.synRow.innerHTML = '';
+      else if (syns.length >= 3) EL.synRow.innerHTML = `<button type="button" class="synChip synSummary" data-testid="syn-summary">✦ 시너지 ${syns.length}</button>`;
+      else EL.synRow.innerHTML = syns.map(s => `<span class="synChip" title="${s.desc}" data-testid="syn-${s.id}">${s.icon || '✦'} ${s.ko}</span>`).join('');
     }
   }
   const rqc = $('relicQuickCount'); if (rqc) rqc.textContent = `${player.relics.length}/${RELICS.length}`;
@@ -1583,6 +1587,14 @@ function bindInput() {
   // v1.3 인런 유물 확인 — 탭/클릭 → 모달, 호버 → 미니 패널
   const bq = $('btnRelicQuick'); if (bq) bq.addEventListener('click', () => openRelicQuickModal());
   EL.relicRow.addEventListener('click', () => openRelicQuickModal());
+  // v2.5.5 시너지 칩·압축 배지 탭/클릭 → 상세 창 (모달이 열려 있지 않을 때만)
+  if (EL.synRow) EL.synRow.addEventListener('click', (e) => {
+    if (App.modal) return;
+    const chip = e.target && e.target.closest ? e.target.closest('.synChip') : null;
+    if (!chip) return;
+    e.preventDefault(); e.stopPropagation();
+    openRelicSheet();
+  });
   [EL.relicRow, bq].forEach(el => {
     if (!el) return;
     el.addEventListener('mouseenter', () => { if (!player) return; renderRelicTip(); const tp = $('relicTip'); if (tp) tp.classList.remove('hidden'); });
@@ -1901,7 +1913,7 @@ window.__NR = {
     signIn: sbSignIn, signUp: sbSignUp, open: openAccountModal, refresh: sbRefresh, idOf: sbIdOf, pageLeave: cloudPageLeave,
     rankFetch: sbRankFetch, rankPush: sbRankPush, rankLocal: rankLocalRead, rankRows: () => sbRankRows, get rankState() { return sbRankState; }, get rankErr() { return sbRankErr; }
   },
-  nearestDoor, doorHitTest, doorPanelRect, nearestInteractable, nearestInteractTarget, openRelicQuickModal, renderRelicTip, updateMuteBtns, candleMul, cursedChanceForFloor, activeSynergies, hasSynergy, syncSynergies, sfx,
+  nearestDoor, doorHitTest, doorPanelRect, nearestInteractable, nearestInteractTarget, openRelicQuickModal, openRelicSheet, renderRelicTip, updateMuteBtns, candleMul, cursedChanceForFloor, activeSynergies, hasSynergy, syncSynergies, sfx,
   geom: {
     sectorHitsCircle, projHitsCircle, enemyHit,
     slashSpriteFor, slashInkExtent,

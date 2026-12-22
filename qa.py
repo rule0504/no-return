@@ -1392,7 +1392,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.5.4' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.4 캐시 갱신)', '')
+        ok('no-return-v2.5.5' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.5 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3301,7 +3301,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.5.4' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.5.5' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3454,7 +3454,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.5.4', 'V1a GAME.ver 2.5.4', vdata['ver'])
+        ok(vdata['ver'] == '2.5.5', 'V1a GAME.ver 2.5.5', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3829,9 +3829,9 @@ def main():
         # ---- X1. 버전·캐시 ----
         x1ctx, px1, errx1 = new_page(browser)
         px1.wait_for_timeout(400)
-        ok(px1.evaluate("GAME.ver") == '2.5.4', 'X1a GAME.ver 2.5.4', px1.evaluate("GAME.ver"))
+        ok(px1.evaluate("GAME.ver") == '2.5.5', 'X1a GAME.ver 2.5.5', px1.evaluate("GAME.ver"))
         swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
-        ok("no-return-v2.5.4" in swx, 'X1b sw.js 캐시 no-return-v2.5.4', '')
+        ok("no-return-v2.5.5" in swx, 'X1b sw.js 캐시 no-return-v2.5.5', '')
         # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
         px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
         px1.wait_for_timeout(180)
@@ -4039,7 +4039,7 @@ def main():
           for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM.exec && HAND_ANCHOR_FAM.exec[f])? HAND_ANCHOR_FAM.exec[f].length : 0; }
           return out;
         }""")
-        ok(y1['ver'] == '2.5.4', 'Y1a GAME.ver 2.5.4', y1['ver'])
+        ok(y1['ver'] == '2.5.5', 'Y1a GAME.ver 2.5.5', y1['ver'])
         ok(len(y1['sheets']) == 23 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 23직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
         ok(len(y1['famSheets']) == 4 and all(v and v[1] >= 250 and v[0] % 6 == 0 and v[1] % 2 == 0 for v in y1['famSheets'].values()), 'Y1c 집행관 무기 계열 변형 공격 시트 atk12_exec_{twin,thrust,gun,cast} 로드 (6×2)', y1['famSheets'])
         ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 23직업 원본 유지 (대기 idle 은 hero 그대로)', '')
@@ -4274,7 +4274,7 @@ def main():
           out.hwCount=Object.keys(GFX).filter(k=>k.indexOf('hw_')===0).length;
           return out;
         }""")
-        ok(z1['ver'] == '2.5.4' and z1['count'] == 32, 'Z1a GAME.ver 2.5.4 · 무기 32종', (z1['ver'], z1['count']))
+        ok(z1['ver'] == '2.5.5' and z1['count'] == 32, 'Z1a GAME.ver 2.5.5 · 무기 32종', (z1['ver'], z1['count']))
         ok(len(z1['sprites']) == 32 and all(v and max(v) == 320 and min(v) >= 45 and v[0] == 320 for v in z1['sprites'].values()), 'Z1b 32종 고퀄 무기 스프라이트 GFX[w_<type>] 로드 — 긴 변 320px WebP (순수 무기 유지)', {k: v for k, v in z1['sprites'].items() if not (v and max(v) == 320)})
         ok(all(z1['opaque'].get(t, 0) > 2500 for t in z1['sprites']), 'Z1c 32종 스프라이트 모두 실제 비투명 픽셀 보유(먹선·셀음영 본체)', {k: v for k, v in z1['opaque'].items() if v <= 2500})
         zmeta = z1['meta']
@@ -4583,7 +4583,7 @@ def main():
           return out;
         }""")
         ai = a1['items']
-        ok(a1['ver'] == '2.5.4' and len(ai) == 32 and all((v['extra'] if t != 'gauntlet' else v['extraAll']) >= 180 for t, v in ai.items()),
+        ok(a1['ver'] == '2.5.5' and len(ai) == 32 and all((v['extra'] if t != 'gauntlet' else v['extraAll']) >= 180 for t, v in ai.items()),
            'AA1a v2.4.0 32종 일체형 파츠 — 손목 정리·두 번째 손 제거 후에도 주 손 등·손가락·손목 장갑 픽셀 180px+(피벗 반경 48px) 유지(주 손 잘림 없음 · 양손 11종은 한 손 분량만 · 권갑은 권갑 자체가 주먹이라 소매 커프스 픽셀로 검증)', {t: v for t, v in ai.items() if (v['extra'] if t != 'gauntlet' else v['extraAll']) < 180})
         ok(all(v['belowMax'] <= 50 for v in ai.values()),
            'AA1b 아래팔·커프스 잘림 — 32종 모두 주 손 픽셀(피벗 반경 48px)이 주 손 피벗(grip) 아래로 50px(320 스프라이트 기준) 이상 길게 삐져나오지 않는다(허공에 붕 뜬 잘린 팔뚝 0 · v2.5.1 신규 9종 중 긴 소매 커프스 2종 다듬음)', {t: (v['belowMax'], v['extra']) for t, v in ai.items() if v['belowMax'] > 50})
@@ -4767,7 +4767,7 @@ def main():
           return out;
         }""")
         abi = ab1['items']; ab_before = ab1.get('before') or {}
-        ok(ab1['ver'] == '2.5.4' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
+        ok(ab1['ver'] == '2.5.5' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
            'AB1a v2.3.4 양손 11종 일체형 파츠 — 두 번째 손 제거 후에도 주 손(grip 반경 42px) 픽셀 250px+ 유지(주 손 잘림 없음)', {t:v['mainNear'] for t,v in abi.items() if v['mainNear']<250})
         ok(all(v['outHint'] <= 40 for v in abi.values()),
            'AB1b v2.3.4 양손 11종 — 두 번째 손이 있던 자리(반경 32px)에 순수 무기 실루엣 밖으로 튀어나온 손 픽셀 ≤40px (허공에 뜬 두 번째 손 완전 제거 · 제거 전 원본은 수백 px)', {t:v['outHint'] for t,v in abi.items() if v['outHint']>40})
@@ -6686,7 +6686,7 @@ def main():
           return out;
         }""")
         agc = ag1['cls']; agw = ag1['wt']; agn = ag1['counts']
-        ok(ag1['ver'] == '2.5.4' and ag1['nCls'] == 23 and ag1['nW'] == 32, 'AG1a v2.5.4 카탈로그 — GAME.ver 2.5.4 · 23직업 · 32무기', (ag1['ver'], ag1['nCls'], ag1['nW']))
+        ok(ag1['ver'] == '2.5.5' and ag1['nCls'] == 23 and ag1['nW'] == 32, 'AG1a v2.5.4 카탈로그 — GAME.ver 2.5.5 · 23직업 · 32무기', (ag1['ver'], ag1['nCls'], ag1['nW']))
         ok(all(agc[c]['ok'] and agc[c]['ko'] and agc[c]['en'] and agc[c]['base'] == 8 and agc[c]['cd'] > 0 and agc[c]['iconInk'] > 80 for c in agc) and
            [agc[c]['weapon'] for c in ['bloodmoon', 'ash_keeper', 'chain_warden', 'bone_collector', 'thorn_chainer']] == ['chakram', 'brazier_flail', 'meteor_hammer', 'bone_boomerang', 'kusarigama'] and
            [agc[c]['skill'] for c in ['bloodmoon', 'ash_keeper', 'chain_warden', 'bone_collector', 'thorn_chainer']] == ['혈월 분열 난무', '꺼지지 않는 업화', '사슬 지옥 회오리', '해골 뼈무덤', '혈사슬 오망진'] and
@@ -7116,8 +7116,8 @@ def main():
           try { __NR.openCodex(); document.querySelector('[data-testid="codexTabWeapon"]').click(); const cell=[...document.querySelectorAll('#weaponCodex .wpnCell')].find(x=>x.dataset.weapon==='giant_shears'); out.codex={cells:document.querySelectorAll('#weaponCodex .wpnCell').length, cell:!!cell, name:cell?cell.querySelector('.cxName').textContent:'', info:''}; if (cell) { cell.click(); out.codex.info=(document.querySelector('#weaponInfo')||{}).textContent||''; } __NR.closeModals(); } catch(e) { out.codex={err:String(e)}; }
           return out; }""")
         acl = ah1['cls']; aw = ah1['wt']; am = ah1['meta']
-        ok(ah1['ver'] == '2.5.4' and ah1['nCls'] == 23 and ah1['nW'] == 32 and am['clsf'] == 23 and am['anchors'] == 23 and am['famAnch'] == 23 and am['pose'] == 32 and am['hw'] == 32 and am['uniqueStart'] == 23,
-           'AH1a v2.5.4 카탈로그 — GAME.ver 2.5.4 · 23직업 · 32무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 23직업 · WEAPON_POSE/HAND_WEAPON_SPRITE 32무기 · 23직업 시작 무기 전수 고유', am)
+        ok(ah1['ver'] == '2.5.5' and ah1['nCls'] == 23 and ah1['nW'] == 32 and am['clsf'] == 23 and am['anchors'] == 23 and am['famAnch'] == 23 and am['pose'] == 32 and am['hw'] == 32 and am['uniqueStart'] == 23,
+           'AH1a v2.5.4 카탈로그 — GAME.ver 2.5.5 · 23직업 · 32무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 23직업 · WEAPON_POSE/HAND_WEAPON_SPRITE 32무기 · 23직업 시작 무기 전수 고유', am)
         ok(acl.get('ko') == '저주 재단사' and acl.get('en') == 'CURSED TAILOR' and acl.get('weapon') == 'giant_shears' and acl.get('skill') == '싹둑 난도질' and acl.get('cd') == 11 and acl.get('sum') == 8 and acl.get('fam') == 'heavy' and
            acl.get('hero') and acl['hero'][1] >= 550 and acl.get('sheet') and acl['sheet'][0] >= 600 and acl['sheet'][1] >= 600 and acl['sheet'][0] % 6 == 0 and acl['sheet'][1] % 4 == 0 and
            all(acl['atk'].get(f) and acl['atk'][f][0] >= 500 and acl['atk'][f][1] >= 250 and acl['atk'][f][0] % 6 == 0 and acl['atk'][f][1] % 2 == 0 for f in ['thrust','gun','cast']) and
@@ -7343,7 +7343,139 @@ def main():
         ok(len(err_ah) == 0, 'AH7 v2.5.4 전체 검증 콘솔/페이지 에러 0', err_ah[:4])
         ah_ctx.close()
 
+        # ================= AI. v2.5.5 시너지 1줄 압축 배지 — 0개 비움 · 1~2개 칩 1줄 · 3개↑ [✦ 시너지 N] 단일 배지 · 탭 상세 =================
+        print('-- AI. v2.5.5 시너지 1줄 압축 배지')
+        ai_ctx, aip, err_ai = new_page(browser)
+        aip.wait_for_timeout(1000)
+        AI_SNAP_JS = r"""()=>{
+          const row=document.getElementById('synRow'); const cs=getComputedStyle(row); const r=row.getBoundingClientRect();
+          const chips=[...row.querySelectorAll('.synChip')];
+          const boxes=chips.map(c=>{ const b=c.getBoundingClientRect(); const s=getComputedStyle(c); return {cls:c.className, tag:c.tagName, txt:c.innerText, testid:c.dataset.testid||'', top:+b.top.toFixed(1), left:+b.left.toFixed(1), h:+b.height.toFixed(1), w:+b.width.toFixed(1), pe:s.pointerEvents, cur:s.cursor, ta:s.touchAction, fs:parseFloat(s.fontSize)}; });
+          const hud=document.getElementById('hudTL'); const hr=hud.getBoundingClientRect();
+          return {n:chips.length, children:row.children.length, html:row.innerHTML, rowH:+r.height.toFixed(1), rowW:+r.width.toFixed(1), rowR:+r.right.toFixed(1), hudR:+hr.right.toFixed(1), hudW:+hr.width.toFixed(1), wrap:cs.flexWrap, overflow:cs.overflow, pe:cs.pointerEvents, cur:cs.cursor, ta:cs.touchAction, chips:boxes, sig:row.dataset.sig, active:activeSynergies().map(s=>s.id), modal:App.modal?App.modal.type:null};
+        }"""
+        AI_SET_JS = r"""([relics, weapons])=>{
+          const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; run.room.type='battle'; enemies.splice(0);
+          player.relics=relics.slice();
+          if (weapons) player.weapons=weapons.map(w=>w?mkWeapon(w[0],0,w[1]||null):null);
+          syncSynergies(); updateHud();
+          return true;
+        }"""
+        AI_2RELICS = ['chalice', 'ring', 'mask', 'coin']
+        AI_8RELICS = ['chalice', 'ring', 'seal', 'nail', 'mask', 'coin', 'bloodmoon', 'plate', 'shroud', 'mirror', 'clock_spring', 'bulwark', 'hourglass']
+        AI_8WEAPONS = [['kaleidoscope', 'greed'], ['revolver'], ['revolver']]
+        AI_8IDS = ['blood_rite', 'blood_crusade', 'mad_vow', 'crimson_banquet', 'steel_shroud', 'cursed_reflector', 'spring_charge', 'clockwork_rush']
+        AI_8NAMES = ['피의 성배 의식', '피의 대성전', '광인의 서약', '핏빛 광기의 연회', '강철의 수의', '저주 반사경', '태엽 방패 돌격', '시한부 광속']
+        AI_ALLWEAPONS = [['kaleidoscope', 'greed'], ['flamer'], ['jester_scythe']]
 
+        # ---- AI1. 버전·구조 — GAME.ver 2.5.5 · sw.js no-return-v2.5.5 · 시너지 21종 · #synRow 규칙 ----
+        ai_ver = aip.evaluate("({ver:GAME.ver, syn:SYNERGIES.length, sw:fetch('sw.js').then(r=>r.text())})")
+        swtxt_ai = aip.evaluate("fetch('sw.js').then(r=>r.text())")
+        ok(ai_ver['ver'] == '2.5.5' and ai_ver['syn'] == 21 and 'no-return-v2.5.5' in swtxt_ai and 'no-return-v2.5.4' not in swtxt_ai,
+           'AI1a v2.5.5 버전 — GAME.ver 2.5.5 · 시너지 21종 · sw.js 캐시 no-return-v2.5.5', {'ver': ai_ver['ver'], 'syn': ai_ver['syn']})
+        aip.evaluate(AI_SET_JS, [[], None]); aip.wait_for_timeout(150)
+        ai0 = aip.evaluate(AI_SNAP_JS)
+        aip.evaluate(AI_SET_JS, [AI_2RELICS, None]); aip.wait_for_timeout(150)
+        ai2 = aip.evaluate(AI_SNAP_JS)
+        aip.evaluate(AI_SET_JS, [AI_8RELICS, AI_8WEAPONS]); aip.wait_for_timeout(150)
+        ai8 = aip.evaluate(AI_SNAP_JS)
+        ok(ai0['wrap'] == 'nowrap' and ai0['overflow'] == 'hidden' and ai0['pe'] == 'auto' and ai0['cur'] == 'pointer' and ai0['ta'] == 'manipulation' and
+           len(ai2['chips']) == 2 and all(c['pe'] == 'auto' and c['cur'] == 'pointer' and c['ta'] == 'manipulation' for c in ai2['chips']) and
+           len(ai8['chips']) == 1 and ai8['chips'][0]['pe'] == 'auto' and ai8['chips'][0]['cur'] == 'pointer' and ai8['chips'][0]['ta'] == 'manipulation',
+           'AI1b #synRow·.synChip·.synSummary 스타일 — flex-wrap nowrap · overflow hidden · pointer-events auto · cursor pointer · touch-action manipulation',
+           {'row0': {k: ai0[k] for k in ('wrap', 'overflow', 'pe', 'cur', 'ta')}, 'chips2': ai2['chips'][:1], 'badge': ai8['chips'][0] if ai8['chips'] else None})
+        ok(len(err_ai) == 0, 'AI1z AI1 콘솔/페이지 에러 0', err_ai[:4])
+
+        # ---- AI2. 0개 비움 · 1개 칩 · 2개 칩(1줄 고정) · 8개 압축 배지 · 21개 압축 배지 ----
+        ok(ai0['n'] == 0 and ai0['children'] == 0 and ai0['html'] == '' and ai0['rowH'] <= 2.5 and ai0['active'] == [],
+           'AI2a 활성 시너지 0개 — #synRow 완전히 비움(자식 0 · 높이 0)', {k: ai0[k] for k in ('n', 'children', 'html', 'rowH')})
+        aip.evaluate(AI_SET_JS, [[ 'chalice', 'ring' ], None]); aip.wait_for_timeout(150)
+        ai1s = aip.evaluate(AI_SNAP_JS)
+        ok(ai1s['n'] == 1 and ai1s['chips'][0]['tag'] == 'SPAN' and '피의 성배 의식' in ai1s['chips'][0]['txt'] and ai1s['chips'][0]['testid'] == 'syn-blood_rite' and ai1s['rowH'] <= ai1s['chips'][0]['h'] + 6 and ai1s['active'] == ['blood_rite'],
+           'AI2b 활성 시너지 1개 — 기존 칩 1개(SPAN · syn-blood_rite · 🩸 피의 성배 의식) 1줄 유지', {k: ai1s[k] for k in ('n', 'rowH', 'active')} | {'chip': ai1s['chips'][0] if ai1s['chips'] else None})
+        aip.evaluate(AI_SET_JS, [AI_2RELICS, None]); aip.wait_for_timeout(150)
+        ai2 = aip.evaluate(AI_SNAP_JS)
+        ok(ai2['n'] == 2 and all(c['tag'] == 'SPAN' and 'synSummary' not in c['cls'] for c in ai2['chips']) and ai2['active'] == ['blood_rite', 'mad_vow'] and
+           '피의 성배 의식' in ai2['chips'][0]['txt'] and '광인의 서약' in ai2['chips'][1]['txt'] and abs(ai2['chips'][0]['top'] - ai2['chips'][1]['top']) < 0.6 and ai2['rowH'] <= max(c['h'] for c in ai2['chips']) + 6,
+           'AI2c 활성 시너지 2개 — 칩 2개(피의 성배 의식 · 광인의 서약) 줄바꿈 없이 정확히 1줄(두 칩 y 동일 · #synRow 높이 = 칩 높이)', {k: ai2[k] for k in ('n', 'rowH', 'active')} | {'chips': ai2['chips']})
+        shot(aip, '_qa_v255_syn_2_chips.png')
+        aip.evaluate(AI_SET_JS, [AI_8RELICS, AI_8WEAPONS]); aip.wait_for_timeout(200)
+        ai8 = aip.evaluate(AI_SNAP_JS)
+        ok(ai8['n'] == 1 and ai8['chips'][0]['tag'] == 'BUTTON' and ai8['chips'][0]['cls'] == 'synChip synSummary' and ai8['chips'][0]['testid'] == 'syn-summary' and ai8['chips'][0]['txt'] == '✦ 시너지 8' and
+           sorted(ai8['active']) == sorted(AI_8IDS) and ai8['rowH'] <= ai8['chips'][0]['h'] + 6 and ai8['rowR'] <= ai8['hudR'] + 1.5,
+           'AI2d 활성 시너지 8개 — <button class="synChip synSummary" data-testid="syn-summary">✦ 시너지 8</button> 단일 배지만 표시 · 1줄 높이 · HUD 폭 안', {k: ai8[k] for k in ('n', 'rowH', 'active', 'rowW', 'rowR', 'hudR')} | {'chip': ai8['chips'][0] if ai8['chips'] else None})
+        shot(aip, '_qa_v255_syn_8_badge.png')
+        aip.evaluate(AI_SET_JS, [aip.evaluate("RELICS.map(r=>r.id)"), AI_ALLWEAPONS]); aip.wait_for_timeout(200)
+        aiall = aip.evaluate(AI_SNAP_JS)
+        ok(aiall['n'] == 1 and aiall['chips'][0]['tag'] == 'BUTTON' and aiall['chips'][0]['cls'] == 'synChip synSummary' and aiall['chips'][0]['txt'] == '✦ 시너지 21' and len(aiall['active']) == 21 and aiall['rowH'] <= aiall['chips'][0]['h'] + 6 and aiall['rowR'] <= aiall['hudR'] + 1.5,
+           'AI2e 활성 시너지 21개 전부 — 1줄 배지 1개(✦ 시너지 21)만 표시돼 전투 화면을 가리지 않음', {'n': aiall['n'], 'rowH': aiall['rowH'], 'active': len(aiall['active']), 'chip': aiall['chips'][0] if aiall['chips'] else None})
+        shot(aip, '_qa_v255_syn_21_badge.png')
+        ok(len(err_ai) == 0, 'AI2z AI2 콘솔/페이지 에러 0', err_ai[:4])
+
+        # ---- AI3. 칩·배지 탭/클릭 → 유물·시너지 상세 모달 · 모달 열려 있을 때 무시 · 닫기 ----
+        aip.evaluate(AI_SET_JS, [AI_2RELICS, None]); aip.wait_for_timeout(200)
+        aip.click('#synRow .synChip >> nth=0'); aip.wait_for_timeout(260)
+        ai_c2 = aip.evaluate("({modal:App.modal?App.modal.type:null, txt:document.querySelector('[data-testid=\"modal\"]')?document.querySelector('[data-testid=\"modal\"]').innerText:''})")
+        ok(ai_c2['modal'] == 'relics' and '활성 시너지 2종' in ai_c2['txt'] and '피의 성배 의식' in ai_c2['txt'] and '광인의 서약' in ai_c2['txt'] and '핏빛 성배' in ai_c2['txt'],
+           'AI3a 시너지 칩 2개 상태에서 첫 칩 클릭 → 유물·시너지 상세 모달(relics) 열림', {'modal': ai_c2['modal'], 'txt': ai_c2['txt'][:220]})
+        aip.click('[data-testid="buildClose"]'); aip.wait_for_timeout(220)
+        ok(aip.evaluate("App.modal") is None, 'AI3b 상세 모달 [닫기] → App.modal null')
+        aip.evaluate(AI_SET_JS, [AI_8RELICS, AI_8WEAPONS]); aip.wait_for_timeout(200)
+        aip.click('[data-testid="syn-summary"]'); aip.wait_for_timeout(280)
+        ai_c8 = aip.evaluate("({modal:App.modal?App.modal.type:null, txt:document.querySelector('[data-testid=\"modal\"]')?document.querySelector('[data-testid=\"modal\"]').innerText:'', items:document.querySelectorAll('[data-testid=\"modal\"] .rqSynItem').length, rel:document.querySelectorAll('[data-testid=\"modal\"] .rqItem').length})")
+        ok(ai_c8['modal'] == 'relics' and '활성 시너지 8종' in ai_c8['txt'] and ai_c8['items'] == 8 and ai_c8['rel'] == 13 and all(n in ai_c8['txt'] for n in AI_8NAMES),
+           'AI3c [✦ 시너지 8] 배지 클릭 → 상세 모달(relics)에 활성 시너지 8종 전부 이름·효과 + 보유 유물 13종 표시', {'modal': ai_c8['modal'], 'items': ai_c8['items'], 'rel': ai_c8['rel'], 'miss': [n for n in AI_8NAMES if n not in ai_c8['txt']]})
+        shot(aip, '_qa_v255_syn_8_modal.png')
+        aip.evaluate("closeModals()"); aip.wait_for_timeout(220)
+        aip.evaluate(AI_SET_JS, [aip.evaluate("RELICS.map(r=>r.id)"), AI_ALLWEAPONS]); aip.wait_for_timeout(200)
+        aip.click('[data-testid="syn-summary"]'); aip.wait_for_timeout(280)
+        ai_c21 = aip.evaluate("({modal:App.modal?App.modal.type:null, txt:document.querySelector('[data-testid=\"modal\"]')?document.querySelector('[data-testid=\"modal\"]').innerText:'', items:document.querySelectorAll('[data-testid=\"modal\"] .rqSynItem').length, rel:document.querySelectorAll('[data-testid=\"modal\"] .rqItem').length})")
+        ok(ai_c21['modal'] == 'relics' and '활성 시너지 21종' in ai_c21['txt'] and ai_c21['items'] == 21 and ai_c21['rel'] == 37 and '유물 37종' in ai_c21['txt'] and '피의 성배 의식' in ai_c21['txt'] and '피의 할인' in ai_c21['txt'],
+           'AI3d [✦ 시너지 21] 배지 클릭 → 상세 모달에 활성 시너지 21종·보유 유물 37종 전부 표시', {'modal': ai_c21['modal'], 'items': ai_c21['items'], 'rel': ai_c21['rel']})
+        shot(aip, '_qa_v255_syn_21_modal.png')
+        aip.click('[data-testid="buildClose"]'); aip.wait_for_timeout(220)
+        # 모달이 이미 열려 있으면 synRow 클릭/ openRelicSheet 무시
+        aip.evaluate(AI_SET_JS, [AI_2RELICS, None]); aip.wait_for_timeout(150)
+        aip.evaluate("__NR.openCodex()"); aip.wait_for_timeout(200)
+        ai_guard = aip.evaluate("()=>{ const before=App.modal?App.modal.type:null; __NR.openRelicSheet(); const afterSheet=App.modal?App.modal.type:null; const chip=document.querySelector('#synRow .synChip'); if (chip) chip.click(); const afterClick=App.modal?App.modal.type:null; return {before, afterSheet, afterClick}; }")
+        ok(ai_guard['before'] == 'codex' and ai_guard['afterSheet'] == 'codex' and ai_guard['afterClick'] == 'codex',
+           'AI3e 다른 모달(codex)이 열려 있을 때 openRelicSheet()·시너지 칩 클릭은 무시(모달 유지)', ai_guard)
+        aip.evaluate("closeModals()"); aip.wait_for_timeout(250)
+        aip.click('#synRow .synChip >> nth=0'); aip.wait_for_timeout(250)
+        ok(aip.evaluate("App.modal?App.modal.type:null") == 'relics', 'AI3f 모달을 닫은 뒤 다시 시너지 칩 클릭 → 정상적으로 relics 상세 모달 열림')
+        aip.evaluate("closeModals()"); aip.wait_for_timeout(200)
+        ok(len(err_ai) == 0, 'AI3z AI3 콘솔/페이지 에러 0', err_ai[:4])
+        ai_ctx.close()
+
+        # ---- AI4. 폰 가로(844×390 터치) — 8개 배지 1줄·탭 상세 · 2개 칩 1줄 · 21개 배지 1줄 ----
+        ai_mctx, aimp, err_aim = new_page(browser, vp=(844, 390), mobile=True)
+        aimp.wait_for_timeout(900)
+        aimp.evaluate(AI_SET_JS, [AI_8RELICS, AI_8WEAPONS]); aimp.wait_for_timeout(200)
+        aim8 = aimp.evaluate(AI_SNAP_JS)
+        aim_env = aimp.evaluate("({compact:document.body.classList.contains('compact'), touch:document.body.classList.contains('touchMode'), vw:innerWidth, vh:innerHeight})")
+        ok(aim8['n'] == 1 and aim8['chips'][0]['txt'] == '✦ 시너지 8' and aim8['rowH'] <= aim8['chips'][0]['h'] + 6 and aim8['rowR'] <= aim8['hudR'] + 1.5 and aim8['rowR'] <= 844.5,
+           'AI4a 폰 가로(844×390) 시너지 8개 — [✦ 시너지 8] 배지 1개 1줄 · HUD/화면 밖으로 안 넘침', {'rowH': aim8['rowH'], 'hudR': aim8['hudR'], 'rowR': aim8['rowR'], 'chip': aim8['chips'][0] if aim8['chips'] else None, 'env': aim_env})
+        shot(aimp, '_qa_v255_mobile_844x390_8syn.png')
+        aimp.locator('[data-testid="syn-summary"]').tap(); aimp.wait_for_timeout(320)
+        aim_tap = aimp.evaluate("({modal:App.modal?App.modal.type:null, txt:(document.querySelector('[data-testid=\"modal\"]')||{}).innerText||'', items:document.querySelectorAll('[data-testid=\"modal\"] .rqSynItem').length})")
+        ok(aim_tap['modal'] == 'relics' and '활성 시너지 8종' in aim_tap['txt'] and aim_tap['items'] == 8,
+           'AI4b 폰 가로 터치 탭 → [✦ 시너지 8] 배지로 유물·시너지 상세 모달 열림', {'modal': aim_tap['modal'], 'items': aim_tap['items']})
+        shot(aimp, '_qa_v255_mobile_modal.png')
+        aimp.evaluate("closeModals()"); aimp.wait_for_timeout(250)
+        aimp.evaluate(AI_SET_JS, [AI_2RELICS, None]); aimp.wait_for_timeout(200)
+        aim2 = aimp.evaluate(AI_SNAP_JS)
+        ok(aim2['n'] == 2 and abs(aim2['chips'][0]['top'] - aim2['chips'][1]['top']) < 0.6 and aim2['rowH'] <= max(c['h'] for c in aim2['chips']) + 6 and aim2['rowR'] <= aim2['hudR'] + 1.5,
+           'AI4c 폰 가로 시너지 2개 — 칩 2개 1줄(줄바꿈 0 · y 동일) · HUD 폭 안', {'n': aim2['n'], 'rowH': aim2['rowH'], 'rowR': aim2['rowR'], 'hudR': aim2['hudR']})
+        if aim2['n'] >= 2:
+            aimp.locator('#synRow .synChip').nth(1).tap(); aimp.wait_for_timeout(320)
+            ok(aimp.evaluate("App.modal?App.modal.type:null") == 'relics', 'AI4d 폰 가로 시너지 칩 터치 탭 → 유물·시너지 상세 모달 열림')
+            aimp.evaluate("closeModals()"); aimp.wait_for_timeout(250)
+        aimp.evaluate(AI_SET_JS, [aimp.evaluate("RELICS.map(r=>r.id)"), AI_ALLWEAPONS]); aimp.wait_for_timeout(200)
+        aimall = aimp.evaluate(AI_SNAP_JS)
+        ok(aimall['n'] == 1 and aimall['chips'][0]['txt'] == '✦ 시너지 21' and aimall['rowH'] <= aimall['chips'][0]['h'] + 6 and aimall['rowR'] <= aimall['hudR'] + 1.5,
+           'AI4e 폰 가로 시너지 21개 — 배지 1개 1줄 유지', {'n': aimall['n'], 'rowH': aimall['rowH'], 'chip': aimall['chips'][0] if aimall['chips'] else None})
+        ok(len(err_aim) == 0, 'AI4z AI4 콘솔/페이지 에러 0', err_aim[:4])
+        ai_mctx.close()
 
         browser.close()
     srv.shutdown()
