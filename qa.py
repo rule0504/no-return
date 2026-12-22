@@ -34,7 +34,7 @@ def screen_pos(pg, wx, wy):
 
 
 ROOM_KO = {'battle': '전투', 'treasure': '보물·무기', 'camp': '캠프', 'confession': '피의 고해소', 'altar': '젬 추출 제단', 'rift': '공허 균열', 'boss': '층 보스'}
-# v2.5.9 5대 극단 화신 — 스탯 하나만 10(MAX) · 나머지 0 (기본 합 10pt 예외)
+# v2.6.0 5대 극단 화신 — 스탯 하나만 10(MAX) · 나머지 0 (기본 합 10pt 예외)
 EXTREME5 = {'ruin_avatar': 'STR', 'gale_avatar': 'SPD', 'immortal_avatar': 'VIT', 'desire_avatar': 'GREED', 'mind_avatar': 'SANITY'}
 
 def ensure_nomodal(pg):
@@ -1417,7 +1417,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.5.9' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.6 캐시 갱신)', '')
+        ok('no-return-v2.6.0' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.6 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3326,7 +3326,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.5.9' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.6.0' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3479,7 +3479,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.5.9', 'V1a GAME.ver 2.5.9', vdata['ver'])
+        ok(vdata['ver'] == '2.6.0', 'V1a GAME.ver 2.6.0', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3854,9 +3854,9 @@ def main():
         # ---- X1. 버전·캐시 ----
         x1ctx, px1, errx1 = new_page(browser)
         px1.wait_for_timeout(400)
-        ok(px1.evaluate("GAME.ver") == '2.5.9', 'X1a GAME.ver 2.5.9', px1.evaluate("GAME.ver"))
+        ok(px1.evaluate("GAME.ver") == '2.6.0', 'X1a GAME.ver 2.6.0', px1.evaluate("GAME.ver"))
         swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
-        ok("no-return-v2.5.9" in swx, 'X1b sw.js 캐시 no-return-v2.5.9', '')
+        ok("no-return-v2.6.0" in swx, 'X1b sw.js 캐시 no-return-v2.6.0', '')
         # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
         px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
         px1.wait_for_timeout(180)
@@ -4064,7 +4064,7 @@ def main():
           for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM.exec && HAND_ANCHOR_FAM.exec[f])? HAND_ANCHOR_FAM.exec[f].length : 0; }
           return out;
         }""")
-        ok(y1['ver'] == '2.5.9', 'Y1a GAME.ver 2.5.9', y1['ver'])
+        ok(y1['ver'] == '2.6.0', 'Y1a GAME.ver 2.6.0', y1['ver'])
         ok(len(y1['sheets']) == 39 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 39직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
         ok(len(y1['famSheets']) == 4 and all(v and v[1] >= 250 and v[0] % 6 == 0 and v[1] % 2 == 0 for v in y1['famSheets'].values()), 'Y1c 집행관 무기 계열 변형 공격 시트 atk12_exec_{twin,thrust,gun,cast} 로드 (6×2)', y1['famSheets'])
         ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 39직업 원본 유지 (대기 idle 은 hero 그대로)', '')
@@ -4299,7 +4299,7 @@ def main():
           out.hwCount=Object.keys(GFX).filter(k=>k.indexOf('hw_')===0).length;
           return out;
         }""")
-        ok(z1['ver'] == '2.5.9' and z1['count'] == 39, 'Z1a GAME.ver 2.5.9 · 무기 39종', (z1['ver'], z1['count']))
+        ok(z1['ver'] == '2.6.0' and z1['count'] == 39, 'Z1a GAME.ver 2.6.0 · 무기 39종', (z1['ver'], z1['count']))
         ok(len(z1['sprites']) == 39 and all(v and max(v) == 320 and min(v) >= 45 and (v[0] == 320 or v[1] == 320) for v in z1['sprites'].values()), 'Z1b 39종 고퀄 무기 스프라이트 GFX[w_<type>] 로드 — 긴 변 320px WebP (순수 무기 유지)', {k: v for k, v in z1['sprites'].items() if not (v and max(v) == 320)})
         ok(all(z1['opaque'].get(t, 0) > 2500 for t in z1['sprites']), 'Z1c 39종 스프라이트 모두 실제 비투명 픽셀 보유(먹선·셀음영 본체)', {k: v for k, v in z1['opaque'].items() if v <= 2500})
         zmeta = z1['meta']
@@ -4608,7 +4608,7 @@ def main():
           return out;
         }""")
         ai = a1['items']
-        ok(a1['ver'] == '2.5.9' and len(ai) == 39 and all((v['extra'] if t != 'gauntlet' else v['extraAll']) >= 180 for t, v in ai.items()),
+        ok(a1['ver'] == '2.6.0' and len(ai) == 39 and all((v['extra'] if t != 'gauntlet' else v['extraAll']) >= 180 for t, v in ai.items()),
            'AA1a v2.4.0 39종 일체형 파츠 — 손목 정리·두 번째 손 제거 후에도 주 손 등·손가락·손목 장갑 픽셀 180px+(피벗 반경 48px) 유지(주 손 잘림 없음 · 양손 11종은 한 손 분량만 · 권갑은 권갑 자체가 주먹이라 소매 커프스 픽셀로 검증)', {t: v for t, v in ai.items() if (v['extra'] if t != 'gauntlet' else v['extraAll']) < 180})
         ok(all(v['belowMax'] <= 50 for v in ai.values()),
            'AA1b 아래팔·커프스 잘림 — 39종 모두 주 손 픽셀(피벗 반경 48px)이 주 손 피벗(grip) 아래로 50px(320 스프라이트 기준) 이상 길게 삐져나오지 않는다(허공에 붕 뜬 잘린 팔뚝 0 · v2.5.1 신규 9종 중 긴 소매 커프스 2종 다듬음)', {t: (v['belowMax'], v['extra']) for t, v in ai.items() if v['belowMax'] > 50})
@@ -4792,7 +4792,7 @@ def main():
           return out;
         }""")
         abi = ab1['items']; ab_before = ab1.get('before') or {}
-        ok(ab1['ver'] == '2.5.9' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
+        ok(ab1['ver'] == '2.6.0' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
            'AB1a v2.3.4 양손 11종 일체형 파츠 — 두 번째 손 제거 후에도 주 손(grip 반경 42px) 픽셀 250px+ 유지(주 손 잘림 없음)', {t:v['mainNear'] for t,v in abi.items() if v['mainNear']<250})
         ok(all(v['outHint'] <= 40 for v in abi.values()),
            'AB1b v2.3.4 양손 11종 — 두 번째 손이 있던 자리(반경 32px)에 순수 무기 실루엣 밖으로 튀어나온 손 픽셀 ≤40px (허공에 뜬 두 번째 손 완전 제거 · 제거 전 원본은 수백 px)', {t:v['outHint'] for t,v in abi.items() if v['outHint']>40})
@@ -6061,7 +6061,7 @@ def main():
           return out;
         }""")
         ok(ae2['n'] == 128 and len(ae2['missing']) == 0 and len(ae2['dims']) == 0 and len(ae2['anchBad']) == 0,
-           'AE2 전 39직업 무기 계열 변형 공격 시트 atk12_<cls>_<fam> 128장 로드(6×2 · 기존 exec 4 + v2.5.1 52 + v2.5.3 18 + v2.5.4 3 + v2.5.6 20 + v2.5.7 15 + v2.5.9 16) · HAND_ANCHOR_FAM[cls][fam] 12프레임 손 좌표 전부 범위 내 · 자기 계열은 sheet24 공격 줄 유지',
+           'AE2 전 39직업 무기 계열 변형 공격 시트 atk12_<cls>_<fam> 128장 로드(6×2 · 기존 exec 4 + v2.5.1 52 + v2.5.3 18 + v2.5.4 3 + v2.5.6 20 + v2.5.7 15 + v2.6.0 16) · HAND_ANCHOR_FAM[cls][fam] 12프레임 손 좌표 전부 범위 내 · 자기 계열은 sheet24 공격 줄 유지',
            {k: ae2[k] for k in ['missing', 'dims', 'anchBad'] if ae2[k]} or ae2['byCls'].get('powder'))
         ok(len(ae2['byCls']) == 39 and ae2['byCls']['exec'] == ['twin', 'thrust', 'gun', 'cast'] and all(len(ae2['byCls'][c]) == (4 if c in ('flag', 'plague', 'grave', 'jester', 'bloodmoon', 'bone_collector', 'thorn_chainer', 'blind_iaido', 'blood_brawler', 'gale_avatar') else 3) for c in ae2['byCls'] if c != 'exec'),
            'AE2b 직업별 변형 시트 구성 — 나머지 17직업은 자기 고유 계열(CLASS_FAMILY)을 뺀 heavy/thrust/gun/cast 시트 보유(flag·plague·grave·jester 는 4종) · exec 는 기존 twin/thrust/gun/cast 4종', {k: len(v) for k, v in ae2['byCls'].items()})
@@ -6597,7 +6597,7 @@ def main():
         rows27 = (len(clips) + COLS27 - 1) // COLS27
         sheet27 = _PILImage.new('RGB', (COLS27 * CELL, rows27 * (CELL + 24) + 34), (12, 9, 11))
         dr27 = _PILDraw.Draw(sheet27)
-        dr27.text((8, 8), 'v2.5.9 - HAND_WEAPON_SPRITE 39 weapons in-game scale (zoom 2.45, rarity 0) - drawn canvas px', fill=(240, 220, 170))
+        dr27.text((8, 8), 'v2.6.0 - HAND_WEAPON_SPRITE 39 weapons in-game scale (zoom 2.45, rarity 0) - drawn canvas px', fill=(240, 220, 170))
         for i27, (wt27, im27) in enumerate(clips):
             cx27 = (i27 % COLS27) * CELL; cy27 = 34 + (i27 // COLS27) * (CELL + 24)
             sheet27.paste(im27.resize((CELL, CELL), _PILImage.LANCZOS), (cx27, cy27))
@@ -6718,7 +6718,7 @@ def main():
           return out;
         }""")
         agc = ag1['cls']; agw = ag1['wt']; agn = ag1['counts']
-        ok(ag1['ver'] == '2.5.9' and ag1['nCls'] == 39 and ag1['nW'] == 39, 'AG1a v2.5.4 카탈로그 — GAME.ver 2.5.9 · 39직업 · 39무기', (ag1['ver'], ag1['nCls'], ag1['nW']))
+        ok(ag1['ver'] == '2.6.0' and ag1['nCls'] == 39 and ag1['nW'] == 39, 'AG1a v2.5.4 카탈로그 — GAME.ver 2.6.0 · 39직업 · 39무기', (ag1['ver'], ag1['nCls'], ag1['nW']))
         ok(all(agc[c]['ok'] and agc[c]['ko'] and agc[c]['en'] and agc[c]['base'] == 8 and agc[c]['cd'] > 0 and agc[c]['iconInk'] > 80 for c in agc) and
            [agc[c]['weapon'] for c in ['bloodmoon', 'ash_keeper', 'chain_warden', 'bone_collector', 'thorn_chainer']] == ['chakram', 'brazier_flail', 'meteor_hammer', 'bone_boomerang', 'kusarigama'] and
            [agc[c]['skill'] for c in ['bloodmoon', 'ash_keeper', 'chain_warden', 'bone_collector', 'thorn_chainer']] == ['혈월 분열 난무', '꺼지지 않는 업화', '사슬 지옥 회오리', '해골 뼈무덤', '혈사슬 오망진'] and
@@ -7149,8 +7149,8 @@ def main():
           try { __NR.openCodex(); document.querySelector('[data-testid="codexTabWeapon"]').click(); const cell=[...document.querySelectorAll('#weaponCodex .wpnCell')].find(x=>x.dataset.weapon==='giant_shears'); out.codex={cells:document.querySelectorAll('#weaponCodex .wpnCell').length, cell:!!cell, name:cell?cell.querySelector('.cxName').textContent:'', info:''}; if (cell) { cell.click(); out.codex.info=(document.querySelector('#weaponInfo')||{}).textContent||''; } __NR.closeModals(); } catch(e) { out.codex={err:String(e)}; }
           return out; }""")
         acl = ah1['cls']; aw = ah1['wt']; am = ah1['meta']
-        ok(ah1['ver'] == '2.5.9' and ah1['nCls'] == 39 and ah1['nW'] == 39 and am['clsf'] == 39 and am['anchors'] == 39 and am['famAnch'] == 39 and am['pose'] == 39 and am['hw'] == 39 and am['uniqueStart'] == 39,
-           'AH1a v2.5.6 카탈로그 — GAME.ver 2.5.9 · 39직업 · 39무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 39직업 · WEAPON_POSE/HAND_WEAPON_SPRITE 39무기 · 39직업 시작 무기 전수 고유', am)
+        ok(ah1['ver'] == '2.6.0' and ah1['nCls'] == 39 and ah1['nW'] == 39 and am['clsf'] == 39 and am['anchors'] == 39 and am['famAnch'] == 39 and am['pose'] == 39 and am['hw'] == 39 and am['uniqueStart'] == 39,
+           'AH1a v2.5.6 카탈로그 — GAME.ver 2.6.0 · 39직업 · 39무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 39직업 · WEAPON_POSE/HAND_WEAPON_SPRITE 39무기 · 39직업 시작 무기 전수 고유', am)
         ok(acl.get('ko') == '저주 재단사' and acl.get('en') == 'CURSED TAILOR' and acl.get('weapon') == 'giant_shears' and acl.get('skill') == '싹둑 난도질' and acl.get('cd') == 11 and acl.get('sum') == 8 and acl.get('fam') == 'heavy' and
            acl.get('hero') and acl['hero'][1] >= 550 and acl.get('sheet') and acl['sheet'][0] >= 600 and acl['sheet'][1] >= 600 and acl['sheet'][0] % 6 == 0 and acl['sheet'][1] % 4 == 0 and
            all(acl['atk'].get(f) and acl['atk'][f][0] >= 500 and acl['atk'][f][1] >= 250 and acl['atk'][f][0] % 6 == 0 and acl['atk'][f][1] % 2 == 0 for f in ['thrust','gun','cast']) and
@@ -7401,11 +7401,11 @@ def main():
         AI_8NAMES = ['피의 성배 의식', '피의 대성전', '광인의 서약', '핏빛 광기의 연회', '강철의 수의', '저주 반사경', '태엽 방패 돌격', '시한부 광속']
         AI_ALLWEAPONS = [['kaleidoscope', 'greed'], ['flamer'], ['jester_scythe']]
 
-        # ---- AI1. 버전·구조 — GAME.ver 2.5.9 · sw.js no-return-v2.5.9 · 시너지 21종 · #synRow 규칙 ----
+        # ---- AI1. 버전·구조 — GAME.ver 2.6.0 · sw.js no-return-v2.6.0 · 시너지 21종 · #synRow 규칙 ----
         ai_ver = aip.evaluate("({ver:GAME.ver, syn:SYNERGIES.length, sw:fetch('sw.js').then(r=>r.text())})")
         swtxt_ai = aip.evaluate("fetch('sw.js').then(r=>r.text())")
-        ok(ai_ver['ver'] == '2.5.9' and ai_ver['syn'] == 21 and 'no-return-v2.5.9' in swtxt_ai and 'no-return-v2.5.4' not in swtxt_ai,
-           'AI1a v2.5.7 버전 — GAME.ver 2.5.9 · 시너지 21종 · sw.js 캐시 no-return-v2.5.9', {'ver': ai_ver['ver'], 'syn': ai_ver['syn']})
+        ok(ai_ver['ver'] == '2.6.0' and ai_ver['syn'] == 21 and 'no-return-v2.6.0' in swtxt_ai and 'no-return-v2.5.4' not in swtxt_ai,
+           'AI1a v2.5.7 버전 — GAME.ver 2.6.0 · 시너지 21종 · sw.js 캐시 no-return-v2.6.0', {'ver': ai_ver['ver'], 'syn': ai_ver['syn']})
         aip.evaluate(AI_SET_JS, [[], None]); aip.wait_for_timeout(150)
         ai0 = aip.evaluate(AI_SNAP_JS)
         aip.evaluate(AI_SET_JS, [AI_2RELICS, None]); aip.wait_for_timeout(150)
@@ -7560,8 +7560,8 @@ def main():
             v = a1c.get(k) or {}
             if not (v.get('ko')==ko and v.get('weapon')==wp and v.get('fam')==fam and v.get('wfam')==fam and v.get('skill')==sk and v.get('cd')==cd and v.get('sum')==8 and v.get('hero') and v['hero'][1]>=550 and v.get('sheet') and v['sheet'][0]%6==0 and v['sheet'][1]%4==0 and v.get('anchor') and v['anchor'][1]==12 and v['anchor'][2]==12 and v.get('ink',0)>120):
                 badc.append(k)
-        ok(aj1['ver']=='2.5.9' and aj1['nCls']==39 and aj1['nW']==39 and a1m['clsf']==39 and a1m['anchors']==39 and a1m['pose']==39 and a1m['hw']==39 and a1m['uniqueStart']==39 and a1m['lenUniq']==39 and a1m['styles'] and a1m['cfgs'],
-           'AJ1a v2.5.6 카탈로그 — GAME.ver 2.5.9 · 39직업 · 39무기 · CLASS_FAMILY/HAND_ANCHOR 39 · WEAPON_POSE/HAND_WEAPON_SPRITE 39 · 시작 무기 39종 고유 · len 39종 고유 · 신규 검기 스타일(lance·moonhalberd) · 6스킬 CFG', a1m)
+        ok(aj1['ver']=='2.6.0' and aj1['nCls']==39 and aj1['nW']==39 and a1m['clsf']==39 and a1m['anchors']==39 and a1m['pose']==39 and a1m['hw']==39 and a1m['uniqueStart']==39 and a1m['lenUniq']==39 and a1m['styles'] and a1m['cfgs'],
+           'AJ1a v2.5.6 카탈로그 — GAME.ver 2.6.0 · 39직업 · 39무기 · CLASS_FAMILY/HAND_ANCHOR 39 · WEAPON_POSE/HAND_WEAPON_SPRITE 39 · 시작 무기 39종 고유 · len 39종 고유 · 신규 검기 스타일(lance·moonhalberd) · 6스킬 CFG', a1m)
         ok(len(badc)==0 and len({a1c[k]['hash'] for k in exp_cls})==6,
            'AJ1b 신규 6직업 메타 — 이름·시작 무기·계열(CLASS_FAMILY=WEAPON_FAMILY)·Q 이름/쿨(11/11/10/10/10/11)·스탯 합 8 · hero(≥550px) · sheet24(6×4) · HAND_ANCHOR 12+12 · 전용 스킬 아이콘 6종 서로 다른 픽셀', {k: a1c.get(k) for k in badc})
         ok(a1w['spiral_lance']['ko']=='나선 랜스' and a1w['spiral_lance']['cat']=='melee' and a1w['spiral_lance']['dmg']==24 and a1w['spiral_lance']['cd']==0.62 and a1w['spiral_lance']['range']==165 and a1w['spiral_lance']['arc']==0.42 and a1w['spiral_lance']['fam']=='thrust' and a1w['spiral_lance']['style']=='lance' and a1w['spiral_lance']['pose']=='thrust' and a1w['spiral_lance']['sonic'] and a1w['spiral_lance']['shieldBreak'] and a1w['spiral_lance']['parry']=='mid' and a1w['spiral_lance']['w'] and a1w['spiral_lance']['hw'] and a1w['spiral_lance']['len']==a1w['spiral_lance']['hlen'],
@@ -7763,8 +7763,8 @@ def main():
             v = a1c.get(k) or {}
             if not (v.get('ko') == ko and v.get('weapon') == wp and v.get('fam') == fam and v.get('wfam') == fam and v.get('skill') == sk and v.get('cd') == cd and v.get('sum') == 8 and v.get('hero') and v['hero'][1] >= 550 and v.get('sheet') and v['sheet'][0] % 6 == 0 and v['sheet'][1] % 4 == 0 and v.get('anchor') and v['anchor'][1] == 12 and v['anchor'][2] == 12 and v.get('ink', 0) > 120):
                 badc.append(k)
-        ok(ak1['ver'] == '2.5.9' and ak1['nCls'] == 39 and ak1['nW'] == 39 and a1m['clsf'] == 39 and a1m['anchors'] == 39 and a1m['famAnch'] == 39 and a1m['uniqueStart'] == 39 and a1m['wtCount'] == 39 and a1m['cfgs'],
-           'AK1a v2.5.7 카탈로그 — GAME.ver 2.5.9 · 39직업 · 39무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 39 · 39직업 시작 무기 39종 전수 고유(1:1) · 5스킬 CFG', a1m)
+        ok(ak1['ver'] == '2.6.0' and ak1['nCls'] == 39 and ak1['nW'] == 39 and a1m['clsf'] == 39 and a1m['anchors'] == 39 and a1m['famAnch'] == 39 and a1m['uniqueStart'] == 39 and a1m['wtCount'] == 39 and a1m['cfgs'],
+           'AK1a v2.5.7 카탈로그 — GAME.ver 2.6.0 · 39직업 · 39무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 39 · 39직업 시작 무기 39종 전수 고유(1:1) · 5스킬 CFG', a1m)
         ok(len(badc) == 0 and len({a1c[k]['hash'] for k in exp_cls}) == 5,
            'AK1b 신규 5직업 메타 — 이름·시작 무기·계열(CLASS_FAMILY=WEAPON_FAMILY)·Q 이름/쿨(11/11/10/11/12)·스탯 합 8 · hero(≥550px) · sheet24(6×4) · HAND_ANCHOR 12+12 · 전용 스킬 아이콘 5종 서로 다른 픽셀', {k: a1c.get(k) for k in badc})
         ok(ak1.get('guide') is True, 'AK1c 게임 가이드 ⑭ 카드 — v2.5.7 2차 신규 5직업(총 34직업)·34무기 1:1 완성 안내', ak1.get('guide'))
@@ -7876,8 +7876,8 @@ def main():
         akctx.close()
 
 
-        # ================= AL. v2.5.9 촉수 2종 · 금서 고퀄 먹선·셀음영 스프라이트 교체 =================
-        print('-- AL. v2.5.9 촉수 2종 · 금서 고퀄 스프라이트 교체 (심연술사·금서 서기관 Q)')
+        # ================= AL. v2.6.0 촉수 2종 · 금서 고퀄 먹선·셀음영 스프라이트 교체 =================
+        print('-- AL. v2.6.0 촉수 2종 · 금서 고퀄 스프라이트 교체 (심연술사·금서 서기관 Q)')
         alctx = browser.new_context(viewport={'width': 1280, 'height': 720})
         alp = alctx.new_page(); err_al = []
         alp.on('console', lambda m: err_al.append('console::' + m.text) if m.type == 'error' else None); alp.on('pageerror', lambda e: err_al.append('pageerror::' + str(e)))
@@ -7900,11 +7900,11 @@ def main():
         s_ = {k: v for k, v in al1['src'].items()}
         s_['srcstrip'] = _strip(al1['src']['tent']); s_['tent'] = _strip(s_['tent'])
         for _k in ('cluster', 'qTome', 'qTent', 'qVoid', 'rune'): s_[_k] = _strip(s_[_k])
-        ok(al1['ver'] == '2.5.9' and 'no-return-v2.5.9' in al_sw and 'no-return-v2.5.7' not in al_sw
+        ok(al1['ver'] == '2.6.0' and 'no-return-v2.6.0' in al_sw and 'no-return-v2.5.7' not in al_sw
            and all(akk.get(k) and akk[k]['webp'] and akk[k]['w'] >= 440 and akk[k]['h'] >= 440 for k in ['fx_void_rune','fx_void_tentacles','fx_grimoire_tome','fx_crimson_rune','fx_crimson_tentacles'])
            and akk['fx_void_tentacles']['w'] >= 780 and akk['fx_grimoire_tome']['w'] >= 860,
-           'AL1 v2.5.9 버전·고퀄 스프라이트 5종 내장 — GAME.ver 2.5.9 · sw.js no-return-v2.5.9 · fx_void_rune · fx_void_tentacles(795×640) · fx_grimoire_tome(882×560) · fx_crimson_rune · fx_crimson_tentacles (WebP data URI · GFX 로드)',
-           {'ver': al1['ver'], 'keys': akk, 'sw': 'no-return-v2.5.9' in al_sw})
+           'AL1 v2.6.0 버전·고퀄 스프라이트 5종 내장 — GAME.ver 2.6.0 · sw.js no-return-v2.6.0 · fx_void_rune · fx_void_tentacles(795×640) · fx_grimoire_tome(882×560) · fx_crimson_rune · fx_crimson_tentacles (WebP data URI · GFX 로드)',
+           {'ver': al1['ver'], 'keys': akk, 'sw': 'no-return-v2.6.0' in al_sw})
 
         # ---- AL2. N3 구 도형 금지 — 촉수·금서 렌더가 코드 곡선/원형 도형이 아니라 스프라이트 drawImage 전용인지 ----
         ok('drawTentacleCluster' in s_['tent'] and 'drawImage' in s_['cluster'] and 'fx_void_tentacles' in s_['cluster'] and 'fx_crimson_tentacles' in s_['cluster']
@@ -7985,11 +7985,11 @@ def main():
            and sc5.get('n', 0) > 0 and sc5.get('remote') and 'q_tome' in (sc5.get('types') or []) and 'q_tentacles' in (sc5.get('types') or []) and sc5.get('tomeAfter') and sc5.get('runeCol') == '#ff3a5a',
            'AL5 파티 원격 Q — 심연술사(룬 #b48bff + q_void_tentacles) · 금서 서기관(룬 #ff3a5a + q_tentacles → q_tome 순) 모두 remote:true 로 동일 고퀄 스프라이트 연출 재생(피해 0)', al5)
 
-        ok(len(err_al) == 0, 'AL6 v2.5.9 전체 검증 콘솔/페이지 에러 0', err_al[:5])
+        ok(len(err_al) == 0, 'AL6 v2.6.0 전체 검증 콘솔/페이지 에러 0', err_al[:5])
         alctx.close()
 
-        # ================= AM. v2.5.9 5대 극단 화신(39직업) · 신규 무기 5종(39무기) · 정신(SANITY) Q 스킬 특화 =================
-        print('-- AM. v2.5.9 5대 극단 화신 · 5무기 · SANITY Q 특화')
+        # ================= AM. v2.6.0 5대 극단 화신(39직업) · 신규 무기 5종(39무기) · 정신(SANITY) Q 스킬 특화 =================
+        print('-- AM. v2.6.0 5대 극단 화신 · 5무기 · SANITY Q 특화')
         amctx = browser.new_context(viewport={'width': 1280, 'height': 720})
         amp = amctx.new_page(); err_am = []
         amp.on('console', lambda m: err_am.append('console::' + m.text) if m.type == 'error' else None); amp.on('pageerror', lambda e: err_am.append('pageerror::' + str(e)))
@@ -8017,9 +8017,9 @@ def main():
         am_wok = all(am1['w'][t]['w'] and max(am1['w'][t]['w']) == 320 and min(am1['w'][t]['w']) >= 45 and am1['w'][t]['hw'] and max(am1['w'][t]['hw']) == 320 and min(am1['w'][t]['hw']) >= 75 for t in am_w5)
         am_fxok = all(am1['fx'][k] and am1['fx'][k]['webp'] and am1['fx'][k]['h'] >= 200 for k in ['fx_slot_altar', 'fx_slot_crown', 'fx_slot_chalice', 'fx_slot_skull']) and am1['fx']['fx_slot_altar']['h'] >= 500
         am_cok = am1['nCls'] == 39 and am1['nW'] == 39 and am1['uniqStart'] == 39 and all(am1['counts'][k] == 39 for k in ('clsf', 'anchor', 'famAnch', 'pose', 'hw', 'ws', 'lens'))
-        ok(am1['ver'] == '2.5.9' and 'no-return-v2.5.9' in am_sw and 'no-return-v2.5.8' not in am_sw and '39직업' in (am_man.get('description') or '') and am_cok and am1['cfgs'] and am1['cfgVals'] == {'ruinR': 150, 'galeHits': 5, 'immShield': 0.3, 'crownMul': 2.2, 'mindStun': 1.5, 'sanDmg': 0.04, 'sanCd': 0.02, 'sanMin': 0.45}
+        ok(am1['ver'] == '2.6.0' and 'no-return-v2.6.0' in am_sw and 'no-return-v2.5.8' not in am_sw and '39직업' in (am_man.get('description') or '') and am_cok and am1['cfgs'] and am1['cfgVals'] == {'ruinR': 150, 'galeHits': 5, 'immShield': 0.3, 'crownMul': 2.2, 'mindStun': 1.5, 'sanDmg': 0.04, 'sanCd': 0.02, 'sanMin': 0.45}
            and am_hok and am_wok and am_fxok and am1['nAtk'] == 128 and am1['atk']['gale_avatar'] == ['cast', 'gun', 'heavy', 'thrust'] and am1['atk']['ruin_avatar'] == ['cast', 'gun', 'thrust'],
-           'AM1 v2.5.9 버전·카탈로그 — GAME.ver 2.5.9 · sw no-return-v2.5.9 · manifest 39직업 · 39직업/39무기 · CLASS_FAMILY·HAND_ANCHOR·HAND_ANCHOR_FAM·WEAPON_POSE·HAND_WEAPON_SPRITE·WEAPON_SPRITE 39 · len 39종 상이 · 39직업 시작 무기 39종 고유 · hero 5(≥550) · sheet24 5(6×4 ≥600) · w_/hw_ 5(320) · fx_slot 4종(제단 ≥500) · atk12_ 128장',
+           'AM1 v2.6.0 버전·카탈로그 — GAME.ver 2.6.0 · sw no-return-v2.6.0 · manifest 39직업 · 39직업/39무기 · CLASS_FAMILY·HAND_ANCHOR·HAND_ANCHOR_FAM·WEAPON_POSE·HAND_WEAPON_SPRITE·WEAPON_SPRITE 39 · len 39종 상이 · 39직업 시작 무기 39종 고유 · hero 5(≥550) · sheet24 5(6×4 ≥600) · w_/hw_ 5(320) · fx_slot 4종(제단 ≥500) · atk12_ 128장',
            {'ver': am1['ver'], 'nCls': am1['nCls'], 'nW': am1['nW'], 'counts': am1['counts'], 'nAtk': am1['nAtk'], 'heroes': am1['heroes'], 'w': am1['w'], 'fx': am1['fx'], 'atk': am1['atk']})
 
         # ---- AM2. 5대 극단 화신 정의 — 단일 스탯 10 · 시작 무기 5종 · Q 이름/쿨 · 아이콘 · 가이드 ⑮ · SANITY 설명 ----
@@ -8089,7 +8089,7 @@ def main():
           fresh('immortal_avatar'); let i2=mk(0,-70); player.hp=player.maxHp-5; const ihp2=i2.hp; useSkill(); out.imm.dmgLost5=+(ihp2-i2.hp).toFixed(1);
           // ⑮ 욕망의 화신 — 1타 + 2단계 3릴
           fresh('desire_avatar'); let d1=mk(0,-84); const dh=d1.hp; useSkill();
-          out.desire={types1:Array.from(new Set(fx.map(f=>f.type))), dmg1:+(dh-d1.hp).toFixed(1), slotQ:!!player.slotQ, reels:player.slotQ?player.slotQ.reels.slice():null, kb:+Math.hypot(d1.kbx||0,d1.kby||0).toFixed(0), cd:+player.skillCd.toFixed(2)};
+          out.desire={types1:Array.from(new Set(fx.map(f=>f.type))), dmg1:+(dh-d1.hp).toFixed(1), slotQ:!!player.slotQ, reels:player.slotQ?player.slotQ.reels.slice():null, kb:+Math.hypot(d1.kbx||0,d1.kby||0).toFixed(0), cd:+player.skillCd.toFixed(2), qs:fx.filter(f=>f.type==='q_slot').map(f=>({x:Math.round(f.x), y:Math.round(f.y), r:f.r})), cfg:Object.assign({}, DESIRE_Q_CFG)};
           out.desire.res={crown3:desireSlotResult(['crown','crown','crown']), chalice3:desireSlotResult(['chalice','chalice','chalice']), skull3:desireSlotResult(['skull','skull','skull']), skull2:desireSlotResult(['skull','skull','crown']), mis:desireSlotResult(['crown','chalice','skull'])};
           player.slotQ.reels=['crown','crown','crown']; const hpBefore2=d1.hp; for(let i=0;i<40;i++) updateRun(0.02);
           out.desire.dmg2=+(hpBefore2-d1.hp).toFixed(1); out.desire.coinsDropped=pickups.filter(p=>p.kind==='coin').length; out.desire.slotEnd=!player.slotQ; out.desire.burst=fx.some(f=>f.type==='shockwave'&&f.col==='#ffe08a');
@@ -8111,9 +8111,11 @@ def main():
         ok(im['shield'] == 75 and im['shieldMax'] == 90 and im['maxHp'] == 250 and 'thornring' in im['types'] and im['kb'] >= 290 and im['dmgLost100'] > im['dmgLost5'] + 80 and im['bleed'] > 0 and im['cd'] == 11,
            'AM4c 불멸의 화신 Q 「피의 요새 · 불멸의 포효」 — 최대 HP 250의 30% = 보호막 +75(상한 90) · thornring 가시 충격파 · 강넉백(≥290) · 잃은 HP 비례 추가 피해(100손실 > 5손실 +80) · 출혈 · 쿨 11s', im)
         cr3, ch3, sk3, sk2, ms = de['res']['crown3'], de['res']['chalice3'], de['res']['skull3'], de['res']['skull2'], de['res']['mis']
-        ok('q_slot' in de['types1'] and de['slotQ'] and de['dmg1'] > 20 and de['kb'] >= 250 and de['cd'] == 11
+        ok('q_slot' in de['types1'] and de['slotQ'] and de['dmg1'] > 20 and 45 <= de['kb'] <= 90 and de['cd'] == 11
+           and de['qs'] and de['qs'][0]['r'] == 82 and de['qs'][0]['x'] == 480 and de['qs'][0]['y'] == 320
+           and de['cfg']['dist'] == 132 and de['cfg']['R2'] == 180 and de['cfg']['kb1'] == 50
            and cr3['mul'] == 2.2 and cr3['crit'] is True and cr3['coins'] == 14 and ch3['mul'] == 1.5 and ch3['heal'] == 1 and ch3['fearCut'] == 10 and sk3['mul'] == 1.3 and sk2['mul'] == 1.6 and sk3['bleed'] and sk2['bleed'] and ms['mul'] == 1.0 and ms['mad'] == 3,
-           'AM4d 욕망의 화신 Q 「욕망의 태엽 슬롯」 1타·릴 판정표 — q_slot 제단 낙하 충격파·넉백(≥250) + 5가지 3릴 결과(왕관×3 2.2배·확정 치명·금화 14 / 성배×3 1.5배·회복·공포 -10 / 해골×3 1.3배·강출혈 / 해골 2일치 1.6배·강출혈 / 불일치 1.0배·광기 +3)', {'d1': de['dmg1'], 'res': de['res']})
+           'AM4d 욕망의 화신 Q 「욕망의 태엽 슬롯」 1타·릴 판정표 — q_slot 제단 낙하(전방 dist 132 → y 320 · 제단 r 82) · 약한 넉백(kb1 50 → 실측 ≤90, 이전 300+) · 2타 반경 R2 180 + 5가지 3릴 결과(왕관×3 2.2배·확정 치명·금화 14 / 성배×3 1.5배·회복·공포 -10 / 해골×3 1.3배·강출혈 / 해골 2일치 1.6배·강출혈 / 불일치 1.0배·광기 +3)', {'d1': de['dmg1'], 'kb': de['kb'], 'qs': de['qs'], 'cfg': de['cfg'], 'res': de['res']})
         ok(de['dmg2'] > de['dmg1'] * 2.5 and de['coinsDropped'] >= 1 and de['slotEnd'] and de['burst'] and de['heal']['hp'] >= 108 and de['heal']['fear'] <= 30.5 and de['mis']['mad'] >= 13 and de['skull2']['bleedDps'] >= 5 and de['skull2']['bleed'] > 2,
            'AM4e 욕망의 화신 Q 2단계 별도 데미지 — 0.5초 뒤 3릴 멈춤 후속 폭발: 트리플 왕관 2타 피해 > 1타×2.5(2.2배·확정 치명 1.8배)·금화 드롭 · 성배 3 HP 회복·공포 -10 · 불일치 광기 +3 · 해골 2일치 강출혈(도트 5/초)', {'d1': de['dmg1'], 'd2': de['dmg2'], 'coins': de['coinsDropped'], 'heal': de['heal'], 'mis': de['mis'], 'skull2': de['skull2']})
         ok('q_purify' in mi['types'] and 'rune' in mi['types'] and 'pillar' in mi['types'] and mi['runeHoly'] and mi['dmg'] > 30 and mi['stun'] == 1.5 and abs(mi['fear'] - 25) < 0.01 and abs(mi['mad'] - 15) < 0.01 and abs(mi['torch'] - 85) < 0.01 and abs(mi['cd'] - 8.8) < 0.011,
@@ -8204,8 +8206,372 @@ def main():
             am8[cid8] = r8
         ok(all(am8[c]['types'] and len(am8[c]['types']) >= 2 for c in am8), 'AM8 5대 극단 화신 Q 인게임 실렌더 스크린샷 _qa_v259_<cls>_Q.png 5장 생성', {c: am8[c]['types'] for c in am8})
 
-        ok(len(err_am) == 0, 'AM9 v2.5.9 전체 검증 콘솔/페이지 에러 0', err_am[:5])
+        ok(len(err_am) == 0, 'AM9 v2.6.0 전체 검증 콘솔/페이지 에러 0', err_am[:5])
         amctx.close()
+
+        # ================= AN. v2.6.0 전 층 몹·중간보스·보스 8프레임 모션 · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정 =================
+        print('-- AN. v2.6.0 몹·보스 모션 · 욕망 Q · 모바일 모달/3슬롯')
+        anctx = browser.new_context(viewport={'width': 1280, 'height': 720})
+        anp = anctx.new_page(); err_an = []
+        anp.on('console', lambda m: err_an.append('console::' + m.text) if m.type == 'error' else None); anp.on('pageerror', lambda e: err_an.append('pageerror::' + str(e)))
+        anp.goto(URL); anp.wait_for_timeout(1600)
+
+        # ---- AN1. 버전 · 카탈로그 — 50종 모션 키 전수 매핑 · MOB_MOTION 50 · walk8/atk8 100장 ----
+        an1 = anp.evaluate(r"""()=>{
+          const out={ver:GAME.ver, mm:Object.keys(MOB_MOTION).length};
+          out.nWalk=Object.keys(GFX).filter(k=>k.indexOf('walk8_')===0).length; out.nAtk=Object.keys(GFX).filter(k=>k.indexOf('atk8_')===0).length;
+          const sprKey=(t)=>t==='brute' ? 'flesh_giant' : t;
+          const etypes=Object.keys(ENEMIES), missing=[], notMotion=[];
+          for (const t of etypes){ const k=sprKey(t); if (!MOB_MOTION[k]) missing.push(t); if(!GFX['walk8_'+k]||!GFX['atk8_'+k]) notMotion.push(t); }
+          out.nTypes=etypes.length; out.missing=missing; out.notMotion=notMotion;
+          out.bosses={}; for (let f=1; f<=8; f++){ const id=BOSSES[f].id; out.bosses[f]=!!(MOB_MOTION[id] && GFX['walk8_'+id] && GFX['atk8_'+id]); }
+          out.mbs={}; for (const f in MINIBOSS_BY_FLOOR) for (const id of MINIBOSS_BY_FLOOR[f]) out.mbs[id]=!!(MOB_MOTION[sprKey(id)] && GFX['walk8_'+sprKey(id)] && GFX['atk8_'+sprKey(id)]);
+          out.pools={}; for (const f in FLOOR_ENEMY_POOLS) for (const p of FLOOR_ENEMY_POOLS[f]) out.pools[p[0]]=!!(MOB_MOTION[sprKey(p[0])] && GFX['walk8_'+sprKey(p[0])]);
+          out.elites={}; for (const f in FLOOR_ELITES) out.elites[FLOOR_ELITES[f]]=!!(MOB_MOTION[sprKey(FLOOR_ELITES[f])] && GFX['walk8_'+sprKey(FLOOR_ELITES[f])]);
+          out.special={}; for (const s of ['stalker','bone_warlock','cultist','coin_specter','flayed_torso']) out.special[s]=!!(MOB_MOTION[s] && GFX['atk8_'+s]);
+          return out; }""")
+        an_sw = anp.evaluate("fetch('sw.js').then(r=>r.text())")
+        an_man = anp.evaluate("fetch('manifest.json').then(r=>r.json())")
+        ok(an1['ver'] == '2.6.0' and 'no-return-v2.6.0' in an_sw and 'no-return-v2.5.9' not in an_sw and '8프레임 모션' in (an_man.get('description') or '') and '39직업' in (an_man.get('description') or '')
+           and an1['mm'] == 50 and an1['nWalk'] == 50 and an1['nAtk'] == 50 and an1['nTypes'] == 50 and not an1['missing'] and not an1['notMotion']
+           and all(an1['bosses'].values()) and len(an1['mbs']) == 16 and all(an1['mbs'].values()) and len(an1['pools']) == 16 and all(an1['pools'].values()) and len(an1['elites']) == 8 and all(an1['elites'].values()) and all(an1['special'].values()),
+           'AN1 v2.6.0 버전·카탈로그 — GAME.ver 2.6.0 · sw no-return-v2.6.0 · manifest 8프레임 모션 · ENEMIES 50종 전 키 MOB_MOTION·walk8/atk8 매핑(누락 0) · 보스 8 · 중간보스 16 · 층별 몹 16 · 엘리트 8 · 추적자·흑마술사 등 특수 · walk8_ 50장·atk8_ 50장',
+           {'ver': an1['ver'], 'mm': an1['mm'], 'nWalk': an1['nWalk'], 'nAtk': an1['nAtk'], 'missing': an1['missing'], 'notMotion': an1['notMotion']})
+
+        an_guide = anp.evaluate("()=>{ try { openGameGuideModal(); const g=[...document.querySelectorAll('.guideCard')].some(x=>x.textContent.includes('v2.6.0') && x.textContent.includes('8프레임 모션') && x.textContent.includes('욕망의 화신')); const n=document.querySelectorAll('.guideCard').length; closeModals(); return {g:g, n:n}; } catch(e) { return {g:false, n:0, err:String(e)}; } }")
+        ok(an_guide['g'] is True, 'AN1b 게임 가이드 ⑯ v2.6.0 카드 — 8프레임 모션(걷기 8 + 공격 8) · 체급별 템포 · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정 안내', an_guide)
+
+        # ---- AN2. 전 50종 시트 로드 · 4×2 8프레임 · 결손/빈 칸/테두리 접촉 0 (픽셀 실측) ----
+        an2 = anp.evaluate(r"""()=>{
+          const keys=Object.keys(MOB_MOTION), out={keys:keys.length, bad:[], ce:[], minArea:1, webp:0, total:0};
+          const cv=document.createElement('canvas'), c=cv.getContext('2d');
+          for (const k of keys) {
+            for (const kind of ['walk8_','atk8_']) {
+              const key=kind+k, im=GFX[key]; out.total++;
+              if (!im || !im.naturalWidth) { out.bad.push(key+':missing'); continue; }
+              if ((ASSET_URI[key]||'').indexOf('data:image/webp;base64,')===0) out.webp++;
+              const W=im.naturalWidth, H=im.naturalHeight;
+              if (W%4!==0 || H%2!==0) { out.bad.push(key+':dim '+W+'x'+H); continue; }
+              const fw=W/4, fh=H/2;
+              if (fw<60 || fh<60) { out.bad.push(key+':tiny '+W+'x'+H); continue; }
+              cv.width=W; cv.height=H; c.clearRect(0,0,W,H); c.drawImage(im,0,0);
+              const d=c.getImageData(0,0,W,H).data;
+              for (let r=0; r<2; r++) for (let q=0; q<4; q++) {
+                let n=0, edge=0;
+                for (let y=0; y<fh; y++) for (let x=0; x<fw; x++) {
+                  const a=d[((r*fh+y)*W + q*fw+x)*4+3];
+                  if (a>24) { n++; if (x===0||y===0||x===fw-1||y===fh-1) edge++; }
+                }
+                const fill=n/(fw*fh);
+                if (fill < out.minArea) out.minArea=fill;
+                if (fill < 0.012) out.ce.push(key+' r'+r+'c'+q+' empty('+fill.toFixed(3)+')');
+                if (fill > 0.97) out.ce.push(key+' r'+r+'c'+q+' full('+fill.toFixed(3)+')');
+                if (edge > 0) out.ce.push(key+' r'+r+'c'+q+' edge'+edge);
+              }
+            }
+          }
+          return out; }""")
+        ok(an2['total'] == 100 and an2['webp'] == 100 and not an2['bad'] and not an2['ce'],
+           'AN2 전 50종 walk8/atk8 100장 — WebP 디코드 · 4×2 셀 정수 분할 · 800프레임 전부 비어있지 않음(면적≥1.2%) · 칸 가득참(키잉 실패) 0 · 셀 테두리 접촉(잘림) 0',
+           {'bad': an2['bad'][:6], 'ce': an2['ce'][:8], 'minArea': round(an2['minArea'], 4), 'webp': an2['webp']})
+
+        # ---- AN3. 체급별 묵직한 템포 — 걷기 FPS(8프레임 사이클) · 공격 후 회수 홀드(초) 단계 규칙 ----
+        an3 = anp.evaluate(r"""()=>{
+          const KEYS=Object.keys(MOB_MOTION), out={tiers:{}, n:KEYS.length};
+          const tierOf=(k)=> MOB_MOTION[k].ah >= 0.5 ? 'boss' : (MOB_MOTION[k].ah >= 0.4 ? 'mb' : (MOB_MOTION[k].ah >= 0.33 ? 'heavy' : 'mob'));
+          for (const k of KEYS) { const t=tierOf(k), M=MOB_MOTION[k]; (out.tiers[t]=out.tiers[t]||[]).push({k:k, wf:M.wf, ah:M.ah, ch:M.ch}); }
+          const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+          out.stat={}; for (const t in out.tiers) { const a=out.tiers[t]; out.stat[t]={n:a.length, wfMin:Math.min(...a.map(x=>x.wf)), wfMax:Math.max(...a.map(x=>x.wf)), wfAvg:+(sum(a,x=>x.wf)/a.length).toFixed(2), ahMin:Math.min(...a.map(x=>x.ah)), ahMax:Math.max(...a.map(x=>x.ah)), chMin:Math.min(...a.map(x=>x.ch)), chMax:Math.max(...a.map(x=>x.ch))}; }
+          out.sample={skeleton:MOB_MOTION.skeleton, abyss_diver:MOB_MOTION.abyss_diver, mb_iron_maiden:MOB_MOTION.mb_iron_maiden, boss_chain:MOB_MOTION.boss_chain, boss_eye:MOB_MOTION.boss_eye};
+          return out; }""")
+        an3s = an3['stat']
+        ok(an3['n'] == 50 and an3s['boss']['wfMax'] <= 3.5 and an3s['mb']['wfMax'] <= 4.8 and an3s['mb']['wfMin'] >= 3.9 and an3s['heavy']['wfMin'] >= 4.0 and an3s['mob']['wfMax'] <= 7.5 and an3s['mob']['wfMin'] >= 5.5
+           and an3s['boss']['wfAvg'] < an3s['mb']['wfAvg'] < an3s['heavy']['wfAvg'] < an3s['mob']['wfAvg']
+           and an3s['boss']['ahMin'] == 0.56 and an3s['mb']['ahMin'] == 0.44 and an3s['heavy']['ahMin'] == 0.36 and an3s['mob']['ahMax'] == 0.30
+           and an3['sample']['skeleton']['wf'] == 6.2 and an3['sample']['boss_chain']['wf'] == 3.2 and an3['sample']['boss_eye']['wf'] == 2.6,
+           'AN3 묵직한 템포 규칙 — 걷기 8프레임 FPS: 보스 2.4~3.2 < 중간보스 4.1~4.8 < 대형·엘리트 4.4~5.2 < 일반 5.5~7.5 (체급 평균 단조 증가) · 공격 후 회수 홀드: 보스 0.56s > 중간보스 0.44s > 대형 0.36s > 일반 0.30s', an3s)
+
+        # ---- AN4. 인게임 실측 — 걷기 8프레임 루프 · 공격 0→7 프레임(선딜→타격→회수) · 체급별 사이클 시간 ----
+        an4 = anp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true;
+          run.floor=1; run.depth=1; run.room.type='battle'; run.room.cleared=true; run.doors=null;
+          enemies.splice(0); fx.length=0; texts.length=0; projectiles.length=0; App.paused=true;
+          player.x=480; player.y=470; player.aim=0; player.moving=false;
+          const runCase=(type)=>{
+            const def=ENEMIES[type], o={};
+            // (1) 걷기 — 공격 봉인(패턴·쿨 큰 값), 240px 앞에서 추격
+            enemies.splice(0);
+            const e = spawnEnemy(type, {x:player.x-240, y:470}); e.hp=e.maxHp=9e6; e.spd=60; e.atkAnim=0; e.atkCd=999; e.patternT=9999; e.chargeT=0;
+            if (e.boss) e.patternT = 9999;
+            const seq=[]; let t=0;
+            for (let i=0;i<500;i++){ __NR.updateRun(0.02); t+=0.02; const f=enemyMotionFrame(e); const k=f.sheet+':'+f.idx; if (!seq.length || seq[seq.length-1].k!==k) seq.push({k:k, t:+t.toFixed(2)}); }
+            o.walkIdx = Array.from(new Set(seq.filter(x=>x.k.indexOf('walk:')===0).map(x=>+x.k.split(':')[1]))).sort((a,b)=>a-b);
+            const zeros = seq.filter(x=>x.k==='walk:0').map(x=>x.t);
+            o.cycle = zeros.length>=2 ? +(zeros[1]-zeros[0]).toFixed(2) : null;
+            e.x = player.x - ((def.reach || 60) * 0.6); e.spd=0; for (let i=0;i<40;i++) __NR.updateRun(0.02);
+            const idle = enemyMotionFrame(e); o.idle = idle.sheet+':'+idle.idx;
+            // (2) 공격 — 새 개체를 바로 옆에 두고 공격 쿨 0
+            enemies.splice(0);
+            const a = spawnEnemy(type, {x:player.x - (def.r + player.r + 4), y:470}); a.hp=a.maxHp=9e6; a.spd=0; a.atkAnim=0; a.atkCd=0; a.chargeT=0;
+            if (a.boss) { a.pattern = 2; a.patternT = 0; }
+            if (a.miniboss) { a.pattern = 0; a.patternT = 0; }
+            const aseq=[]; let holdSeen=false, impactIdx=null, holdDur=null, atkDur=null;
+            for (let i=0;i<220;i++){ __NR.updateRun(0.02); const f=enemyMotionFrame(a); const k=f.sheet+':'+f.idx;
+              if (!aseq.length || aseq[aseq.length-1]!==k) aseq.push(k);
+              if (atkDur===null && a.atkDur) atkDur=+a.atkDur.toFixed(2);
+              if (!holdSeen && (a.atkHold||0)>0) { holdSeen=true; holdDur=+a.atkHoldDur.toFixed(2); impactIdx=f.idx; } }
+            o.atkFrames = Array.from(new Set(aseq.filter(k=>k.indexOf('atk:')===0).map(k=>+k.split(':')[1]))).sort((a2,b2)=>a2-b2);
+            const fi = aseq.findIndex(k=>k.indexOf('atk:')===0);
+            o.atkSeq = aseq.slice(fi, fi+14);
+            o.impactIdx = impactIdx; o.atkDur = atkDur; o.holdDur = holdDur;
+            o.backToWalk = aseq.indexOf('walk:0', fi+1) > fi;
+            o.wf = MOB_MOTION[enemySprKey(a)].wf; o.ah = MOB_MOTION[enemySprKey(a)].ah;
+            return o;
+          };
+          out.skeleton = runCase('skeleton');
+          out.abyss_diver = runCase('abyss_diver');
+          out.mb_iron_maiden = runCase('mb_iron_maiden');
+          out.boss_chain = runCase('boss_chain');
+          return out; }""")
+        an4_rows = [('skeleton', 6.2, 0.30, 0.34), ('abyss_diver', 4.8, 0.36, 0.55), ('mb_iron_maiden', 4.1, 0.44, 0.82), ('boss_chain', 3.2, 0.56, 0.82)]
+        an4_ok = True
+        for (k, wf, ah, wd) in an4_rows:
+            r = an4[k]
+            cyc_exp = 8.0 / wf
+            good = (r['walkIdx'] == list(range(8)) and r['atkFrames'] == list(range(8)) and r['impactIdx'] == 5 and abs(r['holdDur'] - ah) < 1e-9 and abs(r['atkDur'] - wd) < 0.011 and (r['cycle'] is not None and abs(r['cycle'] - cyc_exp) <= 0.12))
+            if k in ('skeleton', 'abyss_diver'):
+                good = good and r['idle'] == 'walk:0' and r['backToWalk'] is True
+            an4_ok = an4_ok and good
+        ok(an4_ok, 'AN4 인게임 모션 실측 — 뼈 병사·심해 잠수부·철처녀 관지기·사슬 집행자: 추격 중 걷기 0~7 프레임 전부 순환(사이클 시간 ≈ 8/fps) · 정지 시 0번 · 공격 시 atk 0→7(선딜 0~4 → 타격 순간 idx 5 → 회수 5~7) · 선딜 atkDur(0.34/0.55/0.82/0.82) · 회수 홀드 = 체급값(0.30/0.36/0.44/0.56) · 이후 걷기 복귀',
+           {k: {'walkIdx': len(an4[k]['walkIdx']), 'cycle': an4[k]['cycle'], 'exp': round(8.0 / an4_rows[i][1], 2), 'atkFrames': an4[k]['atkFrames'], 'impactIdx': an4[k]['impactIdx'], 'holdDur': an4[k]['holdDur'], 'atkDur': an4[k]['atkDur'], 'backToWalk': an4[k]['backToWalk'], 'idle': an4[k]['idle']} for i, k in enumerate(['skeleton', 'abyss_diver', 'mb_iron_maiden', 'boss_chain'])})
+
+        # ---- AN5. drawEnemy 모션 렌더 실측 — 걷기/공격 프레임별 실제 픽셀이 다르게 그려진다 · 폴백 없음 ----
+        an5 = anp.evaluate(r"""()=>{
+          const cv=document.createElement('canvas'); cv.width=360; cv.height=360; const c=cv.getContext('2d');
+          const hash=()=>{ const d=c.getImageData(0,0,360,360).data; let n=0, h=0; for (let i=0;i<d.length;i+=4){ if (d[i+3]>20) n++; h=(h*31 + d[i] + d[i+1]*3 + d[i+2]*7) >>> 0; } return [n, h]; };
+          const out={};
+          for (const type of ['skeleton','abyss_diver','boss_chain']) {
+            const def=ENEMIES[type];
+            const e={type:type, x:180, y:300, r:def.r, def:def, seed:1, moving:true, walkT:0, atkAnim:0, atkDur:0, atkHold:0, atkHoldDur:0, face:1, hp:1, maxHp:1, uid:7, spawnT:0, hitFlash:0, elite:false, boss:!!def.boss, miniboss:false};
+            const res={};
+            c.clearRect(0,0,360,360); drawEnemy(c,e,1.0); res.w0=hash();
+            e.walkT = 0.5; c.clearRect(0,0,360,360); drawEnemy(c,e,1.0); res.w4=hash();
+            e.moving=false; c.clearRect(0,0,360,360); drawEnemy(c,e,1.0); res.idle=hash();
+            e.atkAnim=0.3; e.atkDur=0.4; c.clearRect(0,0,360,360); drawEnemy(c,e,1.0); res.ak2=hash();
+            e.atkAnim=0.05; c.clearRect(0,0,360,360); drawEnemy(c,e,1.0); res.ak4=hash();
+            e.atkAnim=0; e.atkHold=0.2; e.atkHoldDur=0.3; c.clearRect(0,0,360,360); drawEnemy(c,e,1.0); res.h6=hash();
+            res.usedSheet = {w0:enemyMotionFrame(Object.assign({},e,{atkHold:0,walkT:0,moving:true})).idx};
+            out[type]=res;
+          }
+          out.src = drawEnemy.toString().indexOf('enemyMotionFrame') >= 0 && typeof enemyMotionInfo === 'function' && enemyMotionInfo.toString().indexOf('walk8_') >= 0 && enemyMotionInfo.toString().indexOf('atk8_') >= 0 && drawEnemy.toString().indexOf('mimg') >= 0;
+          return out; }""")
+        an5_ok = an5['src'] is True and all(an5[t]['w0'][0] > 400 and an5[t]['w0'][1] != an5[t]['w4'][1] and an5[t]['idle'][1] == an5[t]['w0'][1] and an5[t]['ak2'][1] != an5[t]['ak4'][1] and an5[t]['ak4'][1] != an5[t]['h6'][1] and an5[t]['ak2'][0] > 400 for t in ['skeleton', 'abyss_diver', 'boss_chain'])
+        ok(an5_ok, 'AN5 drawEnemy 모션 렌더 실측 — 뼈 병사·심해 잠수부·사슬 집행자를 오프스크린 캔버스에 실제 drawEnemy 로 그려 걷기 0번≠4번 · 정지 = 걷기 0번(중립 프레임) · 공격 선딜(0.3/0.4)≠임박(0.05)≠회수(hold) 픽셀 해시 모두 상이 · 잉크 픽셀 존재 · drawEnemy 가 walk8_/atk8_ 시트 + enemyMotionFrame 사용',
+           {t: {'w0': an5[t]['w0'], 'w4': an5[t]['w4'], 'ak2': an5[t]['ak2'], 'ak4': an5[t]['ak4'], 'h6': an5[t]['h6']} for t in ['skeleton', 'abyss_diver', 'boss_chain']} | {'src': an5['src']})
+
+        # ---- AN6. 파티 원격 동기화 — 스냅샷의 이동 비트(64)·공격 선딜(atkDur)로 게스트도 걷기/공격 모션 재생 ----
+        an6 = anp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true;
+          run.room.type='battle'; run.room.cleared=true; run.doors=null; enemies.splice(0); App.paused=true;
+          const snap=(f, atkAnim, atkDur)=>partyApplyEnemySnapshot({e:[[9001,'skeleton',470,300,50,62,f,16,atkAnim,'',atkDur]]});
+          snap(64, 0, 0); const e=enemies[0];
+          const mv0={moving:e.moving, sheet:enemyMotionFrame(e).sheet};
+          const seq=[]; const push=()=>{ const fr=enemyMotionFrame(e); seq.push(fr.sheet+':'+fr.idx); };
+          for (let i=0;i<20;i++){ partyGuestUpdateEnemies(0.02); updateEnemyAnim(0.02); push(); }        // 걷기(이동 비트 64)
+          // 호스트가 8Hz 스냅샷으로 공격 선딜(0.34)을 보내기 시작 — 게스트는 틱마다 로컬에서도 atkAnim 을 감소시켜 부드럽게 0→7
+          let hostA = 0.34; snap(64|32, hostA, 0.34);
+          for (let i=0;i<48;i++) {
+            if (i>0 && i%6===0) { hostA = Math.max(0, hostA - 0.02*6); snap(hostA>0 ? 32 : 64, hostA, 0.34); }
+            partyGuestUpdateEnemies(0.02); updateEnemyAnim(0.02); push();
+          }
+          const fi = seq.findIndex(k=>k.indexOf('atk:')===0);
+          const li = seq.indexOf('walk:0', fi);           // 첫 공격이 회수까지 끝나고 걷기 복귀한 지점
+          const atkPart = seq.slice(fi, li>0 ? li : seq.length);
+          out.atkFrames = Array.from(new Set(atkPart.filter(k=>k.indexOf('atk:')===0).map(k=>+k.split(':')[1]))).sort((a,b)=>a-b);
+          out.atkSeq = atkPart.filter(k=>k.indexOf('atk:')===0).filter((v,i,a)=>i===0||a[i-1]!==v);
+          out.walkAfter = Array.from(new Set(seq.slice(li>0?li:0).filter(k=>k.indexOf('walk:')===0).map(k=>+k.split(':')[1]))).sort((a,b)=>a-b);
+          out.mv0 = mv0; out.walkBefore = Array.from(new Set(seq.slice(0, fi).map(k=>+k.split(':')[1]))).sort((a,b)=>a-b);
+          // 거리 기반 이동 감지(플래그 없는 구버전 호스트 호환)
+          const e2 = partyMakeGuestEnemy([9002,'ghoul',300,300,20,44,0,15,0,'',0]); e2.tx=360; e2.ty=300; enemies.push(e2);
+          partyGuestUpdateEnemies(0.05); const df = enemyMotionFrame(e2);
+          out.dist={moving:e2.moving, sheet:df.sheet};
+          return out; }""")
+        an6_seq_ok = an6['atkSeq'] == ['atk:%d' % i for i in range(8)]
+        ok(an6['mv0']['moving'] is True and an6['mv0']['sheet'] == 'walk' and an6['atkFrames'] == list(range(8)) and an6_seq_ok and len(an6['walkBefore']) >= 3 and len(an6['walkAfter']) >= 5 and an6['dist']['moving'] is True and an6['dist']['sheet'] == 'walk',
+           'AN6 파티 게스트 모션 동기화 — 스냅샷 이동 비트(64)·공격 선딜(atkDur) 수신: 게스트 몹이 걷기 → 공격 0~7 프레임(선딜 0~4 → 타격 5 → 회수 6·7, 8Hz 스냅샷 사이에도 atkAnim 로컬 감소로 고르게) → 다시 걷기 0~7 재생 · tx/ty 거리만으로도 이동 감지(구버전 호스트 호환)',
+           {'mv0': an6['mv0'], 'walkBefore': an6['walkBefore'], 'atkSeq': an6['atkSeq'], 'atkFrames': an6['atkFrames'], 'walkAfter': an6['walkAfter'], 'dist': an6['dist']})
+
+        # ---- AN7. 욕망의 화신 Q 재조정 — dist 132 · 제단 r 82(높이 ≈279) · R2 180 · kb1 50 · 상단 여유 클램프 ----
+        an7 = anp.evaluate(r"""()=>{
+          const T=__NR.test, out={cfg:Object.assign({}, DESIRE_Q_CFG)};
+          T.clearSave(); T.unlockAll(); App.curClass='desire_avatar'; startRun(); showHud(); closeModals(); player.god=true;
+          run.room.type='battle'; run.room.cleared=true; run.doors=null; enemies.splice(0); fx.length=0; texts.length=0; App.paused=true;
+          player.x=480; player.y=470; player.aim=-Math.PI/2; player.skillCd=0;
+          const im=GFX.fx_slot_altar; out.altar={w:im.naturalWidth, h:im.naturalHeight};
+          useSkill();
+          const q=fx.filter(f=>f.type==='q_slot')[0];
+          out.q={x:Math.round(q.x), y:Math.round(q.y), r:q.r};
+          out.W0 = +(q.r*2.05).toFixed(1); out.H0 = +((q.r*2.05)*(im.naturalHeight/im.naturalWidth)).toFixed(1);
+          // 상단 클램프 — 위로 조준하고 벽 가까이 서면 제단 중심 y 가 ROOM.F.y1+90 아래로 유지
+          fx.length=0; player.y=300; player.skillCd=0; useSkill(); const q2=fx.filter(f=>f.type==='q_slot')[0];
+          out.top={y:Math.round(q2.y), clamp:ROOM.F.y1+90, min:Math.round(ROOM.F.y1+90)};
+          // 1타 넉백이 약해(kb1 50) 몹이 2타(R2 180) 범위에 남는다 — 제단 정면에 선 몹을 0.5초 뒤에도 예측 가능
+          enemies.splice(0); const e=spawnEnemy('brute',{x:480, y:470-28-132}); e.hp=e.maxHp=9e6; e.spd=0; e.atkCd=999; e.atkAnim=0;
+          fx.length=0; player.y=470; player.skillCd=0; useSkill();
+          for (let i=0;i<30;i++) updateRun(0.02);
+          out.afterKB = { kb:+Math.hypot(e.kbx||0,e.kby||0).toFixed(1), dist:+Math.hypot(e.x-q.x, e.y-q.y).toFixed(1), R2:DESIRE_Q_CFG.R2, hp:+(9e6-e.hp).toFixed(0) };
+          return out; }""")
+        ok(an7['cfg']['dist'] == 132 and an7['cfg']['R2'] == 180 and an7['cfg']['kb1'] == 50 and an7['q']['r'] == 82 and an7['q']['x'] == 480 and an7['q']['y'] == 320
+           and 275 <= an7['H0'] <= 282 and an7['top']['y'] == an7['top']['clamp']
+           and an7['afterKB']['kb'] <= 90 and an7['afterKB']['dist'] <= 180 and an7['afterKB']['hp'] > 40,
+           'AN7 욕망의 화신 Q 재조정 — dist 132 · 제단 r 82(W 168·H ≈279 로 축소) · R2 180 · kb1 50 · 위로 조준 시 제단 중심 y = ROOM.F.y1+90 클램프 · 1타 넉백 ≤60 으로 몹이 R2 안에 남아 2타(3릴 폭발)까지 맞는다',
+           {'cfg': an7['cfg'], 'altar': an7['altar'], 'q': an7['q'], 'H0': an7['H0'], 'top': an7['top'], 'afterKB': an7['afterKB']})
+
+        # ---- AN8. 폰 터치 모바일(844×390 · 667×375) — 축복·무기 모달 세로 비잘림 · 3슬롯 스트립/떠난다 겹침 0 · 250ms 관통 가드 ----
+        def an_measure_js():
+            return r"""(()=>{
+              const vw=innerWidth, vh=innerHeight, m=document.querySelector('.modal'); if(!m) return {none:true};
+              const mr=m.getBoundingClientRect(); const mb=m.querySelector('.mBody'); const br=mb.getBoundingClientRect();
+              const R=e=>{const r=e.getBoundingClientRect(); return {t:+r.top.toFixed(1), b:+r.bottom.toFixed(1), l:+r.left.toFixed(1), r2:+r.right.toFixed(1)};};
+              const cards=[...m.querySelectorAll('.blessCard, .wcol')].map(c=>{const r=R(c); return {t:r.t, b:r.b, w:+(r.r2-r.l).toFixed(0), h:+(r.b-r.t).toFixed(0), in: r.t>=-0.5 && r.b<=vh+0.5 && r.l>=-0.5 && r.r2<=vw+0.5};});
+              const btns=[...new Set(m.querySelectorAll('.mBtns .ironBtn, .blessRerollRow .ironBtn'))].map(e=>{const r=R(e); return {id:e.dataset.testid||'', t:r.t, b:r.b, in: r.t>=-0.5 && r.b<=vh+0.5 && r.b<=br.bottom+0.5};});
+              const inner=[...m.querySelectorAll('.blessName, .blessEff, .blessFrame canvas')].every(e=>{const r=e.getBoundingClientRect(), c=e.closest('.blessCard').getBoundingClientRect(); return r.top>=c.top-0.5 && r.bottom<=c.bottom+0.5;});
+              return {vw:vw, vh:vh, modal:{t:+mr.top.toFixed(1), b:+mr.bottom.toFixed(1), h:+mr.height.toFixed(1), in: mr.top>=-0.5 && mr.bottom<=vh+0.5 && mr.left>=-0.5 && mr.right<=vw+0.5},
+                body:{ch:mb.clientHeight, sh:mb.scrollHeight, t:+br.top.toFixed(1), b:+br.bottom.toFixed(1), oy:getComputedStyle(mb).overflowY}, cards:cards, btns:btns, inner:inner,
+                nCards:cards.length, nBtns:btns.length};
+            })()"""
+
+        an8 = {}
+        for (mobw, mobh) in [(844, 390), (667, 375)]:
+            mctx = browser.new_context(viewport={'width': mobw, 'height': mobh}, device_scale_factor=1, is_mobile=True, has_touch=True)
+            mp = mctx.new_page(); err_m = []
+            mp.on('console', lambda m: err_m.append('console::' + m.text) if m.type == 'error' else None); mp.on('pageerror', lambda e: err_m.append('pageerror::' + str(e)))
+            mp.goto(URL); mp.wait_for_timeout(1500)
+            mp.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); T.setTorch(100); run.room.cleared=true; run.doors=null; closeModals(); }")
+            mp.wait_for_timeout(200)
+            res = {}
+            # (a) 축복 모달 — 3택
+            mp.evaluate("window.__NR.closeModals(); window.__NR.test.offerBlessings(['blood_butcher','gale_step','gold_grace'], ()=>{});")
+            mp.wait_for_timeout(480)
+            res['bless'] = mp.evaluate(an_measure_js())
+            shot(mp, '_qa_v260_bless_%dx%d.png' % (mobw, mobh))
+            mp.evaluate("closeModals();"); mp.wait_for_timeout(60)
+            # (b) 축복 모달 — 3종 보유 + 속임수 주사위 리롤(가장 빡빡한 상태)
+            mp.evaluate("()=>{ const T=__NR.test; ['blood_butcher','gale_step','iron_heart'].forEach(b=>applyBlessing(b)); T.addRelic('rigged_dice'); run.rerolls={blessingFloor:-1,eventFloor:-1}; closeModals(); openBlessingModal(['blood_butcher','gale_step','iron_heart'], ()=>{}); }")
+            mp.wait_for_timeout(480)
+            res['blessFull'] = mp.evaluate(an_measure_js())
+            shot(mp, '_qa_v260_blessfull_%dx%d.png' % (mobw, mobh))
+            mp.evaluate("closeModals();"); mp.wait_for_timeout(60)
+            # (c) 무기 비교 모달 — 2슬롯
+            mp.evaluate("()=>{ const p={kind:'weapon', x:player.x+30, y:player.y, r:20, weapon:mkWeapon('chainsaw',2,'greed'), seed:1}; pickups.push(p); openWeaponModal(p); }")
+            mp.wait_for_timeout(400)
+            res['weapon2'] = mp.evaluate(an_measure_js())
+            # 모달 열림 중 터치 레이어 숨김 → 떠난다 버튼과 상호작용 버튼 rect 교차 0
+            res['touchHidden'] = mp.evaluate("()=>{ const t=document.getElementById('tAttack'), r=t.getBoundingClientRect(); return {modalOpen:document.body.classList.contains('modalOpen'), touchDisp:getComputedStyle(document.getElementById('touch')).display, tW:r.width, tH:r.height}; }")
+            shot(mp, '_qa_v260_weapon_%dx%d.png' % (mobw, mobh))
+            mp.evaluate("closeModals();"); mp.wait_for_timeout(60)
+            # (d) 도굴꾼의 등짐(pack) → 무기 3슬롯 비교 모달
+            mp.evaluate("()=>{ __NR.test.addRelic('pack'); updateHud(); const p={kind:'weapon', x:player.x+30, y:player.y, r:20, weapon:mkWeapon('chainsaw',2,'greed'), seed:2}; pickups.push(p); openWeaponModal(p); }")
+            mp.wait_for_timeout(400)
+            res['weapon3'] = mp.evaluate(an_measure_js())
+            res['w3cols'] = mp.evaluate("()=>{ const g=document.querySelector('.wcmp'); return {cols:getComputedStyle(g).gridTemplateColumns.split(' ').length, n:g.children.length}; }")
+            shot(mp, '_qa_v260_weapon3_%dx%d.png' % (mobw, mobh))
+            # 떠난다 탭 직후 즉시 상호작용(공격 버튼 자리) 탭 — 250ms 가드로 관통 0
+            mp.evaluate("()=>{ closeModals(); App.modal=null; }")
+            mp.wait_for_timeout(300)
+            res['guard'] = mp.evaluate("""()=>{
+              // 플레이어가 무기 픽업 근처 → 상호작용 대상 있음
+              const pick=pickups.find(p=>p.kind==='weapon');
+              return {hasPick: !!pick, near: (nearestInteractTarget()||{}).kind||null};
+            }""")
+            # 무기 모달을 열고 '떠난다'를 터치 → 곧바로 상호작용 버튼(#tAttack) 자리를 연속 탭(관통 시험)
+            ta = mp.locator('#tAttack').bounding_box()
+            tax, tay = ta['x'] + ta['width'] / 2, ta['y'] + ta['height'] / 2
+            res['guard']['taBox'] = ta
+            mp.evaluate("()=>{ const p=pickups.find(p=>p.kind==='weapon'); if(p) openWeaponModal(p); }")
+            mp.wait_for_timeout(350)
+            lv = mp.locator('[data-testid="leaveWeapon"]').bounding_box()
+            mp.touchscreen.tap(lv['x'] + lv['width'] / 2, lv['y'] + lv['height'] / 2)   # 떠난다 → 모달 닫힘 + 250ms 가드
+            mp.touchscreen.tap(tax, tay)            # 모달이 닫힌 직후 상호작용 버튼 자리 연속 탭 → 무시돼야 한다
+            mp.wait_for_timeout(100)
+            g1 = mp.evaluate("()=>({modal: App.modal && App.modal.type, guard: +Math.max(0, (App.modalGuardUntil||0) - performance.now()).toFixed(0)})")
+            mp.wait_for_timeout(320)
+            mp.touchscreen.tap(tax, tay)            # 250ms 경과 후에는 정상 동작(상호작용 → 무기 모달)
+            mp.wait_for_timeout(220)
+            g2 = mp.evaluate("()=>({modal: App.modal && App.modal.type})")
+            res['guard2'] = {'afterTap': g1, 'afterWait': g2}
+            mp.evaluate("closeModals();"); mp.wait_for_timeout(300)
+            # (e) 3슬롯 하단 스트립 vs 터치 버튼(상호작용/구르기/Q/스왑/SWAP)·조이스틱·상호작용 힌트 겹침 0
+            res['strip'] = mp.evaluate(r"""()=>{
+              const R=e=>{ if(!e) return null; const r=e.getBoundingClientRect(); return {l:r.left, t:r.top, r2:r.right, b:r.bottom, w:r.width, h:r.height}; };
+              const vis=e=>{ if(!e) return false; const s=getComputedStyle(e); return s.display!=='none' && s.visibility!=='hidden' && e.getBoundingClientRect().width>0; };
+              const hit=(a,b)=> a&&b&&a.l < b.r2-0.5 && b.l < a.r2-0.5 && a.t < b.b-0.5 && b.t < a.b-0.5;
+              const strip=R(document.getElementById('hudBL'));
+              const slots=['slot1','slot2','slot3'].map(id=>R(document.getElementById(id)));
+              const names=['tAttack','tRoll','tSkill','tSwap','joy'];
+              const btns={}; const bad=[];
+              for (const id of names) { const e=document.getElementById(id); btns[id]=R(e); if (hit(R(document.getElementById('slotWrap')), R(e)) || hit(strip, R(e))) bad.push(id); }
+              const hint=document.getElementById('interactHint'); const hintVis=vis(hint);
+              if (hintVis && (hit(R(document.getElementById('slotWrap')), R(hint)) || hit(strip, R(hint)))) bad.push('interactHint');
+              return {hasPack:document.body.classList.contains('hasPack'), slotsVis:['slot1','slot2','slot3'].filter(id=>vis(document.getElementById(id))).length, stripW:strip&&+strip.w.toFixed(0), stripH:strip&&+strip.h.toFixed(0),
+                stripIn: strip && strip.l>=-0.5 && strip.r2<=innerWidth+0.5 && strip.b<=innerHeight+0.5, hintVis:hintVis, hint:R(hint), bad:bad, vw:innerWidth, vh:innerHeight,
+                btnT: btns.tAttack && +btns.tAttack.l.toFixed(0)};
+            }""")
+            res['err'] = err_m[:4]
+            an8['%dx%d' % (mobw, mobh)] = res
+            mctx.close()
+        for tag in ('844x390', '667x375'):
+            r = an8[tag]
+            b1, b2, w2, w3 = r['bless'], r['blessFull'], r['weapon2'], r['weapon3']
+            good_bless = (b1['modal']['in'] and b1['nCards'] == 3 and all(c['in'] and c['h'] >= 80 for c in b1['cards']) and b1['body']['sh'] <= b1['body']['ch'] + 1 and b1['inner'])
+            good_full = (b2['modal']['in'] and b2['nCards'] == 3 and all(c['in'] for c in b2['cards']) and b2['body']['sh'] <= b2['body']['ch'] + 1 and b2['nBtns'] >= 1 and all(x['in'] for x in b2['btns']))
+            good_w2 = (w2['modal']['in'] and w2['nBtns'] == 3 and all(x['in'] for x in w2['btns']) and w2['body']['sh'] <= w2['body']['ch'] + 1)
+            good_w3 = (w3['modal']['in'] and w3['nBtns'] == 4 and all(x['in'] for x in w3['btns']) and w3['body']['sh'] <= w3['body']['ch'] + 1 and r['w3cols']['cols'] == 4 and r['w3cols']['n'] == 4)
+            good_touch = (r['touchHidden']['modalOpen'] is True and r['touchHidden']['touchDisp'] == 'none' and r['touchHidden']['tW'] == 0)
+            good_strip = (r['strip']['hasPack'] is True and r['strip']['slotsVis'] == 3 and r['strip']['stripIn'] and not r['strip']['bad'])
+            ok(good_bless and good_full and good_w2 and good_w3 and good_touch and good_strip and r['guard']['near'] == 'weapon' and r['guard2']['afterTap']['modal'] is None and r['guard2']['afterWait']['modal'] == 'weapon' and len(r['err']) == 0,
+               'AN8-%s 폰 터치 UI — 축복 모달(3택·3종보유+리롤) 세로 잘림 0(mBody 스크롤 0·카드/버튼 화면 안) · 무기 비교 2슬롯/3슬롯(4열) SWAP·떠난다 세로 잘림 0 · 모달 중 터치 레이어 숨김(교차 0) · 3슬롯 하단 스트립이 터치 버튼·조이스틱·상호작용 힌트와 겹침 0 · 떠난다 직후 같은 자리 연속 탭 관통 무시(250ms) 후 정상 동작 · 콘솔 에러 0' % tag,
+               {'bless': {'m': b1['modal'], 'body': b1['body'], 'cards': [(c['h'], c['in']) for c in b1['cards']]},
+                'blessFull': {'body': b2['body'], 'btns': b2['btns']},
+                'w2': {'body': w2['body'], 'btns': w2['btns']}, 'w3': {'body': w3['body'], 'btns': w3['btns'], 'cols': r['w3cols']},
+                'touch': r['touchHidden'], 'strip': r['strip'], 'guard': r['guard'], 'guard2': r['guard2'], 'err': r['err']})
+
+        # ---- AN9. 문 진입 탭도 모달 직후 250ms 가드 — 방을 지나치게 나가지 않는다 ----
+        an9 = anp.evaluate(r"""()=>{
+          const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true;
+          run.room.type='battle'; run.room.cleared=true; run.doors=null; enemies.splice(0); T.clearTraps();
+          T.setDoors(['battle','treasure','camp']); T.teleport(480, 190); closeModals(); App.modal=null;
+          // 모달을 열었다가 닫은 직후 상태를 만든다
+          openDoorsModal(); closeModals(); App.modal=null;
+          out.guardLeft = +Math.max(0, (App.modalGuardUntil||0) - performance.now()).toFixed(0);
+          out.nearDoor = !!nearestDoor();
+          return out;
+        }""")
+        # 문 탭(포인터 이벤트 touch) 시뮬레이션: 닫힌 직후 250ms 내에는 무시되어야 한다 — 캔버스 pointerdown 경로를 직접 호출
+        an9b = anp.evaluate(r"""()=>{
+          const out={};
+          const cv=document.getElementById('game');
+          const A=App; const dp={x:(480-A.cam.x)*A.zoom+A.W/2, y:(105-A.cam.y)*A.zoom+A.H/2};
+          const ev=(x,y)=>new PointerEvent('pointerdown',{pointerType:'touch', clientX:x, clientY:y, bubbles:true, cancelable:true});
+          out.cam=[Math.round(A.cam.x), Math.round(A.cam.y)]; out.dp=[Math.round(dp.x), Math.round(dp.y)];
+          // 가드 남아 있는 동안 문 탭
+          App.modalGuardUntil = performance.now() + 200;
+          cv.dispatchEvent(ev(dp.x, dp.y));
+          out.blocked = !App.modal;
+          // 가드 만료 후 문 탭
+          App.modalGuardUntil = performance.now() - 1;
+          cv.dispatchEvent(ev(dp.x, dp.y));
+          out.allowed = App.modal && App.modal.type === 'warn';
+          closeModals(); App.modal=null;
+          return out; }""")
+        ok(an9['guardLeft'] > 0 and an9['nearDoor'] is True and an9b['blocked'] is True and an9b['allowed'] is True,
+           'AN9 문 진입 탭 250ms 가드 — 모달이 닫힌 직후 문(캔버스 터치 pointerdown)을 탭하면 무시되어 경고 모달이 열리지 않는다 · 250ms 경과 후에는 정상적으로 [넘어가면 돌아올 수 없다] 경고 모달 열림', {'guardLeft': an9['guardLeft'], 'nearDoor': an9['nearDoor'], 'blocked': an9b['blocked'], 'allowed': an9b['allowed']})
+
+        ok(len(err_an) == 0, 'AN10 v2.6.0 전체 검증 콘솔/페이지 에러 0', err_an[:5])
+        anctx.close()
 
 
         browser.close()

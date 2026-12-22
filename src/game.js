@@ -2364,13 +2364,13 @@ function desireSlotResolve(q) {
   App.shake = Math.max(App.shake, res.crit ? 14 : 9); App.hitstop = Math.max(App.hitstop, res.crit ? 0.06 : 0.03);
 }
 function desireAvatarQCast(aim, dmgV) {
-  const C = (typeof DESIRE_Q_CFG !== 'undefined') ? DESIRE_Q_CFG : { dist: 84, R1: 132, mul1: 1.25, add1: 10, kb1: 300, spin: 0.5, R2: 150, mul2: 1.0, add2: 10, kb2: 150 };
+  const C = (typeof DESIRE_Q_CFG !== 'undefined') ? DESIRE_Q_CFG : { dist: 132, R1: 132, mul1: 1.25, add1: 10, kb1: 50, spin: 0.5, R2: 180, mul2: 1.0, add2: 10, kb2: 150 };
   const pcx = player.x, pcy = player.y - 28;
-  const tx = clamp(pcx + Math.cos(aim) * C.dist, ROOM.F.x1 + 70, ROOM.F.x2 - 70), ty = clamp(pcy + Math.sin(aim) * C.dist + 10, ROOM.F.y1 + 56, ROOM.F.y2 - 44);
+  const tx = clamp(pcx + Math.cos(aim) * C.dist, ROOM.F.x1 + 70, ROOM.F.x2 - 70), ty = clamp(pcy + Math.sin(aim) * C.dist + 10, ROOM.F.y1 + 90, ROOM.F.y2 - 44);
   const syms = ['crown', 'chalice', 'skull'];
   const reels = [pick(syms), pick(syms), pick(syms)];
-  /* 1타(즉시) — 고딕 흑철 태엽 슬롯 제단 강림 낙하 충격파 광역 피해 + 넉백 */
-  fx.push({ type: 'q_slot', x: tx, y: ty, t: 0, dur: C.spin + 1.05, r: 118, reels: reels, seed: (uid * 29) % 1000 });
+  /* 1타(즉시) — 고딕 흑철 태엽 슬롯 제단 강림 낙하 충격파 광역 피해 + 넉백 (v2.6.0: dist 132·제단 r 82 — 지붕까지 화면 안에 다 들어오도록 축소) */
+  fx.push({ type: 'q_slot', x: tx, y: ty, t: 0, dur: C.spin + 1.05, r: 82, reels: reels, seed: (uid * 29) % 1000 });
   fx.push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.5, r0: 20, r1: C.R1, col: '#e0b44a', flat: 1 });
   fx.push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.44, r0: 16, r1: C.R1, col: '#ffd76b', flat: 1 });
   fx.push({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: C.R1 * 0.86, col: '#ffd76b' });
@@ -4039,6 +4039,7 @@ function updateRun(dt) {
   }
 
   updateEnemies(dt);
+  if (typeof updateEnemyAnim === 'function') updateEnemyAnim(dt);   // v2.6.0 몹·보스 걷기/공격 모션 위상 갱신
   updateProjectiles(dt);
   updateZones(dt);
   updateMines(dt);

@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.5.9' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.6.0' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -1101,5 +1101,9 @@ const GUNNER_CFG = { dur: 3.0, iv: 0.055, R: 420, spd: 960, arc: 0.66, mul: 0.20
 const RUIN_Q_CFG = { dist: 96, R: 150, mul: 2.0, add: 16, kb: 320, bleed: [3.5, 2.8], riftR: 124 };
 const GALE_Q_CFG = { R: 138, dirs: 5, hits: 5, interval: 0.055, mul: 0.46, add: 3, bleed: [3.2, 2.6], dash: 54, dashT: 0.10, backT: 0.16 };
 const IMMORTAL_Q_CFG = { R: 142, shieldPct: 0.30, mul: 1.15, add: 8, lostMul: 1.25, kb: 340, bleed: [3.5, 2.8] };
-const DESIRE_Q_CFG = { dist: 84, R1: 132, mul1: 1.25, add1: 10, kb1: 300, spin: 0.5, R2: 150, mul2: 1.0, add2: 10, kb2: 150, crownMul: 2.2, chaliceMul: 1.5, skull3Mul: 1.3, skull2Mul: 1.6, mismatchMul: 1.0, coins: 14, fearCut: 10, madAdd: 3, bleed: [5.0, 3.6], healPct: 0.08 };
+const DESIRE_Q_CFG = { dist: 132, R1: 132, mul1: 1.25, add1: 10, kb1: 50, spin: 0.5, R2: 180, mul2: 1.0, add2: 10, kb2: 150, crownMul: 2.2, chaliceMul: 1.5, skull3Mul: 1.3, skull2Mul: 1.6, mismatchMul: 1.0, coins: 14, fearCut: 10, madAdd: 3, bleed: [5.0, 3.6], healPct: 0.08 };
 const MIND_Q_CFG = { dist: 70, R: 140, mul: 1.65, add: 14, stun: 1.5, purity: 15, torchGain: 35 };
+
+/* v2.6.0 몹·중간보스·보스 모션 시트 메타 (tools/pack_mob_v260.py 생성)
+   ch = 셀 안 캐릭터 최대 높이(px) · wf = 걷기 8프레임 초당 프레임 · ah = 공격 후 회수 홀드(초) */
+const MOB_MOTION = {"skeleton":{"ch":88,"wf":6.2,"ah":0.3},"grave_wraith":{"ch":91,"wf":6.5,"ah":0.3},"coffin_bearer":{"ch":121,"wf":5.0,"ah":0.36},"ghoul":{"ch":84,"wf":7.0,"ah":0.3},"maggot":{"ch":76,"wf":5.5,"ah":0.3},"pus_abomination":{"ch":121,"wf":4.6,"ah":0.36},"cultist":{"ch":114,"wf":6.0,"ah":0.3},"zealot":{"ch":96,"wf":6.2,"ah":0.3},"flesh_hound":{"ch":112,"wf":7.0,"ah":0.36},"flesh_giant":{"ch":116,"wf":6.4,"ah":0.3},"coin_specter":{"ch":116,"wf":6.4,"ah":0.3},"gold_exec":{"ch":123,"wf":5.2,"ah":0.36},"drowned_crawler":{"ch":91,"wf":6.5,"ah":0.3},"barnacle_leech":{"ch":96,"wf":5.5,"ah":0.3},"abyss_diver":{"ch":125,"wf":4.8,"ah":0.36},"blood_leech":{"ch":88,"wf":6.5,"ah":0.3},"flayed_torso":{"ch":88,"wf":6.0,"ah":0.3},"meat_choir":{"ch":123,"wf":4.2,"ah":0.36},"iron_penitent":{"ch":99,"wf":6.0,"ah":0.3},"saw_puppet":{"ch":101,"wf":7.0,"ah":0.3},"iron_maiden":{"ch":123,"wf":4.4,"ah":0.36},"void_shade":{"ch":96,"wf":7.0,"ah":0.3},"rift_stalker":{"ch":99,"wf":7.0,"ah":0.3},"bell_herald":{"ch":128,"wf":4.4,"ah":0.36},"bone_warlock":{"ch":116,"wf":6.4,"ah":0.3},"stalker":{"ch":114,"wf":7.5,"ah":0.3},"mb_iron_maiden":{"ch":144,"wf":4.1,"ah":0.44},"mb_bone_necro":{"ch":144,"wf":4.1,"ah":0.44},"mb_plague_pus":{"ch":148,"wf":4.1,"ah":0.44},"mb_rat_chimera":{"ch":137,"wf":4.8,"ah":0.44},"mb_blood_zealot":{"ch":144,"wf":4.1,"ah":0.44},"mb_flayed_cerb":{"ch":142,"wf":4.8,"ah":0.44},"mb_gold_exec":{"ch":148,"wf":4.1,"ah":0.44},"mb_vault_gargoyle":{"ch":144,"wf":4.1,"ah":0.44},"mb_anchor_diver":{"ch":151,"wf":4.1,"ah":0.44},"mb_kraken_jailer":{"ch":146,"wf":4.1,"ah":0.44},"mb_bone_weaver":{"ch":144,"wf":4.8,"ah":0.44},"mb_leech_queen":{"ch":148,"wf":4.1,"ah":0.44},"mb_iron_torturer":{"ch":151,"wf":4.2,"ah":0.44},"mb_brazier_golem":{"ch":151,"wf":4.1,"ah":0.44},"mb_void_exec":{"ch":151,"wf":4.1,"ah":0.44},"mb_eye_herald":{"ch":148,"wf":4.1,"ah":0.44},"boss_chain":{"ch":207,"wf":3.2,"ah":0.56},"boss_flesh":{"ch":196,"wf":2.6,"ah":0.56},"boss_eye":{"ch":252,"wf":2.6,"ah":0.56},"boss_void":{"ch":252,"wf":2.8,"ah":0.56},"boss_drowned":{"ch":209,"wf":3.0,"ah":0.56},"boss_choir":{"ch":224,"wf":2.4,"ah":0.56},"boss_seraph":{"ch":252,"wf":2.8,"ah":0.56},"boss_unmaker":{"ch":252,"wf":3.0,"ah":0.56}};

@@ -191,6 +191,10 @@ function openModal(html, cls) {
   return m;
 }
 function closeModals(fromHistory) {
+  document.body.classList.remove('modalOpen');
+  /* v2.6.0 — 모달이 닫힌 직후 250ms 동안 터치 입력(상호작용·문 진입·공격·스왑)을 무시해
+     '떠난다' 버튼을 누른 손가락이 바로 아래 인게임 버튼에 관통 클릭되는 현상(ghost click)을 막는다 */
+  if (EL.modalRoot && EL.modalRoot.firstChild) App.modalGuardUntil = performance.now() + 250;
   if (EL.modalRoot) { EL.modalRoot.innerHTML = ''; EL.modalRoot.style.pointerEvents = 'none'; }
   App.modal = null;
   App.touchFire = false;
@@ -215,6 +219,8 @@ function requestCloseModal() {
 function modalOpen(type, onClose) {
   const closable = !!MODAL_CLOSE_TYPES[type];
   App.modal = { type: type || 'generic', closable, onClose: onClose || null };
+  /* v2.6.0 모달이 열려 있는 동안 터치 조작 레이어(#touch)를 숨겨 — 모달 버튼(떠난다 등)과 우하단 상호작용 버튼이 겹치지 않는다 */
+  document.body.classList.add('modalOpen');
   if (!closable) return;
   const m = EL.modalRoot ? EL.modalRoot.querySelector('.modal') : null;
   if (!m) return;
@@ -1069,6 +1075,7 @@ function openGameGuideModal() {
       <section class="guideCard wide"><h4>⑬ v2.5.6 1차 신규 6직업(총 29직업) · 신규 무기 2종(총 34종) · 카타나 이름 변경</h4><p><b>신규 직업</b>: 참상의 서약 기사(나선 랜스) · 검은 뿔 폴암 기사(쌍월 방천화극) · 맹인 납도 검객(카타나) · 괴물 도축자(도살도) · 핏빛 광투사(피 묻은 가시 권갑) · 가면 무도회 결투사(핏빛 레이피어). <b>신규 무기 2종</b>: <b>나선 랜스</b>(근거리 찌르기 · 피해 24 · 주기 0.62초 · 사거리 165 · 원호 0.42rad · 초장거리 직선 일렬 관통 · 방패 무시 관통 · 소닉 충격파 고리 2겹 · 송곳 나선 찌르기) · <b>쌍월 방천화극</b>(근거리 중무기 · 피해 22 · 주기 0.54초 · 사거리 138 · 원호 1.5rad · 출혈 — <b>3연격 콤보</b>: 1타 횡베기 → 2타 역베기 → 3타 장거리 직선 관통 찌르기(사거리 165 · 원호 0.45rad · 피해 1.35배)). 기존 <b>패링 카타나</b>의 이름이 <b>카타나</b>로 바뀌었다. <b>Q 스킬</b>: 피의 성창 투창(투척 성창 착탄 폭발 + 창가시 + 3초 붉은 사슬 속박·출혈) · 쌍월 파천참(360° 쌍월 회전 베기 후 전방 지면 초승달 파쇄 폭발 · 광역 넉백·강출혈) · 심안 발도·납도(1.5초 발도 태세 중 이동·평타·패링 · 벤 적 발도 표식 → Q 재입력/만료 시 찰칵 납도 참격 일제 폭발 · 패링 성공 시 피해 대폭 증가 · 납도 후 쿨 시작) · 광란의 도축 난도질(전방 8연속 초고속 교차 난도질 0.06초 간격 · 광역 출혈 · 처치 시 HP 회복) · 철혈 연타·파쇄권(6연속 주먹 잔상 러시 후 정권 충격파 폭발 · 강한 넉백 + 1.2초 기절) · 심홍 결투 인장(원형 스텝으로 장미 인장 각인 → 0.4초 뒤 동시 관통 폭발 · 강출혈).</p></section>
       <section class="guideCard wide"><h4>⑭ v2.5.7 2차 신규 5직업(총 34직업) · 34무기 1:1 고유 주인 완성</h4><p><b>신규 직업</b>: 유황 방화광(유황 화염방사기) · 금서 서기관(피의 마도서) · 성채 석궁병(심연 석궁) · 마탄의 사수(장총 머스켓) · 중갑 탄약수(태엽 개틀링 기관총). <b>Q 스킬</b>: 유황 용광로 폭발(360° 유황 화염 고리 폭발 + 3초 유황 불장판 — 0.4초마다 지속 피해·화상·둔화) · 금서 해방·심연 촉수(거대 금서 환영 + 심연 촉수 여러 갈래 강타·출혈·1.8초 속박) · 공성 철창포(거대 공성 철창 직선 관통·강넉백, 벽/사거리 끝 착탄 시 충격파 파편 광역 폭발) · 일곱 번째 마탄(방 안 적들 사이 최대 7번 자동 도탄 연쇄 추적 관통 — 7번째 타격은 푸른·진홍 악마 불꽃 광역 폭발) · 과열 탄막 폭풍(3초간 전방 부채꼴 황동 탄환·붉은 예광탄 난사 — 탄피·넉백·화상, 시전 중 피해 35% 감소).</p></section>
       <section class="guideCard wide"><h4>⑮ v2.5.9 5대 극단 화신(총 39직업) · 신규 무기 5종(총 39종) · 정신(SANITY) Q 스킬 특화</h4><p><b>5대 극단 화신</b> — 스탯 하나만 10(MAX), 나머지 0. <b>파괴의 화신</b>(STR 10 · 흑요석 파쇄 망치 · Q 「대지 붕괴 · 단죄의 일격」) · <b>질풍의 화신</b>(SPD 10 · 질풍의 3지 클로 · Q 「무한 잔영 난무」) · <b>불멸의 화신</b>(VIT 10 · 피의 성채 대방패 · Q 「피의 요새 · 불멸의 포효」) · <b>욕망의 화신</b>(GREED 10 · 탐욕의 황금 대저울 · Q 「욕망의 태엽 슬롯」) · <b>깨달음의 화신</b>(SANITY 10 · 성흔의 만다라 광륜 · Q 「정화의 천벌」). <b>정신(SANITY) 상향</b>: 포인트당 <b>Q 스킬 피해 +4% · Q 쿨타임 -2%</b> 추가 (인런 <b>정신 집중</b>은 절반 효율로 회당 Q 피해 +2% · Q 쿨타임 -1%).</p></section>
+      <section class="guideCard wide"><h4>⑯ v2.6.0 전 층 몹·중간보스·보스 8프레임 모션 · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정</h4><p><b>8프레임 모션</b> — 전 층 일반 몹 26 · 중간보스 16 · 보스 8 = 50종 모두 <b>걷기 8프레임 루프</b> + <b>공격 8프레임</b>(선딜 0~4 → 타격 5 → 회수 6·7, 공격 뒤 묵직한 회수 홀드) 재생. 체급이 무거울수록 느리고 위압적(일반 5.5~7.5fps · 중간보스 4.1~4.8 · 보스 2.4~3.2). 파티 원격 몹도 같은 모션. <b>욕망의 화신 Q</b> — 제단 낙하 거리 132 · 제단 r 82 · 2타 반경 180 · 1타 넉백 완화(50). <b>폰 UI</b> — 축복·무기 비교 모달 세로 잘림 0(3슬롯 4열) · 모달 중 터치 버튼 숨김 · 닫힌 직후 0.25초 관통 입력 무시.</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
@@ -1544,6 +1551,8 @@ function bindInput() {
   });
   cvs.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') {
+      // v2.6.0 모달 직후 250ms 관통 가드 — 닫힌 직후의 문 진입 탭·공격 탭 무시
+      if (performance.now() < (App.modalGuardUntil || 0)) return;
       // 모바일: 문 또는 인월드 문 안내 패널을 탭하면 방 진입 경고로
       const lp = screenToLogical(e.clientX, e.clientY);
       if (App.mode === 'run' && !App.modal && typeof doorHitTest === 'function') {
@@ -1577,7 +1586,10 @@ function bindInput() {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); on(); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, () => off && off()));
   };
+  /* v2.6.0 모달 직후 250ms 터치 관통 가드 — 모달이 막 닫힌 뒤의 입력은 무시한다 */
+  const modalGuard = () => (performance.now() < (App.modalGuardUntil || 0));
   holdBtn(EL.tAttack, () => {
+    if (modalGuard()) return;
     if (App.mode === 'run' && !App.modal && typeof nearestInteractTarget === 'function' && player) {
       const it = nearestInteractTarget();
       if (it) { interact(); return; }
@@ -1586,9 +1598,9 @@ function bindInput() {
     App.touchFire = true;
     if (player && player.atkCd <= 0 && player.reloadT <= 0) doAttack();
   }, () => { App.touchFire = false; });
-  EL.tRoll.addEventListener('pointerdown', (e) => { e.preventDefault(); tryRoll(); });
-  EL.tSkill.addEventListener('pointerdown', (e) => { e.preventDefault(); useSkill(); });
-  EL.tSwap.addEventListener('pointerdown', (e) => { e.preventDefault(); swapWeapon(null); });
+  EL.tRoll.addEventListener('pointerdown', (e) => { e.preventDefault(); if (modalGuard()) return; tryRoll(); });
+  EL.tSkill.addEventListener('pointerdown', (e) => { e.preventDefault(); if (modalGuard()) return; useSkill(); });
+  EL.tSwap.addEventListener('pointerdown', (e) => { e.preventDefault(); if (modalGuard()) return; swapWeapon(null); });
 
   // ---- HUD buttons ----
   EL.btnSkill.addEventListener('click', () => useSkill());
@@ -1616,11 +1628,11 @@ function bindInput() {
   if (bml) bml.addEventListener('click', onMuteClick);
   if (bmh) bmh.addEventListener('click', onMuteClick);
   updateMuteBtns();
-  EL.slot1.addEventListener('click', () => swapWeapon(0));
-  EL.slot2.addEventListener('click', () => swapWeapon(1));
-  if (EL.slot3) EL.slot3.addEventListener('click', () => swapWeapon(2));
-  EL.btnDoors.addEventListener('click', () => openDoorsModal());
-  EL.interactHint.addEventListener('click', () => interact());
+  EL.slot1.addEventListener('click', () => { if (modalGuard()) return; swapWeapon(0); });
+  EL.slot2.addEventListener('click', () => { if (modalGuard()) return; swapWeapon(1); });
+  if (EL.slot3) EL.slot3.addEventListener('click', () => { if (modalGuard()) return; swapWeapon(2); });
+  EL.btnDoors.addEventListener('click', () => { if (modalGuard()) return; openDoorsModal(); });
+  EL.interactHint.addEventListener('click', () => { if (modalGuard()) return; interact(); });
 
   // ---- PWA · 전체화면 버튼 ----
   EL.btnInstall.addEventListener('click', onInstallClick);

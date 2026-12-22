@@ -1,11 +1,53 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.9 5대 극단 화신 · 신규 무기 5종 · 정신(SANITY) Q 특화 (39직업 · 39무기)
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.0 전 층 몹·중간보스·보스 8프레임 모션(걷기 8 + 공격 8) · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정 (39직업 · 39무기)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
-> **39직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **39종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 39종 도감 · 오프라인 PWA
+> **39직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **39종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 39종 도감 · 오프라인 PWA
 
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.6.0 전 층 몹·중간보스·보스 8프레임 모션 · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정
+
+> 배포 범위: **GitHub `rule0504/no-return` `main` → GitHub Pages(<https://rule0504.github.io/no-return/>) 웹앱 전용**. 사용자 지시에 따라 **픽클 미니앱(`mini-app`)은 갱신하지 않는다.**
+
+### 1. 모션 스프라이트 시트 — 50키 × (walk8_ + atk8_) = 100장 (WebP, 5,220KB)
+- 확정 시안 `work/murim-shots/no_return_mob_skeleton_sheet_dark.png` · `no_return_boss_cleric_sheet_dark.png`(플레이어 24프레임 시트와 같은 먹선·셀음영 다크 판타지 톤) 기준, 기존 정지 스프라이트(`art_src/v260/edit/base_<key>.png` — 기존 스프라이트를 초록 캔버스에 얹은 `--edit` 베이스)로 `images --edit` 생성.
+- 생성 파이프라인: `tools/gen_mob_v260.py`(키 50종 · 걷기 종류 10[`biped/stalk/quad/serp/crawl/float/wheel/blob/winged/spider`] · 공격 종류 9[`slam/cleave/claw/bite/cast/stomp/wheel/scream/wing`] · 4×2 그리드 · 크로마 그린 · `--missing` 이어하기) → `tools/pack_mob_v260.py`(크로마 그린 전면 제거 · 4×2 셀 정수 분할 · 셀 경계 침범 잘라내기 · 발바닥 기준선·발 중심 정렬 · 체급별 셀 높이 · WebP Q70) → `art_src/v260/{walk8,atk8}_<key>.webp` 100장 + `art_src/v260/motion_meta.json` → `tools/pack_assets.py`(v260 디렉토리 추가) → `src/data.js` `MOB_MOTION` 50키 주입.
+- **키 50종 전수**: 일반 26(`skeleton · grave_wraith · coffin_bearer · ghoul · maggot · pus_abomination · cultist · zealot · flesh_hound · flesh_giant(brute 스프라이트 키) · coin_specter · gold_exec · drowned_crawler · barnacle_leech · abyss_diver · blood_leech · flayed_torso · meat_choir · iron_penitent · saw_puppet · iron_maiden · void_shade · rift_stalker · bell_herald · bone_warlock · stalker`) · 중간보스 16(`mb_iron_maiden · mb_bone_necro · mb_plague_pus · mb_rat_chimera · mb_blood_zealot · mb_flayed_cerb · mb_gold_exec · mb_vault_gargoyle · mb_anchor_diver · mb_kraken_jailer · mb_bone_weaver · mb_leech_queen · mb_iron_torturer · mb_brazier_golem · mb_void_exec · mb_eye_herald`) · 보스 8(`boss_chain · boss_flesh · boss_eye · boss_void · boss_drowned · boss_choir · boss_seraph · boss_unmaker`).
+- `MOB_MOTION[key] = { ch(셀 높이 px), wf(걷기 프레임/초), ah(공격 후 회수 홀드 초) }` — 체급이 무거울수록 느리고 묵직하다(사용자 지시: 가볍게 통통 튀지 않게).
+
+| 체급 | 셀 높이 ch | 걷기 wf (8프레임 1바퀴) | 공격 회수 홀드 ah |
+|---|---|---|---|
+| 일반 몹 19키 | 76~116 | 5.5~7.5 fps (평균 6.45 · 1.07~1.45초) | 0.30s |
+| 대형·엘리트 8키(coffin_bearer·pus_abomination·flesh_hound·gold_exec·abyss_diver·meat_choir·iron_maiden·bell_herald) | 121~128 | 4.2~5.2 fps (평균 4.66) | 0.36s |
+| 중간보스 16키 | 137~151 | 4.1~4.8 fps (평균 4.24) | 0.44s |
+| 보스 8키 | 196~252 | 2.4~3.2 fps (평균 2.80 · 1바퀴 2.5~3.3초) | 0.56s |
+
+### 2. 렌더링 · 게임 로직 (`src/art.js` · `src/game.js` · `src/party.js` · `src/data.js`)
+- `src/art.js`: `enemyMotionInfo(e)`(키→walk8_/atk8_ 시트·MOB_MOTION) · `enemyMotionFrame(e)` → `{sheet:'walk'|'atk', idx}` — **공격 선딜(`atkAnim>0`) 0→4프레임**(`floor(p*5)`, p=1-atkAnim/atkDur) → **타격 후 회수 홀드(`atkHold>0`) 5→7프레임**(5+floor(q*3)) → **이동 중(`moving`) 걷기 0→7 루프**(`floor(walkT*wf)%8`) → 정지 시 0번(중립). 시트 미로드 시 기존 정지 스프라이트 폴백.
+- `updateEnemyAnim(dt)` — 모든 몹·중간보스·보스 AI를 건드리지 않고 `atkAnim` 상승(새 공격: `atkDur` 기록·`atkHold` 초기화)·0 하강(타격 순간: `atkHold = atkHoldDur = MOB_MOTION[key].ah`)을 감지해 일괄 재생. `game.js` `updateEnemies(dt)` 직후 호출.
+- `drawEnemy`: `enemyMotionFrame(e)` 가 있으면 4×2 시트에서 `(idx%4, floor(idx/4))` 셀을 `h * mfh/ch` 비율로 그린다(기존 bob·lunge 는 시트 경로에서 0 · `facing` 좌우 반전·피격 플래시·엘리트/보스 오라 유지). 2페이즈 각성 등 기존 연출 그대로.
+- `src/party.js`: 스냅샷에 이동 비트 `f|=64` + `s[10]=atkDur` 추가 → 게스트(`partyMakeGuestEnemy`/`partyApplyEnemySnapshot`)가 같은 걷기/공격 모션 재생. 게스트는 8Hz 스냅샷 사이에도 `atkAnim` 을 로컬 감소(`partyGuestUpdateEnemies`)시켜 프레임이 고르게 흐르고, `atkDur` 가 바뀐 스냅샷을 새 공격으로 판정. 구버전 호스트(비트 없음)도 `tx/ty` 거리(>1.2px)로 이동 감지.
+- `GAME.ver = '2.6.0'` · `sw.js` CACHE `no-return-v2.6.0` · `manifest.json` description "전 층 몹·보스 8프레임 모션". `index.html` 36.4MB(이전 29.3MB 대비 +모션 5.2MB).
+
+### 3. 욕망의 화신 Q 「욕망의 태엽 슬롯」 재조정 (`DESIRE_Q_CFG`)
+- `dist: 84→132`(제단이 플레이어 앞쪽으로 더 멀리 낙하) · `kb1: 250→50`(1타 넉백 대폭 약화 — 몹이 2타 범위에 남는다) · `R2: 150→180`(2타 3릴 폭발 반경) · 제단 `q_slot r: 118→82` → `W0=168.1 · H0≈279.3` · 위로 조준 시 제단 중심 `ty ≤ ROOM.F.y1+90` 클램프(제단 지붕이 화면 밖으로 잘리지 않음). 그 외 3릴 확률표(왕관×3 2.2배 확정 치명·금화 14 / 성배×3 회복・공포 -10 / 해골 강출혈 / 불일치 광기 +3) 불변.
+
+### 4. 폰 UI 수정 — 축복·무기 모달 세로 잘림 · 3슬롯(도굴꾼의 등짐) 겹침 · 250ms 관통 가드 (`src/ui.css` · `src/ui.js`)
+- `.modal.blessing, .modal.weapon { max-height: calc(100% - 16px) }` (+`body.compact/.rot/.tiny` 동일) · `.mBody { overflow-y:auto; min-height:0 }` · `body.compact .modalBack{padding:8px}`.
+- `body.compact` 축복 카드 축소(캔버스 112px · 이름 12.5px · 효과 9.5px · 여백) → 3택/3종 보유+속임수 주사위 리롤 상태도 **스크롤 없이 한눈에**(844×390: modal 326px · mBody 292/292, 667×375 동일).
+- 무기 비교 3슬롯: 2열로 접히던 `@media (max-width:700px)` → **560px** 로 낮춰 667×375·844×390 에서 **4열 유지** + `body.compact .modal.weapon` 카드·캔버스(46/40px)·글자·버튼(34px) 축소 → SWAP 1~3·떠난다 모두 화면 안(667×375: modal 282px · mBody 248/248).
+- 모달 열림 중 터치 레이어 숨김: `body.modalOpen #touch{display:none}` → 모달 떠난다 버튼과 우하단 상호작용/구르기/Q 버튼 **rect 교차 0**.
+- 도굴꾼의 등짐(`hasPack`) 3슬롯 하단 스트립: `body.compact.touchMode.hasPack #hudBL` 슬롯 52×60·간격 3px(tiny 44×52) · `#interactHint` 를 스트립 위(bottom 76/66px)로 올려 **겹침 0**.
+- **250ms 관통 가드**: `closeModals()` 가 모달을 실제로 닫으면 `App.modalGuardUntil = performance.now() + 250` 기록 → `#tAttack`(상호작용/공격)·`tRoll`·`tSkill`·`tSwap`·슬롯 클릭·`btnDoors`·`interactHint`·캔버스 터치 문 진입(`pointerdown`)이 250ms 동안 무시된다.('떠난다' 직후 같은 자리 연속 탭·문 진입 탭이 관통하지 않는다.)
+
+### 5. QA · 스크린샷 · 검증
+- `qa.py` **AN 섹션(v2.6.0)** + `tools/qa_split.py` `pan` 파트(11체크): AN1 버전·카탈로그(50키 전수 매핑·보스 8·중간보스 16·층별 몹 16·엘리트 8) · AN2 100장 WebP 디코드·4×2·800프레임 비어있음/잘림/키잉실패 0 · AN3 체급별 템포 규칙 · AN4 인게임 실측(뼈 병사·심해 잠수부·철처녀 관지기·사슬 집행자 걷기 0~7 순환·사이클≈8/fps·공격 0→7·타격 idx 5·회수 홀드 0.30/0.36/0.44/0.56) · AN5 `drawEnemy` 픽셀 해시 실측 · AN6 파티 게스트 동기화 · AN7 욕망 Q 새 수치·클램프·1타 후 R2 잔류 · AN8 폰 UI 844×390·667×375(모달 비잘림·4열·터치 숨김·스트립 겹침 0·250ms 관통 무시 후 정상 동작) · AN9 문 진입 탭 250ms 가드 · AN10 콘솔/페이지 에러 0.
+- 기존 QA 버전 고정값을 2.6.0 으로 갱신, AM4d(욕망 Q) 체크를 새 수치(kb1 50 → 실측 ≤90 · q_slot r 82 · dist 132 · R2 180)로 갱신.
+- **전 22파트 1,389체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)**.
+- 검수 이미지: `shots/_v260_motion_strips.png`(12키 걷기 8|공격 8 패킹 스트립 몽타주) · `shots/_v260_ingame_motion_montage.png` · `shots/_qa_v260_mobs_ingame.png` · `shots/_qa_v260_miniboss_ingame.png` · `shots/_qa_v260_boss_ingame.png` · `shots/_qa_v260_desire_Q.png` · `shots/_qa_v260_bless|blessfull|weapon|weapon3_{844x390,667x375}.png`.
+- 재현 도구: `tools/gen_mob_v260.py` · `tools/pack_mob_v260.py` · `tools/shot_v260.py` · `tools/smoke_v260.py`(인게임 프레임 전환 스모크).
 
 ## v2.5.9 5대 극단 화신(39직업) · 신규 무기 5종(39무기) · 정신(SANITY) Q 특화
 

@@ -496,8 +496,8 @@ function partyHostSendSnapshot() {
   for (const e of enemies) {
     if (e.dead) continue;
     let f = 0;
-    if (e.boss) f |= 1; if (e.miniboss) f |= 2; if (e.elite) f |= 4; if (e.cursed) f |= 8; if (e.p2) f |= 16; if (e.atkAnim > 0) f |= 32;
-    es.push([e.uid, e.type, Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, f, Math.round(e.r), Math.round((e.atkAnim || 0) * 100) / 100, e.name || '']);
+    if (e.boss) f |= 1; if (e.miniboss) f |= 2; if (e.elite) f |= 4; if (e.cursed) f |= 8; if (e.p2) f |= 16; if (e.atkAnim > 0) f |= 32; if (e.moving) f |= 64;
+    es.push([e.uid, e.type, Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, f, Math.round(e.r), Math.round((e.atkAnim || 0) * 100) / 100, e.name || '', Math.round((e.atkDur || 0) * 100) / 100]);
   }
   const snap = { e: es };
   // 위험 장판(적 소유 zone)도 함께 보내 게스트가 피할 수 있게 (보스·중간보스 대형 패턴)
@@ -517,7 +517,7 @@ function partyMakeGuestEnemy(s) {
   const f = s[6] | 0;
   const e = {
     uid: s[0], type, def, x: s[2], y: s[3], r: s[7] || def.r, hp: s[4], maxHp: s[5] || def.hp, tx: s[2], ty: s[3],
-    dmg: def.dmg, spd: def.spd, atkCd: 1, atkAnim: s[8] || 0, face: 1, seed: (s[0] % 9) + 0.5, moving: false,
+    dmg: def.dmg, spd: def.spd, atkCd: 1, atkAnim: s[8] || 0, atkDur: s[10] || 0, atkHold: 0, atkHoldDur: 0, face: 1, seed: (s[0] % 9) + 0.5, moving: !!(f & 64), walkT: 0,
     p2: !!(f & 16), p2T: 0, p2Msg: null, elite: !!(f & 4) || !!def.elite, boss: !!(f & 1) || !!def.boss, miniboss: !!(f & 2) || !!def.miniboss, cursed: !!(f & 8),
     hitFlash: 0, kbx: 0, kby: 0, slow: 0, poison: 0, poisonT: 0, burn: 0, burnT: 0, burnAcc: 0, burnFx: 0, root: 0, weak: 0, marked: 0, bleed: 0, bleedT: 0, bleedAcc: 0, confuse: 0, leeches: [],
     dead: false, patternT: 2, pattern: 0, chargeT: 0, chargeDir: { x: 0, y: 0 }, summonDone: false, spawnT: 0, guest: true, name: s[9] || def.ko,
@@ -535,7 +535,16 @@ function partyApplyEnemySnapshot(snap) {
     let e = enemies.find(x => x && x.uid === uid && !x.dead);
     if (!e) { e = partyMakeGuestEnemy(s); if (e) enemies.push(e); continue; }
     e.tx = s[2]; e.ty = s[3]; e.hp = s[4]; e.maxHp = s[5] || e.maxHp;
-    const f = s[6] | 0; e.elite = !!(f & 4) || e.elite; e.cursed = !!(f & 8) || e.cursed; e.atkAnim = s[8] || 0;
+    const f = s[6] | 0; e.elite = !!(f & 4) || e.elite; e.cursed = !!(f & 8) || e.cursed;
+    /* v2.6.0 모션 동기화 — 이동 여부(비트 64) + 공격 선딜 전체 시간(호스트 atkDur).
+       게스트는 atkAnim 을 로컬에서도 감소시키며(partyGuestUpdateEnemies) 스냅샷으로 시계를 맞춘다.
+       선딜 시간(atkDur)이 바뀐 스냅샷 = 새 공격 → 회수 홀드 초기화 후 다시 0→7 재생 */
+    e.moving = !!(f & 64);
+    const _na = s[8] || 0, _nd = s[10] || 0;
+    if (_na > 0) {
+      if ((e.atkAnim || 0) <= 0 || Math.abs((e.atkDur || 0) - _nd) > 0.03) { e.atkDur = _nd || _na; e.atkHold = 0; e.atkHoldDur = 0; e.atkAnim = _na; }
+      else if (_na > e.atkAnim) e.atkAnim = _na;
+    } else { e.atkAnim = 0; }
     if (s[7]) e.r = s[7];
     if (s[9]) e.name = s[9];
   }
@@ -560,10 +569,14 @@ function partyGuestUpdateEnemies(dt) {
     if (!e || e.dead) continue;
     if (e.hitFlash > 0) e.hitFlash -= dt;
     if (e.spawnT > 0) e.spawnT -= dt;
+    /* v2.6.0 게스트 공격 모션 — 8Hz 스냅샷 사이에도 선딜(atkAnim)을 로컬에서 부드럽게 감소시켜 프레임이 고르게 흐른다 */
+    if (e.atkAnim > 0) e.atkAnim = Math.max(0, e.atkAnim - dt);
     if (e.tx != null) {
       const k = 1 - Math.exp(-12 * dt);
       const nx = e.x + (e.tx - e.x) * k, ny = e.y + (e.ty - e.y) * k;
       e.face = (e.tx >= e.x) ? 1 : -1;
+      /* v2.6.0 걷기 모션 — 스냅샷 사이 실제 위치가 움직이고 있으면 이동 중으로 표시(구버전 호스트 플래그 없음 대비) */
+      if (Math.hypot(e.tx - e.x, e.ty - e.y) > 1.2) e.moving = true;
       e.x = nx; e.y = ny;
     }
   }
@@ -1102,9 +1115,9 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
     }
     case 'desire_avatar': {
       /* 욕망의 태엽 슬롯 — 제단 강림 + 0.5초 뒤 3릴 후속 폭발 */
-      const C = (typeof DESIRE_Q_CFG !== 'undefined') ? DESIRE_Q_CFG : { dist: 84, R1: 132, spin: 0.5, R2: 150 };
-      const tx = pc.x + cs * C.dist, ty = pc.y + sn * C.dist + 10;
-      push({ type: 'q_slot', x: tx, y: ty, t: 0, dur: C.spin + 1.05, r: 118, reels: ['crown', 'chalice', 'skull'], seed: (uid * 29) % 1000 });
+      const C = (typeof DESIRE_Q_CFG !== 'undefined') ? DESIRE_Q_CFG : { dist: 132, R1: 132, spin: 0.5, R2: 180 };
+      const tx = clamp(pc.x + cs * C.dist, ROOM.F.x1 + 70, ROOM.F.x2 - 70), ty = clamp(pc.y + sn * C.dist + 10, ROOM.F.y1 + 90, ROOM.F.y2 - 44);
+      push({ type: 'q_slot', x: tx, y: ty, t: 0, dur: C.spin + 1.05, r: 82, reels: ['crown', 'chalice', 'skull'], seed: (uid * 29) % 1000 });
       push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.5, r0: 20, r1: C.R1, col: '#e0b44a', flat: 1 });
       push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.44, r0: 16, r1: C.R1, col: '#ffd76b', flat: 1 });
       push({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: C.R1 * 0.86, col: '#ffd76b' });

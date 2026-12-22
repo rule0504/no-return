@@ -842,6 +842,59 @@ const SPR_H = { skeleton: 68, ghoul: 62, cultist: 88, stalker: 88, brute: 96, bo
   mb_iron_torturer: 130, mb_brazier_golem: 130, mb_void_exec: 130, mb_eye_herald: 128 };
 function enemySprKey(e) { if (e.type === 'brute') return GFX['flesh_giant'] ? 'flesh_giant' : 'skeleton'; return e.type; }
 function enemySprH(e) { const h = SPR_H[e.type] || 68; if (e.miniboss) return h; return e.cursed ? h * 1.35 : (e.elite && !e.boss && e.type !== 'brute' ? h * 1.13 : h); }
+/* ============================================================
+   v2.6.0 몹·중간보스·보스 모션 — 걷기 8프레임(walk8_<key>) · 공격 8프레임(atk8_<key>) 4×2 정규화 셀 시트
+   · 걷기: 이동 중에만 e.walkT(초) 누적 → MOB_MOTION[key].wf(프레임/초) 로 8프레임 루프 · 정지 시 0번(중립) 프레임
+   · 공격: e.atkAnim 이 줄어드는 선딜 동안 0→4번(자세 → 젖히기 → 정점 → 휘두르기 시작),
+           atkAnim 이 0 이 된(타격) 뒤 e.atkHold 동안 5→7번(충격 → 후속 → 회수) — 체급별로 느린 묵직한 템포
+   · 시트가 없으면 기존 단일 정지 스프라이트 경로로 그대로 폴백 */
+function enemyMotionInfo(e) {
+  const key = enemySprKey(e);
+  const wk = GFX['walk8_' + key], ak = GFX['atk8_' + key];
+  const M = (typeof MOB_MOTION !== 'undefined') ? MOB_MOTION[key] : null;
+  if (!wk || !ak || !M) return null;
+  return { key: key, wk: wk, ak: ak, M: M };
+}
+function enemyMotionFrame(e) {
+  const info = enemyMotionInfo(e);
+  if (!info) return null;
+  const M = info.M, a = e.atkAnim || 0;
+  if (a > 0) {
+    const dur = e.atkDur || (e.def && e.def.windup) || 0.45;
+    const p = clamp(1 - a / dur, 0, 1);
+    return { sheet: 'atk', idx: Math.min(4, Math.floor(p * 5)), img: info.ak, M: M, key: info.key };
+  }
+  if ((e.atkHold || 0) > 0) {
+    const hold = (e.atkHoldDur && e.atkHoldDur > 0) ? e.atkHoldDur : (M.ah || 0.3);
+    const q = clamp(1 - e.atkHold / hold, 0, 1);
+    return { sheet: 'atk', idx: 5 + Math.min(2, Math.floor(q * 3)), img: info.ak, M: M, key: info.key };
+  }
+  if (e.moving) {
+    const fps = M.wf || 6;
+    return { sheet: 'walk', idx: ((Math.floor((e.walkT || 0) * fps) % 8) + 8) % 8, img: info.wk, M: M, key: info.key };
+  }
+  return { sheet: 'walk', idx: 0, img: info.wk, M: M, key: info.key };
+}
+/* v2.6.0 모션 위상 갱신 — updateRun 에서 매 틱 호출(호스트·게스트 공통). 새 공격 시작·종료를 감지해 묵직한 타임라인을 만든다 */
+function updateEnemyAnim(dt) {
+  if (typeof enemies === 'undefined' || !enemies) return;
+  for (const e of enemies) {
+    if (!e || e.dead) continue;
+    const a = e.atkAnim || 0, prev = e._atkPrev || 0;
+    if (a > prev + 1e-6) {
+      e.atkDur = a; e.atkHold = 0; e.atkHoldDur = 0;
+    } else {
+      if (prev > 0 && a <= 0) {
+        const key = enemySprKey(e), M = (typeof MOB_MOTION !== 'undefined') ? MOB_MOTION[key] : null;
+        e.atkHoldDur = e.atkHold = (M && M.ah) ? M.ah : 0.3;
+      } else if (e.atkHold > 0) {
+        e.atkHold = Math.max(0, e.atkHold - dt);
+      }
+    }
+    e._atkPrev = a;
+    if (e.moving && a <= 0 && !(e.atkHold > 0)) e.walkT = (e.walkT || 0) + dt;
+  }
+}
 /* 혼란 표시용 소용돌이 */
 function c_arc_spiral(ctx) { ctx.beginPath(); for (let i = 0; i < 22; i++) { const a = i * 0.52, r = 1.5 + i * 0.42; const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.7; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } }
 
@@ -852,8 +905,13 @@ function drawEnemy(ctx, e, t) {
   if (img) {
     const h = enemySprH(e), w = h * img.width / img.height;
     const seed = e.seed || 0;
-    const bob = e.moving ? -Math.abs(Math.sin(t * 8 + seed)) * 2.4 : Math.sin(t * 2.6 + seed) * 1.1;
-    const lunge = o.atk * (e.def.kind === 'melee' ? 6 : 2.5);
+    /* v2.6.0 모션 시트(4×2) — 절차적 통통 튀는 bob·돌진 lunge 제거, 무게감은 시트 프레임이 담당 */
+    const mf = (typeof enemyMotionFrame === 'function') ? enemyMotionFrame(e) : null;
+    const mimg = mf ? mf.img : null;
+    const mfw = mimg ? mimg.width / 4 : 0, mfh = mimg ? mimg.height / 2 : 0;
+    const mHe = mimg ? h * mfh / ((mf.M && mf.M.ch) || mfh) : 0, mWe = mimg ? mHe * mfw / mfh : 0;
+    const bob = mf ? 0 : (e.moving ? -Math.abs(Math.sin(t * 8 + seed)) * 2.4 : Math.sin(t * 2.6 + seed) * 1.1);
+    const lunge = mf ? 0 : o.atk * (e.def.kind === 'melee' ? 6 : 2.5);
     const spawnK = e.spawnT > 0 ? clamp(e.spawnT / 0.4, 0, 1) : 0;
     const flash = e.hitFlash > 0 ? Math.min(1, e.hitFlash / 0.12) : 0;
     // v1.3 저주받은 엘리트 — 붉은/보라 먹선 오라 (일반 엘리트·보스 오라보다 먼저, 더 진하게)
@@ -923,8 +981,14 @@ function drawEnemy(ctx, e, t) {
     ctx.scale(dir, 1);
     if (spawnK > 0) ctx.globalAlpha *= 1 - spawnK * 0.75;
     const dy = bob + spawnK * 10;
-    ctx.drawImage(img, -w / 2, -h + dy, w, h);
-    if (flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 * flash; ctx.drawImage(img, -w / 2, -h + dy, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    if (mimg) {
+      const Msx = (mf.idx % 4) * mfw, Msy = Math.floor(mf.idx / 4) * mfh;
+      ctx.drawImage(mimg, Msx, Msy, mfw, mfh, -mWe / 2, -mHe + dy, mWe, mHe);
+      if (flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 * flash; ctx.drawImage(mimg, Msx, Msy, mfw, mfh, -mWe / 2, -mHe + dy, mWe, mHe); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    } else {
+      ctx.drawImage(img, -w / 2, -h + dy, w, h);
+      if (flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 * flash; ctx.drawImage(img, -w / 2, -h + dy, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    }
     ctx.restore();
     // windup telegraph arc
     if (e.atkAnim > 0 && e.def.windup) {
