@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.5.1' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.5.2' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -145,12 +145,12 @@ const WTYPES = {
   /* melee */
   greatsword: { ko: '대검', en: 'GREATSWORD', cat: 'melee', dmg: 36, cd: 0.78, range: 108, arc: 1.75, kb: 130, desc: '넓고 묵직한 베기' },
   cleaver: { ko: '도살도', en: 'HEAVY CLEAVER', cat: 'melee', dmg: 32, cd: 0.62, range: 90, arc: 1.5, kb: 80, desc: '무거운 도살 참격' },
-  twin_daggers: { ko: '쌍단검', en: 'TWIN DAGGERS', cat: 'melee', dmg: 16, cd: 0.30, range: 70, arc: 1.15, kb: 32, desc: '초근접 연속 베기' },
+  twin_daggers: { ko: '쌍단검', en: 'TWIN DAGGERS', cat: 'melee', dmg: 17, cd: 0.24, range: 84, arc: 1.15, kb: 32, critBonus: 0.20, bleed: [2.5, 2.2], step: 15, desc: '고속 연타 · 전진 스텝 · 출혈 · 치명타 +20%' },
   mace: { ko: '가시 철퇴', en: 'SPIKED MACE', cat: 'melee', dmg: 40, cd: 0.82, range: 96, arc: 1.25, kb: 260, desc: '강한 넉백과 기절' },
   axe: { ko: '처형인 도끼', en: 'EXECUTIONER AXE', cat: 'melee', dmg: 40, cd: 0.75, range: 100, arc: 1.55, kb: 125, desc: '처형용 큰 도끼' },
   rapier: { ko: '핏빛 레이피어', en: 'BLOOD RAPIER', cat: 'melee', dmg: 20, cd: 0.42, range: 104, arc: 0.42, kb: 38, desc: '길고 빠른 찌르기' },
   /* v2.4.0 신규 이색 무기 — 근접 */
-  chainsaw: { ko: '태엽 전기톱', en: 'CLOCKWORK CHAINSAW', cat: 'melee', dmg: 8, cd: 0.16, range: 86, arc: 0.95, kb: 14, bleed: [2.5, 2.2], desc: '짧은 주기 연속 다단 절단 · 출혈' },
+  chainsaw: { ko: '태엽 전기톱', en: 'CLOCKWORK CHAINSAW', cat: 'melee', dmg: 9, cd: 0.16, range: 118, arc: 1.15, kb: 14, bleed: [3.0, 2.4], desc: '긴 톱날 리치 연속 다단 절단 · 출혈' },
   gauntlet: { ko: '피 묻은 가시 권갑', en: 'BLOODSTAINED SPIKED GAUNTLETS', cat: 'melee', dmg: 13, cd: 0.24, range: 64, arc: 1.05, kb: 26, twinWield: true, smashEvery: 3, smashMul: 2.4, smashKb: 230, desc: '초근거리 좌·우 펀치 연타 · 3타째 강한 넉백 강타' },
   jester_scythe: { ko: '광대의 곡예 대낫창', en: "JESTER'S ACROBAT SCYTHE", cat: 'melee', dmg: 34, cd: 0.66, range: 126, arc: 5.0, kb: 110, bleed: [3, 2.6], desc: '넓은 광역 회전 베기 · 출혈' },
   parry_katana: { ko: '패링 카타나', en: 'PARRY KATANA', cat: 'melee', dmg: 44, cd: 1.45, range: 150, arc: 2.2, kb: 130, bleed: [4, 2.6], deflectMax: 999, iaido: true, desc: '묵직한 단발 발도참 · 출혈 · 탄막 무제한 패링 (납도 쿨 1.45초)' },
@@ -611,37 +611,40 @@ const WEAPON_SPRITE = {
 /* v2.3.2 '손+무기' 일체형 파츠 메타 (art_src/v232/hw_<type>.webp, 긴 변 320px)
    v2.3.4: 양손 11종은 두 번째 손을 제거한 '주 손 1개 + 무기' 일체형 파츠(한 손 파지 통일), 쌍단검은 손 1개 + 단검 1자루(양손에 각 1개).
    grip = 주 손 파지 피벗(파츠 px — 캐릭터 주 손 위치 _handX/_handY 에 그대로 안착),
-   s = w_<type> 대비 파츠의 무기 배율(표시 크기 보정 k = k_w / s), len = w_ 무기 화면 길이(등급 0),
+   s = w_<type> 대비 파츠의 무기 배율(표시 크기 보정 k = k_w / s) — v2.5.2: 전 27종 SD 체형(키 96px) 비례 보정,
+       과대했던 카드(tarot)·마도서(grimoire)·나팔포(horn_cannon)·석궁·개틀링·권갑·대낫창·카타나·화염방사기·도살도·레이피어·리볼버·머스킷·혈포대를 s↑(전체 파츠 축소)로 손에 맞게 조정
+   align = 파츠 그림 안에서 w_<type> 이 놓인 실측 배율(v2.5.2 이전 s 값 — 파츠↔w_ 정합 QA 전용, 미기재 시 s 사용),
+   len = w_ 무기 화면 길이(등급 0),
    off = 파츠 캔버스 안에서 w_<type> 이 놓인 픽셀 오프셋(정합 실측 — QA 손 픽셀 검증용) */
 const HAND_WEAPON_SPRITE = {
   greatsword:    { key: 'hw_greatsword',    w: 320, h: 114, grip: [ 76,  46], s: 0.995, len: 82,  off: [ 1, 1] },
   axe:           { key: 'hw_axe',           w: 320, h: 130, grip: [ 62,  58], s: 1.000, len: 80,  off: [-1, 1] },
   mace:          { key: 'hw_mace',          w: 320, h: 138, grip: [ 62,  52], s: 0.990, len: 70,  off: [ 2, 1] },
-  cleaver:       { key: 'hw_cleaver',       w: 320, h: 156, grip: [100,  48], s: 0.995, len: 72,  off: [ 1, 1] },
+  cleaver:       { key: 'hw_cleaver',       w: 320, h: 156, grip: [100,  48], s: 1.060, align: 0.995, len: 72,  off: [ 1, 1] },
   twin_daggers:  { key: 'hw_twin_daggers',  w: 320, h: 130, grip: [ 60,  46], s: 1.000, len: 50,  off: [ 0, 1] },
   halberd:       { key: 'hw_halberd',       w: 320, h:  82, grip: [162,  45], s: 0.995, len: 102, off: [ 1, 6] },
   harpoon:       { key: 'hw_harpoon',       w: 320, h:  96, grip: [160,  28], s: 0.995, len: 90,  off: [ 1, 1] },
-  rapier:        { key: 'hw_rapier',        w: 320, h:  92, grip: [ 52,  58], s: 0.980, len: 84,  off: [ 8, 16] },
-  revolver:      { key: 'hw_revolver',      w: 320, h: 156, grip: [ 76, 102], s: 0.880, len: 46,  off: [38, 1] },
+  rapier:        { key: 'hw_rapier',        w: 320, h:  92, grip: [ 52,  58], s: 1.040, align: 0.980, len: 84,  off: [ 8, 16] },
+  revolver:      { key: 'hw_revolver',      w: 320, h: 156, grip: [ 76, 102], s: 0.900, align: 0.880, len: 46,  off: [38, 1] },
   shotgun:       { key: 'hw_shotgun',       w: 320, h: 107, grip: [ 86,  62], s: 0.995, len: 64,  off: [ 1, 1] },
-  musket:        { key: 'hw_musket',        w: 320, h:  85, grip: [ 82,  46], s: 0.995, len: 96,  off: [ 1, 1] },
-  crossbow:      { key: 'hw_crossbow',      w: 320, h: 175, grip: [112, 106], s: 1.000, len: 68,  off: [ 0, 1] },
-  flamer:        { key: 'hw_flamer',        w: 320, h: 125, grip: [ 86,  62], s: 0.895, len: 76,  off: [33, 1] },
+  musket:        { key: 'hw_musket',        w: 320, h:  85, grip: [ 82,  46], s: 1.045, align: 0.995, len: 96,  off: [ 1, 1] },
+  crossbow:      { key: 'hw_crossbow',      w: 320, h: 175, grip: [112, 106], s: 1.250, align: 1.000, len: 68,  off: [ 0, 1] },
+  flamer:        { key: 'hw_flamer',        w: 320, h: 125, grip: [ 86,  62], s: 1.020, align: 0.895, len: 76,  off: [33, 1] },
   bone_staff:    { key: 'hw_bone_staff',    w: 320, h: 79,  grip: [ 77,  44], s: 0.964, len: 86,  off: [ 6, 6] },
-  grimoire:      { key: 'hw_grimoire',      w: 320, h: 197, grip: [ 56, 122], s: 0.860, len: 56,  off: [44, 1] },
-  tarot:         { key: 'hw_tarot',         w: 253, h: 320, grip: [ 98, 220], s: 0.780, len: 52,  off: [ 2, 2] },
+  grimoire:      { key: 'hw_grimoire',      w: 320, h: 197, grip: [ 56, 122], s: 1.430, align: 0.860, len: 56,  off: [44, 1] },
+  tarot:         { key: 'hw_tarot',         w: 253, h: 320, grip: [ 98, 220], s: 1.420, align: 0.780, len: 52,  off: [ 2, 2] },
   whip:          { key: 'hw_whip',          w: 320, h: 111, grip: [ 55,  40], s: 1.000, len: 88,  off: [ 0, 1] },
   throwing_axes: { key: 'hw_throwing_axes', w: 320, h: 164, grip: [ 86,  48], s: 1.000, len: 42,  off: [ 0, 17] },
   /* v2.4.0 신규 무기 9종 — 파츠 실측 후 w/h/grip/s/off 확정 (긴 변 320px) */
   chainsaw: { key: 'hw_chainsaw', w: 320, h: 87, grip: [36, 44], s: 0.890, len: 60, off: [35, 1] },
-  gauntlet: { key: 'hw_gauntlet', w: 320, h: 157, grip: [177, 90], s: 0.894, len: 48, off: [34, 0] },
-  jester_scythe: { key: 'hw_jester_scythe', w: 320, h: 167, grip: [68, 78], s: 0.993, len: 100, off: [1, 1] },
-  parry_katana: { key: 'hw_parry_katana', w: 320, h: 92, grip: [58, 50], s: 0.993, len: 104, off: [1, 2] },
+  gauntlet: { key: 'hw_gauntlet', w: 320, h: 157, grip: [177, 90], s: 1.190, align: 0.894, len: 48, off: [34, 0] },
+  jester_scythe: { key: 'hw_jester_scythe', w: 320, h: 167, grip: [68, 78], s: 1.100, align: 0.993, len: 100, off: [1, 1] },
+  parry_katana: { key: 'hw_parry_katana', w: 320, h: 92, grip: [58, 50], s: 1.100, align: 0.993, len: 104, off: [1, 2] },
   brazier_flail: { key: 'hw_brazier_flail', w: 320, h: 129, grip: [56, 76], s: 0.994, len: 78, off: [1, 1] },
   kaleidoscope: { key: 'hw_kaleidoscope', w: 320, h: 154, grip: [102, 60], s: 0.898, len: 54, off: [27, 0] },
-  leech_hive: { key: 'hw_leech_hive', w: 320, h: 107, grip: [78, 66], s: 0.880, len: 58, off: [37, 1] },
-  horn_cannon: { key: 'hw_horn_cannon', w: 320, h: 204, grip: [100, 132], s: 0.960, len: 94, off: [13, 3] },
-  gatling: { key: 'hw_gatling', w: 320, h: 126, grip: [34, 44], s: 0.887, len: 98, off: [35, 1] }
+  leech_hive: { key: 'hw_leech_hive', w: 320, h: 107, grip: [78, 66], s: 1.035, align: 0.880, len: 58, off: [37, 1] },
+  horn_cannon: { key: 'hw_horn_cannon', w: 320, h: 204, grip: [100, 132], s: 1.410, align: 0.960, len: 94, off: [13, 3] },
+  gatling: { key: 'hw_gatling', w: 320, h: 126, grip: [34, 44], s: 1.080, align: 0.887, len: 98, off: [35, 1] }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).

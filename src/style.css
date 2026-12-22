@@ -14,7 +14,10 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   --serif:"Noto Serif CJK KR","Nanum Myeongjo",Georgia,"Times New Roman",serif;
   --title:Georgia,"Times New Roman","Noto Serif CJK KR",serif;
 }
-#app{position:fixed;inset:0;overflow:hidden;background:#070507}
+/* v2.5.2 — 안전 영역(상태바·내비게이션·노치) 안쪽에 앱을 배치한다. --sat/--sab/--sal/--sar 는 resize() 가 env(safe-area-inset-*) 실측 + Android 엣지투엣지 폴백으로 채운다. */
+#safeProbe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;z-index:-1;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#app{position:fixed;left:var(--sal,0px);right:var(--sar,0px);top:var(--sat,0px);bottom:var(--sab,0px);overflow:hidden;background:#070507}
 canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;background:#060406;touch-action:none}
 .hidden{display:none!important}
 
@@ -137,7 +140,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;backg
   box-shadow:0 4px 8px #000a;overflow:hidden;padding:2px 2px 18px;transition:transform .08s, filter .12s, box-shadow .12s}
 .classTile canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:contain;object-position:center bottom}
 .classTile.unlocked .lockOverlay,.classTile:not(.locked) .lockOverlay{display:none}
-.classTile .cName{position:relative;font-family:var(--serif);font-size:12px;font-weight:700;color:#ecdcbc;text-shadow:0 1px 2px #000,0 0 6px #000;letter-spacing:.5px;z-index:4}
+.classTile .cName{position:relative;display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip;font-family:var(--serif);font-size:12px;font-weight:700;color:#ecdcbc;text-shadow:0 1px 2px #000,0 0 6px #000;letter-spacing:.5px;z-index:4}
 .classTile .cSub{display:none}
 .classTile .lockOverlay{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px 2px 16px;
   background:linear-gradient(180deg,#0b070922 0%,#0b0709aa 54%,#0b0709e4 100%);color:#ded0ff}

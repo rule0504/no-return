@@ -3,11 +3,12 @@
    2~4인 실시간 협동 파티 — Supabase Realtime(순수 WebSocket, Phoenix 채널 규약)
    - 트래픽 최소화: 위치 12Hz 이하 스로틀 + 변한 값만 · 공격/피격/스킬/방 전환/보스 HP 는 이벤트성 브로드캐스트
    - 방장(Host) 주도: 몹 스폰·AI·방 시드·문 선택·보스/보상 상태 → 게스트는 스냅샷 보간 렌더
-   - 빈사(다운)·부활(15초 내 상호작용, HP 30%)·다음 방 자동 소생·전원 다운 시 전멸
+   - 빈사(다운)·부활(시간 제한 없음 — E 상호작용 채널, HP 30%)·방 클리어 후 다음 방 자동 소생·전원 다운 시 전멸
+   - v2.5.2: 바닥 무기 드롭을 호스트 권위로 전원 동기화(drop/pickup/dropreq/chest) · 교체 무기 바닥 드롭
    ============================================================ */
 'use strict';
 
-const PARTY_CFG = { max: 4, posHz: 12, snapHz: 8, downSec: 15, revivePct: 0.30, reviveHold: 1.1, reviveRange: 96, posFreshMs: 15000 };
+const PARTY_CFG = { max: 4, posHz: 12, snapHz: 8, revivePct: 0.30, reviveHold: 1.1, reviveRange: 96, posFreshMs: 15000, dropLockSec: 0.4 };
 
 /* ---------------- 실시간 전송 (Realtime WebSocket · Phoenix 채널) ---------------- */
 const PartyRT = (() => {
@@ -143,7 +144,7 @@ function partyNow() { return (typeof performance !== 'undefined' && performance.
 function partyMakeId() { return 'p' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6); }
 function partyClsName(clsId) { return (typeof CLASS_MAP !== 'undefined' && CLASS_MAP[clsId]) ? CLASS_MAP[clsId].ko : '생존자'; }
 function partyMyName() { return (typeof sbName === 'function' && sbName()) ? sbName() : '생존자'; }
-function partyResetRuntime(m) { m.rx = m.x || 0; m.ry = m.y || 0; m.hp = m.maxHp || 150; m.connected = true; m.lastSeen = partyNow(); return m; }
+function partyResetRuntime(m) { m.rx = m.x || 0; m.ry = m.y || 0; m.hp = m.maxHp || 150; m.connected = true; m.lastSeen = partyNow(); if (m.aim == null) m.aim = 0; if (m._ph == null) m._ph = Math.random() * 6.28; if (m.wt === undefined) m.wt = null; return m; }
 function partyMeObj() {
   let lv = 1; try { if (typeof save !== 'undefined' && save && save.classes) { const cs = save.classes[(typeof App !== 'undefined' && App.curClass) || 'exec'] || (player && save.classes[player.cls]); if (cs) lv = cs.level || 1; } } catch (e) { }
   return { id: Party.id, name: Party.name, cls: (typeof player !== 'undefined' && player && player.cls) || (typeof App !== 'undefined' && App.curClass) || 'exec', level: lv, ready: !!Party.ready, host: !!Party.host };
@@ -180,7 +181,7 @@ function partyConnect(onReady) {
   if (Party.link) { try { Party.link.leave(); } catch (e) { } }
   Party.link = PartyRT.make(Party.code);
   Party.link.onConn(c => { Party.conn = c; if (App.modal && (App.modal.type === 'party' || App.modal.type === 'partyLobby')) refreshPartyLobbyUI(); });
-  for (const ev of ['hello', 'lobby', 'ready', 'leave', 'start', 'full', 'room', 'clear', 'pos', 'st', 'es', 'dmg', 'kill', 'shot', 'rev', 'wipe', 'hit', 'bye']) Party.link.on(ev, (d, from) => partyOn(ev, d || {}, from));
+  for (const ev of ['hello', 'lobby', 'ready', 'leave', 'start', 'full', 'room', 'clear', 'pos', 'st', 'es', 'dmg', 'kill', 'shot', 'rev', 'wipe', 'hit', 'bye', 'drop', 'pickup', 'dropreq', 'chest', 'atk', 'skl']) Party.link.on(ev, (d, from) => partyOn(ev, d || {}, from));
   Party.link.on('presence_join', (key, meta) => partyOnPresence(key, meta, true));
   Party.link.on('presence_leave', (key, meta) => partyOnPresence(key, meta, false));
   Party.link._start(room => {
@@ -297,10 +298,24 @@ function partyOn(ev, d, from) {
   }
   if (ev === 'st') {
     const m = partyFind(from); if (!m) return;
-    if (Array.isArray(d)) { m.hp = Math.max(0, +d[0] || 0); m.maxHp = Math.max(1, +d[1] || 150); m.down = !!d[2]; m.downT = +d[3] || 0; }
+    if (Array.isArray(d)) { m.hp = Math.max(0, +d[0] || 0); m.maxHp = Math.max(1, +d[1] || 150); m.down = !!d[2]; m.downT = +d[3] || 0;
+      /* v2.5.2 — 현재 든 무기(type·등급·저주) 동기화: 원격 파티원이 같은 무기를 손에 쥐고 그린다 */
+      if (d.length >= 5) { m.wt = d[4] || null; m.wr = (+d[5] || 0); m.wc = d[6] || null; } }
     m.lastSeen = partyNow();
     return;
   }
+  /* v2.5.2 바닥 무기 드롭 동기화 — 호스트가 정한 위치·type·등급·저주·dropId 를 게스트도 같은 바닥 무기로 띄운다 */
+  if (ev === 'drop') { if (Party.host || Party.status !== 'run') return; partyGuestAddDrop(d); return; }
+  if (ev === 'pickup') {
+    if (Party.host) { partyRemoveDropById(d && d.i); partySend('pickup', { i: d && d.i }); }   // 게스트가 주운 무기 → 호스트 제거 + 전원 전파
+    else partyRemoveDropById(d && d.i);
+    return;
+  }
+  if (ev === 'dropreq') { if (!Party.host || Party.status !== 'run') return; if (Array.isArray(d.w)) { const w = weaponDropFromWire(d.w); if (w) spawnFloorWeapon(+d.x || 0, +d.y || 0, w, { lockT: +d.l || 0 }); } return; }
+  if (ev === 'chest') { if (!Party.host || Party.status !== 'run') return; const o = objects.find(o => o.kind === 'chest' && !o.opened && Math.abs(o.x - (+d.x || 0)) < 3 && Math.abs(o.y - (+d.y || 0)) < 3); if (o) openChest(o); return; }
+  /* v2.5.2 원격 공격 모션·검기·탄환 · Q 스킬 이펙트 (시각 연출 전용 — 판정·피해 없음) */
+  if (ev === 'atk') { if (Party.status !== 'run') return; const m = partyFind(from); if (!m || !Array.isArray(d)) return; partyRemoteAttack(m, d); return; }
+  if (ev === 'skl') { if (Party.status !== 'run') return; const m = partyFind(from); const cls = Array.isArray(d) ? d[0] : (d && d.cls); const aim = Array.isArray(d) ? +d[1] : +((d && d.aim) || 0); if (!cls || !CLASS_MAP[cls]) return; const mx = m ? m.rx : (+((d && d[2]) || 0)), my = m ? m.ry : (+((d && d[3]) || 0)); if (m) m.aim = aim; partyRemoteSkillFx(cls, mx, my, aim); return; }
   if (ev === 'es') { if (Party.host || Party.status !== 'run') return; partyApplyEnemySnapshot(d); return; }
   if (ev === 'dmg') { if (!Party.host || Party.status !== 'run') return; partyHostApplyGuestDamage(d); return; }
   if (ev === 'kill') { if (Party.host || Party.status !== 'run') return; partyGuestKill(d); return; }
@@ -381,6 +396,29 @@ function partyGuestRoom(d) {
   enterRoom(d.type, { seed: d.seed, floor: d.floor, depth: d.depth, roomsPerFloor: d.roomsPerFloor, doorCount: d.doorCount, cleared: d.cleared, mbType: d.mbType, doors: d.doors, objs: d.objs, igniteT: d.igniteT, guest: true });
 }
 /* 게스트 방 입장 — 방장이 보낸 오브젝트 목록 배치 + 빈사 소생 */
+/* ---------------- v2.5.2 바닥 무기 드롭 동기화 (호스트 권위) ---------------- */
+function partyNextDropId() { run.dropSeq = (run.dropSeq || 0) + 1; return (Party.id || 'h') + '-' + run.dropSeq; }
+function partyDropWire(p) { return { i: p.dropId, x: Math.round(p.x), y: Math.round(p.y), w: weaponDropWire(p.weapon), s: p.seed != null ? Math.round(p.seed) : 1, l: +(p.lockT || 0).toFixed(2) }; }
+function partyHostSendDrop(p) { if (Party.host && Party.status === 'run' && p && p.dropId) partySend('drop', partyDropWire(p)); }
+function partyGuestAddDrop(d) {
+  if (!d || !d.i || !Array.isArray(d.w) || !run) return null;
+  if (pickups.some(p => p && p.kind === 'weapon' && p.dropId === d.i)) return null;
+  const w = weaponDropFromWire(d.w);
+  const p = { kind: 'weapon', dropId: String(d.i), x: +d.x || 0, y: +d.y || 0, r: 20, weapon: w, seed: d.s != null ? +d.s : 1, t: 0, lockT: +d.l || 0 };
+  pickups.push(p);
+  return p;
+}
+function partyRemoveDropById(id) { if (!id) return false; for (let i = 0; i < pickups.length; i++) { const p = pickups[i]; if (p && p.kind === 'weapon' && p.dropId === id) { pickups.splice(i, 1); return true; } } return false; }
+/* 내가 바닥 무기를 주웠다(교체 포함) — 호스트는 전원에게 'pickup', 게스트는 호스트에게 알려 재전파 */
+function partyOnWeaponPickup(p) { if (!isPartyRun() || !p || !p.dropId) return; partySend('pickup', { i: p.dropId }); }
+/* 게스트가 교체 등으로 뺀 무기를 바닥에 떨어뜨린다 — 호스트가 dropId 를 붙여 'drop' 으로 전원에게 전파 */
+function partyGuestRequestDrop(x, y, w, opts) {
+  if (!w || !Party.link) return;
+  partySend('dropreq', { x: Math.round(x), y: Math.round(y), w: weaponDropWire(w), l: +((opts && opts.lockT) || 0).toFixed(2) });
+}
+/* 게스트가 연 상자 — 호스트 화면의 같은 상자도 열어 호스트가 무기 드롭을 전원에게 전파 */
+function partyGuestRequestChest(o) { if (!o || !Party.link) return; partySend('chest', { x: Math.round(o.x), y: Math.round(o.y) }); }
+
 function partyGuestEnterRoom(type, opts) {
   opts = opts || {};
   if (opts.mbType) run.mbType = opts.mbType;
@@ -404,7 +442,7 @@ function partyGuestEnterRoom(type, opts) {
 function partySyncSelf() {
   if (!Party.me) return;
   Party.me.cls = player.cls; Party.me.level = player.level || Party.me.level;
-  Party.me.hp = Math.max(0, player.hp); Party.me.maxHp = player.maxHp; Party.me.down = !!player.down; Party.me.downT = player.down ? (player.downT || 0) : 0;
+  Party.me.hp = Math.max(0, player.hp); Party.me.maxHp = player.maxHp; Party.me.down = !!player.down; Party.me.downT = 0;
   Party.me.x = player.x; Party.me.y = player.y; Party.me.rx = player.x; Party.me.ry = player.y; Party.me.aim = player.aim; Party.me.moving = !!player.moving;
 }
 function partySync(dt) {
@@ -434,7 +472,8 @@ function partySync(dt) {
   }
   if (now - Party._t.st >= 500) {
     Party._t.st = now;
-    partySend('st', [Math.max(0, Math.round(player.hp)), player.maxHp, player.down ? 1 : 0, player.down ? +Math.max(0, player.downT || 0).toFixed(1) : 0]);
+    const _cw = player.weapons[player.slot];
+    partySend('st', [Math.max(0, Math.round(player.hp)), player.maxHp, player.down ? 1 : 0, 0, _cw ? _cw.type : '', _cw ? (_cw.rarity | 0) : 0, _cw ? (_cw.curse || '') : '']);
   }
   if (Party.host && now - Party._t.es >= 1000 / PARTY_CFG.snapHz) { Party._t.es = now; partyHostSendSnapshot(); }
   if (!Party.host) {
@@ -444,7 +483,7 @@ function partySync(dt) {
   for (const m of Party.members) {
     if (!m || m.isMe) continue;
     m.rx = lerp(m.rx, m.x, k); m.ry = lerp(m.ry, m.y, k);
-    if (m.down) m.downT = Math.max(0, (m.downT || 0) - dt);
+    if (m.atk) { m.atk.t += dt; if (m.atk.t >= m.atk.dur) m.atk = null; }   // v2.5.2 원격 공격 모션 타이머
   }
   if (now - Party._t.hud > 120) { Party._t.hud = now; updatePartyHud(); }
   partyCheckWipe(now);
@@ -593,21 +632,16 @@ function partyHitRemote(memberId, dmg, source) {
 /* ---------------- 빈사(다운) · 부활 · 전멸 ---------------- */
 function partyDownPlayer(cause) {
   if (!player || player.down) return;
-  player.hp = 0; player.down = true; player.downT = PARTY_CFG.downSec; player.downCause = cause || '어둠';
+  player.hp = 0; player.down = true; player.downT = 0; player.downCause = cause || '어둠';
   player.invuln = 0; player.rollT = 0; player.swingT = 0; player.atkAnim = null; player.moving = false; player.reviveT = 0;
   addText(player.x, player.y - 86, '빈사!', '#ff8a80', true);
-  toast('빈사 상태 — ' + PARTY_CFG.downSec + '초 안에 아군이 다가와 E(상호작용)로 부활시켜야 한다', 'violet');
+  toast('빈사 상태 — 시간 제한 없이 쓰러진 채 대기한다. 아군이 다가와 E(상호작용)로 부활, 방을 클리어하면 다음 방에서 HP 30%로 자동 소생', 'violet');
   sfx('madness'); updateHud(); updatePartyHud(true);
-  partySend('st', [0, player.maxHp, 1, PARTY_CFG.downSec]);
+  partySend('st', [0, player.maxHp, 1, 0]);
 }
-function partyDownTick(dt) {
-  if (!player || !player.down) return;
-  player.downT = Math.max(0, (player.downT || 0) - dt);
-  if (player.downT <= 0) {
-    player.down = false;
-    die((player.downCause || '어둠') + ' — 빈사로 쓰러진 채 부활 시간이 끝났다');
-  }
-}
+/* v2.5.2 — 파티 빈사(전투불능) 시간 제한 제거: 타이머 만료 사망·파티 이탈 없음.
+   쓰러진 채 방이 끝날 때까지 대기 → 아군 E 부활(HP 30%) 또는 방 클리어 후 다음 방 진입 시 자동 소생(HP 30%). 전원 빈사일 때만 전멸. */
+function partyDownTick(dt) { /* 무제한 대기 — 판정 없음 */ }
 function partyReviveSelf(byLabel) {
   if (!player || !player.down) return;
   player.down = false; player.downT = 0; player.reviveT = 0;
@@ -667,6 +701,99 @@ function partyWipe() {
 }
 
 /* ---------------- 원격 파티원 렌더 ---------------- */
+/* ---------------- v2.5.2 원격 공격 모션·검기·탄환 / Q 스킬 시각 이펙트 ---------------- */
+function partyOnAttack(w, aim, opts) {
+  if (!isPartyRun() || Party.status !== 'run' || !w) return;
+  partySend('atk', [w.type, w.rarity | 0, w.curse || '', +(+aim).toFixed(2), (opts && opts.dir) || 1, (opts && opts.crit) ? 1 : 0]);
+}
+function partyOnSkill(cls, aim) {
+  if (!isPartyRun() || Party.status !== 'run') return;
+  partySend('skl', [cls, +(+aim).toFixed(2), Math.round(player.x), Math.round(player.y)]);
+}
+/* 원격 파티원의 공격 — 몸통 공격 시트/무기 휘두름 모션 + 검기 궤적/총구·시각 투사체(noHit) 재생 */
+function partyRemoteAttack(m, d) {
+  const wt = d[0], def = (typeof WTYPES !== 'undefined') ? WTYPES[wt] : null; if (!def) return;
+  const rarity = d[1] | 0, curse = d[2] || null, aim = +d[3] || 0, dir = d[4] || 1, crit = !!d[5];
+  const w = mkWeapon(wt, rarity, curse), W = wStats(w);
+  const fam = (typeof weaponFamily === 'function') ? weaponFamily(wt) : 'heavy';
+  const FM = (typeof familyMotion === 'function' && familyMotion(fam)) || { durMul: 1, minDur: 0.34, maxDur: 0.48 };
+  m.aim = aim;
+  m.atk = { t: 0, dur: clamp(W.cd * 0.95 * (FM.durMul || 1), FM.minDur || 0.34, FM.maxDur || 0.48), wtype: wt, fam: fam, dir: dir, arc: W.arc || 0 };
+  partyRemoteAttackFx(m, w, aim, dir, crit);
+  if (m.hp == null) m.hp = 0;
+}
+/* 시각 전용 투사체 — 이동·수명·벽 충돌만 처리하고 적중/피해 판정은 없다(noHit) */
+function partyShootVis(ox, oy, ang, spd, type, range, w, col, extra) {
+  const sh = (typeof PROJ_SHAPE !== 'undefined') ? PROJ_SHAPE[type] : null;
+  const tipLen = sh ? (sh.k === 'box' ? sh.fwd : sh.r) : 7;
+  const life = Math.max(0.01, range - tipLen) / Math.max(1, spd);
+  const rr = sh ? (sh.k === 'circle' ? sh.r : (sh.fwd + sh.back) / 2) : 7;
+  projectiles.push(Object.assign({ uid: ++uid, x: ox, y: oy, ox: ox, oy: oy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, ang: ang, r: rr, range: range, dmg: 0, team: 'p', type: type, life: life, maxLife: life, pierce: 1, crit: false, kb: 0, kbA: ang, col: col || '#ffe0a0', homing: 0, bounce: 0, pull: 0, rarity: w.rarity, curse: w.curse || null, spin: 0, hitIds: [], seed: rand(0, 9), cardEffect: null, grow: 0, maxR: 0, leech: 0, chain: 0, noHit: true, remote: true }, extra || {}));
+}
+function partyRemoteAttackFx(m, w, aim, dir, crit) {
+  const wt = w.type, fxDef = (typeof WEAPON_FX !== 'undefined' && WEAPON_FX[wt]) || {};
+  const R = (typeof RARITY !== 'undefined' && RARITY[w.rarity]) || { col: '#d9c2ff', col2: '#5a3a8a' };
+  const col = fxDef.col || R.col, W = wStats(w);
+  const pc = { x: m.rx + Math.cos(aim) * 4, y: m.ry - 28 + Math.sin(aim) * 4 };
+  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail'].indexOf(wt) >= 0;
+  if (isArc) {
+    const style = fxDef.style || 'greatsword';
+    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : 0.25)));
+    fx.push({ type: 'slash', style: style, x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: col, col2: R.col2, r: w.rarity, wtype: wt, heavy: W.dmg >= 20, crit: !!crit, dir: dir || 1, swingDur: 0.16, remote: true });
+    return;
+  }
+  if (wt === 'flamer') { fx.push({ type: 'flamecone', x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: 0.24, col: '#ff8a3a', seed: (uid * 13) % 100, remote: true }); return; }
+  const barrelMap = { revolver: 22, musket: 34, crossbow: 24, harpoon: 12, throwing_axes: 10, bone_staff: 24, grimoire: 18, tarot: 18, horn_cannon: 28, kaleidoscope: 18, leech_hive: 16, gatling: 30, shotgun: 26 };
+  const barrel = barrelMap[wt] || 20;
+  if (wt === 'shotgun') {
+    const n = W.pellets || 6, ox = pc.x + Math.cos(aim) * barrel, oy = pc.y + Math.sin(aim) * barrel;
+    for (let i = 0; i < n; i++) { const a = aim + (i - (n - 1) / 2) * ((W.spread || 0.42) / n) + rand(-.03, .03); partyShootVis(ox, oy, a, (W.pspd || 900) * rand(.9, 1.08), 'pellet', W.range, w, col); }
+    fx.push(muzzleFx('shotgun', ox, oy, aim));
+    return;
+  }
+  const mk = (a, extra) => partyShootVis(pc.x + Math.cos(a) * barrel, pc.y + Math.sin(a) * barrel, a, W.pspd || 700, wt, W.range, w, col, Object.assign({ homing: W.homing || 0, bounce: W.bounce || 0, grow: W.grow ? 54 : 0, maxR: W.grow ? 56 : 0, chain: W.chain || 0, cardEffect: null }, extra || {}));
+  if (wt === 'grimoire') { for (let i = 0; i < (W.bolts || 3); i++) mk(aim + (i - 1) * (W.spread || 0.3)); fx.push(muzzleFx('grimoire', pc.x + Math.cos(aim) * barrel, pc.y + Math.sin(aim) * barrel, aim)); }
+  else if (wt === 'tarot') { const ta = aim + rand(-.06, .06); mk(ta); fx.push(muzzleFx('tarot', pc.x + Math.cos(ta) * barrel, pc.y + Math.sin(ta) * barrel, ta)); }
+  else if (wt === 'bone_staff') { mk(aim); fx.push(muzzleFx('bone', pc.x + Math.cos(aim) * barrel, pc.y + Math.sin(aim) * barrel, aim)); }
+  else if (wt === 'musket' || wt === 'crossbow' || wt === 'revolver' || wt === 'gatling') { const a = aim + rand(-.02, .02); mk(a); fx.push(muzzleFx(wt, pc.x + Math.cos(a) * barrel, pc.y + Math.sin(a) * barrel, a)); }
+  else if (wt === 'horn_cannon') { mk(aim); const bx = pc.x + Math.cos(aim) * barrel, by = pc.y + Math.sin(aim) * barrel; fx.push(muzzleFx('horn', bx, by, aim)); fx.push({ type: 'ring', x: bx, y: by, t: 0, dur: 0.32, r0: 8, r1: 52, col: '#ff3a5a', remote: true }); }
+  else if (wt === 'kaleidoscope') { mk(aim + rand(-.012, .012)); fx.push(muzzleFx('kaleido', pc.x + Math.cos(aim) * barrel, pc.y + Math.sin(aim) * barrel, aim)); }
+  else if (wt === 'leech_hive') { mk(aim + rand(-.025, .025)); fx.push(muzzleFx('leech', pc.x + Math.cos(aim) * barrel, pc.y + Math.sin(aim) * barrel, aim)); }
+  else { mk(aim + rand(-.02, .02)); }
+}
+/* 원격 파티원의 Q 스킬 — 해당 직업의 고유 시각 이펙트만 재생 (피해·장판·상태이상 없음) */
+function partyRemoteSkillFx(cls, mx, my, aim) {
+  const pc = { x: mx, y: my - 28 };
+  const cs = Math.cos(aim), sn = Math.sin(aim);
+  const push = (o) => fx.push(Object.assign({ remote: true }, o));
+  switch (cls) {
+    case 'exec': { const R = 150, tx = pc.x + cs * 84, ty = pc.y + sn * 84, cl = { clipX: tx, clipY: ty, clipR: R };
+      push(Object.assign({ type: 'execSlam', x: tx, y: ty, ang: aim, t: 0, dur: 0.6 }, cl));
+      push(Object.assign({ type: 'slash', style: 'greatsword', x: pc.x, y: pc.y, aim: aim, range: R, arc: 2.05, t: 0, dur: 0.38, col: '#ff6a5a', col2: '#7a1018', r: 3, wtype: 'exec_axe', heavy: true }, cl));
+      push(Object.assign({ type: 'crack', x: tx, y: ty, r: 112, t: 0, dur: 0.9, col: '#ff3a2a', seed: (uid * 37) % 1000 }, cl));
+      push(Object.assign({ type: 'shockwave', x: tx, y: ty, r0: 22, r1: R, t: 0, dur: 0.46, col: '#ff4a3a' }, cl));
+      push(Object.assign({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: R, col: '#ff5a4a' }, cl));
+      dustPuff(tx, ty, 6, { power: 1.1, size: 13 }); smokePuff(tx, ty, 5, '#3a3034', 16); bloodBurst(tx, ty, 20, null, '#c2282f', 1.45); sparks(tx, ty, 10, '#ffb14a', null, 1.6, 1.1); break; }
+    case 'powder': { for (let i = -1; i <= 1; i++) { const a = aim + i * 0.55, tx = pc.x + Math.cos(a) * 80, ty = pc.y + Math.sin(a) * 80; push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.4, r0: 6, r1: 26, col: '#ffb14a' }); smokePuff(tx, ty - 4, 2, '#5a4a3a', 8); } break; }
+    case 'flag': { const R = 135; push({ type: 'thornring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 22, r1: R, col: '#ff6a6a', clipX: pc.x, clipY: pc.y, clipR: R }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.36, r0: 20, r1: R, col: '#ff6a6a', clipX: pc.x, clipY: pc.y, clipR: R }); bloodBurst(mx, my - 36, 8, -Math.PI / 2, '#c2282f', 0.8); break; }
+    case 'plague': { const R = 118, tx = pc.x + cs * 90, ty = pc.y + sn * 90; push({ type: 'flask', x: pc.x, y: pc.y, x2: tx, y2: ty, t: 0, dur: 0.42, col: '#9be27a' }); push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.6, r0: 10, r1: R, col: '#9be27a' }); smokePuff(tx, ty - 6, 10, '#5a8a3a', 22); break; }
+    case 'abyss': { const R = 165, tx = pc.x + cs * 70, ty = pc.y + sn * 70; push({ type: 'rune', x: tx, y: ty, r: R, t: 0, dur: 3.0, col: '#b48bff' }); push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.55, r0: 20, r1: R, col: '#b48bff' }); smokePuff(tx, ty - 4, 6, '#4a2a7a', 20); break; }
+    case 'grave': { const R = 90; push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.45, r0: 14, r1: R, col: '#c9c9c9' }); sparks(pc.x, pc.y, 6, '#ffe08a', aim, 0.9, 1.1); for (let i = 0; i < 8; i++) smokePuff(mx + cs * i * 12, my - 12 + sn * i * 12, 1, '#3a3a42', 16); break; }
+    case 'wraith': { for (let i = 0; i < 6; i++) { const a = aim + (i - 2.5) * 0.13, bx = pc.x + Math.cos(a) * 24, by = pc.y + Math.sin(a) * 24; partyShootVis(bx, by, a, 1000, 'revolver', 600, { rarity: 1, curse: null }, '#bfe0ff', { pierce: 2 }); push(Object.assign(muzzleFx('revolver', bx, by, a), { col: '#bfe0ff', big: i === 2, t: -i * 0.012, dur: 0.14 })); } smokePuff(pc.x + cs * 34, pc.y + sn * 34, 4, '#4a4c5a', 10); break; }
+    case 'inq': { const R = 110, tx = pc.x + cs * 80, ty = pc.y + sn * 80; push({ type: 'rune', x: tx, y: ty, r: R, t: 0, dur: 1.1, col: '#ffe08a', holy: true }); push({ type: 'pillar', x: tx, y: ty, t: 0, dur: 0.75, w: 92, col: '#ffe08a' }); embers(tx, ty, 16, '#ffcf5a', 46); sparks(tx, ty, 10, '#fff2b8', -Math.PI / 2, 1.1, 1.4); break; }
+    case 'iron': { const R = 190, ARC = 1.4; push({ type: 'slash', style: 'halberd', x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: 0.34, col: '#d6dae0', col2: '#5a5f68', r: 2, wtype: 'shield', heavy: true, after: 2 }); push({ type: 'shockwave', x: pc.x + cs * 60, y: pc.y + sn * 60, r0: 16, r1: 120, t: 0, dur: 0.4, col: '#d6dae0', dir: aim, clipSec: { x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC } }); for (let i = 0; i < 6; i++) smokePuff(mx + cs * i * 14, my - 8 + sn * i * 14, 1, '#4a4448', 14); sparks(pc.x + cs * 40, pc.y + sn * 40, 8, '#d6dae0', aim, 0.8, 1.2); break; }
+    case 'fortune': { for (let i = -1; i <= 1; i++) { const a = aim + i * 0.35, bx = pc.x + Math.cos(a) * 18, by = pc.y + Math.sin(a) * 18; partyShootVis(bx, by, a, 660, 'tarot', 1056, { rarity: 2, curse: null }, '#ff8ac0', { homing: 3.6 }); push(Object.assign(muzzleFx('tarot', bx, by, a, { t: -i * 0.02, dur: 0.16 }))); } break; }
+    case 'hound': { for (let i = 0; i < 2; i++) { const hx = mx + (i ? 30 : -30), hy = my + 10; push({ type: 'rune', x: hx, y: hy, r: 44, t: 0, dur: 1.0, col: '#ff4a3a', small: true }); bloodBurst(hx, hy - 12, 7, -Math.PI / 2, '#c2282f', 0.9); } smokePuff(mx, my, 5, '#4a1a1e', 18); break; }
+    case 'bank': { for (let i = 0; i < 7; i++) { const a = aim + (i - 3) * 0.14 + rand(-.04, .04), bx = pc.x + Math.cos(a) * 24, by = pc.y + Math.sin(a) * 24; partyShootVis(bx, by, a, 850, 'coin', 850 * 0.62, { rarity: 0, curse: null }, '#ffd76b', { pierce: 2 }); } push(Object.assign(muzzleFx('revolver', pc.x + cs * 24, pc.y + sn * 24, aim, { col: '#ffd76b', big: true, dur: 0.16 }))); sparks(pc.x + cs * 30, pc.y + sn * 30, 8, '#ffe6a8', aim, 0.6, 1.2); break; }
+    case 'tormentor': { const R = 162; push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 20, r1: R, col: '#ffb44a', flat: 1 }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.46, r0: 16, r1: R, col: '#ffcf6e', flat: 1 }); sparks(pc.x, pc.y, 16, '#ffb44a', null, 1.8, 1.25); smokePuff(pc.x, pc.y, 9, '#4a4038', 20); embers(pc.x, pc.y, 14, '#ff9a2e', 44); break; }
+    case 'violinist': { const R = 176; push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.72, r0: 24, r1: R + 18, col: '#c2282f', flat: 1 }); for (let i = 0; i < 3; i++) push({ type: 'ring', x: pc.x, y: pc.y, t: -i * 0.09, dur: 0.52, r0: 14, r1: R * (0.72 + 0.14 * i), col: i === 1 ? '#ff8ac0' : '#ff5a7a' }); sparks(pc.x, pc.y, 14, '#ff8ac0', null, 1.6, 1.1); break; }
+    case 'mirror_witch': { push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.55, r0: 14, r1: 100, col: '#9fd6e8' }); sparks(mx, my - 28, 16, '#bfeaff', null, 1.6, 1.15); break; }
+    case 'leech_host': { push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.6, r0: 16, r1: 170, col: '#ff4a5a', flat: 1 }); bloodBurst(mx, my - 30, 16, null, '#c2282f', 1.15); smokePuff(mx, my, 7, '#4a1a1e', 20); break; }
+    case 'jester': { const R = 190, ARC = 240 * Math.PI / 180; push({ type: 'slash', style: 'jester', x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: 0.44, col: '#ff2a4a', col2: '#5a0a14', r: 3, wtype: 'jester_scythe', heavy: true, dir: 1, swingDur: 0.26 }); push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 26, r1: R, col: '#ff3a4a', flat: 1 }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 20, r1: R, col: '#ff2a4a', flat: 1 }); bloodBurst(pc.x + cs * 70, pc.y + sn * 70, 18, aim, '#c2282f', 1.35); sparks(pc.x, pc.y, 12, '#ff5a6a', aim, 1.6, 1.2); break; }
+    default: break;
+  }
+}
+
 function drawPartyMember(c, m) {
   if (!m || m.rx == null) return;
   const x = m.rx, y = m.ry, cls = CLASS_MAP[m.cls] || CLASS_MAP.exec;
@@ -684,21 +811,51 @@ function drawPartyMember(c, m) {
     c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.55;
     c.strokeStyle = '#ff5a4a'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, y - 6, 30 + Math.sin(App.time * 5) * 3, 0, TAU); c.stroke(); c.restore();
     c.font = 'bold 13px "Noto Serif CJK KR",Georgia,serif'; c.textAlign = 'center';
-    const nm = (m.name || '파티원') + ' · 빈사 ' + Math.ceil(m.downT || 0) + 's';
+    const nm = (m.name || '파티원') + ' · 빈사 (부활 대기)';
     c.lineWidth = 4; c.strokeStyle = '#0a0709'; c.strokeText(nm, x, y - 74); c.fillStyle = '#ff9a8a'; c.fillText(nm, x, y - 74);
   } else {
-    const fr = { row: 0, col: 0, part: 'idle', idx: 0 };
-    if (m.moving) { const idx = Math.floor(App.time * 8) % 12; fr.row = idx >= 6 ? 1 : 0; fr.col = idx % 6; fr.part = 'walk'; fr.idx = idx; }
-    const sh = (typeof GFX !== 'undefined') ? GFX['sheet24_' + m.cls] : null;
-    if (sh && fr.part === 'walk') {
-      const fw = sh.width / 6, fh = sh.height / 4;
-      const h2 = sheetRenderH(fh), w2 = h2 * fw / fh;
-      c.drawImage(sh, fr.col * fw, fr.row * fh, fw, fh, x - w2 / 2, y - h2, w2, h2);
-    } else {
-      const hero = (typeof GFX !== 'undefined') ? GFX[m.cls] : null;
-      if (hero) { const h = 92, w = h * hero.width / hero.height; c.drawImage(hero, x - w / 2, y - h, w, h); }
-      else { c.fillStyle = cls.pal ? cls.pal.cloak : '#3a2c33'; c.beginPath(); c.ellipse(x, y - 30, 16, 26, 0, 0, TAU); c.fill(); c.strokeStyle = '#0a0709'; c.lineWidth = 3; c.stroke(); }
-    }
+    /* v2.5.2 — 원격 파티원도 로컬 플레이어와 같은 24프레임/계열 변형 공격 시트 · 손 앵커 · 든 무기(hw_ 파츠) · 공격 모션을 그린다 */
+    const aim = (typeof m.aim === 'number') ? m.aim : 0;
+    const dir = Math.cos(aim) >= 0 ? 1 : -1;
+    const wt = m.wt || (cls.weapon || 'greatsword');
+    const w = mkWeapon(wt, m.wr || 0, m.wc || null);
+    const atk = (m.atk && m.atk.t < m.atk.dur) ? m.atk : null;
+    const moving = !!m.moving;
+    const walkPhase = (App.time * 0.85 + (m._ph || 0)) % 1;
+    const pp = {
+      cls: m.cls, x: x, y: y, aim: aim, weapons: [w], slot: 0, moving: moving, rollT: 0, recoilT: 0, hitFlash: 0,
+      gait: { phase: walkPhase, moving: moving, bob: moving ? Math.sin(walkPhase * TAU) * 2.2 : 0, sway: 0 },
+      atkAnim: atk ? { t: atk.t, dur: atk.dur, wtype: wt, fam: atk.fam, pose: (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[wt]) ? WEAPON_POSE[wt].pose : 'heavy', twoHand: false, dir: atk.dir || 1, arc: atk.arc || 0, aim: aim } : null
+    };
+    const WP = (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[wt]) || { pose: 'heavy', tilt: -2.26, px: 8, py: -46, sc: 1.0, lean: 0, crouch: 0 };
+    const ap = playerAtkPhase(pp);
+    const fr0 = playerSheetFrame(pp);
+    const sh = playerFrameSheet(pp, fr0);
+    const hero = (fr0.part === 'idle' && typeof GFX !== 'undefined' && GFX[m.cls]) ? GFX[m.cls] : null;
+    const H = sh ? sheetRenderH(sh.fh) : 84;
+    const Wd = sh ? H * sh.fw / sh.fh : (hero ? H * hero.width / hero.height : 60);
+    const walkBob = moving ? (pp.gait.bob || 0) * 0.5 : Math.sin(App.time * 1.6 + (m._ph || 0)) * 0.25;
+    const lunge = pp.atkAnim ? ap.lunge : 0;
+    const crouch = WP.crouch ? WP.crouch * (0.7 + 0.3 * Math.sin(walkPhase * TAU)) : 0;
+    const bfx = pp.atkAnim ? playerBodyFx(pp, ap, WP, false) : { al: 0, sx: 1, sy: 1, lift: 0 };
+    const tx = x + Math.cos(aim) * lunge, ty = y + Math.sin(aim) * lunge + crouch * 0.5 + bfx.lift;
+    c.save();
+    c.translate(tx, ty);
+    c.scale(dir, 1);
+    if (bfx.al) c.rotate(bfx.al);
+    c.scale(bfx.sx, bfx.sy);
+    if (hero) { const hw = H * hero.width / hero.height; c.drawImage(hero, -hw / 2, -H - (walkBob + crouch), hw, H); }
+    else if (sh) { const sx = sh.col * sh.fw, sy = sh.row * sh.fh; c.drawImage(sh.img, sx, sy, sh.fw, sh.fh, -Wd / 2, -H - (walkBob + crouch), Wd, H); }
+    else { c.fillStyle = cls.pal ? cls.pal.cloak : '#3a2c33'; c.beginPath(); c.ellipse(0, -30, 16, 26, 0, 0, TAU); c.fill(); c.strokeStyle = '#0a0709'; c.lineWidth = 3; c.stroke(); }
+    /* 손 위치(월드) — 로컬 drawPlayer 와 같은 앵커·변환식 */
+    const an = playerHandAnchor(pp, sh ? fr0 : null);
+    const ca = Math.cos(bfx.al), sa = Math.sin(bfx.al);
+    const mapL = (ax, ay) => { const lx = ax * bfx.sx, ly = (-ay - (walkBob + crouch)) * bfx.sy; return { x: tx + dir * (lx * ca - ly * sa), y: ty + (lx * sa + ly * ca) }; };
+    const h1 = mapL(an.x, an.y), h2 = mapL(-an.x * 0.94, an.y + 1.5);
+    pp._handX = h1.x; pp._handY = h1.y; pp._hand2X = h2.x; pp._hand2Y = h2.y;
+    c.restore();
+    /* 든 무기 — 로컬과 같은 자세·공격 궤적·hw_ 일체형 파츠 렌더 */
+    if (typeof drawPlayerWeapon === 'function') drawPlayerWeapon(c, pp, dir);
     // 이름 + HP 바
     c.font = 'bold 12px "Noto Serif CJK KR",Georgia,serif'; c.textAlign = 'center';
     c.lineWidth = 3.4; c.strokeStyle = '#0a0709'; c.strokeText(m.name || '파티원', x, y - 100); c.fillStyle = m.isHost ? '#ffe6a8' : '#e8e0d0'; c.fillText(m.name || '파티원', x, y - 100);
@@ -739,7 +896,7 @@ function updatePartyHud(force) {
     html.push(`<div class="pCard${down ? ' down' : ''}${isMe ? ' me' : ''}" data-testid="partyCard" data-member="${sbEsc(m.id || '')}">` +
       `<canvas class="pPortrait" width="56" height="56" data-cls="${sbEsc(clsId || 'exec')}"></canvas>` +
       `<div class="pInfo"><div class="pName">${sbEsc(isMe ? '나' : (m.name || '파티원'))}${m.host ? ' <i class="pCrown">♛</i>' : ''}<small>${sbEsc(partyClsName(clsId))}</small></div>` +
-      `<div class="pHpBar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="pState">${down ? '☠ 빈사 ' + Math.ceil(isMe ? (player.downT || 0) : (m.downT || 0)) + 's' : '❤ ' + Math.ceil(hp) + '/' + mx}</div></div></div>`);
+      `<div class="pHpBar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="pState">${down ? '☠ 빈사 — 부활 대기' : '❤ ' + Math.ceil(hp) + '/' + mx}</div></div></div>`);
   }
   el.innerHTML = html.join('');
   // 초상화 그리기
@@ -776,7 +933,7 @@ function openPartyModal() {
     <button class="closeX" data-testid="partyClose">✕</button>
     <h3>👥 파티 플레이</h3><div class="mSub">2~4인 실시간 협동 · SUPABASE REALTIME</div>
     <div class="bloodRule"></div>
-    <p class="partyDesc">최대 4인까지 같은 던전을 함께 내려간다. <b>방장</b>이 몹·문·다음을 정하고, 파티원은 각자 이동·공격한다.<br>HP 0이면 바로 죽지 않고 <b>빈사</b>(15초) — 아군이 다가와 <b>E</b>로 부활시킨다 (HP 30%). 전원 빈사면 전멸.</p>
+    <p class="partyDesc">최대 4인까지 같은 던전을 함께 내려간다. <b>방장</b>이 몹·문·다음을 정하고, 파티원은 각자 이동·공격한다.<br>HP 0이면 바로 죽지 않고 <b>빈사</b> — 시간 제한 없이 쓰러진 채 대기한다. 아군이 다가와 <b>E</b>로 부활시키거나(HP 30%), 방을 클리어하고 다음 방으로 가면 함께 <b>HP 30% 자동 소생</b>. 전원 빈사면 전멸.</p>
     <div class="partyCreateRow">
       <button class="ironBtn blood big" data-testid="partyCreate"><span class="btnMain">방 만들기</span><span class="btnSub">4~6자리 초대 코드 생성 · 최대 4인</span></button>
     </div>

@@ -1374,7 +1374,7 @@ function doAttack() {
   if (W.mag != null && player.ammo <= 0) { startReload(); return; }
   const aim = player.aim, fxDef = WEAPON_FX[w.type] || {};
   const pc = { x: player.x + Math.cos(aim) * 4, y: player.y - 28 + Math.sin(aim) * 4 };
-  const crit = Math.random() < critChance();
+  const crit = Math.random() < critChance() + (W.critBonus || 0);   // v2.5.2 — 무기 고유 치명타 보정(쌍단검 +0.20) 지원
   /* v2.2 저주받은 주사위(치명 배율 2.25×) · 잔혹한 계약(치명 피해 +30%) · 쌍둥이 칼날(25% 2연타) */
   const critMul = hasBlessing('cursed_dice') ? (1.8 + 0.45 * blessLv('cursed_dice')) : 1.8;
   const dmgMul = crit ? critMul * (hasRelic('claw') ? 1.45 : 1) * (activeCurse() === 'cruel' ? 1.3 : 1) : 1;
@@ -1414,7 +1414,15 @@ function doAttack() {
     // v2.1.1: 한 번 휘두르면 검기 호는 항상 1개(등급별 중복 echo 호 제거 — 겹쳐 보이던 이중 참격 정리)
     fx.push({ type: 'slash', style, x: pc.x, y: pc.y, aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: smash ? '#ffd76b' : col, col2: R.col2, r: w.rarity, wtype: w.type, heavy, crit, dir: swingDir, swingDur: player.swingDur });
     App.shake = Math.max(App.shake, heavy ? 2.0 : 1.0);   // v2.3.4 절제된 타격감 — 과한 화면 흔들림 제거
-    if (w.type === 'chainsaw') { sparks(pc.x + Math.cos(aim) * W.range * 0.72, pc.y + Math.sin(aim) * W.range * 0.72, 3, '#ffcf6e', aim + rand(-0.6, 0.6), 0.9, 0.9); }
+    if (w.type === 'chainsaw') { /* v2.5.2 — 길어진 톱날 리치(range 118)에 맞춰 절삭 불티를 전방 끝까지 연장 */ sparks(pc.x + Math.cos(aim) * W.range * 0.72, pc.y + Math.sin(aim) * W.range * 0.72, 3, '#ffcf6e', aim + rand(-0.6, 0.6), 0.9, 0.9); sparks(pc.x + Math.cos(aim) * W.range * 0.94, pc.y + Math.sin(aim) * W.range * 0.94, 3, '#ffcf6e', aim + rand(-0.45, 0.45), 1.0, 1.0); }
+    /* v2.5.2 쌍단검 — 공격 시 살짝 앞으로 미끄러지는 전진 스텝 (벽·적 몸통을 뚫지 않도록 전방 적/경계에서 정지) */
+    if (w.type === 'twin_daggers') {
+      const sdx = Math.cos(aim), sdy = Math.sin(aim);
+      let stStep = (W.step != null ? W.step : 15);
+      for (const e of enemies) { if (e.dead) continue; const hp = enemyHit(e); const ex = hp.x - player.x, ey = hp.y - player.y; const along = ex * sdx + ey * sdy; if (along > 0 && along < stStep + hp.r + 16) { const perp = Math.abs(ex * sdy - ey * sdx); if (perp < hp.r + 10) stStep = Math.min(stStep, Math.max(0, along - hp.r - 10)); } }
+      stStep = clamp(stStep, 0, W.step != null ? W.step : 15);
+      player.x = clamp(player.x + sdx * stStep, ROOM.F.x1 + 14, ROOM.F.x2 - 14); player.y = clamp(player.y + sdy * stStep, ROOM.F.y1 + 14, ROOM.F.y2 - 14);
+    }
     /* v2.4.0 사슬 고문 화로 — 휘두를 때마다 바닥에 2초 불티 장판 설치 */
     if (w.type === 'brazier_flail' && typeof EMBER_CFG !== 'undefined') {
       const ex = clamp(pc.x + Math.cos(aim) * 72, ROOM.F.x1 + 40, ROOM.F.x2 - 40), ey = clamp(pc.y + Math.sin(aim) * 72 + 8, ROOM.F.y1 + 40, ROOM.F.y2 - 30);
@@ -1616,6 +1624,8 @@ function doAttack() {
   }
   if (W.mag != null && player.ammo <= 0) startReload();
   updateSlotAmmo();
+  /* v2.5.2 파티 — 내 공격(무기·각도·스윙 방향)을 이벤트성으로 알려 원격 파티원 화면에 공격 모션·검기·탄환을 재생시킨다 (판정은 각자 로컬/기존 dmg 로만 — 중복 피해 없음) */
+  if (typeof partyOnAttack === 'function') partyOnAttack(w, aim, { crit: crit, dir: player.swingDir || 1 });
 }
 /* v2.2 쌍둥이 칼날 저주 후속타 — 같은 자세·방향으로 한 번 더 타격 */
 function applyCurseEcho(q) {
@@ -1770,7 +1780,7 @@ function killEnemy(e) {
     sfx('relic');
     addText(e.x, e.y - e.r - 48, '저주받은 자 처치!', '#ffd76b', true);
     fx.push({ type: 'ring', x: e.x, y: e.y - 20, t: 0, dur: 0.55, r0: 16, r1: 140, col: '#ff4a8a' });
-    if (Math.random() < CURSED_CFG.weaponDrop) { const cw = rollWeapon(true); pickups.push({ kind: 'weapon', x: e.x + 32, y: e.y + 4, r: 20, weapon: cw, seed: rand(0, 9) }); }
+    if (Math.random() < CURSED_CFG.weaponDrop) { const cw = rollWeapon(true); spawnFloorWeapon(e.x + 32, e.y + 4, cw); }
     if (Math.random() < CURSED_CFG.relicDrop) { const cid = rollRelicForDrop(); if (cid) pickups.push({ kind: 'relic', x: e.x - 32, y: e.y + 6, r: 20, id: cid, seed: rand(0, 9) }); }
     if (Math.random() < 0.8) pickups.push({ kind: 'heart', x: e.x, y: e.y + 18, r: 14, seed: rand(0, 9) });
   }
@@ -1909,7 +1919,7 @@ function hurtPlayer(amount, source) {
       fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.9, r0: 20, r1: 200, col: '#e0d8ff' });
       updateHud();
     }
-    /* v2.5.0 파티 — HP 0 이면 바로 사망하지 않고 빈사(다운) 상태로: 15초 내 아군 부활 OR 전원 다운 시 전멸 */
+    /* v2.5.0 파티 — HP 0 이면 바로 사망하지 않고 빈사(다운) 상태로: v2.5.2 시간 제한 없이 아군 부활(또는 다음 방 자동 소생) 대기 OR 전원 다운 시 전멸 */
     else if (isPartyRun() && typeof partyDownPlayer === 'function') partyDownPlayer(srcName);
     else die(srcName);
   }
@@ -2185,6 +2195,8 @@ function useSkill() {
     }
   };
   if (C[player.cls]) C[player.cls]();
+  /* v2.5.2 파티 — 내 Q 스킬 발동을 알려 원격 파티원 화면에 같은 직업의 Q 시각 이펙트를 재생 (시각 연출만 — 중복 피해 없음) */
+  if (typeof partyOnSkill === 'function') partyOnSkill(player.cls, aim);
   updateHud();
 }
 
@@ -2236,6 +2248,7 @@ function nearestInteractable() {
   let best = null, bd = 1e9;
   const px = player.x, py = player.y - 20;
   for (const p of pickups) {
+    if (p.kind === 'weapon' && (p.lockT || 0) > 0) continue;   // v2.5.2 교체 드롭 직후 0.4초 줍기 유예
     if (p.kind === 'weapon' || p.kind === 'relic' || p.kind === 'remains') {
       const d = Math.hypot(p.x - px, p.y - py); if (d < 80 && d < bd) { bd = d; best = { kind: p.kind, ref: p }; }
     }
@@ -2246,6 +2259,13 @@ function nearestInteractable() {
   return best;
 }
 /* 상호작용 가능한 대상 통합 판정 — 아이템/상자 → 캠프 모닥불·고해소·제단 → 문 */
+/* v2.5.2 전투 중 판정 — 방이 클리어되지 않았고 적이 살아 있거나 전투형 방(전투·보스·중간보스·균열)이면 전투 중으로 본다 */
+function inCombatNow() {
+  if (!run || !run.room || run.room.cleared) return false;
+  for (const e of enemies) { if (!e.dead) return true; }
+  const ty = run.room.type;
+  return ty === 'battle' || ty === 'boss' || ty === 'miniboss' || ty === 'rift';
+}
 function nearestInteractTarget() {
   if (!run || !player || App.mode !== 'run' || !run.room) return null;
   /* v2.5.0 파티 — 주변에 빈사 상태의 아군이 있으면 최우선 상호작용 대상: E 로 부활 */
@@ -2253,6 +2273,10 @@ function nearestInteractTarget() {
     const dm = partyNearestDowned();
     if (dm) return { kind: 'revive', ref: dm, label: '쓰러진 아군 부활' };
   }
+  /* v2.5.2 — 전투 중(전투 방이 아직 클리어되지 않아 적이 살아 있는 동안)에는 바닥 무기·상자·비전투 오브젝트와의 상호작용을 막는다.
+     전투 중 상호작용은 아군 빈사 부활(revive)만 허용 — 터치 공격 버튼이 [상호작용]으로 바뀌어 공격이 끊기지 않는다.
+     제단·고해소·보물방처럼 적이 없는 비전투 방(클리어 전이어도 적 없음)은 정상적으로 상호작용 가능. */
+  if (typeof inCombatNow === 'function' ? inCombatNow() : !run.room.cleared) return null;
   const it = nearestInteractable();
   if (it) return it;
   const px = player.x, py = player.y - 20;
@@ -2309,7 +2333,40 @@ function interact() {
     removePickup(p); toast('선배의 유해에서 코인을 회수했다', 'gold'); updateHud();
   }
 }
-function removePickup(p) { const i = pickups.indexOf(p); if (i >= 0) pickups.splice(i, 1); }
+function removePickup(p) {
+  const i = pickups.indexOf(p); if (i >= 0) pickups.splice(i, 1);
+  /* v2.5.2 파티 — 누군가 바닥 무기를 주우면 pickup 이벤트로 모든 파티원 화면에서 같은 dropId 가 사라진다 */
+  if (p && p.kind === 'weapon' && p.dropId && typeof partyOnWeaponPickup === 'function') partyOnWeaponPickup(p);
+}
+
+/* ---------------- v2.5.2 바닥 무기 드롭(호스트 권위) · 무기 교체 드롭 ---------------- */
+function weaponDropWire(w) { return [w.type, w.rarity | 0, w.curse || '']; }
+function weaponDropFromWire(a) { return mkWeapon(a[0], a[1] | 0, a[2] || null); }
+/* 바닥 무기 생성 — 파티에서는 호스트가 dropId 를 붙여 'drop' 이벤트로 전원에게 같은 무기를 띄운다. 게스트는 호스트 이벤트로만 받는다. */
+function spawnFloorWeapon(x, y, w, opts) {
+  opts = opts || {};
+  if (!w) return null;
+  if (isPartyRun() && isPartyGuest()) return null;
+  const p = { kind: 'weapon', x: x, y: y, r: 20, weapon: w, seed: opts.seed != null ? opts.seed : rand(0, 9), t: 0, lockT: opts.lockT || 0 };
+  if (isPartyRun() && Party.host) p.dropId = (typeof partyNextDropId === 'function') ? partyNextDropId() : ('d' + (++uid));
+  pickups.push(p);
+  if (p.dropId && typeof partyHostSendDrop === 'function') partyHostSendDrop(p);
+  return p;
+}
+/* v2.5.2 — 무기 교체로 빼낸 기존 무기를 등급·저주 그대로 발밑 옆에 떨어뜨린다 (0.4초 줍기 유예로 즉시 재줍기 방지) */
+function dropWeaponAtFeet(w) {
+  if (!w || !player || !run || !run.room) return null;
+  const dir = (player.faceDir === -1 ? -1 : 1);
+  const x = clamp(player.x + dir * 46 + rand(-5, 5), ROOM.F.x1 + 26, ROOM.F.x2 - 26);
+  const y = clamp(player.y + rand(-4, 10), ROOM.F.y1 + 18, ROOM.F.y2 - 18);
+  if (isPartyRun() && isPartyGuest()) {
+    if (typeof partyGuestRequestDrop === 'function') partyGuestRequestDrop(x, y, w, { lockT: 0.4 });
+    return null;
+  }
+  const p = spawnFloorWeapon(x, y, w, { lockT: 0.4 });
+  if (p) fx.push({ type: 'ring', x: p.x, y: p.y - 10, t: 0, dur: 0.35, r0: 8, r1: 34, col: RARITY[w.rarity].col });
+  return p;
+}
 
 function openChest(o) {
   if (o.opened) return;
@@ -2318,7 +2375,8 @@ function openChest(o) {
   const coinAmt = Math.round((16 + run.depth * 4 + rand(0, 16)) * (hasRelic('fang') ? 1.3 : 1) * (1 + player.stats.GREED * 0.08) * (hasSynergy('dead_gold') ? 1.15 : 1));
   dropCoins(o.x, o.y - 10, coinAmt);
   const w = rollWeapon(true);
-  pickups.push({ kind: 'weapon', x: o.x - 46, y: o.y - 30, r: 20, weapon: w, seed: rand(0, 9) });
+  spawnFloorWeapon(o.x - 46, o.y - 30, w);
+  if (isPartyRun() && isPartyGuest() && typeof partyGuestRequestChest === 'function') partyGuestRequestChest(o);   // v2.5.2 — 게스트가 연 상자는 호스트도 열어 같은 무기를 드롭
   if (Math.random() < 0.45) pickups.push({ kind: 'rune', x: o.x + 44, y: o.y + 10, r: 16, seed: rand(0, 9) });
   if (Math.random() < 0.3) pickups.push({ kind: 'heart', x: o.x + 48, y: o.y - 14, r: 14, seed: rand(0, 9) });
   const rid = rollRelicForDrop();
@@ -2627,7 +2685,7 @@ function onMinibossKilled(e) {
   if (rid) pickups.push({ kind: 'relic', x: e.x - 46, y: e.y + 10, r: 20, id: rid, seed: rand(0, 9) });
   const rar = Math.random() < 0.35 ? 3 : MINIBOSS_CFG.weaponMinRarity;
   const w = mkWeapon(pick(WT_IDS), rar, Math.random() < MINIBOSS_CFG.curseChance ? pick(CURSE_IDS) : null);
-  pickups.push({ kind: 'weapon', x: e.x + 46, y: e.y + 10, r: 20, weapon: w, seed: rand(0, 9) });
+  spawnFloorWeapon(e.x + 46, e.y + 10, w);
   pickups.push({ kind: 'heart', x: e.x, y: e.y + 30, r: 14, seed: rand(0, 9) });
   const extraCoins = Math.round(30 + run.floor * 12);
   run.coins += extraCoins;
@@ -2648,6 +2706,7 @@ function updatePickups(dt) {
   const pc = { x: player.x, y: player.y - 16 };
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i]; p.t = (p.t || 0) + dt;
+    if (p.lockT > 0) p.lockT = Math.max(0, p.lockT - dt);   // v2.5.2 교체 드롭 줍기 유예 타이머
     if (p.kind === 'coin') {
       p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.pow(0.05, dt); p.vy *= Math.pow(0.05, dt);
       const d = Math.hypot(pc.x - p.x, pc.y - p.y);
@@ -3712,6 +3771,8 @@ function updateProjectiles(dt) {
       sparks(p.x, p.y, 3, p.col || '#ffe0a0', null, 0, 0.7); smokePuff(p.x, p.y, 1, '#4a4248', 6);
       continue;
     }
+    /* v2.5.2 파티 원격 시각 전용 투사체(noHit) — 이동·벽 충돌·수명만 처리하고 피해/적중 판정은 하지 않는다 */
+    if (p.noHit) continue;
     if (p.team === 'p') {
       let removed = false;
       const wfx = WEAPON_FX[p.type] || (p.type === 'pellet' ? WEAPON_FX.shotgun : null);

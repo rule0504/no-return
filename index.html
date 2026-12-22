@@ -27,7 +27,10 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   --serif:"Noto Serif CJK KR","Nanum Myeongjo",Georgia,"Times New Roman",serif;
   --title:Georgia,"Times New Roman","Noto Serif CJK KR",serif;
 }
-#app{position:fixed;inset:0;overflow:hidden;background:#070507}
+/* v2.5.2 — 안전 영역(상태바·내비게이션·노치) 안쪽에 앱을 배치한다. --sat/--sab/--sal/--sar 는 resize() 가 env(safe-area-inset-*) 실측 + Android 엣지투엣지 폴백으로 채운다. */
+#safeProbe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;z-index:-1;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#app{position:fixed;left:var(--sal,0px);right:var(--sar,0px);top:var(--sat,0px);bottom:var(--sab,0px);overflow:hidden;background:#070507}
 canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;background:#060406;touch-action:none}
 .hidden{display:none!important}
 
@@ -150,7 +153,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;backg
   box-shadow:0 4px 8px #000a;overflow:hidden;padding:2px 2px 18px;transition:transform .08s, filter .12s, box-shadow .12s}
 .classTile canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:contain;object-position:center bottom}
 .classTile.unlocked .lockOverlay,.classTile:not(.locked) .lockOverlay{display:none}
-.classTile .cName{position:relative;font-family:var(--serif);font-size:12px;font-weight:700;color:#ecdcbc;text-shadow:0 1px 2px #000,0 0 6px #000;letter-spacing:.5px;z-index:4}
+.classTile .cName{position:relative;display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip;font-family:var(--serif);font-size:12px;font-weight:700;color:#ecdcbc;text-shadow:0 1px 2px #000,0 0 6px #000;letter-spacing:.5px;z-index:4}
 .classTile .cSub{display:none}
 .classTile .lockOverlay{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px 2px 16px;
   background:linear-gradient(180deg,#0b070922 0%,#0b0709aa 54%,#0b0709e4 100%);color:#ded0ff}
@@ -1265,6 +1268,25 @@ body.compact .pCard canvas.pPortrait{width:28px;height:28px;flex-basis:28px}
 body.touchMode #partyHud{top:176px}
 .modal.party,.modal.partyLobby{width:min(620px,94vw)}
 
+/* ================= v2.5.2 — 디벗(태블릿 3:2·4:3·16:10) 레이아웃 · 터치 와이드 슬롯 스트립 ================= */
+/* 터치 태블릿(가로 960+ · 높이 560+) — 하단 좌측 조이스틱 위에 무기 슬롯 1·2(·3) 스트립 상시 표시 */
+body.touchWide #hudBL{display:flex;left:6px;bottom:188px;flex-wrap:nowrap;gap:5px;align-items:flex-end}
+body.touchWide #hudBL #hudBtns{display:none}
+body.touchWide #hudBL .slot{pointer-events:auto}
+body.touchWide.compact #hudBL{bottom:150px;gap:4px}
+body.touchWide.compact .slot{width:66px;height:76px;border-width:4px;border-image-width:4px}
+body.touchWide.compact .slot canvas{left:6px;top:3px;width:50px;height:50px}
+body.touchWide.compact .slot .slotKey{font-size:8.5px;padding:0 3px;left:2px;top:1px}
+body.touchWide.compact .slot .slotName{font-size:7.5px;bottom:10px;padding:0 2px}
+body.touchWide.compact .slot .slotRar{font-size:6px;letter-spacing:.3px;padding:1px 0}
+body.touchWide.compact .slot .slotReload{bottom:10px;height:3px;left:2px;right:2px}
+/* 좁은 카드에서 긴 직업명은 fitClassTileNames() 가 글자 크기를 줄여 한 줄로 맞춘다 */
+.classTile .cName{letter-spacing:.3px}
+/* v2.5.2 — 컴팩트 타일(56px)에서 잠금 가격 배지와 직업명이 겹치지 않게: 가격은 아래 정렬, 이름은 맨 아래 한 줄 고정 */
+body.compact .classTile .lockOverlay{justify-content:flex-end;padding:1px 1px 14px;gap:0}
+body.compact .classTile .lockOverlay .lockIco{display:none}
+body.compact .classTile .cName{position:absolute;left:1px;right:1px;bottom:1px;text-align:center;font-size:9px;line-height:12px;letter-spacing:0;padding:0 1px}
+
 </style>
 </head>
 <body>
@@ -1417,7 +1439,7 @@ const ASSET_URI = {"abyss":"data:image/webp;base64,UklGRkyCAABXRUJQVlA4WAoAAAAQA
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.5.1' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.5.2' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -1560,12 +1582,12 @@ const WTYPES = {
   /* melee */
   greatsword: { ko: '대검', en: 'GREATSWORD', cat: 'melee', dmg: 36, cd: 0.78, range: 108, arc: 1.75, kb: 130, desc: '넓고 묵직한 베기' },
   cleaver: { ko: '도살도', en: 'HEAVY CLEAVER', cat: 'melee', dmg: 32, cd: 0.62, range: 90, arc: 1.5, kb: 80, desc: '무거운 도살 참격' },
-  twin_daggers: { ko: '쌍단검', en: 'TWIN DAGGERS', cat: 'melee', dmg: 16, cd: 0.30, range: 70, arc: 1.15, kb: 32, desc: '초근접 연속 베기' },
+  twin_daggers: { ko: '쌍단검', en: 'TWIN DAGGERS', cat: 'melee', dmg: 17, cd: 0.24, range: 84, arc: 1.15, kb: 32, critBonus: 0.20, bleed: [2.5, 2.2], step: 15, desc: '고속 연타 · 전진 스텝 · 출혈 · 치명타 +20%' },
   mace: { ko: '가시 철퇴', en: 'SPIKED MACE', cat: 'melee', dmg: 40, cd: 0.82, range: 96, arc: 1.25, kb: 260, desc: '강한 넉백과 기절' },
   axe: { ko: '처형인 도끼', en: 'EXECUTIONER AXE', cat: 'melee', dmg: 40, cd: 0.75, range: 100, arc: 1.55, kb: 125, desc: '처형용 큰 도끼' },
   rapier: { ko: '핏빛 레이피어', en: 'BLOOD RAPIER', cat: 'melee', dmg: 20, cd: 0.42, range: 104, arc: 0.42, kb: 38, desc: '길고 빠른 찌르기' },
   /* v2.4.0 신규 이색 무기 — 근접 */
-  chainsaw: { ko: '태엽 전기톱', en: 'CLOCKWORK CHAINSAW', cat: 'melee', dmg: 8, cd: 0.16, range: 86, arc: 0.95, kb: 14, bleed: [2.5, 2.2], desc: '짧은 주기 연속 다단 절단 · 출혈' },
+  chainsaw: { ko: '태엽 전기톱', en: 'CLOCKWORK CHAINSAW', cat: 'melee', dmg: 9, cd: 0.16, range: 118, arc: 1.15, kb: 14, bleed: [3.0, 2.4], desc: '긴 톱날 리치 연속 다단 절단 · 출혈' },
   gauntlet: { ko: '피 묻은 가시 권갑', en: 'BLOODSTAINED SPIKED GAUNTLETS', cat: 'melee', dmg: 13, cd: 0.24, range: 64, arc: 1.05, kb: 26, twinWield: true, smashEvery: 3, smashMul: 2.4, smashKb: 230, desc: '초근거리 좌·우 펀치 연타 · 3타째 강한 넉백 강타' },
   jester_scythe: { ko: '광대의 곡예 대낫창', en: "JESTER'S ACROBAT SCYTHE", cat: 'melee', dmg: 34, cd: 0.66, range: 126, arc: 5.0, kb: 110, bleed: [3, 2.6], desc: '넓은 광역 회전 베기 · 출혈' },
   parry_katana: { ko: '패링 카타나', en: 'PARRY KATANA', cat: 'melee', dmg: 44, cd: 1.45, range: 150, arc: 2.2, kb: 130, bleed: [4, 2.6], deflectMax: 999, iaido: true, desc: '묵직한 단발 발도참 · 출혈 · 탄막 무제한 패링 (납도 쿨 1.45초)' },
@@ -2026,37 +2048,40 @@ const WEAPON_SPRITE = {
 /* v2.3.2 '손+무기' 일체형 파츠 메타 (art_src/v232/hw_<type>.webp, 긴 변 320px)
    v2.3.4: 양손 11종은 두 번째 손을 제거한 '주 손 1개 + 무기' 일체형 파츠(한 손 파지 통일), 쌍단검은 손 1개 + 단검 1자루(양손에 각 1개).
    grip = 주 손 파지 피벗(파츠 px — 캐릭터 주 손 위치 _handX/_handY 에 그대로 안착),
-   s = w_<type> 대비 파츠의 무기 배율(표시 크기 보정 k = k_w / s), len = w_ 무기 화면 길이(등급 0),
+   s = w_<type> 대비 파츠의 무기 배율(표시 크기 보정 k = k_w / s) — v2.5.2: 전 27종 SD 체형(키 96px) 비례 보정,
+       과대했던 카드(tarot)·마도서(grimoire)·나팔포(horn_cannon)·석궁·개틀링·권갑·대낫창·카타나·화염방사기·도살도·레이피어·리볼버·머스킷·혈포대를 s↑(전체 파츠 축소)로 손에 맞게 조정
+   align = 파츠 그림 안에서 w_<type> 이 놓인 실측 배율(v2.5.2 이전 s 값 — 파츠↔w_ 정합 QA 전용, 미기재 시 s 사용),
+   len = w_ 무기 화면 길이(등급 0),
    off = 파츠 캔버스 안에서 w_<type> 이 놓인 픽셀 오프셋(정합 실측 — QA 손 픽셀 검증용) */
 const HAND_WEAPON_SPRITE = {
   greatsword:    { key: 'hw_greatsword',    w: 320, h: 114, grip: [ 76,  46], s: 0.995, len: 82,  off: [ 1, 1] },
   axe:           { key: 'hw_axe',           w: 320, h: 130, grip: [ 62,  58], s: 1.000, len: 80,  off: [-1, 1] },
   mace:          { key: 'hw_mace',          w: 320, h: 138, grip: [ 62,  52], s: 0.990, len: 70,  off: [ 2, 1] },
-  cleaver:       { key: 'hw_cleaver',       w: 320, h: 156, grip: [100,  48], s: 0.995, len: 72,  off: [ 1, 1] },
+  cleaver:       { key: 'hw_cleaver',       w: 320, h: 156, grip: [100,  48], s: 1.060, align: 0.995, len: 72,  off: [ 1, 1] },
   twin_daggers:  { key: 'hw_twin_daggers',  w: 320, h: 130, grip: [ 60,  46], s: 1.000, len: 50,  off: [ 0, 1] },
   halberd:       { key: 'hw_halberd',       w: 320, h:  82, grip: [162,  45], s: 0.995, len: 102, off: [ 1, 6] },
   harpoon:       { key: 'hw_harpoon',       w: 320, h:  96, grip: [160,  28], s: 0.995, len: 90,  off: [ 1, 1] },
-  rapier:        { key: 'hw_rapier',        w: 320, h:  92, grip: [ 52,  58], s: 0.980, len: 84,  off: [ 8, 16] },
-  revolver:      { key: 'hw_revolver',      w: 320, h: 156, grip: [ 76, 102], s: 0.880, len: 46,  off: [38, 1] },
+  rapier:        { key: 'hw_rapier',        w: 320, h:  92, grip: [ 52,  58], s: 1.040, align: 0.980, len: 84,  off: [ 8, 16] },
+  revolver:      { key: 'hw_revolver',      w: 320, h: 156, grip: [ 76, 102], s: 0.900, align: 0.880, len: 46,  off: [38, 1] },
   shotgun:       { key: 'hw_shotgun',       w: 320, h: 107, grip: [ 86,  62], s: 0.995, len: 64,  off: [ 1, 1] },
-  musket:        { key: 'hw_musket',        w: 320, h:  85, grip: [ 82,  46], s: 0.995, len: 96,  off: [ 1, 1] },
-  crossbow:      { key: 'hw_crossbow',      w: 320, h: 175, grip: [112, 106], s: 1.000, len: 68,  off: [ 0, 1] },
-  flamer:        { key: 'hw_flamer',        w: 320, h: 125, grip: [ 86,  62], s: 0.895, len: 76,  off: [33, 1] },
+  musket:        { key: 'hw_musket',        w: 320, h:  85, grip: [ 82,  46], s: 1.045, align: 0.995, len: 96,  off: [ 1, 1] },
+  crossbow:      { key: 'hw_crossbow',      w: 320, h: 175, grip: [112, 106], s: 1.250, align: 1.000, len: 68,  off: [ 0, 1] },
+  flamer:        { key: 'hw_flamer',        w: 320, h: 125, grip: [ 86,  62], s: 1.020, align: 0.895, len: 76,  off: [33, 1] },
   bone_staff:    { key: 'hw_bone_staff',    w: 320, h: 79,  grip: [ 77,  44], s: 0.964, len: 86,  off: [ 6, 6] },
-  grimoire:      { key: 'hw_grimoire',      w: 320, h: 197, grip: [ 56, 122], s: 0.860, len: 56,  off: [44, 1] },
-  tarot:         { key: 'hw_tarot',         w: 253, h: 320, grip: [ 98, 220], s: 0.780, len: 52,  off: [ 2, 2] },
+  grimoire:      { key: 'hw_grimoire',      w: 320, h: 197, grip: [ 56, 122], s: 1.430, align: 0.860, len: 56,  off: [44, 1] },
+  tarot:         { key: 'hw_tarot',         w: 253, h: 320, grip: [ 98, 220], s: 1.420, align: 0.780, len: 52,  off: [ 2, 2] },
   whip:          { key: 'hw_whip',          w: 320, h: 111, grip: [ 55,  40], s: 1.000, len: 88,  off: [ 0, 1] },
   throwing_axes: { key: 'hw_throwing_axes', w: 320, h: 164, grip: [ 86,  48], s: 1.000, len: 42,  off: [ 0, 17] },
   /* v2.4.0 신규 무기 9종 — 파츠 실측 후 w/h/grip/s/off 확정 (긴 변 320px) */
   chainsaw: { key: 'hw_chainsaw', w: 320, h: 87, grip: [36, 44], s: 0.890, len: 60, off: [35, 1] },
-  gauntlet: { key: 'hw_gauntlet', w: 320, h: 157, grip: [177, 90], s: 0.894, len: 48, off: [34, 0] },
-  jester_scythe: { key: 'hw_jester_scythe', w: 320, h: 167, grip: [68, 78], s: 0.993, len: 100, off: [1, 1] },
-  parry_katana: { key: 'hw_parry_katana', w: 320, h: 92, grip: [58, 50], s: 0.993, len: 104, off: [1, 2] },
+  gauntlet: { key: 'hw_gauntlet', w: 320, h: 157, grip: [177, 90], s: 1.190, align: 0.894, len: 48, off: [34, 0] },
+  jester_scythe: { key: 'hw_jester_scythe', w: 320, h: 167, grip: [68, 78], s: 1.100, align: 0.993, len: 100, off: [1, 1] },
+  parry_katana: { key: 'hw_parry_katana', w: 320, h: 92, grip: [58, 50], s: 1.100, align: 0.993, len: 104, off: [1, 2] },
   brazier_flail: { key: 'hw_brazier_flail', w: 320, h: 129, grip: [56, 76], s: 0.994, len: 78, off: [1, 1] },
   kaleidoscope: { key: 'hw_kaleidoscope', w: 320, h: 154, grip: [102, 60], s: 0.898, len: 54, off: [27, 0] },
-  leech_hive: { key: 'hw_leech_hive', w: 320, h: 107, grip: [78, 66], s: 0.880, len: 58, off: [37, 1] },
-  horn_cannon: { key: 'hw_horn_cannon', w: 320, h: 204, grip: [100, 132], s: 0.960, len: 94, off: [13, 3] },
-  gatling: { key: 'hw_gatling', w: 320, h: 126, grip: [34, 44], s: 0.887, len: 98, off: [35, 1] }
+  leech_hive: { key: 'hw_leech_hive', w: 320, h: 107, grip: [78, 66], s: 1.035, align: 0.880, len: 58, off: [37, 1] },
+  horn_cannon: { key: 'hw_horn_cannon', w: 320, h: 204, grip: [100, 132], s: 1.410, align: 0.960, len: 94, off: [13, 3] },
+  gatling: { key: 'hw_gatling', w: 320, h: 126, grip: [34, 44], s: 1.080, align: 0.887, len: 98, off: [35, 1] }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).
@@ -6308,7 +6333,7 @@ function doAttack() {
   if (W.mag != null && player.ammo <= 0) { startReload(); return; }
   const aim = player.aim, fxDef = WEAPON_FX[w.type] || {};
   const pc = { x: player.x + Math.cos(aim) * 4, y: player.y - 28 + Math.sin(aim) * 4 };
-  const crit = Math.random() < critChance();
+  const crit = Math.random() < critChance() + (W.critBonus || 0);   // v2.5.2 — 무기 고유 치명타 보정(쌍단검 +0.20) 지원
   /* v2.2 저주받은 주사위(치명 배율 2.25×) · 잔혹한 계약(치명 피해 +30%) · 쌍둥이 칼날(25% 2연타) */
   const critMul = hasBlessing('cursed_dice') ? (1.8 + 0.45 * blessLv('cursed_dice')) : 1.8;
   const dmgMul = crit ? critMul * (hasRelic('claw') ? 1.45 : 1) * (activeCurse() === 'cruel' ? 1.3 : 1) : 1;
@@ -6348,7 +6373,15 @@ function doAttack() {
     // v2.1.1: 한 번 휘두르면 검기 호는 항상 1개(등급별 중복 echo 호 제거 — 겹쳐 보이던 이중 참격 정리)
     fx.push({ type: 'slash', style, x: pc.x, y: pc.y, aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: smash ? '#ffd76b' : col, col2: R.col2, r: w.rarity, wtype: w.type, heavy, crit, dir: swingDir, swingDur: player.swingDur });
     App.shake = Math.max(App.shake, heavy ? 2.0 : 1.0);   // v2.3.4 절제된 타격감 — 과한 화면 흔들림 제거
-    if (w.type === 'chainsaw') { sparks(pc.x + Math.cos(aim) * W.range * 0.72, pc.y + Math.sin(aim) * W.range * 0.72, 3, '#ffcf6e', aim + rand(-0.6, 0.6), 0.9, 0.9); }
+    if (w.type === 'chainsaw') { /* v2.5.2 — 길어진 톱날 리치(range 118)에 맞춰 절삭 불티를 전방 끝까지 연장 */ sparks(pc.x + Math.cos(aim) * W.range * 0.72, pc.y + Math.sin(aim) * W.range * 0.72, 3, '#ffcf6e', aim + rand(-0.6, 0.6), 0.9, 0.9); sparks(pc.x + Math.cos(aim) * W.range * 0.94, pc.y + Math.sin(aim) * W.range * 0.94, 3, '#ffcf6e', aim + rand(-0.45, 0.45), 1.0, 1.0); }
+    /* v2.5.2 쌍단검 — 공격 시 살짝 앞으로 미끄러지는 전진 스텝 (벽·적 몸통을 뚫지 않도록 전방 적/경계에서 정지) */
+    if (w.type === 'twin_daggers') {
+      const sdx = Math.cos(aim), sdy = Math.sin(aim);
+      let stStep = (W.step != null ? W.step : 15);
+      for (const e of enemies) { if (e.dead) continue; const hp = enemyHit(e); const ex = hp.x - player.x, ey = hp.y - player.y; const along = ex * sdx + ey * sdy; if (along > 0 && along < stStep + hp.r + 16) { const perp = Math.abs(ex * sdy - ey * sdx); if (perp < hp.r + 10) stStep = Math.min(stStep, Math.max(0, along - hp.r - 10)); } }
+      stStep = clamp(stStep, 0, W.step != null ? W.step : 15);
+      player.x = clamp(player.x + sdx * stStep, ROOM.F.x1 + 14, ROOM.F.x2 - 14); player.y = clamp(player.y + sdy * stStep, ROOM.F.y1 + 14, ROOM.F.y2 - 14);
+    }
     /* v2.4.0 사슬 고문 화로 — 휘두를 때마다 바닥에 2초 불티 장판 설치 */
     if (w.type === 'brazier_flail' && typeof EMBER_CFG !== 'undefined') {
       const ex = clamp(pc.x + Math.cos(aim) * 72, ROOM.F.x1 + 40, ROOM.F.x2 - 40), ey = clamp(pc.y + Math.sin(aim) * 72 + 8, ROOM.F.y1 + 40, ROOM.F.y2 - 30);
@@ -6550,6 +6583,8 @@ function doAttack() {
   }
   if (W.mag != null && player.ammo <= 0) startReload();
   updateSlotAmmo();
+  /* v2.5.2 파티 — 내 공격(무기·각도·스윙 방향)을 이벤트성으로 알려 원격 파티원 화면에 공격 모션·검기·탄환을 재생시킨다 (판정은 각자 로컬/기존 dmg 로만 — 중복 피해 없음) */
+  if (typeof partyOnAttack === 'function') partyOnAttack(w, aim, { crit: crit, dir: player.swingDir || 1 });
 }
 /* v2.2 쌍둥이 칼날 저주 후속타 — 같은 자세·방향으로 한 번 더 타격 */
 function applyCurseEcho(q) {
@@ -6704,7 +6739,7 @@ function killEnemy(e) {
     sfx('relic');
     addText(e.x, e.y - e.r - 48, '저주받은 자 처치!', '#ffd76b', true);
     fx.push({ type: 'ring', x: e.x, y: e.y - 20, t: 0, dur: 0.55, r0: 16, r1: 140, col: '#ff4a8a' });
-    if (Math.random() < CURSED_CFG.weaponDrop) { const cw = rollWeapon(true); pickups.push({ kind: 'weapon', x: e.x + 32, y: e.y + 4, r: 20, weapon: cw, seed: rand(0, 9) }); }
+    if (Math.random() < CURSED_CFG.weaponDrop) { const cw = rollWeapon(true); spawnFloorWeapon(e.x + 32, e.y + 4, cw); }
     if (Math.random() < CURSED_CFG.relicDrop) { const cid = rollRelicForDrop(); if (cid) pickups.push({ kind: 'relic', x: e.x - 32, y: e.y + 6, r: 20, id: cid, seed: rand(0, 9) }); }
     if (Math.random() < 0.8) pickups.push({ kind: 'heart', x: e.x, y: e.y + 18, r: 14, seed: rand(0, 9) });
   }
@@ -6843,7 +6878,7 @@ function hurtPlayer(amount, source) {
       fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.9, r0: 20, r1: 200, col: '#e0d8ff' });
       updateHud();
     }
-    /* v2.5.0 파티 — HP 0 이면 바로 사망하지 않고 빈사(다운) 상태로: 15초 내 아군 부활 OR 전원 다운 시 전멸 */
+    /* v2.5.0 파티 — HP 0 이면 바로 사망하지 않고 빈사(다운) 상태로: v2.5.2 시간 제한 없이 아군 부활(또는 다음 방 자동 소생) 대기 OR 전원 다운 시 전멸 */
     else if (isPartyRun() && typeof partyDownPlayer === 'function') partyDownPlayer(srcName);
     else die(srcName);
   }
@@ -7119,6 +7154,8 @@ function useSkill() {
     }
   };
   if (C[player.cls]) C[player.cls]();
+  /* v2.5.2 파티 — 내 Q 스킬 발동을 알려 원격 파티원 화면에 같은 직업의 Q 시각 이펙트를 재생 (시각 연출만 — 중복 피해 없음) */
+  if (typeof partyOnSkill === 'function') partyOnSkill(player.cls, aim);
   updateHud();
 }
 
@@ -7170,6 +7207,7 @@ function nearestInteractable() {
   let best = null, bd = 1e9;
   const px = player.x, py = player.y - 20;
   for (const p of pickups) {
+    if (p.kind === 'weapon' && (p.lockT || 0) > 0) continue;   // v2.5.2 교체 드롭 직후 0.4초 줍기 유예
     if (p.kind === 'weapon' || p.kind === 'relic' || p.kind === 'remains') {
       const d = Math.hypot(p.x - px, p.y - py); if (d < 80 && d < bd) { bd = d; best = { kind: p.kind, ref: p }; }
     }
@@ -7180,6 +7218,13 @@ function nearestInteractable() {
   return best;
 }
 /* 상호작용 가능한 대상 통합 판정 — 아이템/상자 → 캠프 모닥불·고해소·제단 → 문 */
+/* v2.5.2 전투 중 판정 — 방이 클리어되지 않았고 적이 살아 있거나 전투형 방(전투·보스·중간보스·균열)이면 전투 중으로 본다 */
+function inCombatNow() {
+  if (!run || !run.room || run.room.cleared) return false;
+  for (const e of enemies) { if (!e.dead) return true; }
+  const ty = run.room.type;
+  return ty === 'battle' || ty === 'boss' || ty === 'miniboss' || ty === 'rift';
+}
 function nearestInteractTarget() {
   if (!run || !player || App.mode !== 'run' || !run.room) return null;
   /* v2.5.0 파티 — 주변에 빈사 상태의 아군이 있으면 최우선 상호작용 대상: E 로 부활 */
@@ -7187,6 +7232,10 @@ function nearestInteractTarget() {
     const dm = partyNearestDowned();
     if (dm) return { kind: 'revive', ref: dm, label: '쓰러진 아군 부활' };
   }
+  /* v2.5.2 — 전투 중(전투 방이 아직 클리어되지 않아 적이 살아 있는 동안)에는 바닥 무기·상자·비전투 오브젝트와의 상호작용을 막는다.
+     전투 중 상호작용은 아군 빈사 부활(revive)만 허용 — 터치 공격 버튼이 [상호작용]으로 바뀌어 공격이 끊기지 않는다.
+     제단·고해소·보물방처럼 적이 없는 비전투 방(클리어 전이어도 적 없음)은 정상적으로 상호작용 가능. */
+  if (typeof inCombatNow === 'function' ? inCombatNow() : !run.room.cleared) return null;
   const it = nearestInteractable();
   if (it) return it;
   const px = player.x, py = player.y - 20;
@@ -7243,7 +7292,40 @@ function interact() {
     removePickup(p); toast('선배의 유해에서 코인을 회수했다', 'gold'); updateHud();
   }
 }
-function removePickup(p) { const i = pickups.indexOf(p); if (i >= 0) pickups.splice(i, 1); }
+function removePickup(p) {
+  const i = pickups.indexOf(p); if (i >= 0) pickups.splice(i, 1);
+  /* v2.5.2 파티 — 누군가 바닥 무기를 주우면 pickup 이벤트로 모든 파티원 화면에서 같은 dropId 가 사라진다 */
+  if (p && p.kind === 'weapon' && p.dropId && typeof partyOnWeaponPickup === 'function') partyOnWeaponPickup(p);
+}
+
+/* ---------------- v2.5.2 바닥 무기 드롭(호스트 권위) · 무기 교체 드롭 ---------------- */
+function weaponDropWire(w) { return [w.type, w.rarity | 0, w.curse || '']; }
+function weaponDropFromWire(a) { return mkWeapon(a[0], a[1] | 0, a[2] || null); }
+/* 바닥 무기 생성 — 파티에서는 호스트가 dropId 를 붙여 'drop' 이벤트로 전원에게 같은 무기를 띄운다. 게스트는 호스트 이벤트로만 받는다. */
+function spawnFloorWeapon(x, y, w, opts) {
+  opts = opts || {};
+  if (!w) return null;
+  if (isPartyRun() && isPartyGuest()) return null;
+  const p = { kind: 'weapon', x: x, y: y, r: 20, weapon: w, seed: opts.seed != null ? opts.seed : rand(0, 9), t: 0, lockT: opts.lockT || 0 };
+  if (isPartyRun() && Party.host) p.dropId = (typeof partyNextDropId === 'function') ? partyNextDropId() : ('d' + (++uid));
+  pickups.push(p);
+  if (p.dropId && typeof partyHostSendDrop === 'function') partyHostSendDrop(p);
+  return p;
+}
+/* v2.5.2 — 무기 교체로 빼낸 기존 무기를 등급·저주 그대로 발밑 옆에 떨어뜨린다 (0.4초 줍기 유예로 즉시 재줍기 방지) */
+function dropWeaponAtFeet(w) {
+  if (!w || !player || !run || !run.room) return null;
+  const dir = (player.faceDir === -1 ? -1 : 1);
+  const x = clamp(player.x + dir * 46 + rand(-5, 5), ROOM.F.x1 + 26, ROOM.F.x2 - 26);
+  const y = clamp(player.y + rand(-4, 10), ROOM.F.y1 + 18, ROOM.F.y2 - 18);
+  if (isPartyRun() && isPartyGuest()) {
+    if (typeof partyGuestRequestDrop === 'function') partyGuestRequestDrop(x, y, w, { lockT: 0.4 });
+    return null;
+  }
+  const p = spawnFloorWeapon(x, y, w, { lockT: 0.4 });
+  if (p) fx.push({ type: 'ring', x: p.x, y: p.y - 10, t: 0, dur: 0.35, r0: 8, r1: 34, col: RARITY[w.rarity].col });
+  return p;
+}
 
 function openChest(o) {
   if (o.opened) return;
@@ -7252,7 +7334,8 @@ function openChest(o) {
   const coinAmt = Math.round((16 + run.depth * 4 + rand(0, 16)) * (hasRelic('fang') ? 1.3 : 1) * (1 + player.stats.GREED * 0.08) * (hasSynergy('dead_gold') ? 1.15 : 1));
   dropCoins(o.x, o.y - 10, coinAmt);
   const w = rollWeapon(true);
-  pickups.push({ kind: 'weapon', x: o.x - 46, y: o.y - 30, r: 20, weapon: w, seed: rand(0, 9) });
+  spawnFloorWeapon(o.x - 46, o.y - 30, w);
+  if (isPartyRun() && isPartyGuest() && typeof partyGuestRequestChest === 'function') partyGuestRequestChest(o);   // v2.5.2 — 게스트가 연 상자는 호스트도 열어 같은 무기를 드롭
   if (Math.random() < 0.45) pickups.push({ kind: 'rune', x: o.x + 44, y: o.y + 10, r: 16, seed: rand(0, 9) });
   if (Math.random() < 0.3) pickups.push({ kind: 'heart', x: o.x + 48, y: o.y - 14, r: 14, seed: rand(0, 9) });
   const rid = rollRelicForDrop();
@@ -7561,7 +7644,7 @@ function onMinibossKilled(e) {
   if (rid) pickups.push({ kind: 'relic', x: e.x - 46, y: e.y + 10, r: 20, id: rid, seed: rand(0, 9) });
   const rar = Math.random() < 0.35 ? 3 : MINIBOSS_CFG.weaponMinRarity;
   const w = mkWeapon(pick(WT_IDS), rar, Math.random() < MINIBOSS_CFG.curseChance ? pick(CURSE_IDS) : null);
-  pickups.push({ kind: 'weapon', x: e.x + 46, y: e.y + 10, r: 20, weapon: w, seed: rand(0, 9) });
+  spawnFloorWeapon(e.x + 46, e.y + 10, w);
   pickups.push({ kind: 'heart', x: e.x, y: e.y + 30, r: 14, seed: rand(0, 9) });
   const extraCoins = Math.round(30 + run.floor * 12);
   run.coins += extraCoins;
@@ -7582,6 +7665,7 @@ function updatePickups(dt) {
   const pc = { x: player.x, y: player.y - 16 };
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i]; p.t = (p.t || 0) + dt;
+    if (p.lockT > 0) p.lockT = Math.max(0, p.lockT - dt);   // v2.5.2 교체 드롭 줍기 유예 타이머
     if (p.kind === 'coin') {
       p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.pow(0.05, dt); p.vy *= Math.pow(0.05, dt);
       const d = Math.hypot(pc.x - p.x, pc.y - p.y);
@@ -8646,6 +8730,8 @@ function updateProjectiles(dt) {
       sparks(p.x, p.y, 3, p.col || '#ffe0a0', null, 0, 0.7); smokePuff(p.x, p.y, 1, '#4a4248', 6);
       continue;
     }
+    /* v2.5.2 파티 원격 시각 전용 투사체(noHit) — 이동·벽 충돌·수명만 처리하고 피해/적중 판정은 하지 않는다 */
+    if (p.noHit) continue;
     if (p.team === 'p') {
       let removed = false;
       const wfx = WEAPON_FX[p.type] || (p.type === 'pellet' ? WEAPON_FX.shotgun : null);
@@ -11095,11 +11181,12 @@ async function sbRankFetch() {
    2~4인 실시간 협동 파티 — Supabase Realtime(순수 WebSocket, Phoenix 채널 규약)
    - 트래픽 최소화: 위치 12Hz 이하 스로틀 + 변한 값만 · 공격/피격/스킬/방 전환/보스 HP 는 이벤트성 브로드캐스트
    - 방장(Host) 주도: 몹 스폰·AI·방 시드·문 선택·보스/보상 상태 → 게스트는 스냅샷 보간 렌더
-   - 빈사(다운)·부활(15초 내 상호작용, HP 30%)·다음 방 자동 소생·전원 다운 시 전멸
+   - 빈사(다운)·부활(시간 제한 없음 — E 상호작용 채널, HP 30%)·방 클리어 후 다음 방 자동 소생·전원 다운 시 전멸
+   - v2.5.2: 바닥 무기 드롭을 호스트 권위로 전원 동기화(drop/pickup/dropreq/chest) · 교체 무기 바닥 드롭
    ============================================================ */
 'use strict';
 
-const PARTY_CFG = { max: 4, posHz: 12, snapHz: 8, downSec: 15, revivePct: 0.30, reviveHold: 1.1, reviveRange: 96, posFreshMs: 15000 };
+const PARTY_CFG = { max: 4, posHz: 12, snapHz: 8, revivePct: 0.30, reviveHold: 1.1, reviveRange: 96, posFreshMs: 15000, dropLockSec: 0.4 };
 
 /* ---------------- 실시간 전송 (Realtime WebSocket · Phoenix 채널) ---------------- */
 const PartyRT = (() => {
@@ -11235,7 +11322,7 @@ function partyNow() { return (typeof performance !== 'undefined' && performance.
 function partyMakeId() { return 'p' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6); }
 function partyClsName(clsId) { return (typeof CLASS_MAP !== 'undefined' && CLASS_MAP[clsId]) ? CLASS_MAP[clsId].ko : '생존자'; }
 function partyMyName() { return (typeof sbName === 'function' && sbName()) ? sbName() : '생존자'; }
-function partyResetRuntime(m) { m.rx = m.x || 0; m.ry = m.y || 0; m.hp = m.maxHp || 150; m.connected = true; m.lastSeen = partyNow(); return m; }
+function partyResetRuntime(m) { m.rx = m.x || 0; m.ry = m.y || 0; m.hp = m.maxHp || 150; m.connected = true; m.lastSeen = partyNow(); if (m.aim == null) m.aim = 0; if (m._ph == null) m._ph = Math.random() * 6.28; if (m.wt === undefined) m.wt = null; return m; }
 function partyMeObj() {
   let lv = 1; try { if (typeof save !== 'undefined' && save && save.classes) { const cs = save.classes[(typeof App !== 'undefined' && App.curClass) || 'exec'] || (player && save.classes[player.cls]); if (cs) lv = cs.level || 1; } } catch (e) { }
   return { id: Party.id, name: Party.name, cls: (typeof player !== 'undefined' && player && player.cls) || (typeof App !== 'undefined' && App.curClass) || 'exec', level: lv, ready: !!Party.ready, host: !!Party.host };
@@ -11272,7 +11359,7 @@ function partyConnect(onReady) {
   if (Party.link) { try { Party.link.leave(); } catch (e) { } }
   Party.link = PartyRT.make(Party.code);
   Party.link.onConn(c => { Party.conn = c; if (App.modal && (App.modal.type === 'party' || App.modal.type === 'partyLobby')) refreshPartyLobbyUI(); });
-  for (const ev of ['hello', 'lobby', 'ready', 'leave', 'start', 'full', 'room', 'clear', 'pos', 'st', 'es', 'dmg', 'kill', 'shot', 'rev', 'wipe', 'hit', 'bye']) Party.link.on(ev, (d, from) => partyOn(ev, d || {}, from));
+  for (const ev of ['hello', 'lobby', 'ready', 'leave', 'start', 'full', 'room', 'clear', 'pos', 'st', 'es', 'dmg', 'kill', 'shot', 'rev', 'wipe', 'hit', 'bye', 'drop', 'pickup', 'dropreq', 'chest', 'atk', 'skl']) Party.link.on(ev, (d, from) => partyOn(ev, d || {}, from));
   Party.link.on('presence_join', (key, meta) => partyOnPresence(key, meta, true));
   Party.link.on('presence_leave', (key, meta) => partyOnPresence(key, meta, false));
   Party.link._start(room => {
@@ -11389,10 +11476,24 @@ function partyOn(ev, d, from) {
   }
   if (ev === 'st') {
     const m = partyFind(from); if (!m) return;
-    if (Array.isArray(d)) { m.hp = Math.max(0, +d[0] || 0); m.maxHp = Math.max(1, +d[1] || 150); m.down = !!d[2]; m.downT = +d[3] || 0; }
+    if (Array.isArray(d)) { m.hp = Math.max(0, +d[0] || 0); m.maxHp = Math.max(1, +d[1] || 150); m.down = !!d[2]; m.downT = +d[3] || 0;
+      /* v2.5.2 — 현재 든 무기(type·등급·저주) 동기화: 원격 파티원이 같은 무기를 손에 쥐고 그린다 */
+      if (d.length >= 5) { m.wt = d[4] || null; m.wr = (+d[5] || 0); m.wc = d[6] || null; } }
     m.lastSeen = partyNow();
     return;
   }
+  /* v2.5.2 바닥 무기 드롭 동기화 — 호스트가 정한 위치·type·등급·저주·dropId 를 게스트도 같은 바닥 무기로 띄운다 */
+  if (ev === 'drop') { if (Party.host || Party.status !== 'run') return; partyGuestAddDrop(d); return; }
+  if (ev === 'pickup') {
+    if (Party.host) { partyRemoveDropById(d && d.i); partySend('pickup', { i: d && d.i }); }   // 게스트가 주운 무기 → 호스트 제거 + 전원 전파
+    else partyRemoveDropById(d && d.i);
+    return;
+  }
+  if (ev === 'dropreq') { if (!Party.host || Party.status !== 'run') return; if (Array.isArray(d.w)) { const w = weaponDropFromWire(d.w); if (w) spawnFloorWeapon(+d.x || 0, +d.y || 0, w, { lockT: +d.l || 0 }); } return; }
+  if (ev === 'chest') { if (!Party.host || Party.status !== 'run') return; const o = objects.find(o => o.kind === 'chest' && !o.opened && Math.abs(o.x - (+d.x || 0)) < 3 && Math.abs(o.y - (+d.y || 0)) < 3); if (o) openChest(o); return; }
+  /* v2.5.2 원격 공격 모션·검기·탄환 · Q 스킬 이펙트 (시각 연출 전용 — 판정·피해 없음) */
+  if (ev === 'atk') { if (Party.status !== 'run') return; const m = partyFind(from); if (!m || !Array.isArray(d)) return; partyRemoteAttack(m, d); return; }
+  if (ev === 'skl') { if (Party.status !== 'run') return; const m = partyFind(from); const cls = Array.isArray(d) ? d[0] : (d && d.cls); const aim = Array.isArray(d) ? +d[1] : +((d && d.aim) || 0); if (!cls || !CLASS_MAP[cls]) return; const mx = m ? m.rx : (+((d && d[2]) || 0)), my = m ? m.ry : (+((d && d[3]) || 0)); if (m) m.aim = aim; partyRemoteSkillFx(cls, mx, my, aim); return; }
   if (ev === 'es') { if (Party.host || Party.status !== 'run') return; partyApplyEnemySnapshot(d); return; }
   if (ev === 'dmg') { if (!Party.host || Party.status !== 'run') return; partyHostApplyGuestDamage(d); return; }
   if (ev === 'kill') { if (Party.host || Party.status !== 'run') return; partyGuestKill(d); return; }
@@ -11473,6 +11574,29 @@ function partyGuestRoom(d) {
   enterRoom(d.type, { seed: d.seed, floor: d.floor, depth: d.depth, roomsPerFloor: d.roomsPerFloor, doorCount: d.doorCount, cleared: d.cleared, mbType: d.mbType, doors: d.doors, objs: d.objs, igniteT: d.igniteT, guest: true });
 }
 /* 게스트 방 입장 — 방장이 보낸 오브젝트 목록 배치 + 빈사 소생 */
+/* ---------------- v2.5.2 바닥 무기 드롭 동기화 (호스트 권위) ---------------- */
+function partyNextDropId() { run.dropSeq = (run.dropSeq || 0) + 1; return (Party.id || 'h') + '-' + run.dropSeq; }
+function partyDropWire(p) { return { i: p.dropId, x: Math.round(p.x), y: Math.round(p.y), w: weaponDropWire(p.weapon), s: p.seed != null ? Math.round(p.seed) : 1, l: +(p.lockT || 0).toFixed(2) }; }
+function partyHostSendDrop(p) { if (Party.host && Party.status === 'run' && p && p.dropId) partySend('drop', partyDropWire(p)); }
+function partyGuestAddDrop(d) {
+  if (!d || !d.i || !Array.isArray(d.w) || !run) return null;
+  if (pickups.some(p => p && p.kind === 'weapon' && p.dropId === d.i)) return null;
+  const w = weaponDropFromWire(d.w);
+  const p = { kind: 'weapon', dropId: String(d.i), x: +d.x || 0, y: +d.y || 0, r: 20, weapon: w, seed: d.s != null ? +d.s : 1, t: 0, lockT: +d.l || 0 };
+  pickups.push(p);
+  return p;
+}
+function partyRemoveDropById(id) { if (!id) return false; for (let i = 0; i < pickups.length; i++) { const p = pickups[i]; if (p && p.kind === 'weapon' && p.dropId === id) { pickups.splice(i, 1); return true; } } return false; }
+/* 내가 바닥 무기를 주웠다(교체 포함) — 호스트는 전원에게 'pickup', 게스트는 호스트에게 알려 재전파 */
+function partyOnWeaponPickup(p) { if (!isPartyRun() || !p || !p.dropId) return; partySend('pickup', { i: p.dropId }); }
+/* 게스트가 교체 등으로 뺀 무기를 바닥에 떨어뜨린다 — 호스트가 dropId 를 붙여 'drop' 으로 전원에게 전파 */
+function partyGuestRequestDrop(x, y, w, opts) {
+  if (!w || !Party.link) return;
+  partySend('dropreq', { x: Math.round(x), y: Math.round(y), w: weaponDropWire(w), l: +((opts && opts.lockT) || 0).toFixed(2) });
+}
+/* 게스트가 연 상자 — 호스트 화면의 같은 상자도 열어 호스트가 무기 드롭을 전원에게 전파 */
+function partyGuestRequestChest(o) { if (!o || !Party.link) return; partySend('chest', { x: Math.round(o.x), y: Math.round(o.y) }); }
+
 function partyGuestEnterRoom(type, opts) {
   opts = opts || {};
   if (opts.mbType) run.mbType = opts.mbType;
@@ -11496,7 +11620,7 @@ function partyGuestEnterRoom(type, opts) {
 function partySyncSelf() {
   if (!Party.me) return;
   Party.me.cls = player.cls; Party.me.level = player.level || Party.me.level;
-  Party.me.hp = Math.max(0, player.hp); Party.me.maxHp = player.maxHp; Party.me.down = !!player.down; Party.me.downT = player.down ? (player.downT || 0) : 0;
+  Party.me.hp = Math.max(0, player.hp); Party.me.maxHp = player.maxHp; Party.me.down = !!player.down; Party.me.downT = 0;
   Party.me.x = player.x; Party.me.y = player.y; Party.me.rx = player.x; Party.me.ry = player.y; Party.me.aim = player.aim; Party.me.moving = !!player.moving;
 }
 function partySync(dt) {
@@ -11526,7 +11650,8 @@ function partySync(dt) {
   }
   if (now - Party._t.st >= 500) {
     Party._t.st = now;
-    partySend('st', [Math.max(0, Math.round(player.hp)), player.maxHp, player.down ? 1 : 0, player.down ? +Math.max(0, player.downT || 0).toFixed(1) : 0]);
+    const _cw = player.weapons[player.slot];
+    partySend('st', [Math.max(0, Math.round(player.hp)), player.maxHp, player.down ? 1 : 0, 0, _cw ? _cw.type : '', _cw ? (_cw.rarity | 0) : 0, _cw ? (_cw.curse || '') : '']);
   }
   if (Party.host && now - Party._t.es >= 1000 / PARTY_CFG.snapHz) { Party._t.es = now; partyHostSendSnapshot(); }
   if (!Party.host) {
@@ -11536,7 +11661,7 @@ function partySync(dt) {
   for (const m of Party.members) {
     if (!m || m.isMe) continue;
     m.rx = lerp(m.rx, m.x, k); m.ry = lerp(m.ry, m.y, k);
-    if (m.down) m.downT = Math.max(0, (m.downT || 0) - dt);
+    if (m.atk) { m.atk.t += dt; if (m.atk.t >= m.atk.dur) m.atk = null; }   // v2.5.2 원격 공격 모션 타이머
   }
   if (now - Party._t.hud > 120) { Party._t.hud = now; updatePartyHud(); }
   partyCheckWipe(now);
@@ -11685,21 +11810,16 @@ function partyHitRemote(memberId, dmg, source) {
 /* ---------------- 빈사(다운) · 부활 · 전멸 ---------------- */
 function partyDownPlayer(cause) {
   if (!player || player.down) return;
-  player.hp = 0; player.down = true; player.downT = PARTY_CFG.downSec; player.downCause = cause || '어둠';
+  player.hp = 0; player.down = true; player.downT = 0; player.downCause = cause || '어둠';
   player.invuln = 0; player.rollT = 0; player.swingT = 0; player.atkAnim = null; player.moving = false; player.reviveT = 0;
   addText(player.x, player.y - 86, '빈사!', '#ff8a80', true);
-  toast('빈사 상태 — ' + PARTY_CFG.downSec + '초 안에 아군이 다가와 E(상호작용)로 부활시켜야 한다', 'violet');
+  toast('빈사 상태 — 시간 제한 없이 쓰러진 채 대기한다. 아군이 다가와 E(상호작용)로 부활, 방을 클리어하면 다음 방에서 HP 30%로 자동 소생', 'violet');
   sfx('madness'); updateHud(); updatePartyHud(true);
-  partySend('st', [0, player.maxHp, 1, PARTY_CFG.downSec]);
+  partySend('st', [0, player.maxHp, 1, 0]);
 }
-function partyDownTick(dt) {
-  if (!player || !player.down) return;
-  player.downT = Math.max(0, (player.downT || 0) - dt);
-  if (player.downT <= 0) {
-    player.down = false;
-    die((player.downCause || '어둠') + ' — 빈사로 쓰러진 채 부활 시간이 끝났다');
-  }
-}
+/* v2.5.2 — 파티 빈사(전투불능) 시간 제한 제거: 타이머 만료 사망·파티 이탈 없음.
+   쓰러진 채 방이 끝날 때까지 대기 → 아군 E 부활(HP 30%) 또는 방 클리어 후 다음 방 진입 시 자동 소생(HP 30%). 전원 빈사일 때만 전멸. */
+function partyDownTick(dt) { /* 무제한 대기 — 판정 없음 */ }
 function partyReviveSelf(byLabel) {
   if (!player || !player.down) return;
   player.down = false; player.downT = 0; player.reviveT = 0;
@@ -11759,6 +11879,99 @@ function partyWipe() {
 }
 
 /* ---------------- 원격 파티원 렌더 ---------------- */
+/* ---------------- v2.5.2 원격 공격 모션·검기·탄환 / Q 스킬 시각 이펙트 ---------------- */
+function partyOnAttack(w, aim, opts) {
+  if (!isPartyRun() || Party.status !== 'run' || !w) return;
+  partySend('atk', [w.type, w.rarity | 0, w.curse || '', +(+aim).toFixed(2), (opts && opts.dir) || 1, (opts && opts.crit) ? 1 : 0]);
+}
+function partyOnSkill(cls, aim) {
+  if (!isPartyRun() || Party.status !== 'run') return;
+  partySend('skl', [cls, +(+aim).toFixed(2), Math.round(player.x), Math.round(player.y)]);
+}
+/* 원격 파티원의 공격 — 몸통 공격 시트/무기 휘두름 모션 + 검기 궤적/총구·시각 투사체(noHit) 재생 */
+function partyRemoteAttack(m, d) {
+  const wt = d[0], def = (typeof WTYPES !== 'undefined') ? WTYPES[wt] : null; if (!def) return;
+  const rarity = d[1] | 0, curse = d[2] || null, aim = +d[3] || 0, dir = d[4] || 1, crit = !!d[5];
+  const w = mkWeapon(wt, rarity, curse), W = wStats(w);
+  const fam = (typeof weaponFamily === 'function') ? weaponFamily(wt) : 'heavy';
+  const FM = (typeof familyMotion === 'function' && familyMotion(fam)) || { durMul: 1, minDur: 0.34, maxDur: 0.48 };
+  m.aim = aim;
+  m.atk = { t: 0, dur: clamp(W.cd * 0.95 * (FM.durMul || 1), FM.minDur || 0.34, FM.maxDur || 0.48), wtype: wt, fam: fam, dir: dir, arc: W.arc || 0 };
+  partyRemoteAttackFx(m, w, aim, dir, crit);
+  if (m.hp == null) m.hp = 0;
+}
+/* 시각 전용 투사체 — 이동·수명·벽 충돌만 처리하고 적중/피해 판정은 없다(noHit) */
+function partyShootVis(ox, oy, ang, spd, type, range, w, col, extra) {
+  const sh = (typeof PROJ_SHAPE !== 'undefined') ? PROJ_SHAPE[type] : null;
+  const tipLen = sh ? (sh.k === 'box' ? sh.fwd : sh.r) : 7;
+  const life = Math.max(0.01, range - tipLen) / Math.max(1, spd);
+  const rr = sh ? (sh.k === 'circle' ? sh.r : (sh.fwd + sh.back) / 2) : 7;
+  projectiles.push(Object.assign({ uid: ++uid, x: ox, y: oy, ox: ox, oy: oy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, ang: ang, r: rr, range: range, dmg: 0, team: 'p', type: type, life: life, maxLife: life, pierce: 1, crit: false, kb: 0, kbA: ang, col: col || '#ffe0a0', homing: 0, bounce: 0, pull: 0, rarity: w.rarity, curse: w.curse || null, spin: 0, hitIds: [], seed: rand(0, 9), cardEffect: null, grow: 0, maxR: 0, leech: 0, chain: 0, noHit: true, remote: true }, extra || {}));
+}
+function partyRemoteAttackFx(m, w, aim, dir, crit) {
+  const wt = w.type, fxDef = (typeof WEAPON_FX !== 'undefined' && WEAPON_FX[wt]) || {};
+  const R = (typeof RARITY !== 'undefined' && RARITY[w.rarity]) || { col: '#d9c2ff', col2: '#5a3a8a' };
+  const col = fxDef.col || R.col, W = wStats(w);
+  const pc = { x: m.rx + Math.cos(aim) * 4, y: m.ry - 28 + Math.sin(aim) * 4 };
+  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail'].indexOf(wt) >= 0;
+  if (isArc) {
+    const style = fxDef.style || 'greatsword';
+    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : 0.25)));
+    fx.push({ type: 'slash', style: style, x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: col, col2: R.col2, r: w.rarity, wtype: wt, heavy: W.dmg >= 20, crit: !!crit, dir: dir || 1, swingDur: 0.16, remote: true });
+    return;
+  }
+  if (wt === 'flamer') { fx.push({ type: 'flamecone', x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: 0.24, col: '#ff8a3a', seed: (uid * 13) % 100, remote: true }); return; }
+  const barrelMap = { revolver: 22, musket: 34, crossbow: 24, harpoon: 12, throwing_axes: 10, bone_staff: 24, grimoire: 18, tarot: 18, horn_cannon: 28, kaleidoscope: 18, leech_hive: 16, gatling: 30, shotgun: 26 };
+  const barrel = barrelMap[wt] || 20;
+  if (wt === 'shotgun') {
+    const n = W.pellets || 6, ox = pc.x + Math.cos(aim) * barrel, oy = pc.y + Math.sin(aim) * barrel;
+    for (let i = 0; i < n; i++) { const a = aim + (i - (n - 1) / 2) * ((W.spread || 0.42) / n) + rand(-.03, .03); partyShootVis(ox, oy, a, (W.pspd || 900) * rand(.9, 1.08), 'pellet', W.range, w, col); }
+    fx.push(muzzleFx('shotgun', ox, oy, aim));
+    return;
+  }
+  const mk = (a, extra) => partyShootVis(pc.x + Math.cos(a) * barrel, pc.y + Math.sin(a) * barrel, a, W.pspd || 700, wt, W.range, w, col, Object.assign({ homing: W.homing || 0, bounce: W.bounce || 0, grow: W.grow ? 54 : 0, maxR: W.grow ? 56 : 0, chain: W.chain || 0, cardEffect: null }, extra || {}));
+  if (wt === 'grimoire') { for (let i = 0; i < (W.bolts || 3); i++) mk(aim + (i - 1) * (W.spread || 0.3)); fx.push(muzzleFx('grimoire', pc.x + Math.cos(aim) * barrel, pc.y + Math.sin(aim) * barrel, aim)); }
+  else if (wt === 'tarot') { const ta = aim + rand(-.06, .06); mk(ta); fx.push(muzzleFx('tarot', pc.x + Math.cos(ta) * barrel, pc.y + Math.sin(ta) * barrel, ta)); }
+  else if (wt === 'bone_staff') { mk(aim); fx.push(muzzleFx('bone', pc.x + Math.cos(aim) * barrel, pc.y + Math.sin(aim) * barrel, aim)); }
+  else if (wt === 'musket' || wt === 'crossbow' || wt === 'revolver' || wt === 'gatling') { const a = aim + rand(-.02, .02); mk(a); fx.push(muzzleFx(wt, pc.x + Math.cos(a) * barrel, pc.y + Math.sin(a) * barrel, a)); }
+  else if (wt === 'horn_cannon') { mk(aim); const bx = pc.x + Math.cos(aim) * barrel, by = pc.y + Math.sin(aim) * barrel; fx.push(muzzleFx('horn', bx, by, aim)); fx.push({ type: 'ring', x: bx, y: by, t: 0, dur: 0.32, r0: 8, r1: 52, col: '#ff3a5a', remote: true }); }
+  else if (wt === 'kaleidoscope') { mk(aim + rand(-.012, .012)); fx.push(muzzleFx('kaleido', pc.x + Math.cos(aim) * barrel, pc.y + Math.sin(aim) * barrel, aim)); }
+  else if (wt === 'leech_hive') { mk(aim + rand(-.025, .025)); fx.push(muzzleFx('leech', pc.x + Math.cos(aim) * barrel, pc.y + Math.sin(aim) * barrel, aim)); }
+  else { mk(aim + rand(-.02, .02)); }
+}
+/* 원격 파티원의 Q 스킬 — 해당 직업의 고유 시각 이펙트만 재생 (피해·장판·상태이상 없음) */
+function partyRemoteSkillFx(cls, mx, my, aim) {
+  const pc = { x: mx, y: my - 28 };
+  const cs = Math.cos(aim), sn = Math.sin(aim);
+  const push = (o) => fx.push(Object.assign({ remote: true }, o));
+  switch (cls) {
+    case 'exec': { const R = 150, tx = pc.x + cs * 84, ty = pc.y + sn * 84, cl = { clipX: tx, clipY: ty, clipR: R };
+      push(Object.assign({ type: 'execSlam', x: tx, y: ty, ang: aim, t: 0, dur: 0.6 }, cl));
+      push(Object.assign({ type: 'slash', style: 'greatsword', x: pc.x, y: pc.y, aim: aim, range: R, arc: 2.05, t: 0, dur: 0.38, col: '#ff6a5a', col2: '#7a1018', r: 3, wtype: 'exec_axe', heavy: true }, cl));
+      push(Object.assign({ type: 'crack', x: tx, y: ty, r: 112, t: 0, dur: 0.9, col: '#ff3a2a', seed: (uid * 37) % 1000 }, cl));
+      push(Object.assign({ type: 'shockwave', x: tx, y: ty, r0: 22, r1: R, t: 0, dur: 0.46, col: '#ff4a3a' }, cl));
+      push(Object.assign({ type: 'explosion', x: tx, y: ty, t: 0, dur: 0.42, r: R, col: '#ff5a4a' }, cl));
+      dustPuff(tx, ty, 6, { power: 1.1, size: 13 }); smokePuff(tx, ty, 5, '#3a3034', 16); bloodBurst(tx, ty, 20, null, '#c2282f', 1.45); sparks(tx, ty, 10, '#ffb14a', null, 1.6, 1.1); break; }
+    case 'powder': { for (let i = -1; i <= 1; i++) { const a = aim + i * 0.55, tx = pc.x + Math.cos(a) * 80, ty = pc.y + Math.sin(a) * 80; push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.4, r0: 6, r1: 26, col: '#ffb14a' }); smokePuff(tx, ty - 4, 2, '#5a4a3a', 8); } break; }
+    case 'flag': { const R = 135; push({ type: 'thornring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 22, r1: R, col: '#ff6a6a', clipX: pc.x, clipY: pc.y, clipR: R }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.36, r0: 20, r1: R, col: '#ff6a6a', clipX: pc.x, clipY: pc.y, clipR: R }); bloodBurst(mx, my - 36, 8, -Math.PI / 2, '#c2282f', 0.8); break; }
+    case 'plague': { const R = 118, tx = pc.x + cs * 90, ty = pc.y + sn * 90; push({ type: 'flask', x: pc.x, y: pc.y, x2: tx, y2: ty, t: 0, dur: 0.42, col: '#9be27a' }); push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.6, r0: 10, r1: R, col: '#9be27a' }); smokePuff(tx, ty - 6, 10, '#5a8a3a', 22); break; }
+    case 'abyss': { const R = 165, tx = pc.x + cs * 70, ty = pc.y + sn * 70; push({ type: 'rune', x: tx, y: ty, r: R, t: 0, dur: 3.0, col: '#b48bff' }); push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.55, r0: 20, r1: R, col: '#b48bff' }); smokePuff(tx, ty - 4, 6, '#4a2a7a', 20); break; }
+    case 'grave': { const R = 90; push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.45, r0: 14, r1: R, col: '#c9c9c9' }); sparks(pc.x, pc.y, 6, '#ffe08a', aim, 0.9, 1.1); for (let i = 0; i < 8; i++) smokePuff(mx + cs * i * 12, my - 12 + sn * i * 12, 1, '#3a3a42', 16); break; }
+    case 'wraith': { for (let i = 0; i < 6; i++) { const a = aim + (i - 2.5) * 0.13, bx = pc.x + Math.cos(a) * 24, by = pc.y + Math.sin(a) * 24; partyShootVis(bx, by, a, 1000, 'revolver', 600, { rarity: 1, curse: null }, '#bfe0ff', { pierce: 2 }); push(Object.assign(muzzleFx('revolver', bx, by, a), { col: '#bfe0ff', big: i === 2, t: -i * 0.012, dur: 0.14 })); } smokePuff(pc.x + cs * 34, pc.y + sn * 34, 4, '#4a4c5a', 10); break; }
+    case 'inq': { const R = 110, tx = pc.x + cs * 80, ty = pc.y + sn * 80; push({ type: 'rune', x: tx, y: ty, r: R, t: 0, dur: 1.1, col: '#ffe08a', holy: true }); push({ type: 'pillar', x: tx, y: ty, t: 0, dur: 0.75, w: 92, col: '#ffe08a' }); embers(tx, ty, 16, '#ffcf5a', 46); sparks(tx, ty, 10, '#fff2b8', -Math.PI / 2, 1.1, 1.4); break; }
+    case 'iron': { const R = 190, ARC = 1.4; push({ type: 'slash', style: 'halberd', x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: 0.34, col: '#d6dae0', col2: '#5a5f68', r: 2, wtype: 'shield', heavy: true, after: 2 }); push({ type: 'shockwave', x: pc.x + cs * 60, y: pc.y + sn * 60, r0: 16, r1: 120, t: 0, dur: 0.4, col: '#d6dae0', dir: aim, clipSec: { x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC } }); for (let i = 0; i < 6; i++) smokePuff(mx + cs * i * 14, my - 8 + sn * i * 14, 1, '#4a4448', 14); sparks(pc.x + cs * 40, pc.y + sn * 40, 8, '#d6dae0', aim, 0.8, 1.2); break; }
+    case 'fortune': { for (let i = -1; i <= 1; i++) { const a = aim + i * 0.35, bx = pc.x + Math.cos(a) * 18, by = pc.y + Math.sin(a) * 18; partyShootVis(bx, by, a, 660, 'tarot', 1056, { rarity: 2, curse: null }, '#ff8ac0', { homing: 3.6 }); push(Object.assign(muzzleFx('tarot', bx, by, a, { t: -i * 0.02, dur: 0.16 }))); } break; }
+    case 'hound': { for (let i = 0; i < 2; i++) { const hx = mx + (i ? 30 : -30), hy = my + 10; push({ type: 'rune', x: hx, y: hy, r: 44, t: 0, dur: 1.0, col: '#ff4a3a', small: true }); bloodBurst(hx, hy - 12, 7, -Math.PI / 2, '#c2282f', 0.9); } smokePuff(mx, my, 5, '#4a1a1e', 18); break; }
+    case 'bank': { for (let i = 0; i < 7; i++) { const a = aim + (i - 3) * 0.14 + rand(-.04, .04), bx = pc.x + Math.cos(a) * 24, by = pc.y + Math.sin(a) * 24; partyShootVis(bx, by, a, 850, 'coin', 850 * 0.62, { rarity: 0, curse: null }, '#ffd76b', { pierce: 2 }); } push(Object.assign(muzzleFx('revolver', pc.x + cs * 24, pc.y + sn * 24, aim, { col: '#ffd76b', big: true, dur: 0.16 }))); sparks(pc.x + cs * 30, pc.y + sn * 30, 8, '#ffe6a8', aim, 0.6, 1.2); break; }
+    case 'tormentor': { const R = 162; push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 20, r1: R, col: '#ffb44a', flat: 1 }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.46, r0: 16, r1: R, col: '#ffcf6e', flat: 1 }); sparks(pc.x, pc.y, 16, '#ffb44a', null, 1.8, 1.25); smokePuff(pc.x, pc.y, 9, '#4a4038', 20); embers(pc.x, pc.y, 14, '#ff9a2e', 44); break; }
+    case 'violinist': { const R = 176; push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.72, r0: 24, r1: R + 18, col: '#c2282f', flat: 1 }); for (let i = 0; i < 3; i++) push({ type: 'ring', x: pc.x, y: pc.y, t: -i * 0.09, dur: 0.52, r0: 14, r1: R * (0.72 + 0.14 * i), col: i === 1 ? '#ff8ac0' : '#ff5a7a' }); sparks(pc.x, pc.y, 14, '#ff8ac0', null, 1.6, 1.1); break; }
+    case 'mirror_witch': { push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.55, r0: 14, r1: 100, col: '#9fd6e8' }); sparks(mx, my - 28, 16, '#bfeaff', null, 1.6, 1.15); break; }
+    case 'leech_host': { push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.6, r0: 16, r1: 170, col: '#ff4a5a', flat: 1 }); bloodBurst(mx, my - 30, 16, null, '#c2282f', 1.15); smokePuff(mx, my, 7, '#4a1a1e', 20); break; }
+    case 'jester': { const R = 190, ARC = 240 * Math.PI / 180; push({ type: 'slash', style: 'jester', x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: 0.44, col: '#ff2a4a', col2: '#5a0a14', r: 3, wtype: 'jester_scythe', heavy: true, dir: 1, swingDur: 0.26 }); push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 26, r1: R, col: '#ff3a4a', flat: 1 }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 20, r1: R, col: '#ff2a4a', flat: 1 }); bloodBurst(pc.x + cs * 70, pc.y + sn * 70, 18, aim, '#c2282f', 1.35); sparks(pc.x, pc.y, 12, '#ff5a6a', aim, 1.6, 1.2); break; }
+    default: break;
+  }
+}
+
 function drawPartyMember(c, m) {
   if (!m || m.rx == null) return;
   const x = m.rx, y = m.ry, cls = CLASS_MAP[m.cls] || CLASS_MAP.exec;
@@ -11776,21 +11989,51 @@ function drawPartyMember(c, m) {
     c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.55;
     c.strokeStyle = '#ff5a4a'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, y - 6, 30 + Math.sin(App.time * 5) * 3, 0, TAU); c.stroke(); c.restore();
     c.font = 'bold 13px "Noto Serif CJK KR",Georgia,serif'; c.textAlign = 'center';
-    const nm = (m.name || '파티원') + ' · 빈사 ' + Math.ceil(m.downT || 0) + 's';
+    const nm = (m.name || '파티원') + ' · 빈사 (부활 대기)';
     c.lineWidth = 4; c.strokeStyle = '#0a0709'; c.strokeText(nm, x, y - 74); c.fillStyle = '#ff9a8a'; c.fillText(nm, x, y - 74);
   } else {
-    const fr = { row: 0, col: 0, part: 'idle', idx: 0 };
-    if (m.moving) { const idx = Math.floor(App.time * 8) % 12; fr.row = idx >= 6 ? 1 : 0; fr.col = idx % 6; fr.part = 'walk'; fr.idx = idx; }
-    const sh = (typeof GFX !== 'undefined') ? GFX['sheet24_' + m.cls] : null;
-    if (sh && fr.part === 'walk') {
-      const fw = sh.width / 6, fh = sh.height / 4;
-      const h2 = sheetRenderH(fh), w2 = h2 * fw / fh;
-      c.drawImage(sh, fr.col * fw, fr.row * fh, fw, fh, x - w2 / 2, y - h2, w2, h2);
-    } else {
-      const hero = (typeof GFX !== 'undefined') ? GFX[m.cls] : null;
-      if (hero) { const h = 92, w = h * hero.width / hero.height; c.drawImage(hero, x - w / 2, y - h, w, h); }
-      else { c.fillStyle = cls.pal ? cls.pal.cloak : '#3a2c33'; c.beginPath(); c.ellipse(x, y - 30, 16, 26, 0, 0, TAU); c.fill(); c.strokeStyle = '#0a0709'; c.lineWidth = 3; c.stroke(); }
-    }
+    /* v2.5.2 — 원격 파티원도 로컬 플레이어와 같은 24프레임/계열 변형 공격 시트 · 손 앵커 · 든 무기(hw_ 파츠) · 공격 모션을 그린다 */
+    const aim = (typeof m.aim === 'number') ? m.aim : 0;
+    const dir = Math.cos(aim) >= 0 ? 1 : -1;
+    const wt = m.wt || (cls.weapon || 'greatsword');
+    const w = mkWeapon(wt, m.wr || 0, m.wc || null);
+    const atk = (m.atk && m.atk.t < m.atk.dur) ? m.atk : null;
+    const moving = !!m.moving;
+    const walkPhase = (App.time * 0.85 + (m._ph || 0)) % 1;
+    const pp = {
+      cls: m.cls, x: x, y: y, aim: aim, weapons: [w], slot: 0, moving: moving, rollT: 0, recoilT: 0, hitFlash: 0,
+      gait: { phase: walkPhase, moving: moving, bob: moving ? Math.sin(walkPhase * TAU) * 2.2 : 0, sway: 0 },
+      atkAnim: atk ? { t: atk.t, dur: atk.dur, wtype: wt, fam: atk.fam, pose: (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[wt]) ? WEAPON_POSE[wt].pose : 'heavy', twoHand: false, dir: atk.dir || 1, arc: atk.arc || 0, aim: aim } : null
+    };
+    const WP = (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[wt]) || { pose: 'heavy', tilt: -2.26, px: 8, py: -46, sc: 1.0, lean: 0, crouch: 0 };
+    const ap = playerAtkPhase(pp);
+    const fr0 = playerSheetFrame(pp);
+    const sh = playerFrameSheet(pp, fr0);
+    const hero = (fr0.part === 'idle' && typeof GFX !== 'undefined' && GFX[m.cls]) ? GFX[m.cls] : null;
+    const H = sh ? sheetRenderH(sh.fh) : 84;
+    const Wd = sh ? H * sh.fw / sh.fh : (hero ? H * hero.width / hero.height : 60);
+    const walkBob = moving ? (pp.gait.bob || 0) * 0.5 : Math.sin(App.time * 1.6 + (m._ph || 0)) * 0.25;
+    const lunge = pp.atkAnim ? ap.lunge : 0;
+    const crouch = WP.crouch ? WP.crouch * (0.7 + 0.3 * Math.sin(walkPhase * TAU)) : 0;
+    const bfx = pp.atkAnim ? playerBodyFx(pp, ap, WP, false) : { al: 0, sx: 1, sy: 1, lift: 0 };
+    const tx = x + Math.cos(aim) * lunge, ty = y + Math.sin(aim) * lunge + crouch * 0.5 + bfx.lift;
+    c.save();
+    c.translate(tx, ty);
+    c.scale(dir, 1);
+    if (bfx.al) c.rotate(bfx.al);
+    c.scale(bfx.sx, bfx.sy);
+    if (hero) { const hw = H * hero.width / hero.height; c.drawImage(hero, -hw / 2, -H - (walkBob + crouch), hw, H); }
+    else if (sh) { const sx = sh.col * sh.fw, sy = sh.row * sh.fh; c.drawImage(sh.img, sx, sy, sh.fw, sh.fh, -Wd / 2, -H - (walkBob + crouch), Wd, H); }
+    else { c.fillStyle = cls.pal ? cls.pal.cloak : '#3a2c33'; c.beginPath(); c.ellipse(0, -30, 16, 26, 0, 0, TAU); c.fill(); c.strokeStyle = '#0a0709'; c.lineWidth = 3; c.stroke(); }
+    /* 손 위치(월드) — 로컬 drawPlayer 와 같은 앵커·변환식 */
+    const an = playerHandAnchor(pp, sh ? fr0 : null);
+    const ca = Math.cos(bfx.al), sa = Math.sin(bfx.al);
+    const mapL = (ax, ay) => { const lx = ax * bfx.sx, ly = (-ay - (walkBob + crouch)) * bfx.sy; return { x: tx + dir * (lx * ca - ly * sa), y: ty + (lx * sa + ly * ca) }; };
+    const h1 = mapL(an.x, an.y), h2 = mapL(-an.x * 0.94, an.y + 1.5);
+    pp._handX = h1.x; pp._handY = h1.y; pp._hand2X = h2.x; pp._hand2Y = h2.y;
+    c.restore();
+    /* 든 무기 — 로컬과 같은 자세·공격 궤적·hw_ 일체형 파츠 렌더 */
+    if (typeof drawPlayerWeapon === 'function') drawPlayerWeapon(c, pp, dir);
     // 이름 + HP 바
     c.font = 'bold 12px "Noto Serif CJK KR",Georgia,serif'; c.textAlign = 'center';
     c.lineWidth = 3.4; c.strokeStyle = '#0a0709'; c.strokeText(m.name || '파티원', x, y - 100); c.fillStyle = m.isHost ? '#ffe6a8' : '#e8e0d0'; c.fillText(m.name || '파티원', x, y - 100);
@@ -11831,7 +12074,7 @@ function updatePartyHud(force) {
     html.push(`<div class="pCard${down ? ' down' : ''}${isMe ? ' me' : ''}" data-testid="partyCard" data-member="${sbEsc(m.id || '')}">` +
       `<canvas class="pPortrait" width="56" height="56" data-cls="${sbEsc(clsId || 'exec')}"></canvas>` +
       `<div class="pInfo"><div class="pName">${sbEsc(isMe ? '나' : (m.name || '파티원'))}${m.host ? ' <i class="pCrown">♛</i>' : ''}<small>${sbEsc(partyClsName(clsId))}</small></div>` +
-      `<div class="pHpBar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="pState">${down ? '☠ 빈사 ' + Math.ceil(isMe ? (player.downT || 0) : (m.downT || 0)) + 's' : '❤ ' + Math.ceil(hp) + '/' + mx}</div></div></div>`);
+      `<div class="pHpBar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="pState">${down ? '☠ 빈사 — 부활 대기' : '❤ ' + Math.ceil(hp) + '/' + mx}</div></div></div>`);
   }
   el.innerHTML = html.join('');
   // 초상화 그리기
@@ -11868,7 +12111,7 @@ function openPartyModal() {
     <button class="closeX" data-testid="partyClose">✕</button>
     <h3>👥 파티 플레이</h3><div class="mSub">2~4인 실시간 협동 · SUPABASE REALTIME</div>
     <div class="bloodRule"></div>
-    <p class="partyDesc">최대 4인까지 같은 던전을 함께 내려간다. <b>방장</b>이 몹·문·다음을 정하고, 파티원은 각자 이동·공격한다.<br>HP 0이면 바로 죽지 않고 <b>빈사</b>(15초) — 아군이 다가와 <b>E</b>로 부활시킨다 (HP 30%). 전원 빈사면 전멸.</p>
+    <p class="partyDesc">최대 4인까지 같은 던전을 함께 내려간다. <b>방장</b>이 몹·문·다음을 정하고, 파티원은 각자 이동·공격한다.<br>HP 0이면 바로 죽지 않고 <b>빈사</b> — 시간 제한 없이 쓰러진 채 대기한다. 아군이 다가와 <b>E</b>로 부활시키거나(HP 30%), 방을 클리어하고 다음 방으로 가면 함께 <b>HP 30% 자동 소생</b>. 전원 빈사면 전멸.</p>
     <div class="partyCreateRow">
       <button class="ironBtn blood big" data-testid="partyCreate"><span class="btnMain">방 만들기</span><span class="btnSub">4~6자리 초대 코드 생성 · 최대 4인</span></button>
     </div>
@@ -11990,6 +12233,23 @@ function showBanner(title, sub, col) {
 /* ============================================================
    LOBBY
    ============================================================ */
+/* v2.5.2 — 좌측 직업 카드 이름이 좁은 타일에서 2줄로 꺾이거나 겹치지 않게 한 줄로 맞춰 글자 크기를 줄인다 */
+function fitClassTileNames() {
+  const grid = EL.classGrid; if (!grid) return;
+  const compact = document.body.classList.contains('compact');
+  const narrow = document.body.classList.contains('narrowHead');
+  const base = compact ? 9.5 : (narrow ? 10.5 : 12);
+  grid.querySelectorAll('.classTile').forEach(tile => {
+    const nm = tile.querySelector('.cName'); if (!nm) return;
+    const maxW = tile.clientWidth - (compact ? 10 : 16);
+    if (maxW < 12) return;
+    nm.style.width = 'max-content'; nm.style.maxWidth = 'none';
+    let fs = base; nm.style.fontSize = fs + 'px'; nm.style.letterSpacing = compact ? '0' : '.3px';
+    let guard = 0;
+    while (nm.getBoundingClientRect().width > maxW && fs > 7 && guard++ < 20) { fs -= 0.5; nm.style.fontSize = fs + 'px'; }
+    nm.style.width = ''; nm.style.maxWidth = '';
+  });
+}
 function renderLobby() {
   const grid = EL.classGrid;
   if (!grid.dataset.built) {
@@ -12074,6 +12334,7 @@ function renderLobby() {
   EL.codexCount.textContent = `${save.codex.length}/${RELICS.length}`;
   EL.btnEnter.classList.toggle('pulse', !locked);
   if (typeof cloudRenderBadge === 'function') cloudRenderBadge();
+  fitClassTileNames();
 }
 /* v2.1 잠긴 직업도 선택/미리보기 — 해금 전에는 출격 버튼 대신 [200 GEM 해금] 버튼으로 구매 */
 function onClassTileClick(id) {
@@ -12602,12 +12863,15 @@ function openWeaponModal(p) {
   cvses.forEach((c, i) => { if (ws[i]) paintWeaponIcon(c, ws[i]); });
   const finish = (idx) => {
     if (idx != null) {
+      const old = player.weapons[idx];
       player.weapons[idx] = fw;
       if (player.slotState) player.slotState[idx] = { ammo: wMag(fw), reloadT: 0, reloadMax: 0 };
       if (player.slot === idx) { player.swingT = 0; }
       removePickup(p);
+      /* v2.5.2 — 교체로 빼낸 기존 무기는 삭제하지 않고 등급·저주 그대로 발밑 바닥에 드롭 (솔로·파티 공통) */
+      if (old && typeof dropWeaponAtFeet === 'function') dropWeaponAtFeet(old);
       sfx('relic');
-      toast(`${wFullName(fw)} 장착 (${idx + 1}번 슬롯)${fw.rarity >= 2 ? ' — 외형이 진화했다!' : ''}`, 'gold');
+      toast(`${wFullName(fw)} 장착 (${idx + 1}번 슬롯)${old ? ' · ' + wFullName(old) + ' 바닥에 드롭' : ''}${fw.rarity >= 2 ? ' — 외형이 진화했다!' : ''}`, 'gold');
       updateSlotIcons(true);
       if (typeof syncSynergies === 'function') syncSynergies();
     }
@@ -12978,7 +13242,7 @@ function openGameGuideModal() {
       <section class="guideCard wide"><h4>⑦ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
       <section class="guideCard wide"><h4>⑧ 보스의 축복 · 중간보스 · 기묘 이벤트 (v2.4)</h4><p>층의 <b>절반 지점</b>에는 <b>중간보스</b>(층당 2종 중 1종)가 기다린다 — 쓰러뜨리면 유물·고등급 무기·GEM을 확정 획득. 층 보스를 처치하면 <b>보스의 축복 3택</b>(12종) 중 하나를 고른다. 축복은 <b>최대 3종류</b>까지 보유하며 <b>한 번 고른 축복은 교체 불가</b> — 대신 같은 축복을 다시 고르면 <b>최대 Lv.3까지 중첩</b>되어 효과가 배율로 강해진다. 3종류가 가득 차면 후보는 <b>보유 중인 축복(Lv.3 미만)</b>에서만 나오고, 모두 Lv.3이면 대신 <b>코인 60 · GEM 1 · HP 15% 회복</b> 대체 보상을 받는다. 탐험 방에는 <b>기묘 이벤트</b> 6종이 가끔 나타난다. 보스·중간보스를 <b>무피격(노히트)</b> 또는 <b>30초 이내</b>에 격파하면 추가 GEM·코인 보너스. 우하단 <b>[내 빌드]</b>에서 축복(Lv 표시)·유물·시너지를 한눈에 확인하라.</p></section>
       <section class="guideCard wide"><h4>⑨ v2.4.0 신규 5직업 · 무기 27종 · 유물 37종 · 시너지 21종</h4><p><b>신규 직업</b>: 태엽 고문관(태엽 전기톱) · 저주받은 악사(비명의 나팔포) · 깨진 거울 마녀(굴절 만화경) · 거머리 숙주(기생 혈포대) · 미친 광대(광대의 곡예 대낫창). <b>신규 무기 9종</b>: 태엽 전기톱 · 비명의 나팔포 · 굴절 만화경 · 기생 혈포대 · 광대의 곡예 대낫창 · 피 묻은 가시 권갑 · 사슬 고문 화로 · 패링 카타나 · 태엽 개틀링. <b>특수 유물 3종</b>: 🧭 찢어진 지도 조각(방 선택지 <b>3→4갈래</b>) · 🎒 도굴꾼의 등짐(무기 <b>슬롯 3칸</b>, PC <b>1/2/3</b> · 모바일 하단 3슬롯 스트립) · 🎲 속임수 주사위(층당 1회 <b>보스의 축복·기묘 이벤트 리롤</b>). <b>일반 유물 3종</b>: 🩸 굳은 피의 병(출혈 +35%) · 🔩 녹슨 태엽 스프링(Q 쿨 -15%) · 🔥 유황 불씨(연소 +40% · +1초). <b>신규 시너지 11종</b>은 유물·무기 조합으로 해금되며 도감에서 확인할 수 있다.</p></section>
-      <section class="guideCard wide"><h4>⑩ v2.5.0 파티 플레이 (2~4인 실시간 협동)</h4><p>로비의 <b>👥 파티 플레이</b> → <b>방 만들기</b>(4~6자리 초대 코드) 또는 <b>코드로 참가</b>. 대기실에서 방장은 <b>출격</b>, 파티원은 <b>준비 완료</b>. 방장이 몹·문·다음을 정하고, <b>인원이 늘면 방도 커진다</b> — 2~3인 <b>1.8배</b>, 4인 <b>2.4배</b> 대형 방 + 카메라 추적. 몹 체력은 <b>2인 1.8배 · 3인 2.5배 · 4인 3.2배</b>. HP 0이면 바로 죽지 않고 <b>빈사</b>(15초) — 아군이 다가와 <b>E</b>로 부활하면 HP 30%, 다음 방에선 자동 소생. <b>전원 빈사면 전멸</b>. 랭킹은 <b>솔로 / 2인 / 3인 / 4인</b> 탭으로 모드별 분리 기록된다. 솔로 흐름은 그대로다.</p></section>
+      <section class="guideCard wide"><h4>⑩ v2.5.0 파티 플레이 (2~4인 실시간 협동)</h4><p>로비의 <b>👥 파티 플레이</b> → <b>방 만들기</b>(4~6자리 초대 코드) 또는 <b>코드로 참가</b>. 대기실에서 방장은 <b>출격</b>, 파티원은 <b>준비 완료</b>. 방장이 몹·문·다음을 정하고, <b>인원이 늘면 방도 커진다</b> — 2~3인 <b>1.8배</b>, 4인 <b>2.4배</b> 대형 방 + 카메라 추적. 몹 체력은 <b>2인 1.8배 · 3인 2.5배 · 4인 3.2배</b>. HP 0이면 바로 죽지 않고 <b>빈사</b>(시간 제한 없음) — 아군이 다가와 <b>E</b>로 부활하면 HP 30%, 방을 클리어하고 다음 방으로 가면 자동 소생. <b>전원 빈사면 전멸</b>. 랭킹은 <b>솔로 / 2인 / 3인 / 4인</b> 탭으로 모드별 분리 기록된다. 솔로 흐름은 그대로다.</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
@@ -13560,32 +13824,69 @@ function updateMuteBtns() {
 /* ============================================================
    RESIZE / BOOT / LOOP
    ============================================================ */
+/* v2.5.2 — 안전 영역 실측(env) + Android 엣지투엣지 웹뷰(픽클 미니앱 등) 폴백.
+   상태바·내비게이션·노치가 웹뷰 위를 덮는 기기에서도 로비 헤더·HUD 가 잘리지 않게 #app 전체를 안전 영역 안에 넣는다. */
+function readSafeInsets() {
+  let t = 0, r = 0, b = 0, l = 0;
+  const pr = document.getElementById('safeProbe');
+  if (pr) {
+    const cs = getComputedStyle(pr);
+    t = parseFloat(cs.paddingTop) || 0; r = parseFloat(cs.paddingRight) || 0; b = parseFloat(cs.paddingBottom) || 0; l = parseFloat(cs.paddingLeft) || 0;
+  }
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) {
+    const sh = (window.screen && screen.height) || 0, sw = (window.screen && screen.width) || 0;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const fullBleed = sh > 0 && Math.abs(sh - vh) < 70 && Math.abs(sw - vw) < 8;
+    let mqFull = false; try { mqFull = !!(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches); } catch (e) { }
+    if (fullBleed && !mqFull) {
+      if (t < 52) t = 52;                              // 상태바 + 상단 오버레이 여유
+      if (sh - vh < 10 && b < 24) b = 24;              // 내비게이션 바까지 웹뷰 높이에 안 빠져 있을 때만
+    }
+  }
+  return { t: Math.round(t), r: Math.round(r), b: Math.round(b), l: Math.round(l) };
+}
 function screenToLogical(clientX, clientY) {
-  if (!App.rot) return { x: clientX, y: clientY };
-  // #app is rotated 90deg clockwise: screen = (Vw - ly, lx)
-  return { x: clientY, y: window.innerWidth - clientX };
+  const a = App.ins || { t: 0, r: 0, b: 0, l: 0 };
+  if (!App.rot) return { x: clientX - a.l, y: clientY - a.t };
+  // #app is rotated 90deg clockwise inside the safe area: physical = (Vw - sar - ly, sat + lx)
+  return { x: clientY - a.t, y: window.innerWidth - a.r - clientX };
 }
 function resize() {
   const portrait = window.matchMedia('(orientation: portrait)').matches;
   App.rot = portrait;
-  const vw = portrait ? window.innerHeight : window.innerWidth;
-  const vh = portrait ? window.innerWidth : window.innerHeight;
+  const ins = readSafeInsets(); App.ins = ins;
+  const pvw = window.innerWidth, pvh = window.innerHeight;
+  const vw = portrait ? (pvh - ins.t - ins.b) : (pvw - ins.l - ins.r);
+  const vh = portrait ? (pvw - ins.l - ins.r) : (pvh - ins.t - ins.b);
   App.W = vw; App.H = vh;
+  const rs = document.documentElement.style;
+  rs.setProperty('--sat', ins.t + 'px'); rs.setProperty('--sab', ins.b + 'px'); rs.setProperty('--sal', ins.l + 'px'); rs.setProperty('--sar', ins.r + 'px');
   document.body.classList.toggle('rot', portrait);
-  App.compact = vh <= 540;
+  App.compact = vh <= 640;                               // v2.5.2 — 소형 디벗(1024×600) 포함: 낮은 가로 화면은 컴팩트 레이아웃
   document.body.classList.toggle('compact', App.compact);
   document.body.classList.toggle('tiny', vh <= 340);   // v2.2.2 — 아주 낮은 가로 화면/좁은 세로 회전(360×640 등)용 컴팩트 축소
   document.body.classList.toggle('narrowHead', vw < 1280);   // v2.2.2 — 로비 헤더가 한 줄에 들어가게 라벨 숨김(태블릿·크롬북 1024×600 등)
   const app = $('app');
   if (app) {
-    if (portrait) { app.style.width = vw + 'px'; app.style.height = vh + 'px'; }
-    else { app.style.width = ''; app.style.height = ''; }
+    if (portrait) {
+      app.style.left = '0px'; app.style.top = '0px'; app.style.right = 'auto'; app.style.bottom = 'auto';
+      app.style.width = vw + 'px'; app.style.height = vh + 'px';
+      app.style.transformOrigin = '0 0';
+      app.style.transform = 'translate(' + (ins.r + vh) + 'px, ' + ins.t + 'px) rotate(90deg)';   // 회전(90°) 후 x∈[r, r+vh], y∈[t, t+vw] 안전 영역 배치
+    } else {
+      app.style.left = ''; app.style.top = ''; app.style.right = ''; app.style.bottom = '';
+      app.style.width = ''; app.style.height = ''; app.style.transform = ''; app.style.transformOrigin = '';
+    }
   }
   App.dpr = Math.min(2, window.devicePixelRatio || 1);
   EL.cv.width = Math.round(App.W * App.dpr); EL.cv.height = Math.round(App.H * App.dpr);
   if (darkCv) { darkCv.width = EL.cv.width; darkCv.height = EL.cv.height; }
   App.touchMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || App.W < 820;
   document.body.classList.toggle('touchMode', App.touchMode);
+  App.touchWide = App.touchMode && vh >= 560 && vw >= 960;   // v2.5.2 — 터치 태블릿: 조이스틱 위 슬롯 스트립 표시
+  document.body.classList.toggle('touchWide', App.touchWide);
+  if (typeof fitClassTileNames === 'function') fitClassTileNames();
 }
 function loop(ts) {
   requestAnimationFrame(loop);
@@ -13656,8 +13957,12 @@ function boot() {
   // canvases for skill/roll icons
   paintSkillIcon($('skillCv'), CLASS_MAP.exec); paintRollIcon($('rollCv'));
 
+  // v2.5.2 — 안전 영역 실측용 프로브(env(safe-area-inset-*) 패딩 값 읽기)
+  if (!document.getElementById('safeProbe')) { const sp = document.createElement('div'); sp.id = 'safeProbe'; sp.setAttribute('aria-hidden', 'true'); document.body.appendChild(sp); }
   resize();
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 60));
+  window.addEventListener('fullscreenchange', resize);
   if (window.matchMedia) { const mqO = window.matchMedia('(orientation: portrait)'); if (mqO.addEventListener) mqO.addEventListener('change', resize); }
   bindInput();
   installModalClickGuard();
@@ -13763,14 +14068,15 @@ window.__NR = {
       tSkillCooling: EL.tSkill ? EL.tSkill.classList.contains('cooling') : false, tSkillReady: EL.tSkill ? EL.tSkill.classList.contains('ready') : false, tRollCooling: EL.tRoll ? EL.tRoll.classList.contains('cooling') : false, tRollReady: EL.tRoll ? EL.tRoll.classList.contains('ready') : false };
     return snap;
   },
-  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, hasBlessing, blessLv, blessingEffectText, synergyReqText, rollDoors, doorXsFor, applyRelicAcquire, slotCount, applyBurn, applyBleed, leechHeal, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
+  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, hasBlessing, blessLv, blessingEffectText, synergyReqText, rollDoors, doorXsFor, applyRelicAcquire, slotCount, applyBurn, applyBleed, leechHeal, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile, spawnFloorWeapon, dropWeaponAtFeet, weaponDropWire, weaponDropFromWire, readSafeInsets,
   updateRun, updateEnemies, updateProjectiles, updateZones, offerBossBlessing, buyUpgrade, applyEvent, startReload, hurtPlayerRaw: hurtPlayer, isInDark,
   /* v2.5.0 파티 */ party: {
     state: partyDebug, create: partyCreate, join: partyJoin, leave: partyLeave, toggleReady: partyToggleReady, start: partyHostStart, open: openPartyModal,
     send: partySend, roomInfo: partyRoomInfo, announceRoom: partyHostAnnounceRoom, announceClear: partyHostAnnounceClear,
     reviveSelf: partyReviveSelf, down: partyDownPlayer, wipe: partyWipe, downTick: partyDownTick, reviveTick: partyReviveTick, startRevive: partyStartRevive, wipeNow: partyWipe,
     get Party() { return Party; }, get CFG() { return PARTY_CFG; }, get ROOM_SCALE() { return PARTY_ROOM_SCALE; }, get HP_SCALE() { return PARTY_HP_SCALE; },
-    members: partyMembers, nearestDowned: partyNearestDowned, pickTarget: partyPickEnemyTarget, refreshLobby: refreshPartyLobbyUI, openLobby: openPartyLobbyModal
+    members: partyMembers, nearestDowned: partyNearestDowned, pickTarget: partyPickEnemyTarget, refreshLobby: refreshPartyLobbyUI, openLobby: openPartyLobbyModal,
+    guestAddDrop: partyGuestAddDrop, removeDropById: partyRemoveDropById, nextDropId: partyNextDropId, hostSendDrop: partyHostSendDrop, guestRequestDrop: partyGuestRequestDrop, requestChest: partyGuestRequestChest
   },
   returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, updateSlotIcons, updateSlotText, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssStairsModal, openExitGateModal, openStairsModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, wHandBack, wHandFront, weaponGrip2World, weaponSpriteInfo, handWeaponSpriteInfo, drawWeaponShape, drawHandWeaponSprite, paintWeaponIcon, spawnTraps, recordRunResult, openBlessingModal, openBuildModal, openEventModal, applyBlessing, rollBlessingChoices, fightClearBonus, replayBonusBanner, spawnRoomEvent, applyEvent, updateMiniboss, drawTelegraph, drawEventObj, paintBlessIcon, playerSheetFrame, drawPlayerSheetFrame, applyCurseEcho,
   get BLESSINGS() { return BLESSINGS; }, get BLESSING_MAP() { return BLESSING_MAP; }, get MINIBOSS_BY_FLOOR() { return MINIBOSS_BY_FLOOR; }, get EVENTS() { return EVENTS; }, get EVENT_MAP() { return EVENT_MAP; }, get CURSES() { return CURSES; }, get CURSE_IDS() { return CURSE_IDS; }, get BONUS_CFG() { return BONUS_CFG; }, get MINIBOSS_CFG() { return MINIBOSS_CFG; }, get EVENT_CFG() { return EVENT_CFG; },

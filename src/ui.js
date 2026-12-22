@@ -36,6 +36,23 @@ function showBanner(title, sub, col) {
 /* ============================================================
    LOBBY
    ============================================================ */
+/* v2.5.2 — 좌측 직업 카드 이름이 좁은 타일에서 2줄로 꺾이거나 겹치지 않게 한 줄로 맞춰 글자 크기를 줄인다 */
+function fitClassTileNames() {
+  const grid = EL.classGrid; if (!grid) return;
+  const compact = document.body.classList.contains('compact');
+  const narrow = document.body.classList.contains('narrowHead');
+  const base = compact ? 9.5 : (narrow ? 10.5 : 12);
+  grid.querySelectorAll('.classTile').forEach(tile => {
+    const nm = tile.querySelector('.cName'); if (!nm) return;
+    const maxW = tile.clientWidth - (compact ? 10 : 16);
+    if (maxW < 12) return;
+    nm.style.width = 'max-content'; nm.style.maxWidth = 'none';
+    let fs = base; nm.style.fontSize = fs + 'px'; nm.style.letterSpacing = compact ? '0' : '.3px';
+    let guard = 0;
+    while (nm.getBoundingClientRect().width > maxW && fs > 7 && guard++ < 20) { fs -= 0.5; nm.style.fontSize = fs + 'px'; }
+    nm.style.width = ''; nm.style.maxWidth = '';
+  });
+}
 function renderLobby() {
   const grid = EL.classGrid;
   if (!grid.dataset.built) {
@@ -120,6 +137,7 @@ function renderLobby() {
   EL.codexCount.textContent = `${save.codex.length}/${RELICS.length}`;
   EL.btnEnter.classList.toggle('pulse', !locked);
   if (typeof cloudRenderBadge === 'function') cloudRenderBadge();
+  fitClassTileNames();
 }
 /* v2.1 잠긴 직업도 선택/미리보기 — 해금 전에는 출격 버튼 대신 [200 GEM 해금] 버튼으로 구매 */
 function onClassTileClick(id) {
@@ -648,12 +666,15 @@ function openWeaponModal(p) {
   cvses.forEach((c, i) => { if (ws[i]) paintWeaponIcon(c, ws[i]); });
   const finish = (idx) => {
     if (idx != null) {
+      const old = player.weapons[idx];
       player.weapons[idx] = fw;
       if (player.slotState) player.slotState[idx] = { ammo: wMag(fw), reloadT: 0, reloadMax: 0 };
       if (player.slot === idx) { player.swingT = 0; }
       removePickup(p);
+      /* v2.5.2 — 교체로 빼낸 기존 무기는 삭제하지 않고 등급·저주 그대로 발밑 바닥에 드롭 (솔로·파티 공통) */
+      if (old && typeof dropWeaponAtFeet === 'function') dropWeaponAtFeet(old);
       sfx('relic');
-      toast(`${wFullName(fw)} 장착 (${idx + 1}번 슬롯)${fw.rarity >= 2 ? ' — 외형이 진화했다!' : ''}`, 'gold');
+      toast(`${wFullName(fw)} 장착 (${idx + 1}번 슬롯)${old ? ' · ' + wFullName(old) + ' 바닥에 드롭' : ''}${fw.rarity >= 2 ? ' — 외형이 진화했다!' : ''}`, 'gold');
       updateSlotIcons(true);
       if (typeof syncSynergies === 'function') syncSynergies();
     }
@@ -1024,7 +1045,7 @@ function openGameGuideModal() {
       <section class="guideCard wide"><h4>⑦ 4층 정복 → 5~8층 [진·심연] 해금</h4><p>4층 「공허의 왕좌」의 <b>동전의 공허왕</b>을 처음 처치하면 <b>[진·심연]</b>이 영구 해금된다. 이후 판부터 4층 보스 처치 시 <b>[안전 귀환(정산)]</b> 또는 <b>[5층 진·심연 강행]</b>을 선택한다 — 5층 침수된 철제 감옥 · 6층 피부 벗겨진 카타콤 · 7층 철의 고문 제단 · 8층 공허의 밑바닥의 보스를 모두 쓰러뜨리면 진 엔딩.</p></section>
       <section class="guideCard wide"><h4>⑧ 보스의 축복 · 중간보스 · 기묘 이벤트 (v2.4)</h4><p>층의 <b>절반 지점</b>에는 <b>중간보스</b>(층당 2종 중 1종)가 기다린다 — 쓰러뜨리면 유물·고등급 무기·GEM을 확정 획득. 층 보스를 처치하면 <b>보스의 축복 3택</b>(12종) 중 하나를 고른다. 축복은 <b>최대 3종류</b>까지 보유하며 <b>한 번 고른 축복은 교체 불가</b> — 대신 같은 축복을 다시 고르면 <b>최대 Lv.3까지 중첩</b>되어 효과가 배율로 강해진다. 3종류가 가득 차면 후보는 <b>보유 중인 축복(Lv.3 미만)</b>에서만 나오고, 모두 Lv.3이면 대신 <b>코인 60 · GEM 1 · HP 15% 회복</b> 대체 보상을 받는다. 탐험 방에는 <b>기묘 이벤트</b> 6종이 가끔 나타난다. 보스·중간보스를 <b>무피격(노히트)</b> 또는 <b>30초 이내</b>에 격파하면 추가 GEM·코인 보너스. 우하단 <b>[내 빌드]</b>에서 축복(Lv 표시)·유물·시너지를 한눈에 확인하라.</p></section>
       <section class="guideCard wide"><h4>⑨ v2.4.0 신규 5직업 · 무기 27종 · 유물 37종 · 시너지 21종</h4><p><b>신규 직업</b>: 태엽 고문관(태엽 전기톱) · 저주받은 악사(비명의 나팔포) · 깨진 거울 마녀(굴절 만화경) · 거머리 숙주(기생 혈포대) · 미친 광대(광대의 곡예 대낫창). <b>신규 무기 9종</b>: 태엽 전기톱 · 비명의 나팔포 · 굴절 만화경 · 기생 혈포대 · 광대의 곡예 대낫창 · 피 묻은 가시 권갑 · 사슬 고문 화로 · 패링 카타나 · 태엽 개틀링. <b>특수 유물 3종</b>: 🧭 찢어진 지도 조각(방 선택지 <b>3→4갈래</b>) · 🎒 도굴꾼의 등짐(무기 <b>슬롯 3칸</b>, PC <b>1/2/3</b> · 모바일 하단 3슬롯 스트립) · 🎲 속임수 주사위(층당 1회 <b>보스의 축복·기묘 이벤트 리롤</b>). <b>일반 유물 3종</b>: 🩸 굳은 피의 병(출혈 +35%) · 🔩 녹슨 태엽 스프링(Q 쿨 -15%) · 🔥 유황 불씨(연소 +40% · +1초). <b>신규 시너지 11종</b>은 유물·무기 조합으로 해금되며 도감에서 확인할 수 있다.</p></section>
-      <section class="guideCard wide"><h4>⑩ v2.5.0 파티 플레이 (2~4인 실시간 협동)</h4><p>로비의 <b>👥 파티 플레이</b> → <b>방 만들기</b>(4~6자리 초대 코드) 또는 <b>코드로 참가</b>. 대기실에서 방장은 <b>출격</b>, 파티원은 <b>준비 완료</b>. 방장이 몹·문·다음을 정하고, <b>인원이 늘면 방도 커진다</b> — 2~3인 <b>1.8배</b>, 4인 <b>2.4배</b> 대형 방 + 카메라 추적. 몹 체력은 <b>2인 1.8배 · 3인 2.5배 · 4인 3.2배</b>. HP 0이면 바로 죽지 않고 <b>빈사</b>(15초) — 아군이 다가와 <b>E</b>로 부활하면 HP 30%, 다음 방에선 자동 소생. <b>전원 빈사면 전멸</b>. 랭킹은 <b>솔로 / 2인 / 3인 / 4인</b> 탭으로 모드별 분리 기록된다. 솔로 흐름은 그대로다.</p></section>
+      <section class="guideCard wide"><h4>⑩ v2.5.0 파티 플레이 (2~4인 실시간 협동)</h4><p>로비의 <b>👥 파티 플레이</b> → <b>방 만들기</b>(4~6자리 초대 코드) 또는 <b>코드로 참가</b>. 대기실에서 방장은 <b>출격</b>, 파티원은 <b>준비 완료</b>. 방장이 몹·문·다음을 정하고, <b>인원이 늘면 방도 커진다</b> — 2~3인 <b>1.8배</b>, 4인 <b>2.4배</b> 대형 방 + 카메라 추적. 몹 체력은 <b>2인 1.8배 · 3인 2.5배 · 4인 3.2배</b>. HP 0이면 바로 죽지 않고 <b>빈사</b>(시간 제한 없음) — 아군이 다가와 <b>E</b>로 부활하면 HP 30%, 방을 클리어하고 다음 방으로 가면 자동 소생. <b>전원 빈사면 전멸</b>. 랭킹은 <b>솔로 / 2인 / 3인 / 4인</b> 탭으로 모드별 분리 기록된다. 솔로 흐름은 그대로다.</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
@@ -1606,32 +1627,69 @@ function updateMuteBtns() {
 /* ============================================================
    RESIZE / BOOT / LOOP
    ============================================================ */
+/* v2.5.2 — 안전 영역 실측(env) + Android 엣지투엣지 웹뷰(픽클 미니앱 등) 폴백.
+   상태바·내비게이션·노치가 웹뷰 위를 덮는 기기에서도 로비 헤더·HUD 가 잘리지 않게 #app 전체를 안전 영역 안에 넣는다. */
+function readSafeInsets() {
+  let t = 0, r = 0, b = 0, l = 0;
+  const pr = document.getElementById('safeProbe');
+  if (pr) {
+    const cs = getComputedStyle(pr);
+    t = parseFloat(cs.paddingTop) || 0; r = parseFloat(cs.paddingRight) || 0; b = parseFloat(cs.paddingBottom) || 0; l = parseFloat(cs.paddingLeft) || 0;
+  }
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) {
+    const sh = (window.screen && screen.height) || 0, sw = (window.screen && screen.width) || 0;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const fullBleed = sh > 0 && Math.abs(sh - vh) < 70 && Math.abs(sw - vw) < 8;
+    let mqFull = false; try { mqFull = !!(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches); } catch (e) { }
+    if (fullBleed && !mqFull) {
+      if (t < 52) t = 52;                              // 상태바 + 상단 오버레이 여유
+      if (sh - vh < 10 && b < 24) b = 24;              // 내비게이션 바까지 웹뷰 높이에 안 빠져 있을 때만
+    }
+  }
+  return { t: Math.round(t), r: Math.round(r), b: Math.round(b), l: Math.round(l) };
+}
 function screenToLogical(clientX, clientY) {
-  if (!App.rot) return { x: clientX, y: clientY };
-  // #app is rotated 90deg clockwise: screen = (Vw - ly, lx)
-  return { x: clientY, y: window.innerWidth - clientX };
+  const a = App.ins || { t: 0, r: 0, b: 0, l: 0 };
+  if (!App.rot) return { x: clientX - a.l, y: clientY - a.t };
+  // #app is rotated 90deg clockwise inside the safe area: physical = (Vw - sar - ly, sat + lx)
+  return { x: clientY - a.t, y: window.innerWidth - a.r - clientX };
 }
 function resize() {
   const portrait = window.matchMedia('(orientation: portrait)').matches;
   App.rot = portrait;
-  const vw = portrait ? window.innerHeight : window.innerWidth;
-  const vh = portrait ? window.innerWidth : window.innerHeight;
+  const ins = readSafeInsets(); App.ins = ins;
+  const pvw = window.innerWidth, pvh = window.innerHeight;
+  const vw = portrait ? (pvh - ins.t - ins.b) : (pvw - ins.l - ins.r);
+  const vh = portrait ? (pvw - ins.l - ins.r) : (pvh - ins.t - ins.b);
   App.W = vw; App.H = vh;
+  const rs = document.documentElement.style;
+  rs.setProperty('--sat', ins.t + 'px'); rs.setProperty('--sab', ins.b + 'px'); rs.setProperty('--sal', ins.l + 'px'); rs.setProperty('--sar', ins.r + 'px');
   document.body.classList.toggle('rot', portrait);
-  App.compact = vh <= 540;
+  App.compact = vh <= 640;                               // v2.5.2 — 소형 디벗(1024×600) 포함: 낮은 가로 화면은 컴팩트 레이아웃
   document.body.classList.toggle('compact', App.compact);
   document.body.classList.toggle('tiny', vh <= 340);   // v2.2.2 — 아주 낮은 가로 화면/좁은 세로 회전(360×640 등)용 컴팩트 축소
   document.body.classList.toggle('narrowHead', vw < 1280);   // v2.2.2 — 로비 헤더가 한 줄에 들어가게 라벨 숨김(태블릿·크롬북 1024×600 등)
   const app = $('app');
   if (app) {
-    if (portrait) { app.style.width = vw + 'px'; app.style.height = vh + 'px'; }
-    else { app.style.width = ''; app.style.height = ''; }
+    if (portrait) {
+      app.style.left = '0px'; app.style.top = '0px'; app.style.right = 'auto'; app.style.bottom = 'auto';
+      app.style.width = vw + 'px'; app.style.height = vh + 'px';
+      app.style.transformOrigin = '0 0';
+      app.style.transform = 'translate(' + (ins.r + vh) + 'px, ' + ins.t + 'px) rotate(90deg)';   // 회전(90°) 후 x∈[r, r+vh], y∈[t, t+vw] 안전 영역 배치
+    } else {
+      app.style.left = ''; app.style.top = ''; app.style.right = ''; app.style.bottom = '';
+      app.style.width = ''; app.style.height = ''; app.style.transform = ''; app.style.transformOrigin = '';
+    }
   }
   App.dpr = Math.min(2, window.devicePixelRatio || 1);
   EL.cv.width = Math.round(App.W * App.dpr); EL.cv.height = Math.round(App.H * App.dpr);
   if (darkCv) { darkCv.width = EL.cv.width; darkCv.height = EL.cv.height; }
   App.touchMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || App.W < 820;
   document.body.classList.toggle('touchMode', App.touchMode);
+  App.touchWide = App.touchMode && vh >= 560 && vw >= 960;   // v2.5.2 — 터치 태블릿: 조이스틱 위 슬롯 스트립 표시
+  document.body.classList.toggle('touchWide', App.touchWide);
+  if (typeof fitClassTileNames === 'function') fitClassTileNames();
 }
 function loop(ts) {
   requestAnimationFrame(loop);
@@ -1702,8 +1760,12 @@ function boot() {
   // canvases for skill/roll icons
   paintSkillIcon($('skillCv'), CLASS_MAP.exec); paintRollIcon($('rollCv'));
 
+  // v2.5.2 — 안전 영역 실측용 프로브(env(safe-area-inset-*) 패딩 값 읽기)
+  if (!document.getElementById('safeProbe')) { const sp = document.createElement('div'); sp.id = 'safeProbe'; sp.setAttribute('aria-hidden', 'true'); document.body.appendChild(sp); }
   resize();
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 60));
+  window.addEventListener('fullscreenchange', resize);
   if (window.matchMedia) { const mqO = window.matchMedia('(orientation: portrait)'); if (mqO.addEventListener) mqO.addEventListener('change', resize); }
   bindInput();
   installModalClickGuard();
@@ -1809,14 +1871,15 @@ window.__NR = {
       tSkillCooling: EL.tSkill ? EL.tSkill.classList.contains('cooling') : false, tSkillReady: EL.tSkill ? EL.tSkill.classList.contains('ready') : false, tRollCooling: EL.tRoll ? EL.tRoll.classList.contains('cooling') : false, tRollReady: EL.tRoll ? EL.tRoll.classList.contains('ready') : false };
     return snap;
   },
-  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, hasBlessing, blessLv, blessingEffectText, synergyReqText, rollDoors, doorXsFor, applyRelicAcquire, slotCount, applyBurn, applyBleed, leechHeal, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile,
+  startRun, enterRoom, afterClear, chooseDoor, confirmDoor, interact, useSkill, tryRoll, swapWeapon, doAttack, openChest, hurtPlayer, damageEnemy, killEnemy, spawnEnemy, lightRadius, rollCdMax, upgCost, calcDamage, critChance, moveSpeed, atkInterval, skillCdMax, skillDmgMul, skillCdMul, freePoints, classStats, levelCost, normClassState, hasBlessing, blessLv, blessingEffectText, synergyReqText, rollDoors, doorXsFor, applyRelicAcquire, slotCount, applyBurn, applyBleed, leechHeal, paintRoomBg, drawDarkness, drawScreenFx, drawFx, drawPlayer, drawParticle, drawProjectile, spawnFloorWeapon, dropWeaponAtFeet, weaponDropWire, weaponDropFromWire, readSafeInsets,
   updateRun, updateEnemies, updateProjectiles, updateZones, offerBossBlessing, buyUpgrade, applyEvent, startReload, hurtPlayerRaw: hurtPlayer, isInDark,
   /* v2.5.0 파티 */ party: {
     state: partyDebug, create: partyCreate, join: partyJoin, leave: partyLeave, toggleReady: partyToggleReady, start: partyHostStart, open: openPartyModal,
     send: partySend, roomInfo: partyRoomInfo, announceRoom: partyHostAnnounceRoom, announceClear: partyHostAnnounceClear,
     reviveSelf: partyReviveSelf, down: partyDownPlayer, wipe: partyWipe, downTick: partyDownTick, reviveTick: partyReviveTick, startRevive: partyStartRevive, wipeNow: partyWipe,
     get Party() { return Party; }, get CFG() { return PARTY_CFG; }, get ROOM_SCALE() { return PARTY_ROOM_SCALE; }, get HP_SCALE() { return PARTY_HP_SCALE; },
-    members: partyMembers, nearestDowned: partyNearestDowned, pickTarget: partyPickEnemyTarget, refreshLobby: refreshPartyLobbyUI, openLobby: openPartyLobbyModal
+    members: partyMembers, nearestDowned: partyNearestDowned, pickTarget: partyPickEnemyTarget, refreshLobby: refreshPartyLobbyUI, openLobby: openPartyLobbyModal,
+    guestAddDrop: partyGuestAddDrop, removeDropById: partyRemoveDropById, nextDropId: partyNextDropId, hostSendDrop: partyHostSendDrop, guestRequestDrop: partyGuestRequestDrop, requestChest: partyGuestRequestChest
   },
   returnToLobby, closeModals, requestCloseModal, modalOpen, renderLobby, updateHud, updateSlotIcons, updateSlotText, openDoorsModal, openCoinUpModal, openRelicModal, openWeaponModal, openCodex, openCampModal, openConfessionModal, openAltarModal, persist, openAccountModal, openRankingsModal, openGameGuideModal, openAbyssStairsModal, openExitGateModal, openStairsModal, openVictoryModal, playerAtkPhase, drawPlayerLegs, drawWeaponArm, wHandBack, wHandFront, weaponGrip2World, weaponSpriteInfo, handWeaponSpriteInfo, drawWeaponShape, drawHandWeaponSprite, paintWeaponIcon, spawnTraps, recordRunResult, openBlessingModal, openBuildModal, openEventModal, applyBlessing, rollBlessingChoices, fightClearBonus, replayBonusBanner, spawnRoomEvent, applyEvent, updateMiniboss, drawTelegraph, drawEventObj, paintBlessIcon, playerSheetFrame, drawPlayerSheetFrame, applyCurseEcho,
   get BLESSINGS() { return BLESSINGS; }, get BLESSING_MAP() { return BLESSING_MAP; }, get MINIBOSS_BY_FLOOR() { return MINIBOSS_BY_FLOOR; }, get EVENTS() { return EVENTS; }, get EVENT_MAP() { return EVENT_MAP; }, get CURSES() { return CURSES; }, get CURSE_IDS() { return CURSE_IDS; }, get BONUS_CFG() { return BONUS_CFG; }, get MINIBOSS_CFG() { return MINIBOSS_CFG; }, get EVENT_CFG() { return EVENT_CFG; },
