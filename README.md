@@ -1,11 +1,41 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.3 신규 5직업(혈월의 윤무자·재의 등불지기·무덤 사슬잡이·백골 수집가·가시사슬 형벌자) · 공용 무기 4종(혈월 차크람·철제 유성추·뼈톱 부메랑·눈알 룬 사슬낫) · 22직업 로비 · 보물방→중간보스 문 수정
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.5.4 신규 23번째 직업 「저주 재단사」 · 32번째 공용 무기 「고딕 대가위」 · 중앙선 스위트스팟 · 23직업 로비
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
-> **22직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **31종**(7계열 모션 차별화 · 한 손 일체형 파츠) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 31종 도감 · 오프라인 PWA
+> **23직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · 무기 **32종**(7계열 모션 차별화 · 한 손 일체형 파츠) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 32종 도감 · 오프라인 PWA
 
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.5.4 신규 23번째 직업 「저주 재단사」(`cursed_tailor`) · 32번째 공용 무기 「고딕 대가위」(`giant_shears`) · 중앙선 스위트스팟 · 23직업 로비
+
+신규 직업 1종 + 신규 공용 무기 1종(총 **23직업 · 32무기**). 사용자 확정 사양(`#24399`)대로 고딕 대가위 공격 각도 정중앙(±0.34rad ≈ ±20°)에 적중하면 **피해 +35% · 치명타 발생 시 치명타 데미지 +50%(치명타 배율 1.8 → 2.3)** 와 **진홍 X자 섬광**이 터진다.
+
+### 1. 신규 32번째 공용 무기 「고딕 대가위」 `giant_shears` (`src/data.js` · `src/game.js` · `src/art.js` · `src/party.js`)
+- 분류/계열 `melee` / `heavy` · 피해 `22` · 공격 주기 `0.56s` · 사거리 `124` · 원호 `1.35rad` · 넉백 `90` · 출혈 `[2.5, 2.2]`.
+- **중앙선(스위트스팟) 판정**: 공격 각도와 `enemyHit` 몸통 중심 각도의 차이 `|angleDiff| <= 0.34rad` 인 적에게 `피해 ×1.35`, 치명타면 추가로 치명타 배율 `+0.50`(×2.3). 조건: `WTYPES.giant_shears.sweetArc/sweetMul/sweetCritAdd` · `SHEARS_CFG`.
+- **X자 가위질 궤적**: 메인 강철 호(arc 1.35 · range 124) + 반대 방향 교차 호(arc 0.783 · `t: -0.025`) 2장(`style: 'shears'`, steel 팔레트 · `SLASH_STYLE.shears`). 중앙선 적중 시 ±45° **진홍 X자 섬광**(katana 참격 2호 · range 40 · arc 0.5) + 링 + `"중앙선!"` 문구(한 스윙 1회).
+- 아트: `w_giant_shears`(320×147) · `hw_giant_shears`(320×129 · 손+무기 일체형) WebP 생성·내장. `WEAPON_SPRITE`(`grip [48,88]` · `len 62` — 기존 31종과 중복 없는 32종 전부 상이) · `HAND_WEAPON_SPRITE`(`grip [84,77]` · `s 0.8611` · `off [43,1]` · `len 62`) 실측 등록 · `WEAPON_POSE` heavy · `WEAPON_FX` shears · `PARRY_CFG` heavy · `WEAPON_FAMILY` heavy · 무기 도감 특성 문구(중앙선 ±19.5° · +35% · 치명타 데미지 +50% · 진홍 X자 섬광).
+
+### 2. 신규 23번째 직업 「저주 재단사」 `cursed_tailor` (`src/data.js` · `src/game.js` · `src/art.js` · `src/ui.js`)
+- 시작 무기 `giant_shears`(23직업 전원 고유 시작 무기 불변식 유지) · 기본 스탯 `STR 2 · SPD 2 · VIT 2 · GREED 0 · SANITY 2`(합 8 — 기존 22직업 규격과 동일) · 계열 `heavy` · 가이드 ⑫ 카드 추가.
+- **Q 「싹둑 난도질」 (쿨 11s)**: 전방 부채꼴(r 124 · 원호 1.35rad) **초고속 4연속 가위질** — 즉시 1타 + `0.10s` 간격 지연 큐 3타(`player.shearsQ` → `updateRun`), 타당 메인 호 + 교차 호 2장. 짝수 타 **청빙**(`shears_ice` — `SLASH_PALS.frost` 신규) · 홀수 타 **진홍**(`shears_blood` — blood 팔레트) 초승달 궤적 교대.
+- 피격 적을 **붉은 실로 꿰매 2.5초 둔화**(`thread` fx — `fx_thorns` 스프라이트를 대상까지 늘여 잇는 스프라이트 전용 렌더 + `fx_hit` 바늘땀 · 적 몸 위 "꿰매짐" 표시).
+- Q도 같은 중앙선 판정(±0.34rad) 적용: 피해 `×1.35` · 치명타 시 치명타 배율 `+0.50` · 중앙선 적중마다 진홍 X자 섬광. **마지막 4타**에는 중앙을 가르는 **거대 백금-진홍 X자 일섬**(`shears` 은백 팔레트 참격 + `katana` 진홍 참격 · ±45° · range 86 · arc 0.62) + 폭발(r 118) + 충격파.
+- 아트: `hero_cursed_tailor`(246×560 — 창백한 맨얼굴·다크서클·붉은 실 흉터·헝클어진 검은 머리·높은 깃 다크 빅토리아 재단사 코트·어깨의 붉은 실타래 3개·노란 줄자·가죽 장갑) · `sheet24_cursed_tailor`(6×4 24프레임 696×616) · `atk12_cursed_tailor_{thrust,gun,cast}`(6×2 변형 시트 3장 — heavy는 기본 시트 사용) · `HAND_ANCHOR`/`HAND_ANCHOR_FAM` 실측 등록 + red-dot 육안 검수(`shots/_v254_anchor/`) · `paintSkillIcon` 전용 가위·실 문양.
+
+### 3. 파티 동기화 (`src/party.js`)
+- `partyRemoteAttackFx`: `giant_shears` 1회 X자 싹둑(shears 2호) + 중앙 진홍 X자 섬광(katana 2호) + 링 (`remote: true` · 피해 0).
+- `partyRemoteSkillFx`: `cursed_tailor` Q 4연속 청빙·진홍 가위질(0.10초 간격 8호) + 붉은 실(thread 3가닥) + 마지막 4타 백금-진홍 X자 일섬 + 폭발·충격파·링 (`remote: true` · 피해 0).
+- `partyRemoteAttack`: 공격 이벤트(`atk`)에 실린 무기(type·등급·저주)로 원격 파티원 무기를 즉시 동기화(0.5초 주기 `st` 대기 제거).
+
+### 4. UI · 도감 · QA · 배포
+- `src/shell.html` 로비 배지 `"23 CLASSES"` · `manifest.json` 23직업 · 가이드 ⑫ 카드 · 무기 도감 32종(근 12/중 12/원 8) · 23직업 6줄 유지(4·4·4·4·4·3 = 마지막 줄 3칸) — 1200×800 · 1024×600 · 844×390 · 844×360 · 915×412 · 800×360에서 카드 이름 한 줄·겹침 0·버튼 잘림 0 검증.
+- `qa.py` 신규 **AH 섹션 38체크**: AH1 카탈로그/에셋/메타/가이드/도감 · AH2 고딕 대가위 중앙선 피해 ×1.35 · 치명타 배율 +0.50(2.3×) · 경계 |angleDiff| ≤ 0.34(0.32/0.33 중앙선 vs 0.36 일반) · 진홍 X자 섬광 · X자 가위질 궤적 · 출혈 · AH3 Q 4타 0.10초 간격(0·0.1·0.2·0.3초) · 사거리/원호 밖 무영향 · 둔화 2.5초 및 해제 · 청·홍 초승달 8호 · 붉은 실 · 마지막 4타 백금-진홍 X자 일섬 + 폭발 + 충격파 · 중앙선 ×1.35/×2.3 · AH4 파티 원격 Q·공격(remote·피해 0) · AH5 23직업 로비 6뷰포트(6줄 4·4·4·4·4·3) · AH6 폰 가로 스크롤·탭 선택(저주 재단사 · 「싹둑 난도질」). 기존 QA 카운트류를 23직업·32무기(근 12/중 12/원 8 · atk12 77장 · 23×7=161조합 · 아이콘 128 · 슬래시 스타일 12종 · 참격 무기 14종)에 맞춰 갱신.
+- `tools/qa_split.py` 전체 **16파트 1434체크 PASS** (`p1` 380 · `p2` 338 · `p3r` 190 · `pv` 71 · `pw` 9 · `px` 58 · `py` 29 · `pz` 23 · `paa` 14 · `pab` 47 · `pac` 57 · `pad` 53 · `pae` 12 · `paf` 56 · `pag` 59 · **`pah` 38**), 콘솔/페이지 에러 0 (`qa_last.log`).
+- 스크린샷 `shots/_qa_v254_*`: `cursed_tailor_montage`(hero·시트·평타 중앙선·Q 청빙/진홍/일섬·무기 아트) · `cursed_tailor_idle_hand` · `cursed_tailor_attack` · `cursed_tailor_Q_thread` · `cursed_tailor_Q_red` · `cursed_tailor_Q_burst` · `lobby_1200x800_selected` · QA 자동 `lobby_1200x800·1024x600·844x390(+scrolled·selected)` · red-dot 검수 `shots/_v254_anchor/`.
+- 아트 도구: `tools/gen_v254_art.py` · `tools/gen_atk12_v254.py` · `tools/measure_hand_anchor_v254.py`(`tools/anchors_sel_v254.json`) · `tools/measure_hw_v254.py` · `tools/shot_v254.py`.
+- `GAME.ver = '2.5.4'`, `sw.js` `no-return-v2.5.4`, `python3 build.py` → **index.html 19.75MB**(19,749,293 bytes — 20MB 미니앱 한도 내) → 픽클 미니앱(`5d15d564-31d3-4135-8bcc-8e2a7d1a0a82`, 저장값 `no-return-save-v1` 보존)·GitHub `rule0504/no-return` `main` 배포.
 
 ## v2.5.3 신규 5직업(혈월의 윤무자·재의 등불지기·무덤 사슬잡이·백골 수집가·가시사슬 형벌자) · 공용 무기 4종 · 22직업 로비 · 보물방→중간보스 문 수정
 

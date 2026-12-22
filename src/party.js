@@ -718,6 +718,8 @@ function partyRemoteAttack(m, d) {
   const fam = (typeof weaponFamily === 'function') ? weaponFamily(wt) : 'heavy';
   const FM = (typeof familyMotion === 'function' && familyMotion(fam)) || { durMul: 1, minDur: 0.34, maxDur: 0.48 };
   m.aim = aim;
+  /* v2.5.4 — 공격 이벤트에 실린 무기(type·등급·저주)로 원격 파티원 무기를 즉시 동기화(0.5초 주기 st 를 기다리지 않고 공격 순간 화면의 무기와 일치) */
+  m.wt = wt; m.wr = rarity; m.wc = curse;
   m.atk = { t: 0, dur: clamp(W.cd * 0.95 * (FM.durMul || 1), FM.minDur || 0.34, FM.maxDur || 0.48), wtype: wt, fam: fam, dir: dir, arc: W.arc || 0 };
   partyRemoteAttackFx(m, w, aim, dir, crit);
   if (m.hp == null) m.hp = 0;
@@ -735,14 +737,23 @@ function partyRemoteAttackFx(m, w, aim, dir, crit) {
   const R = (typeof RARITY !== 'undefined' && RARITY[w.rarity]) || { col: '#d9c2ff', col2: '#5a3a8a' };
   const col = fxDef.col || R.col, W = wStats(w);
   const pc = { x: m.rx + Math.cos(aim) * 4, y: m.ry - 28 + Math.sin(aim) * 4 };
-  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama'].indexOf(wt) >= 0;
+  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears'].indexOf(wt) >= 0;
   if (isArc) {
     const style = fxDef.style || 'greatsword';
-    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : 0.25)))));
+    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : (wt === 'giant_shears' ? 0.28 : 0.25))))));
     fx.push({ type: 'slash', style: style, x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: col, col2: R.col2, r: w.rarity, wtype: wt, heavy: W.dmg >= 20, crit: !!crit, dir: dir || 1, swingDur: 0.16, remote: true });
     /* v2.5.3 철제 유성추 사슬 궤적 · 눈알 룬 사슬낫 2단 사슬 연장 궤적 */
     if (wt === 'meteor_hammer') fx.push({ type: 'ring', x: pc.x + Math.cos(aim) * W.range * 0.72, y: pc.y + Math.sin(aim) * W.range * 0.72, t: 0.04, dur: 0.26, r0: 8, r1: 44, col: '#d9a45c', flat: 1, remote: true });
     if (wt === 'kusarigama' && W.chainStage) fx.push({ type: 'slash', style: 'whip', x: pc.x, y: pc.y, aim: aim, range: W.range * 1.28, arc: 0.55, t: -0.10, dur: 0.22, col: '#ff5a5a', col2: '#7a1018', r: 2, wtype: 'kusarigama', dir: -(dir || 1), swingDur: 0.12, remote: true });
+    /* v2.5.4 고딕 대가위 — 1회 X자 싹둑(교차 호) + 중앙 진홍 X자 섬광 (시각 전용) */
+    if (wt === 'giant_shears') {
+      fx.push({ type: 'slash', style: 'shears', x: pc.x, y: pc.y, aim: aim, range: W.range, arc: +(W.arc * 0.58).toFixed(3), t: -0.025, dur: slashDur * 0.92, col: '#ff8a92', col2: R.col2, r: w.rarity, wtype: 'giant_shears', heavy: true, crit: !!crit, dir: -(dir || 1), swingDur: 0.16, remote: true });
+      const sx = pc.x + Math.cos(aim) * W.range * 0.6, sy = pc.y + Math.sin(aim) * W.range * 0.6;
+      fx.push({ type: 'slash', style: 'katana', x: sx, y: sy, aim: aim + Math.PI * 0.25, range: 40, arc: 0.5, t: 0, dur: 0.24, col: '#ff2a3a', col2: '#5a0a14', r: 3, wtype: 'giant_shears', heavy: true, dir: 1, swingDur: 0.12, remote: true });
+      fx.push({ type: 'slash', style: 'katana', x: sx, y: sy, aim: aim - Math.PI * 0.25, range: 40, arc: 0.5, t: -0.03, dur: 0.24, col: '#ffd0d6', col2: '#7a1018', r: 3, wtype: 'giant_shears', heavy: true, dir: -1, swingDur: 0.12, remote: true });
+      fx.push({ type: 'ring', x: sx, y: sy, t: 0, dur: 0.24, r0: 5, r1: 36, col: '#ff2a3a', flat: 1, remote: true });
+      sparks(sx, sy, 6, '#ff6a7a', aim, 1.0, 0.95);
+    }
     return;
   }
   if (wt === 'flamer') { fx.push({ type: 'flamecone', x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: 0.24, col: '#ff8a3a', seed: (uid * 13) % 100, remote: true }); return; }
@@ -864,6 +875,27 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
         push({ type: 'slash', style: 'katana', x: tx, y: ty, aim: a, range: R, arc: 0.46, t: -k * 0.06, dur: 0.34, col: '#ff2a3a', col2: '#5a0a14', r: 3, wtype: 'kusarigama', heavy: true, dir: k % 2 ? -1 : 1, swingDur: 0.16 });
       }
       bloodBurst(tx, ty, 18, null, '#c2282f', 1.4); sparks(tx, ty, 12, '#ff5a6a', null, 1.6, 1.2);
+      break;
+    }
+    /* ===== v2.5.4 신규 23번째 직업 Q 시각 이펙트 ===== */
+    case 'cursed_tailor': {
+      /* 싹둑 난도질 — 전방 부채꼴 4연속 청·홍 가위질(r124·1.35rad · 0.10초 간격) + 붉은 실 꿰매기 + 마지막 4타 중앙 백금-진홍 X자 일섬 폭발 */
+      const R = 124, ARC = 1.35;
+      for (let k = 0; k < 4; k++) {
+        const col = k % 2 ? '#ff3a4a' : '#8fe6ff', col2 = k % 2 ? '#5a0a14' : '#123a5a', dir = k % 2 ? -1 : 1, last = k === 3;
+        const qStyle = k % 2 ? 'shears_blood' : 'shears_ice';
+        push({ type: 'slash', style: qStyle, x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: -k * 0.10, dur: last ? 0.30 : 0.20, col: col, col2: col2, r: 3, wtype: 'giant_shears', heavy: true, dir: dir, swingDur: last ? 0.16 : 0.08 });
+        push({ type: 'slash', style: qStyle, x: pc.x, y: pc.y, aim: aim, range: R, arc: +(ARC * 0.56).toFixed(3), t: -k * 0.10 - 0.02, dur: last ? 0.28 : 0.18, col: k % 2 ? '#ffd0d6' : '#e6f6ff', col2: col2, r: 3, wtype: 'giant_shears', heavy: true, dir: -dir, swingDur: last ? 0.14 : 0.07 });
+      }
+      const strands = [aim - 0.42, aim, aim + 0.42].map(a => ({ x: pc.x + Math.cos(a) * R * (a === aim ? 1.0 : 0.86), y: pc.y + Math.sin(a) * R * (a === aim ? 1.0 : 0.86) - 8 }));
+      push({ type: 'thread', x: pc.x, y: pc.y, strands: strands, t: -0.06, dur: 0.5, col: '#ff2a3a' });
+      const ex = pc.x + cs * R * 0.62, ey = pc.y + sn * R * 0.62 + 4;
+      push({ type: 'slash', style: 'shears', x: ex, y: ey, aim: aim + Math.PI * 0.25, range: 86, arc: 0.62, t: -0.30, dur: 0.42, col: '#fff2e8', col2: '#ff8a8a', r: 3, wtype: 'giant_shears', heavy: true, dir: 1, swingDur: 0.2 });
+      push({ type: 'slash', style: 'katana', x: ex, y: ey, aim: aim - Math.PI * 0.25, range: 86, arc: 0.62, t: -0.33, dur: 0.42, col: '#ff2a3a', col2: '#5a0a14', r: 3, wtype: 'giant_shears', heavy: true, dir: -1, swingDur: 0.2 });
+      push({ type: 'ring', x: ex, y: ey, t: -0.30, dur: 0.4, r0: 10, r1: 100, col: '#ff2a3a', flat: 1 });
+      push({ type: 'shockwave', x: ex, y: ey, t: -0.30, dur: 0.5, r0: 14, r1: 106, col: '#ff3a4a', flat: 1 });
+      push({ type: 'explosion', x: ex, y: ey, t: -0.30, dur: 0.4, r: 118, col: '#ff3a4a' });
+      sparks(ex, ey, 16, '#ffd0d0', aim, 1.5, 1.3); bloodBurst(ex, ey, 16, aim, '#c2282f', 1.25);
       break;
     }
     case 'jester': { const R = 190, ARC = 240 * Math.PI / 180; push({ type: 'slash', style: 'jester', x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: 0.44, col: '#ff2a4a', col2: '#5a0a14', r: 3, wtype: 'jester_scythe', heavy: true, dir: 1, swingDur: 0.26 }); push({ type: 'shockwave', x: pc.x, y: pc.y, t: 0, dur: 0.52, r0: 26, r1: R, col: '#ff3a4a', flat: 1 }); push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.5, r0: 20, r1: R, col: '#ff2a4a', flat: 1 }); bloodBurst(pc.x + cs * 70, pc.y + sn * 70, 18, aim, '#c2282f', 1.35); sparks(pc.x, pc.y, 12, '#ff5a6a', aim, 1.6, 1.2); break; }

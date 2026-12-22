@@ -2395,6 +2395,8 @@ function paintSkillIcon(cv, cls) {
     case 'chain_warden': for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(0, 0, 5 + i * 4.6, i * 2.1, i * 2.1 + 4.6); c.stroke(); } _circ(c, 0, 0, 4, '#d9a45c', 2); break;
     case 'bone_collector': _circ(c, 0, -3, 9, '#e6dcc2', 2.2); _circ(c, -3.4, -3, 2.2, '#1a1216', 0); _circ(c, 3.4, -3, 2.2, '#1a1216', 0); for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 5, 6); c.lineTo(i * 6, 16); c.lineTo(i * 5 + 3, 6); c.closePath(); c.fill(); } break;
     case 'thorn_chainer': c.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5; if (i === 0) c.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); else c.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); } c.stroke(); c.beginPath(); c.arc(0, 0, 15, 0, 6.28); c.stroke(); break;
+    /* v2.5.4 신규 23번째 직업 스킬 아이콘 — 고딕 대가위 두 날 + 붉은 실 매듭 */
+    case 'cursed_tailor': c.save(); c.rotate(-0.62); for (const dy of [-4.2, 4.2]) { c.beginPath(); c.moveTo(-9, dy); c.lineTo(14, dy * 0.3); c.stroke(); } _circ(c, -12, -5, 3.8, '#1a1216', 2.2); _circ(c, -12, 5, 3.8, '#1a1216', 2.2); c.restore(); _circ(c, 1, -1, 2.6, '#ead9b8', 0); c.save(); c.strokeStyle = '#ff4a5a'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(2, 1); c.quadraticCurveTo(14, 5, 10, 14); c.quadraticCurveTo(6, 18, -1, 14); c.stroke(); c.restore(); break;
   }
   c.restore();
 }

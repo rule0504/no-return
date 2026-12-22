@@ -1007,7 +1007,9 @@ const SLASH_PALS = {
   steel:   [[9, 10, 12], [48, 54, 62], [104, 114, 126], [196, 206, 216]],
   bone:    [[10, 9, 8], [56, 52, 46], [128, 120, 106], [222, 212, 188]],
   iron:    [[8, 8, 9], [40, 42, 46], [92, 98, 106], [162, 170, 178]],
-  blunt:   [[11, 8, 7], [44, 32, 22], [94, 68, 44], [164, 126, 84]]
+  blunt:   [[11, 8, 7], [44, 32, 22], [94, 68, 44], [164, 126, 84]],
+  /* v2.5.4 저주 재단사 Q — 청빙 초승달 궤적 */
+  frost:   [[8, 12, 18], [22, 66, 100], [72, 158, 212], [190, 240, 255]]
 };
 const SLASH_STYLE = {
   greatsword: { pal: 'blood',   crescent: 1 },
@@ -1021,6 +1023,10 @@ const SLASH_STYLE = {
   chainsaw:   { pal: 'iron',    crescent: 1 },
   jester:     { pal: 'blood',   crescent: 1, drops: 6 },
   katana:     { pal: 'blood',   crescent: 1, sheen: 1 },
+  /* v2.5.4 고딕 대가위 전용 X자 가위질 궤적 — 강철(백금) 빗살 호 + 핏방울 · Q 청·홍 초승달 스타일 */
+  shears:     { pal: 'steel',   crescent: 1, drops: 3 },
+  shears_ice: { pal: 'frost',   crescent: 1, drops: 2 },
+  shears_blood: { pal: 'blood', crescent: 1, drops: 4 },
   blunt:      { pal: 'blunt',   passes: 1, rIn: 0.07, slam: 1, cracks: 1 }
 };
 const _slashCache = {};
@@ -1399,7 +1405,7 @@ function doAttack() {
   const dmgBase = calcDamage(W.dmg) * dmgMul;
   const col = fxDef.col || R.col;
   const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd',
-    'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama'].indexOf(w.type) >= 0;
+    'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears'].indexOf(w.type) >= 0;
   /* v2.4.0 권갑 — 3타째 강한 넉백 강타 */
   const smash = (w.type === 'gauntlet' && W.smashEvery && (player.attackCount % W.smashEvery === 0));
   const hOpt = (a, extra) => Object.assign({ crit, kb: W.kb, kbA: a, col, wfx: fxDef, wtype: w.type }, extra || {});
@@ -1413,9 +1419,11 @@ function doAttack() {
     if (heavy && Math.random() < 0.5) dustPuff(player.x - Math.cos(aim) * 10, player.y - 1, 1, { ang: aim + Math.PI, power: 0.55, size: 5 });
     const style = fxDef.style || 'greatsword';
     sfx(style === 'blunt' ? 'slam' : 'swing');
-    const slashDur = (w.type === 'twin_daggers' || w.type === 'rapier') ? 0.17 : (w.type === 'chainsaw' ? 0.11 : (w.type === 'gauntlet' ? 0.13 : (w.type === 'jester_scythe' || w.type === 'parry_katana' || w.type === 'brazier_flail' ? 0.30 : (w.type === 'meteor_hammer' ? 0.28 : (w.type === 'kusarigama' ? 0.20 : 0.25)))));
+    const slashDur = (w.type === 'twin_daggers' || w.type === 'rapier') ? 0.17 : (w.type === 'chainsaw' ? 0.11 : (w.type === 'gauntlet' ? 0.13 : (w.type === 'jester_scythe' || w.type === 'parry_katana' || w.type === 'brazier_flail' ? 0.30 : (w.type === 'meteor_hammer' ? 0.28 : (w.type === 'kusarigama' ? 0.20 : (w.type === 'giant_shears' ? 0.28 : 0.25))))));
     // v2.1.1: 한 번 휘두르면 검기 호는 항상 1개(등급별 중복 echo 호 제거 — 겹쳐 보이던 이중 참격 정리)
     fx.push({ type: 'slash', style, x: pc.x, y: pc.y, aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: smash ? '#ffd76b' : col, col2: R.col2, r: w.rarity, wtype: w.type, heavy, crit, dir: swingDir, swingDur: player.swingDur });
+    /* v2.5.4 고딕 대가위 — X자 가위질 궤적: 메인 강철 호 + 반대 방향 교차 호 */
+    if (w.type === 'giant_shears') fx.push({ type: 'slash', style: 'shears', x: pc.x, y: pc.y, aim, range: W.range, arc: +(W.arc * 0.58).toFixed(3), t: -0.025, dur: slashDur * 0.92, col: '#ff8a92', col2: '#7a1018', r: w.rarity, wtype: w.type, heavy: true, crit, dir: -swingDir, swingDur: player.swingDur });
     App.shake = Math.max(App.shake, heavy ? 2.0 : 1.0);   // v2.3.4 절제된 타격감 — 과한 화면 흔들림 제거
     if (w.type === 'chainsaw') { /* v2.5.2 — 길어진 톱날 리치(range 118)에 맞춰 절삭 불티를 전방 끝까지 연장 */ sparks(pc.x + Math.cos(aim) * W.range * 0.72, pc.y + Math.sin(aim) * W.range * 0.72, 3, '#ffcf6e', aim + rand(-0.6, 0.6), 0.9, 0.9); sparks(pc.x + Math.cos(aim) * W.range * 0.94, pc.y + Math.sin(aim) * W.range * 0.94, 3, '#ffcf6e', aim + rand(-0.45, 0.45), 1.0, 1.0); }
     /* v2.5.2 쌍단검 — 공격 시 살짝 앞으로 미끄러지는 전진 스텝 (벽·적 몸통을 뚫지 않도록 전방 적/경계에서 정지) */
@@ -1444,7 +1452,7 @@ function doAttack() {
       fx.push({ type: 'ring', x: ex, y: ey, t: 0, dur: 0.4, r0: 10, r1: EMBER_CFG.r, col: '#ff8a3a', flat: 1 });
     }
     const hitList = [];
-    let anyHit = false;
+    let anyHit = false, sweetFxDone = false;
     for (const e of enemies) {
       if (e.dead) continue;
       const hp = enemyHit(e);
@@ -1464,7 +1472,18 @@ function doAttack() {
         let d = dmgBase * (smash ? (W.smashMul || 2.4) : 1);
         if (w.curse === 'torch' && isInDark(e)) d *= 2;
         const ka = Math.atan2(hp.y - pc.y, hp.x - pc.x);
-        damageEnemy(e, d, hOpt(ka, smash ? { kb: W.smashKb || 230 } : null));
+        /* v2.5.4 고딕 대가위 — 중앙선(스위트스팟) 핵심 판정: |angleDiff| <= 0.34rad(±20°) 적중 시 피해 +35%(×1.35) · 치명타 시 치명타 데미지 +50%(critMul + 0.50) + 진홍 X자 섬광 */
+        let sweet = false;
+        if (w.type === 'giant_shears') {
+          const ad = Math.abs(Math.atan2(Math.sin(ka - aim), Math.cos(ka - aim)));
+          if (ad <= (W.sweetArc != null ? W.sweetArc : 0.34)) {
+            sweet = true;
+            d *= (W.sweetMul != null ? W.sweetMul : 1.35);
+            if (crit) d *= (critMul + (W.sweetCritAdd != null ? W.sweetCritAdd : 0.50)) / critMul;
+          }
+        }
+        damageEnemy(e, d, hOpt(ka, Object.assign(smash ? { kb: W.smashKb || 230 } : {}, sweet ? { sweet: true } : null)));
+        if (sweet) { addText(e.x + rand(-6, 6), e.y - e.r - 38, '중앙선!', '#ff8a92', false); if (!sweetFxDone) { sweetFxDone = true; shearsSweetFx(hp.x, hp.y - hp.r * 0.5, aim, false); App.shake = Math.max(App.shake, crit ? 4.2 : 3.0); } }
         hitList.push(e); anyHit = true;
         if (W.pull) { /* no */ }
         if (w.type === 'mace' && Math.random() < 0.5) e.root = Math.max(e.root, 0.7);
@@ -1701,6 +1720,67 @@ function applyChainStage(q) {
     }
   }
   sparks(pc.x + Math.cos(aim) * range * 0.8, pc.y + Math.sin(aim) * range * 0.8, 4, '#ff8a8a', aim, 1.0, 1.0);
+}
+/* ---------------- v2.5.4 고딕 대가위 중앙선 X자 섬광 · 저주 재단사 Q 「싹둑 난도질」 ---------------- */
+/* 중앙선(스위트스팟) 적중 순간 진홍 X자 섬광 (big = Q 마지막 4타 거대 백금-진홍 X자 일섬 폭발) */
+function shearsSweetFx(x, y, aim, big) {
+  const R = big ? 86 : 40, arc = big ? 0.62 : 0.5, dur = big ? 0.42 : 0.26;
+  const c0 = big ? [['#fff2e8', '#ff8a8a'], ['#ff2a3a', '#5a0a14']] : [['#ff2a3a', '#5a0a14'], ['#ffd0d6', '#7a1018']];
+  /* big = 백금(shears: steel 팔레트) + 진홍(katana: blood 팔레트) X자 일섬 · 일반 중앙선 섬광 = 진홍 X자 */
+  const st0 = big ? ['shears', 'katana'] : ['katana', 'katana'];
+  for (let i = 0; i < 2; i++) {
+    fx.push({ type: 'slash', style: st0[i], x: x, y: y, aim: aim + (i === 0 ? Math.PI * 0.25 : -Math.PI * 0.25), range: R, arc: arc, t: -i * 0.03, dur: dur, col: c0[i][0], col2: c0[i][1], r: 3, wtype: 'giant_shears', heavy: true, dir: i ? -1 : 1, swingDur: dur * 0.5 });
+  }
+  fx.push({ type: 'ring', x: x, y: y, t: 0, dur: dur * 0.9, r0: big ? 10 : 5, r1: big ? R * 1.15 : R * 0.9, col: big ? '#ff2a3a' : '#ff4a5a', flat: 1 });
+  sparks(x, y, big ? 16 : 6, big ? '#ffd0d0' : '#ff6a7a', aim, big ? 1.5 : 1.0, big ? 1.3 : 0.95);
+  if (big) { fx.push({ type: 'shockwave', x: x, y: y, t: 0, dur: 0.5, r0: 14, r1: R * 1.2, col: '#ff3a4a', flat: 1 }); bloodBurst(x, y, 16, aim, '#c2282f', 1.25); }
+}
+/* Q 1타 판정 — 전방 부채꼴 R124·1.35rad, 청·홍 초승달 교대 가위질, 피격 적 붉은 실 꿰매 둔화(2.5초), 중앙선 스위트스팟. idx 3(마지막 4타)은 거대 X자 일섬 폭발 */
+function shearsQHit(idx) {
+  const q = player && player.shearsQ; if (!q) return;
+  const C = (typeof SHEARS_CFG !== 'undefined') ? SHEARS_CFG : { sweetArc: 0.34, sweetMul: 1.35, sweetCritAdd: 0.50, qHits: 4, qInterval: 0.10, qRange: 124, qArc: 1.35, qMul: 0.42, qAdd: 3, qSlow: 2.5, bleed: [2.5, 2.2] };
+  const aim = q.aim, pc = { x: player.x + Math.cos(aim) * 4, y: player.y - 28 + Math.sin(aim) * 4 };
+  const R = q.R, ARC = q.ARC, last = idx >= C.qHits - 1;
+  const col = idx % 2 ? '#ff3a4a' : '#8fe6ff', col2 = idx % 2 ? '#5a0a14' : '#123a5a', dir = idx % 2 ? -1 : 1;
+  /* 청·홍 초승달 궤적 — 짝수 타 청빙(shears_ice: frost 팔레트) · 홀수 타 진홍(shears_blood: blood 팔레트) 메인 호 + 반대 방향 교차 호(가위질) */
+  const qStyle = idx % 2 ? 'shears_blood' : 'shears_ice';
+  fx.push({ type: 'slash', style: qStyle, x: pc.x, y: pc.y, aim: aim, range: R, arc: ARC, t: 0, dur: last ? 0.30 : 0.20, col: col, col2: col2, r: 3, wtype: 'giant_shears', heavy: true, dir: dir, swingDur: last ? 0.16 : 0.08 });
+  fx.push({ type: 'slash', style: qStyle, x: pc.x, y: pc.y, aim: aim, range: R, arc: +(ARC * 0.56).toFixed(3), t: -0.02, dur: last ? 0.28 : 0.18, col: idx % 2 ? '#ffd0d6' : '#e6f6ff', col2: col2, r: 3, wtype: 'giant_shears', heavy: true, dir: -dir, swingDur: last ? 0.14 : 0.07 });
+  const cm = hasBlessing('cursed_dice') ? (1.8 + 0.45 * blessLv('cursed_dice')) : 1.8;
+  const critExtra = (hasRelic('claw') ? 1.45 : 1) * (activeCurse() === 'cruel' ? 1.3 : 1);
+  const base = calcDamage(q.dmgV * C.qMul + C.qAdd);
+  const strands = [];
+  let hits = 0, sweetHit = null;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    if (!sectorHitsCircle(pc.x, pc.y, aim, R, ARC, hp.x, hp.y, hp.r)) continue;
+    const ka = Math.atan2(hp.y - pc.y, hp.x - pc.x);
+    const ad = Math.abs(Math.atan2(Math.sin(ka - aim), Math.cos(ka - aim)));
+    const sweet = ad <= C.sweetArc;
+    const crit = Math.random() < critChance();
+    let d = base * (crit ? cm * critExtra : 1);
+    if (sweet) { d *= C.sweetMul; if (crit) d *= (cm + C.sweetCritAdd) / cm; }
+    applyBleed(e, C.bleed[0], C.bleed[1]);
+    /* 붉은 실로 꿰매 둔화 — 피격 적 2.5초 둔화 */
+    e.slow = Math.max(e.slow || 0, C.qSlow);
+    damageEnemy(e, d, { crit: crit, kb: 30, kbA: aim, col: col, wfx: WEAPON_FX.giant_shears, wtype: 'giant_shears', sweet: sweet });
+    strands.push([hp.x, hp.y - hp.r * 0.5]);
+    addText(e.x + rand(-8, 8), e.y - e.r - 34, '꿰매짐 · 둔화', '#ff8aa0', false);
+    if (sweet) { addText(e.x + rand(-6, 6), e.y - e.r - 48, '중앙선!', '#ff8a92', false); if (!sweetHit) sweetHit = [hp.x, hp.y - hp.r * 0.5]; }
+    hits++;
+  }
+  /* 붉은 실 꿰매기 — 피격 적마다 핏빛 실가닥이 뻗어 묶는다 */
+  if (strands.length) fx.push({ type: 'thread', x: pc.x, y: pc.y, strands: strands, t: 0, dur: 0.42, col: '#ff2a3a' });
+  if (sweetHit) shearsSweetFx(sweetHit[0], sweetHit[1], aim, false);
+  if (last) {
+    /* 마지막 4타 — 중앙선을 가르는 거대 백금-진홍 X자 일섬 폭발 */
+    const ex = clamp(pc.x + Math.cos(aim) * (R * 0.62), ROOM.F.x1 + 30, ROOM.F.x2 - 30), ey = clamp(pc.y + Math.sin(aim) * (R * 0.62) + 4, ROOM.F.y1 + 30, ROOM.F.y2 - 30);
+    shearsSweetFx(ex, ey, aim, true);
+    fx.push({ type: 'explosion', x: ex, y: ey, t: 0, dur: 0.4, r: 118, col: '#ff3a4a' });
+    App.shake = Math.max(App.shake, 10); App.hitstop = Math.max(App.hitstop, 0.045);
+  }
+  if (hits > 0) App.shake = Math.max(App.shake, 2.4);
 }
 function isInDark(e) {
   const d = Math.hypot(e.x - player.x, e.y - player.y);
@@ -2360,6 +2440,17 @@ function useSkill() {
       addText(player.x, player.y - 100, '혈사슬 오망진' + (hits ? ' · ' + hits + '명 절단' : ''), '#ff6a6a', true);
       toast('혈사슬 오망진 — 핏빛 사슬 오망성 결계가 범위 내 모든 적을 X자로 교차 절단·강한 출혈', 'red');
       App.shake = 9; App.hitstop = Math.max(App.hitstop, 0.04);
+    },
+    /* ===== v2.5.4 신규 23번째 직업 고유 스킬(Q) ===== */
+    cursed_tailor() {
+      /* 싹둑 난도질 — 전방 부채꼴 초고속 4연속 가위질(0.10초 간격 4타, 청·홍 초승달 궤적) + 피격 적 붉은 실 꿰매 2.5초 둔화
+         중앙선(|angleDiff| <= 0.34rad) 적중 시 피해 +35% · 치명타 데미지 +50%, 마지막 4타에 중앙을 가르는 거대 백금-진홍 X자 일섬 폭발 */
+      const C = (typeof SHEARS_CFG !== 'undefined') ? SHEARS_CFG : { sweetArc: 0.34, sweetMul: 1.35, sweetCritAdd: 0.50, qHits: 4, qInterval: 0.10, qRange: 124, qArc: 1.35 };
+      player.shearsQ = { left: C.qHits - 1, t: C.qInterval, idx: 1, aim: aim, dmgV: dmgV, R: C.qRange, ARC: C.qArc };
+      shearsQHit(0);
+      addText(player.x, player.y - 98, '싹둑 난도질!', '#ff8a92', true);
+      toast('싹둑 난도질 — 전방 4연속 가위질 · 붉은 실 꿰매 둔화(2.5초) · 중앙선 적중 시 피해 +35%·치명타 데미지 +50%', 'red');
+      App.shake = Math.max(App.shake, 6); App.hitstop = Math.max(App.hitstop, 0.03);
     }
   };
   if (C[player.cls]) C[player.cls]();
@@ -3006,6 +3097,12 @@ function updateRun(dt) {
       const q = player.chainQ[i]; q.t -= dt;
       if (q.t <= 0) { player.chainQ.splice(i, 1); applyChainStage(q); }
     }
+  }
+  /* v2.5.4 저주 재단사 Q — 싹둑 난도질 4연속 가위질 지연 큐(0.10초 간격) */
+  if (player.shearsQ) {
+    const q = player.shearsQ; q.t -= dt; const iv = (typeof SHEARS_CFG !== 'undefined') ? SHEARS_CFG.qInterval : 0.10;
+    while (q.t <= 0 && q.left > 0) { const idx = q.idx; q.idx++; q.left--; q.t += iv; shearsQHit(idx); }
+    if (q.left <= 0) player.shearsQ = null;
   }
   if (activeCurse() === 'leech') {
     player.leechT = (player.leechT || 0) + dt;
@@ -5024,6 +5121,17 @@ function drawFx(c, f) {
     const img = GFX.fx_wave_steel || GFX.fx_wave_gold || GFX.fx_wave_violet;
     if (img) { c.save(); c.translate((f.x1 + f.x2) / 2, (f.y1 + f.y2) / 2); c.rotate(ang); c.globalAlpha = al * 0.95; c.drawImage(img, -len / 2, -12, len, 24); c.restore(); }
     fxSprite(c, 'fx_hit', f.x2, f.y2, 34 * (0.6 + kx * 0.5), 28 * (0.6 + kx * 0.5), ang, al);
+  } else if (f.type === 'thread') {
+    /* v2.5.4 저주 재단사 — 붉은 실 꿰매기: 붉은 가시실 스프라이트(fx_thorns)를 대상까지 곧게 늘여 잇고 끝에 바늘땀(fx_hit)을 박는다 (스프라이트 전용) */
+    const al = clamp(1 - k, 0, 1);
+    const spr = tintSprite('fx_thorns', f.col || '#ff2a3a') || GFX.fx_thorns || GFX.fx_wave_red;
+    if (spr) for (const s of (f.strands || [])) {
+      const dx = s.x - f.x, dy = s.y - f.y, len = Math.max(18, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx);
+      c.save(); c.globalAlpha = al * 0.92; c.translate((f.x + s.x) / 2, (f.y + s.y) / 2); c.rotate(ang);
+      c.drawImage(spr, -len / 2, -len * 0.15, len, len * 0.3);
+      c.restore();
+      fxSprite(c, 'fx_hit', s.x, s.y, 26, 20, ang + 0.785, al * 0.95);
+    }
   } else if (f.type === 'pillar') {
     const img = GFX.fx_pillar;
     if (img) { const w = f.w * 2.0 * (1 - k * 0.18), h = w * img.height / img.width; fxSprite(c, 'fx_pillar', f.x, f.y + 6 - h * 0.5, w, h, 0, Math.max(0, 1 - k) * 0.96); }

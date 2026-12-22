@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.5.3' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.5.4' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -120,7 +120,11 @@ const CLASSES = [
     pal: { cloak: '#4a3c2a', cloak2: '#211a12', hood: '#3a2f20', trim: '#d9cdb2', glow: '#9be27a', eye: '#d9ffb0' }, head: 'fur' },
   { id: 'thorn_chainer', ko: '가시사슬 형벌자', en: 'THORN CHAINER', base: { STR: 3, SPD: 2, VIT: 1, GREED: 0, SANITY: 2 }, weapon: 'kusarigama',
     skill: { name: '혈사슬 오망진', short: '혈사슬', desc: '던전 바닥에 거대한 핏빛 사슬 오망성 결계를 순식간에 쳐, 결계 범위 안 모든 적을 X자 교차 절단하고 강한 출혈을 남긴다.', cd: 11 },
-    pal: { cloak: '#2c2a2e', cloak2: '#141216', hood: '#232126', trim: '#c2282f', glow: '#ff4a4a', eye: '#ff5a5a' }, head: 'crown' }
+    pal: { cloak: '#2c2a2e', cloak2: '#141216', hood: '#232126', trim: '#c2282f', glow: '#ff4a4a', eye: '#ff5a5a' }, head: 'crown' },
+  /* v2.5.4 신규 23번째 직업 (총 23직업, 로비 200 GEM 해금) */
+  { id: 'cursed_tailor', ko: '저주 재단사', en: 'CURSED TAILOR', base: { STR: 2, SPD: 2, VIT: 2, GREED: 0, SANITY: 2 }, weapon: 'giant_shears',
+    skill: { name: '싹둑 난도질', short: '싹둑난도질', desc: '전방 부채꼴로 초고속 4연속 가위질(0.10초 간격)을 퍼붓고 피격한 적을 붉은 실로 꿰매 2.5초 둔화시킨다. 중앙선(±20°) 적중 시 피해 +35%·치명타 데미지 +50%, 마지막 4타에는 중앙을 가르는 거대 백금-진홍 X자 일섬 폭발이 터진다.', cd: 11 },
+    pal: { cloak: '#2a2428', cloak2: '#141014', hood: '#221c20', trim: '#c2282f', glow: '#ff3a4a', eye: '#ffe0d8' }, head: 'none' }
 ];
 const CLASS_MAP = {};
 CLASSES.forEach(c => CLASS_MAP[c.id] = c);
@@ -195,7 +199,9 @@ const WTYPES = {
   chakram: { ko: '혈월 차크람', en: 'BLOODMOON CHAKRAM', cat: 'mid', dmg: 18, cd: 0.48, range: 260, pspd: 760, kb: 26, pierce: 99, boomerang: true, spinBack: 0.30, bleed: [2.5, 2.2], desc: '일직선으로 적을 관통해 최대 사거리까지 날아가 0.3초 회전 후 되돌아오는 왕복 2타 · 출혈' },
   meteor_hammer: { ko: '철제 유성추', en: 'IRON METEOR HAMMER', cat: 'mid', dmg: 26, cd: 0.72, range: 128, arc: 1.45, kb: 220, knock: 22, stun: 0.45, stunChance: 0.55, chainTrail: true, desc: '사슬 철구를 넓게 휘둘러 강한 넉백 · 55% 확률 기절(0.45초)' },
   bone_boomerang: { ko: '뼈톱 부메랑', en: 'BONE-SAW BOOMERANG', cat: 'mid', dmg: 14, cd: 0.42, range: 230, pspd: 780, kb: 18, pierce: 99, boomerang: true, curve: true, spinBack: 0.12, bleed: [2.0, 2.0], desc: '곡선 궤적으로 다수 적을 훑고 돌아오는 부메랑 · 출혈' },
-  kusarigama: { ko: '눈알 룬 사슬낫', en: 'EYE-RUNE KUSARIGAMA', cat: 'melee', dmg: 19, cd: 0.46, range: 132, arc: 1.35, kb: 70, critBonus: 0.12, bleed: [2.5, 2.2], chainStage: true, desc: '낫 베기 + 사슬 연장 2단 타격 · 출혈 · 치명타 +12%' }
+  kusarigama: { ko: '눈알 룬 사슬낫', en: 'EYE-RUNE KUSARIGAMA', cat: 'melee', dmg: 19, cd: 0.46, range: 132, arc: 1.35, kb: 70, critBonus: 0.12, bleed: [2.5, 2.2], chainStage: true, desc: '낫 베기 + 사슬 연장 2단 타격 · 출혈 · 치명타 +12%' },
+  /* v2.5.4 신규 32번째 공용 무기 — 중앙선(±20°) 적중 시 피해 +35% · 치명타 데미지 +50% */
+  giant_shears: { ko: '고딕 대가위', en: 'GOTHIC GRAND SHEARS', cat: 'melee', dmg: 22, cd: 0.56, range: 124, arc: 1.35, kb: 90, bleed: [2.5, 2.2], sweetArc: 0.34, sweetMul: 1.35, sweetCritAdd: 0.50, desc: '중앙선(±20°) 적중 시 피해 +35% · 치명타 데미지 +50% · 진홍 X자 섬광 · 출혈' }
 };
 const WT_IDS = Object.keys(WTYPES);
 const CAT_KO = { melee: '근거리', mid: '중거리', long: '원거리' };
@@ -523,7 +529,9 @@ const WEAPON_FX = {
   chakram:       { muzzle: 'chakram',   hit: 'slash',  col: '#ff4a5a' },
   meteor_hammer: { style: 'blunt',      hit: 'blunt',  col: '#d9a45c' },
   bone_boomerang:{ muzzle: 'boomerang', hit: 'slash',  col: '#e6dcc2' },
-  kusarigama:    { style: 'whip',       hit: 'slash',  col: '#ff5a5a' }
+  kusarigama:    { style: 'whip',       hit: 'slash',  col: '#ff5a5a' },
+  /* v2.5.4 신규 무기 — 고딕 대가위: 전용 X자 가위질 궤적(shears) + 중앙선 진홍 섬광 */
+  giant_shears:  { style: 'shears',     hit: 'slash',  col: '#e6e0d6' }
 };
 
 /* ---------------- projectile hit shapes (1:1 — 그려지는 실루엣과 동일한 판정 도형) ---------------- */
@@ -605,7 +613,9 @@ const WEAPON_POSE = {
   chakram:       { pose: 'throw',  twoHand: false, tilt: -1.05, px: 12, py: -40, sc: 1.0,  lean: -0.02, crouch: 1 },
   meteor_hammer: { pose: 'heavy',  twoHand: false, tilt: -2.22, px: 9,  py: -42, sc: 1.0,  lean: 0.02,  crouch: 0 },
   bone_boomerang:{ pose: 'throw',  twoHand: false, tilt: -1.16, px: 12, py: -41, sc: 1.0,  lean: -0.02, crouch: 0 },
-  kusarigama:    { pose: 'thrust', twoHand: false, tilt: -0.24, px: 10, py: -38, sc: 1.0,  lean: -0.02, crouch: 3 }
+  kusarigama:    { pose: 'thrust', twoHand: false, tilt: -0.24, px: 10, py: -38, sc: 1.0,  lean: -0.02, crouch: 3 },
+  /* v2.5.4 신규 무기 1종 */
+  giant_shears:  { pose: 'heavy',  twoHand: false, tilt: -2.30, px: 8,  py: -44, sc: 1.0,  lean: 0.02,  crouch: 0 }
 };
 
 /* v2.3.1 고퀄 먹선·셀음영 무기 스프라이트 메타 (art_src/v231/w_<type>.webp, 긴 변 320px)
@@ -644,7 +654,9 @@ const WEAPON_SPRITE = {
   chakram: { key: 'w_chakram', w: 320, h: 320, grip: [40, 166], grip2: null, len: 44 },
   meteor_hammer: { key: 'w_meteor_hammer', w: 320, h: 108, grip: [64, 54], grip2: null, len: 92 },
   bone_boomerang: { key: 'w_bone_boomerang', w: 320, h: 136, grip: [128, 48], grip2: null, len: 66 },
-  kusarigama: { key: 'w_kusarigama', w: 320, h: 177, grip: [135, 72], grip2: null, len: 74 }
+  kusarigama: { key: 'w_kusarigama', w: 320, h: 177, grip: [135, 72], grip2: null, len: 74 },
+  /* v2.5.4 신규 무기 1종 — 스프라이트 실측 후 w/h/grip/len 확정 */
+  giant_shears: { key: 'w_giant_shears', w: 320, h: 147, grip: [48, 88], grip2: null, len: 62 }
 };
 
 /* v2.3.2 '손+무기' 일체형 파츠 메타 (art_src/v232/hw_<type>.webp, 긴 변 320px)
@@ -688,7 +700,9 @@ const HAND_WEAPON_SPRITE = {
   chakram: { key: 'hw_chakram', w: 320, h: 287, grip: [ 72, 148], s: 0.886, len: 44, off: [36, 1] },
   meteor_hammer: { key: 'hw_meteor_hammer', w: 320, h: 132, grip: [ 65,  54], s: 0.991, len: 92, off: [2, 0] },
   bone_boomerang: { key: 'hw_bone_boomerang', w: 320, h: 204, grip: [128,  49], s: 0.994, len: 66, off: [1, 1] },
-  kusarigama: { key: 'hw_kusarigama', w: 320, h: 178, grip: [135,  72], s: 0.993, len: 74, off: [1, 1] }
+  kusarigama: { key: 'hw_kusarigama', w: 320, h: 178, grip: [135,  72], s: 0.993, len: 74, off: [1, 1] },
+  /* v2.5.4 신규 무기 1종 — 파츠 실측 후 w/h/grip/s/off 확정 (긴 변 320px) */
+  giant_shears: { key: 'hw_giant_shears', w: 320, h: 129, grip: [ 84,  77], s: 0.8611, len: 62, off: [43, 1] }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).
@@ -741,7 +755,9 @@ const HAND_ANCHOR = {
   ash_keeper: { idle: [20, 35], w: [[18.5,34.1],[15.3,41.1],[17.9,44.8],[20.4,37.9],[20.4,36],[20.4,35.4],[14.1,42.9],[17.9,43.6],[17.2,46.1],[19.1,35.4],[21.7,35.4],[20.4,34.7]], a: [[17.9,34.1],[14.7,50.5],[11.6,51.8],[13.5,50.5],[15.3,28.4],[26.7,55.6],[18.5,55.6],[16.6,44.8],[16.6,44.2],[21,46.1],[21,55.6],[17.9,34.1]] },
   chain_warden: { idle: [26, 36], w: [[25.5,37.9],[19.8,30.3],[23.6,35.4],[24.8,38.5],[14.7,34.7],[26.7,36],[19.8,30.9],[23.6,35.4],[24.2,37.3],[14.7,36],[26.1,35.4],[25.5,37.3]], a: [[25.5,36.6],[15.3,51.8],[15.3,51.8],[16,51.8],[16.6,29.1],[28,34.1],[26.1,34.1],[23.6,34.7],[28,36.6],[28,39.8],[26.7,47.4],[25.5,36.6]] },
   bone_collector: { idle: [23, 25], w: [[19.8,27.2],[17.9,47.4],[17.2,46.1],[21,27.2],[16,48.6],[19.8,27.2],[17.9,46.1],[17.9,46.1],[21,29.1],[21,29.1],[15.3,52.4],[20.4,27.8]], a: [[18.5,26.5],[24.8,28.4],[25.5,30.9],[26.1,39.8],[28.6,45.5],[29.2,36.6],[26.1,29.7],[28,32.8],[21.7,27.2],[23.6,29.7],[21.7,43.6],[18.5,26.5]] },
-  thorn_chainer: { idle: [23, 36], w: [[22.3,35.4],[19.8,29.1],[21,37.3],[19.1,33.5],[22.9,35.4],[22.3,35.4],[19.8,29.7],[21,33.5],[22.3,36.6],[22.3,35.4],[15.3,34.7],[22.9,35.4]], a: [[21,34.7],[20.4,37.9],[22.9,46.7],[22.9,42.3],[23.6,34.7],[26.7,54.3],[27.3,61.9],[31.8,59.4],[32.4,53.7],[24.2,32.2],[22.3,33.5],[21.7,34.7]] }
+  thorn_chainer: { idle: [23, 36], w: [[22.3,35.4],[19.8,29.1],[21,37.3],[19.1,33.5],[22.9,35.4],[22.3,35.4],[19.8,29.7],[21,33.5],[22.3,36.6],[22.3,35.4],[15.3,34.7],[22.9,35.4]], a: [[21,34.7],[20.4,37.9],[22.9,46.7],[22.9,42.3],[23.6,34.7],[26.7,54.3],[27.3,61.9],[31.8,59.4],[32.4,53.7],[24.2,32.2],[22.3,33.5],[21.7,34.7]] },
+  /* v2.5.4 신규 23번째 직업 — 신규 1직업 */
+  cursed_tailor: { idle: [12, 31], w: [[18.5,32.8],[14.1,27.8],[14.1,31.0],[17.2,37.9],[12.5,21.5],[18.5,32.8],[14.0,29.0],[14.0,27.0],[16.6,33.5],[17.2,32.8],[14.0,24.0],[17.2,32.2]], a: [[13.5,30.0],[26.1,39.8],[26.1,51.2],[26.7,51.2],[26.7,48.0],[21.0,54.9],[20.4,37.3],[17.2,37.9],[21.7,32.2],[24.8,39.2],[21.0,36.0],[13.5,30.0]] }
 };
 /* v2.5.1 전 17직업 무기 계열 변형 공격 시트(atk12_<cls>_<fam>) 전용 손 좌표 12프레임 — HAND_ANCHOR_FAM[cls][fam]
    · fam ∈ {heavy, thrust, gun, cast} (자기 계열은 sheet24 공격 줄 사용 / twin→thrust · lash→heavy · throw→cast 매핑)
@@ -769,7 +785,8 @@ const HAND_ANCHOR_FAM = {
   ash_keeper: { thrust: [[17.2,43.6],[10.3,46.1],[27.3,46.7],[31.8,46.1],[31.8,45.5],[28.6,48.6],[28.6,48.6],[19.1,49.9],[12.2,50.5],[19.8,38.5],[19.1,33.5],[17.2,42.9]], gun: [[17.9,33.5],[21,63.8],[24.8,62.5],[21,62.5],[24.2,66.9],[20.4,63.8],[23.6,66.9],[21,63.2],[21,63.2],[24.2,73.9],[20.4,34.7],[17.9,34.1]], cast: [[17.2,32.8],[17.2,46.1],[16.6,46.7],[-3.2,81.5],[21,46.7],[28,55.6],[29.2,55.6],[28,54.3],[28,55.6],[30.5,39.8],[17.9,47.4],[17.9,32.8]] },
   chain_warden: { thrust: [[24.8,35.4],[16.6,51.8],[32.4,47.4],[36.2,51.8],[36.8,51.2],[31.8,51.2],[31.8,51.8],[12.8,29.1],[26.1,42.3],[26.1,36],[25.5,30.3],[24.2,35.4]], gun: [[25.5,37.3],[24.2,65.7],[26.7,71.4],[28.6,63.8],[26.7,70.1],[29.2,64.4],[26.7,70.1],[28.6,64.4],[28,63.8],[26.1,76.4],[26.1,37.3],[25.5,36.6]], cast: [[25.5,36],[29.9,49.3],[20.4,48.6],[-16.4,90.4],[26.1,47.4],[32.4,55.6],[30.5,55.6],[32.4,55.6],[31.1,54.3],[31.8,49.9],[28,47.4],[25.5,36]] },
   bone_collector: { heavy: [[17.2,29.1],[17.9,48.6],[0,89.1],[-5.7,87.8],[-2.5,89.1],[22.3,20.2],[21.7,29.7],[17.9,29.7],[18.5,48],[19.1,40.4],[25.5,31.6],[17.2,28.4]], thrust: [[16.6,28.4],[12.8,43.6],[27.3,41.7],[34.9,41.1],[35.6,42.3],[31.1,42.3],[29.2,41.1],[14.1,44.8],[16.6,44.2],[20.4,28.4],[19.8,29.1],[16.6,28.4]], gun: [[16.6,46.7],[21.7,50.5],[23.6,61.3],[21.7,50.5],[22.9,61.9],[21,51.2],[22.9,62.5],[21.7,50.5],[21,50.5],[23.6,61.9],[22.3,27.2],[16.6,46.7]], cast: [[17.2,28.4],[22.9,45.5],[17.2,42.3],[-5.1,83.4],[22.3,38.5],[31.8,49.9],[33,46.1],[31.1,46.1],[30.5,46.1],[29.9,44.2],[21.7,39.8],[16.6,28.4]] },
-  thorn_chainer: { heavy: [[20.4,34.7],[16,49.9],[1.9,84.1],[-0.6,86.6],[-2.5,89.1],[19.8,7.6],[22.9,15.2],[18.5,22.7],[23.6,30.9],[25.5,36],[22.3,46.7],[21,33.5]], thrust: [[18.5,32.2],[13.5,36],[26.7,46.1],[34.9,46.1],[32.4,48.6],[29.2,51.8],[27.3,48.6],[19.8,47.4],[13.5,46.1],[17.9,34.1],[19.1,31.6],[18.5,33.5]], gun: [[20.4,34.1],[22.9,61.3],[24.2,65.7],[22.3,61.3],[23.6,65.1],[22.3,61.3],[24.2,65.7],[22.3,61.3],[22.3,61.3],[22.9,68.2],[23.6,31.6],[21,34.7]], cast: [[19.8,36],[22.9,49.9],[16.6,44.8],[-0.6,80.9],[23.6,40.4],[29.9,53.1],[31.1,53.7],[30.5,52.4],[30.5,50.5],[30.5,42.3],[21.7,49.3],[20.4,33.5]] }
+  thorn_chainer: { heavy: [[20.4,34.7],[16,49.9],[1.9,84.1],[-0.6,86.6],[-2.5,89.1],[19.8,7.6],[22.9,15.2],[18.5,22.7],[23.6,30.9],[25.5,36],[22.3,46.7],[21,33.5]], thrust: [[18.5,32.2],[13.5,36],[26.7,46.1],[34.9,46.1],[32.4,48.6],[29.2,51.8],[27.3,48.6],[19.8,47.4],[13.5,46.1],[17.9,34.1],[19.1,31.6],[18.5,33.5]], gun: [[20.4,34.1],[22.9,61.3],[24.2,65.7],[22.3,61.3],[23.6,65.1],[22.3,61.3],[24.2,65.7],[22.3,61.3],[22.3,61.3],[22.9,68.2],[23.6,31.6],[21,34.7]], cast: [[19.8,36],[22.9,49.9],[16.6,44.8],[-0.6,80.9],[23.6,40.4],[29.9,53.1],[31.1,53.7],[30.5,52.4],[30.5,50.5],[30.5,42.3],[21.7,49.3],[20.4,33.5]] },
+  cursed_tailor: { thrust: [[12.8,29.7],[10.9,51.8],[29.2,48.0],[29.9,49.3],[31.1,50.5],[29.9,51.8],[29.9,54.9],[20.4,44.8],[17.2,38.5],[17.2,36.6],[17.2,35.4],[13.5,32.2]], gun: [[16.6,33.5],[22.9,65.7],[24.8,76.4],[22.9,65.7],[24.2,76.4],[22.9,65.7],[24.8,76.4],[22.9,66.3],[22.9,65.7],[23.6,77.7],[22.3,36.0],[16.6,33.5]], cast: [[15.3,31.6],[19.8,51.8],[16.0,48.6],[24.0,82.0],[21.7,51.8],[29.2,55.6],[30.5,55.6],[29.2,53.7],[29.2,49.9],[28.0,51.8],[21.7,36.6],[15.3,32.2]] }
 };
 
 /* ---------------- v2.3.0 무기 7계열(family) 공격 모션 차별화 ----------------
@@ -786,11 +803,14 @@ const WEAPON_FAMILY = {
   chainsaw: 'gun', gauntlet: 'twin', jester_scythe: 'lash', parry_katana: 'lash', brazier_flail: 'heavy',
   kaleidoscope: 'cast', leech_hive: 'gun', horn_cannon: 'gun', gatling: 'gun',
   /* v2.5.3 신규 4종 */
-  chakram: 'throw', meteor_hammer: 'heavy', bone_boomerang: 'throw', kusarigama: 'lash'
+  chakram: 'throw', meteor_hammer: 'heavy', bone_boomerang: 'throw', kusarigama: 'lash',
+  /* v2.5.4 신규 1종 */
+  giant_shears: 'heavy'
 };
 const CLASS_FAMILY = { exec: 'heavy', powder: 'gun', flag: 'lash', plague: 'throw', abyss: 'cast', grave: 'twin', wraith: 'gun', inq: 'thrust', iron: 'heavy', fortune: 'cast', hound: 'thrust', bank: 'heavy',
   tormentor: 'gun', violinist: 'gun', mirror_witch: 'cast', leech_host: 'gun', jester: 'lash',
-  bloodmoon: 'throw', ash_keeper: 'heavy', chain_warden: 'heavy', bone_collector: 'throw', thorn_chainer: 'lash' };
+  bloodmoon: 'throw', ash_keeper: 'heavy', chain_warden: 'heavy', bone_collector: 'throw', thorn_chainer: 'lash',
+  cursed_tailor: 'heavy' };
 function weaponFamily(wtype) { return (typeof WEAPON_FAMILY !== 'undefined' && WEAPON_FAMILY[wtype]) || 'heavy'; }
 
 /* v2.3.4 베테랑다운 묵직한 공격 타임라인 — fr[i] = i번 프레임이 시작되는 공격 진행률 k(0..1).
@@ -861,7 +881,7 @@ const BOSS_P2 = {
    무거운 무기 = 최대 3발 · 내구도 2씩(강력한 패링) / 중거리 근접 = 최대 2발 / 빠른 무기 = 최대 1발.
    보스 탄막·광선(beam)·보스 거대 탄은 parryable=false 로 상쇄 불가. */
 const PARRY_CFG = {
-  heavy: { max: 3, power: 2, types: ['greatsword', 'cleaver', 'axe', 'mace', 'brazier_flail', 'jester_scythe', 'meteor_hammer'] },
+  heavy: { max: 3, power: 2, types: ['greatsword', 'cleaver', 'axe', 'mace', 'brazier_flail', 'jester_scythe', 'meteor_hammer', 'giant_shears'] },
   mid:   { max: 2, power: 1, types: ['halberd', 'whip', 'chainsaw', 'kusarigama'] },
   fast:  { max: 1, power: 1, types: ['twin_daggers', 'rapier', 'gauntlet'] },
   unlimited: { max: 999, power: 99, types: ['parry_katana'] }
@@ -893,3 +913,7 @@ const LEECH_CFG = {
 const EMBER_CFG = { dur: 2.0, r: 70, tick: 0.5, dmg: 8, burnDps: 3, burnDur: 2.0 };
 /* v2.4.0 태엽 개틀링 — 연사 중 이동속도 소폭 감소 · 공속 하한 0.06s */
 const GATLING_CFG = { moveMul: 0.78, spinKeep: 0.35, minCd: 0.06 };
+
+/* v2.5.4 고딕 대가위(giant_shears) 중앙선 스위트스팟 · 저주 재단사(cursed_tailor) Q 「싹둑 난도질」 */
+const SHEARS_CFG = { sweetArc: 0.34, sweetMul: 1.35, sweetCritAdd: 0.50,   // |angleDiff| <= 0.34rad(±20°) → 피해 ×1.35 · 치명타 배율 +0.50
+  qHits: 4, qInterval: 0.10, qRange: 124, qArc: 1.35, qMul: 0.42, qAdd: 3, qSlow: 2.5, bleed: [2.5, 2.2] };
