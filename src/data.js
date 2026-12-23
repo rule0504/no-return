@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.6.1' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.6.2' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -181,7 +181,12 @@ const CLASSES = [
     pal: { cloak: '#5a1c22', cloak2: '#240c10', hood: '#6a2428', trim: '#e0b44a', glow: '#ffd76b', eye: '#ffe08a' }, head: 'hood' },
   { id: 'mind_avatar', ko: '깨달음의 화신', en: 'AVATAR OF ENLIGHTENMENT', base: { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 10 }, weapon: 'halo_wheel',
     skill: { name: '정화의 천벌', short: '정화천벌', desc: '하늘에서 순백·황금빛 정화 빛기둥과 마법진이 강림해 광역 피해를 입히고 1.5초 기절시킨다. 공포·광기 -15%, 횃불 +35% 회복.', cd: 11 },
-    pal: { cloak: '#e6e0d2', cloak2: '#8a8478', hood: '#f0ead8', trim: '#e0b44a', glow: '#ffe9a0', eye: '#fff4c8' }, head: 'veil' }
+    pal: { cloak: '#e6e0d2', cloak2: '#8a8478', hood: '#f0ead8', trim: '#e0b44a', glow: '#ffe9a0', eye: '#fff4c8' }, head: 'veil' },
+  /* v2.6.2 40번째 신규 직업 — 무명의 노기사(전용 무기 고정 · 4단계 자체 연마) · 2/2/2/2/2 10pt 예외 */
+  { id: 'nameless_knight', ko: '무명의 노기사', en: 'NAMELESS KNIGHT', base: { STR: 2, SPD: 2, VIT: 2, GREED: 2, SANITY: 2 }, weapon: 'oath_steel_sword',
+    skill: { name: '백전노장의 검무 · 호위 일섬', short: '호위일섬', desc: '시전 즉시 반경 150px의 적 투사체를 모두 베어 떨어뜨리고(상쇄) 조준 방향으로 짧게 파고들며 고속 정밀 강철 연참을 날린다(1~2단계 2연참 · 3~4단계 3연속 난무 + 출혈·경직). 4초간 호위 태세 — 본인 받는 피해 -35%, 주변 220px 파티원도 받는 피해 -25%.', cd: 10 },
+    passive: { name: '이뤄지지 못한 기사도', desc: '체력이 50% 이하이거나 주변 220px 이내에 생존한 파티원이 있으면 받는 피해 -10% · 치명타 확률 +15%' },
+    pal: { cloak: '#3a342c', cloak2: '#1a1612', hood: '#4a443a', trim: '#9aa6b2', glow: '#e6eef5', eye: '#f2f6fa' }, head: 'none' }
 ];
 const CLASS_MAP = {};
 CLASSES.forEach(c => CLASS_MAP[c.id] = c);
@@ -267,9 +272,13 @@ const WTYPES = {
   wind_claws: { ko: '질풍의 3지 클로', en: 'GALE TRIPLE CLAWS', cat: 'melee', dmg: 14, cd: 0.22, range: 86, arc: 1.25, kb: 26, desc: '초고속 3줄기 청록 발톱 연타' },
   blood_tower_shield: { ko: '피의 성채 대방패', en: 'BLOOD TOWER SHIELD', cat: 'melee', dmg: 22, cd: 0.60, range: 118, arc: 1.65, kb: 300, desc: '거대 가시 대방패 밀치기 · 강한 넉백' },
   avarice_scales: { ko: '탐욕의 황금 대저울', en: 'GOLDEN SCALES OF AVARICE', cat: 'melee', dmg: 29, cd: 0.48, range: 135, arc: 1.45, kb: 110, critCoin: 3, desc: '탐욕의 황금 대저울 휘두르기 · 치명타 적중 시 추가 코인 드롭 보너스' },
-  halo_wheel: { ko: '성흔의 만다라 광륜', en: 'HALO WHEEL OF THE MANDALA', cat: 'long', dmg: 20, cd: 0.48, range: 340, pspd: 760, life: 0.62, kb: 30, pierce: 2, proj: true, desc: '회전 황금 성흔 고리 원거리 투사체 · 2체 관통' }
+  halo_wheel: { ko: '성흔의 만다라 광륜', en: 'HALO WHEEL OF THE MANDALA', cat: 'long', dmg: 20, cd: 0.48, range: 340, pspd: 760, life: 0.62, kb: 30, pierce: 2, proj: true, desc: '회전 황금 성흔 고리 원거리 투사체 · 2체 관통' },
+  /* v2.6.2 40번째 전용 무기 — 서약의 강철검(무명의 노기사 전용 · 교체 불가 · 4단계 자체 연마) */
+  oath_steel_sword: { ko: '서약의 강철검', en: 'OATH STEEL SWORD', cat: 'melee', dmg: 27, cd: 0.44, range: 122, arc: 1.45, kb: 95, desc: '평생 갈고닦은 한 손 강철 검술 — 교체 불가 · 처치·분해로 연마해 4단계까지 승급 (4단계 평타 궤적 탄 상쇄)' }
 };
 const WT_IDS = Object.keys(WTYPES);
+/* v2.6.2 전용 무기(oath_steel_sword)는 드롭 풀에서 제외 — 다른 직업·일반 상자·무기 모달에 나오지 않는다 */
+const DROP_WEAPON_POOL = WT_IDS.filter(t => t !== 'oath_steel_sword');
 const CAT_KO = { melee: '근거리', mid: '중거리', long: '원거리' };
 
 /* ---------------- 18 relics ---------------- */
@@ -606,7 +615,9 @@ const WEAPON_FX = {
   wind_claws:       { style: 'twin',   hit: 'slash',  col: '#7fe6e0' },
   blood_tower_shield:{ style: 'blunt', hit: 'blunt',  col: '#d9a45c' },
   avarice_scales:   { style: 'scales', hit: 'blunt',  col: '#ffd76b' },
-  halo_wheel:       { muzzle: 'halo',  hit: 'arcane', col: '#ffe08a' }
+  halo_wheel:       { muzzle: 'halo',  hit: 'arcane', col: '#ffe08a' },
+  /* v2.6.2 전용 무기 — 서약의 강철검: 마법·오라 없는 순수 백철/은빛 검선 */
+  oath_steel_sword: { style: 'oath', hit: 'slash', col: '#dfe9f2' }
 };
 
 /* ---------------- projectile hit shapes (1:1 — 그려지는 실루엣과 동일한 판정 도형) ---------------- */
@@ -701,7 +712,9 @@ const WEAPON_POSE = {
   wind_claws:    { pose: 'twin',   twoHand: false, tilt: -0.30, px: 10, py: -30, sc: 1.0,  lean: 0.06,  crouch: 5 },
   blood_tower_shield: { pose: 'heavy', twoHand: false, tilt: -2.28, px: 8, py: -42, sc: 1.0, lean: 0.02, crouch: 0 },
   avarice_scales:{ pose: 'heavy',  twoHand: false, tilt: -2.18, px: 8,  py: -44, sc: 1.0,  lean: 0.02,  crouch: 0 },
-  halo_wheel:    { pose: 'cast',   twoHand: false, tilt: -0.56, px: 11, py: -34, sc: 1.0,  lean: 0.02,  crouch: 0 }
+  halo_wheel:    { pose: 'cast',   twoHand: false, tilt: -0.56, px: 11, py: -34, sc: 1.0,  lean: 0.02,  crouch: 0 },
+  /* v2.6.2 전용 무기 1종 */
+  oath_steel_sword: { pose: 'heavy', twoHand: false, tilt: -2.22, px: 8,  py: -44, sc: 1.0,  lean: 0.02,  crouch: 0 }
 };
 
 /* v2.3.1 고퀄 먹선·셀음영 무기 스프라이트 메타 (art_src/v231/w_<type>.webp, 긴 변 320px)
@@ -751,7 +764,9 @@ const WEAPON_SPRITE = {
   wind_claws: { key: 'w_wind_claws', w: 320, h: 144, grip: [6, 77], grip2: null, len: 63 },
   blood_tower_shield: { key: 'w_blood_tower_shield', w: 170, h: 320, grip: [24, 152], grip2: null, len: 59 },
   avarice_scales: { key: 'w_avarice_scales', w: 320, h: 129, grip: [125, 62], grip2: null, len: 95 },
-  halo_wheel: { key: 'w_halo_wheel', w: 320, h: 312, grip: [14, 150], grip2: null, len: 57 }
+  halo_wheel: { key: 'w_halo_wheel', w: 320, h: 312, grip: [14, 150], grip2: null, len: 57 },
+  /* v2.6.2 실측 — w_ 스프라이트 실측 후 w/h/grip/len 확정 */
+  oath_steel_sword: { key: 'w_oath_steel_sword', w: 320, h: 102, grip: [44, 41], grip2: null, len: 91 }
 };
 
 /* v2.3.2 '손+무기' 일체형 파츠 메타 (art_src/v232/hw_<type>.webp, 긴 변 320px)
@@ -806,7 +821,9 @@ const HAND_WEAPON_SPRITE = {
   wind_claws: { key: 'hw_wind_claws', w: 320, h: 125, grip: [51, 67], s: 0.8522, len: 63, off: [46, 1] },
   blood_tower_shield: { key: 'hw_blood_tower_shield', w: 207, h: 320, grip: [62, 152], s: 0.9940, len: 59, off: [38, 1] },
   avarice_scales: { key: 'hw_avarice_scales', w: 320, h: 130, grip: [125, 62], s: 0.9980, len: 95, off: [0, 0] },
-  halo_wheel: { key: 'hw_halo_wheel', w: 320, h: 270, grip: [56, 129], s: 0.8620, len: 57, off: [44, 0] }
+  halo_wheel: { key: 'hw_halo_wheel', w: 320, h: 270, grip: [56, 129], s: 0.8620, len: 57, off: [44, 0] },
+  /* v2.6.2 실측 — 파츠 실측 후 w/h/grip/s/off 확정 (긴 변 320px) */
+  oath_steel_sword: { key: 'hw_oath_steel_sword', w: 320, h: 109, grip: [45, 42], s: 0.9980, len: 91, off: [1, 1] }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).
@@ -880,7 +897,9 @@ const HAND_ANCHOR = {
   gale_avatar: { idle: [24, 35], w: [[20.4,34.7],[15.7,29.1],[16.6,32.8],[16.0,34.7],[10.7,27.2],[20.4,34.1],[15.7,27.2],[19.1,33.5],[16.6,37.9],[12.0,30.9],[12.0,29.1],[19.1,37.3]], a: [[24.8,32.2],[27.3,36.6],[28.6,53.1],[24.2,37.9],[22.9,47.4],[29.2,57.5],[18.3,45.5],[33.0,55.6],[19.1,41.7],[23.6,47.4],[23.6,56.2],[24.8,35.4]] },
   immortal_avatar: { idle: [24, 34], w: [[22.9,32.8],[17.6,37.9],[22.9,31.6],[21.7,38.5],[25.5,34.1],[24.8,33.5],[18.3,37.9],[21.0,30.9],[22.3,34.1],[22.9,33.5],[25.5,34.1],[22.9,32.8]], a: [[26.1,54.9],[26.7,42.3],[27.3,54.3],[32.4,46.7],[34.9,51.8],[33.0,49.9],[27.3,52.4],[25.5,48.6],[26.7,33.5],[26.1,34.7],[26.1,60.6],[22.3,32.2]] },
   desire_avatar: { idle: [23, 31], w: [[25.5,33.5],[17.6,34.7],[21.0,34.7],[19.1,37.9],[15.1,37.9],[24.8,32.8],[17.0,26.5],[18.3,37.9],[21.0,42.3],[21.7,36.6],[23.6,36.0],[22.9,35.4]], a: [[20.4,32.8],[1.0,38.0],[-12.0,65.0],[-14.0,67.0],[-12.0,66.0],[22.3,39.2],[-25.0,48.0],[-24.0,50.0],[21.7,46.7],[21.0,46.1],[25.5,46.7],[21.0,31.6]] },
-  mind_avatar: { idle: [15, 35], w: [[18.5,31.6],[12.0,34.1],[14.1,34.1],[15.1,35.4],[18.5,32.2],[18.5,30.3],[10.7,27.2],[13.5,33.5],[14.1,36.0],[13.5,35.4],[10.7,34.1],[10.1,27.8]], a: [[14.1,33.5],[21.7,47.4],[16.0,48.6],[19.8,76.4],[16.6,44.8],[26.1,51.2],[26.1,55.6],[26.7,51.8],[25.5,45.5],[24.2,38.5],[13.9,37.9],[14.1,33.5]] }};
+  mind_avatar: { idle: [15, 35], w: [[18.5,31.6],[12.0,34.1],[14.1,34.1],[15.1,35.4],[18.5,32.2],[18.5,30.3],[10.7,27.2],[13.5,33.5],[14.1,36.0],[13.5,35.4],[10.7,34.1],[10.1,27.8]], a: [[14.1,33.5],[21.7,47.4],[16.0,48.6],[19.8,76.4],[16.6,44.8],[26.1,51.2],[26.1,55.6],[26.7,51.8],[25.5,45.5],[24.2,38.5],[13.9,37.9],[14.1,33.5]] },
+  /* v2.6.2 무명의 노기사 — 실측 HAND_ANCHOR */
+  nameless_knight: { idle: [21, 29], w: [[24.2,34.1],[18.5,29.1],[18.5,30.9],[27.3,37.3],[21.7,34.7],[22.9,33.5],[15.0,29.0],[19.1,31.6],[22.9,34.1],[12.0,29.0],[15.0,28.0],[18.5,30.9]], a: [[19.8,30.9],[7.0,37.0],[24.8,38.5],[8.0,42.0],[30.5,48.0],[27.3,38.5],[28.0,30.0],[26.7,32.8],[18.0,35.0],[21.0,44.2],[19.8,42.9],[20.4,30.9]] }};
 /* v2.5.1 전 17직업 무기 계열 변형 공격 시트(atk12_<cls>_<fam>) 전용 손 좌표 12프레임 — HAND_ANCHOR_FAM[cls][fam]
    · fam ∈ {heavy, thrust, gun, cast} (자기 계열은 sheet24 공격 줄 사용 / twin→thrust · lash→heavy · throw→cast 매핑)
    · exec 의 twin/thrust/gun/cast 는 v2.3.0 실측값 그대로, 나머지 52시트는 tools/measure_hand_anchor_v251.py 실측+육안 보정 */
@@ -927,7 +946,9 @@ const HAND_ANCHOR_FAM = {
   gale_avatar: { heavy: [[19.8,37.3],[16.0,51.2],[26.0,60.0],[-3.2,90.4],[0.6,90.4],[21.0,24.0],[19.8,24.0],[19.1,22.1],[26.1,32.8],[24.2,42.3],[21.0,51.8],[19.8,37.3]], thrust: [[19.8,34.7],[1.0,44.0],[33.7,49.3],[36.8,51.8],[36.8,51.8],[34.9,52.4],[34.9,53.1],[17.9,55.6],[16.6,50.5],[22.3,39.2],[14.1,49.9],[19.1,36.0]], gun: [[20.4,36.6],[24.8,68.2],[25.5,73.3],[24.8,68.2],[26.1,73.3],[24.2,67.6],[26.1,71.4],[24.2,67.6],[24.2,67.6],[24.2,76.4],[24.8,39.2],[19.8,37.3]], cast: [[19.1,36.6],[17.9,51.8],[16.6,51.8],[25.9,88.5],[24.8,46.7],[29.2,55.6],[29.9,55.6],[21.7,55.6],[29.2,52.4],[30.5,48.6],[17.9,50.5],[19.1,36.0]] },
   immortal_avatar: { thrust: [[19.8,41.7],[12.8,48.0],[26.1,35.4],[33.7,42.9],[34.9,45.5],[31.8,46.7],[32.4,50.5],[12.2,27.2],[21.0,37.9],[22.3,36.0],[19.8,44.2],[19.1,44.8]], gun: [[22.9,32.2],[21.7,59.4],[26.7,66.3],[21.0,59.4],[27.3,66.3],[21.0,59.4],[26.7,65.1],[21.7,59.4],[21.0,60.0],[26.7,67.6],[21.7,58.1],[22.9,32.2]], cast: [[22.9,32.2],[26.1,50.5],[19.1,47.4],[24.0,84.7],[24.8,47.4],[30.5,55.6],[29.2,55.6],[28.0,55.6],[29.2,48.0],[32.4,46.1],[23.6,49.3],[22.9,34.7]] },
   desire_avatar: { thrust: [[18.5,32.2],[-11.0,43.0],[31.1,42.3],[34.3,49.3],[33.7,43.6],[30.5,43.6],[30.5,44.2],[17.2,45.5],[17.2,43.6],[21.0,30.3],[20.4,29.7],[18.5,31.6]], gun: [[24.2,32.2],[24.8,63.2],[20.4,61.9],[24.2,60.0],[19.8,61.9],[24.2,62.5],[20.4,61.9],[24.8,62.5],[24.8,62.5],[17.2,65.1],[23.6,46.7],[24.2,37.3]], cast: [[22.3,34.7],[26.1,51.8],[24.2,51.8],[26.0,77.0],[22.9,44.8],[29.2,54.3],[29.2,54.9],[29.9,54.3],[29.9,52.4],[30.5,42.9],[27.3,46.1],[22.3,34.1]] },
-  mind_avatar: { heavy: [[15.3,35.4],[11.6,44.2],[21.0,63.0],[11.0,86.0],[5.0,90.0],[19.8,24.0],[19.1,11.4],[18.5,11.4],[22.9,32.2],[21.0,41.1],[17.9,43.6],[15.3,35.4]], thrust: [[9.7,38.5],[7.8,42.9],[22.9,45.5],[28.6,48.6],[28.0,47.4],[26.1,48.0],[26.1,49.3],[9.0,26.5],[0.0,33.0],[19.1,30.3],[17.2,29.7],[13.5,32.8]], gun: [[15.3,36.0],[20.4,58.7],[19.1,66.3],[20.4,58.7],[19.1,68.2],[21.0,58.7],[19.1,68.2],[21.0,58.7],[21.0,58.7],[27.0,66.0],[15.3,36.0],[15.3,36.0]] }
+  mind_avatar: { heavy: [[15.3,35.4],[11.6,44.2],[21.0,63.0],[11.0,86.0],[5.0,90.0],[19.8,24.0],[19.1,11.4],[18.5,11.4],[22.9,32.2],[21.0,41.1],[17.9,43.6],[15.3,35.4]], thrust: [[9.7,38.5],[7.8,42.9],[22.9,45.5],[28.6,48.6],[28.0,47.4],[26.1,48.0],[26.1,49.3],[9.0,26.5],[0.0,33.0],[19.1,30.3],[17.2,29.7],[13.5,32.8]], gun: [[15.3,36.0],[20.4,58.7],[19.1,66.3],[20.4,58.7],[19.1,68.2],[21.0,58.7],[19.1,68.2],[21.0,58.7],[21.0,58.7],[27.0,66.0],[15.3,36.0],[15.3,36.0]] },
+  /* v2.6.2 무명의 노기사 — 실측 HAND_ANCHOR_FAM */
+  nameless_knight: { thrust: [[25.5,45.5],[16.6,28.4],[28.6,49.9],[26.7,39.8],[31.1,43.6],[30.5,44.2],[29.9,44.8],[12.8,54.3],[18.5,50.5],[24.8,45.5],[22.9,45.5],[26.1,44.8]], gun: [[21.0,32.2],[20.4,60.0],[23.6,66.3],[20.4,60.0],[23.6,66.3],[19.8,60.0],[23.6,66.9],[20.4,60.0],[20.4,60.0],[22.9,69.5],[23.6,33.5],[21.0,32.8]], cast: [[19.8,30.9],[22.3,47.4],[18.5,44.8],[13.0,79.0],[25.5,40.4],[29.9,51.8],[29.9,51.8],[31.1,51.2],[29.9,49.3],[29.2,41.7],[25.5,46.1],[19.8,30.9]] }
 };
 
 /* ---------------- v2.3.0 무기 7계열(family) 공격 모션 차별화 ----------------
@@ -950,7 +971,9 @@ const WEAPON_FAMILY = {
   /* v2.5.6 신규 2종 */
   spiral_lance: 'thrust', double_halberd: 'heavy',
   /* v2.5.9 신규 5종 */
-  ruin_maul: 'heavy', wind_claws: 'twin', blood_tower_shield: 'heavy', avarice_scales: 'heavy', halo_wheel: 'cast'
+  ruin_maul: 'heavy', wind_claws: 'twin', blood_tower_shield: 'heavy', avarice_scales: 'heavy', halo_wheel: 'cast',
+  /* v2.6.2 전용 무기 1종 */
+  oath_steel_sword: 'heavy'
 };
 const CLASS_FAMILY = { exec: 'heavy', powder: 'gun', flag: 'lash', plague: 'throw', abyss: 'cast', grave: 'twin', wraith: 'gun', inq: 'thrust', iron: 'heavy', fortune: 'cast', hound: 'thrust', bank: 'heavy',
   tormentor: 'gun', violinist: 'gun', mirror_witch: 'cast', leech_host: 'gun', jester: 'lash',
@@ -958,7 +981,8 @@ const CLASS_FAMILY = { exec: 'heavy', powder: 'gun', flag: 'lash', plague: 'thro
   cursed_tailor: 'heavy',
   blood_knight: 'thrust', horn_halberdier: 'heavy', blind_iaido: 'lash', monster_butcher: 'heavy', blood_brawler: 'twin', mask_duelist: 'thrust',
   sulfur_pyro: 'gun', forbidden_scribe: 'cast', citadel_arbalist: 'gun', freischutz: 'gun', heavy_gunner: 'gun',
-  ruin_avatar: 'heavy', gale_avatar: 'twin', immortal_avatar: 'heavy', desire_avatar: 'heavy', mind_avatar: 'cast' };
+  ruin_avatar: 'heavy', gale_avatar: 'twin', immortal_avatar: 'heavy', desire_avatar: 'heavy', mind_avatar: 'cast',
+  nameless_knight: 'heavy' };
 function weaponFamily(wtype) { return (typeof WEAPON_FAMILY !== 'undefined' && WEAPON_FAMILY[wtype]) || 'heavy'; }
 
 /* v2.3.4 베테랑다운 묵직한 공격 타임라인 — fr[i] = i번 프레임이 시작되는 공격 진행률 k(0..1).
@@ -1030,12 +1054,14 @@ const BOSS_P2 = {
    보스 탄막·광선(beam)·보스 거대 탄은 parryable=false 로 상쇄 불가. */
 const PARRY_CFG = {
   heavy: { max: 3, power: 2, types: ['greatsword', 'cleaver', 'axe', 'mace', 'brazier_flail', 'jester_scythe', 'meteor_hammer', 'giant_shears', 'double_halberd'] },
+  oath4: { max: 999, power: 99, types: ['oath_steel_sword'] },   // v2.6.2 서약의 강철검 4단계 — 평타 궤적 안 적 투사체 전부 상쇄
   mid:   { max: 2, power: 1, types: ['halberd', 'whip', 'chainsaw', 'kusarigama', 'spiral_lance'] },
   fast:  { max: 1, power: 1, types: ['twin_daggers', 'rapier', 'gauntlet'] },
   unlimited: { max: 999, power: 99, types: ['parry_katana'] }
 };
 function parryProfile(wtype) {
-  for (const k in PARRY_CFG) { if (PARRY_CFG[k].types.indexOf(wtype) >= 0) return { kind: k, max: PARRY_CFG[k].max, power: PARRY_CFG[k].power }; }
+  /* v2.6.2 — oath4(서약의 강철검 4단계 전용 상쇄)는 연마 단계를 아는 doAttack 이 직접 판정하므로 여기서는 제외 */
+  for (const k in PARRY_CFG) { if (k === 'oath4') continue; if (PARRY_CFG[k].types.indexOf(wtype) >= 0) return { kind: k, max: PARRY_CFG[k].max, power: PARRY_CFG[k].power }; }
   return null;
 }
 
@@ -1107,6 +1133,30 @@ const IMMORTAL_Q_CFG = { R: 142, shieldPct: 0.30, mul: 1.15, add: 8, lostMul: 1.
 const DESIRE_Q_CFG = { dist: 132, R1: 132, mul1: 1.55, add1: 14, kb1: 50, spin: 0.5, R2: 180, mul2: 1.0, add2: 10, kb2: 150, crownMul: 2.6, chaliceMul: 1.85, skull3Mul: 1.65, skull2Mul: 1.85, mismatchMul: 1.35, coins: 14, fearCut: 10, madAdd: 3, bleed: [5.0, 3.6], healPct: 0.08 };
 /* v2.6.1 욕망의 화신(desire_avatar) 고유 패시브 「탐욕의 저울」 — 보유 코인(run.coins) 50개당 피해 +6% (최대 8스택 = +48%) */
 const DESIRE_PASSIVE_CFG = { coinStep: 50, pct: 0.06, maxStacks: 8 };
+
+/* ============================================================
+   v2.6.2 무명의 노기사(nameless_knight) · 전용 무기 서약의 강철검(oath_steel_sword) 설정
+   ============================================================ */
+/* 고유 패시브 「이뤄지지 못한 기사도」 — 체력 50% 이하이거나 반경 220px 이내 생존 파티원이 있으면
+   받는 피해 추가 -10% (VIT 감쇄와 별도/곱연산) · 치명타 확률 +15% */
+const OATH_PASSIVE_CFG = { hpFrac: 0.50, partyR: 220, dmgCut: 0.10, critAdd: 0.15 };
+/* 4단계 자체 연마 승급 — run.swordTier(1~4) · run.swordXp · 필요 XP 누적 임계값 [0,100,260,480] */
+const OATH_SWORD_CFG = {
+  tierNames: ['낡은 철검', '잘 닦인 강철검', '다마스커스 명검', '백은 극한의 명검'],
+  xpNeed: [0, 100, 260, 480],
+  dmgMul: [1.0, 1.25, 1.55, 1.90],
+  spdAdd: [0.0, 0.0, 0.12, 0.20],     // 공속 +12% / +20%
+  critAdd: [0.0, 0.0, 0.10, 0.20],    // 치명타 확률 +10% / +20%
+  rangeAdd: [0, 10, 18, 26],          // range 122 → 132 → 140 → 148
+  killXp: { normal: 6, elite: 25, boss: 60 },
+  dismantleXp: [25, 40, 60, 85],      // 무기 분해(연마 흡수) — 일반/희귀/영웅/심연
+  dismantleCoin: [4, 7, 11, 16]
+};
+/* Q 「백전노장의 검무 · 호위 일섬」 (쿨 10s, 순수 강철 검술 — 마법·오라 없음)
+   ① 시전 즉시 반경 150px 적 투사체 전부 상쇄 ② 조준 방향 짧은 파고들기 + 정밀 연참(1~2단계 2연참 / 3~4단계 3연속)
+   ③ 4초간 호위 태세 — 본인 받는 피해 -35% · 반경 220px 파티원 받는 피해 -25% */
+const OATH_Q_CFG = { deflectR: 150, dash: 62, range: 132, arc: 1.25, hits12: 2, hits34: 3, interval: 0.09,
+  mul: 0.62, add: 5, bleed: [3.2, 2.6], stagger: 0.30, kb: 70, guardDur: 4.0, selfDr: 0.35, wardR: 220, partyDr: 0.25 };
 const MIND_Q_CFG = { dist: 70, R: 140, mul: 1.65, add: 14, stun: 1.5, purity: 15, torchGain: 35 };
 
 /* v2.6.0 몹·중간보스·보스 모션 시트 메타 (tools/pack_mob_v260.py 생성)

@@ -1,11 +1,52 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.1 욕망의 화신 상향(탐욕의 황금 대저울 · 태엽 슬롯 · 고유 패시브 「탐욕의 저울」) · 생명(VIT) 상향(최대 HP +20 · 받는 피해 감소) (39직업 · 39무기)
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.2 40번째 신규 직업 「무명의 노기사」 · 40번째 전용 무기 「서약의 강철검」(교체 불가 · 4단계 자체 연마)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
-> **39직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **39종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 39종 도감 · 오프라인 PWA
+> **40직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **39종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 39종 도감 · 오프라인 PWA
 
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.6.2 40번째 신규 직업 「무명의 노기사」 · 40번째 전용 무기 「서약의 강철검」(교체 불가 · 4단계 자체 연마)
+
+> 배포 범위: **GitHub `rule0504/no-return` `main` → GitHub Pages(<https://rule0504.github.io/no-return/>) 웹앱 전용**. 사용자 지시(`#25309`)에 따라 **픽클 미니앱(`mini-app` · `work/no-return-mini/index.html`)은 수정·배포하지 않는다.**
+
+### 1. 신규 직업 · 「무명의 노기사」(`nameless_knight`, 40번째 · 200 GEM 해금)
+- **스탯**: `STR 2 · SPD 2 · VIT 2 · GREED 2 · SANITY 2` (합 10pt — 5대 극단 화신에 이은 2/2/2/2/2 예외).
+- **서사**: *"기사가 될 재능도 작위도 얻지 못한 채 늙었지만, 평생 갈고닦은 칼 실력과 기사도만은 놓지 않은 백발의 종자"* (백발·회색 수염·검은 안대·낡은 강철 판금·회갈색 털 망토 — V8 시안 `work/murim-shots/no_return_nameless_guardian_v8_preview.png` 톤, 마법·오라 없음).
+- **고유 패시브 「이뤄지지 못한 기사도」** (`OATH_PASSIVE_CFG = { hpFrac: 0.50, partyR: 220, dmgCut: 0.10, critAdd: 0.15 }`): 체력 **50% 이하**이거나 반경 **220px 이내 생존 파티원**이 있으면 `hurtPlayer`에서 받는 피해 추가 **-10%**(VIT 감쇄와 별도 곱연산) · `critChance`에서 치명타 확률 **+15%**(상한 0.65+0.15). HUD 칩 `chipOathPassive`(발동/대기) · 내 빌드 창 `buildPassive`에 상태·체력·파티원 근접 여부 표시.
+- **Q 「백전노장의 검무 · 호위 일섬」**(쿨 10초 · SANITY 2 → 9.6초, 마법·오라·둥근 돔 금지 — 순수 강철 검술 `SLASH_STYLE.oath = { pal:'steel', crescent:1, sheen:1, drops:2 }`):
+  1. 시전 즉시 반경 **150px 적 투사체 전부 상쇄**(사방으로 스치는 백철/은빛 검선 호 + 스파크, ring·돔·폭발 fx 0),
+  2. 조준 방향 짧게 파고들기(`dash 62px`) + 고속 정밀 강철 연참 — **1~2단계 2연참 / 3~4단계 3연속 난무**(마지막 일격 ×1.25 + 비보스 **경직 0.3초**, 전 타 **출혈 3.2×2.6**),
+  3. **4초간 호위 태세** — 본인 받는 피해 **-35%** · 반경 **220px 파티원 받는 피해 -25%**(`party.js` `skl` 수신 시 로컬 파티원에게 `buffs.oathWard`, HUD 칩 `chipOathWard`).
+  - `src/party.js`: `partyRemoteAttackFx` isArc에 `oath_steel_sword` 추가 · `partyRemoteSkillFx` `case 'nameless_knight'`(원격 검선 호 + 파티원 호위 경감, 둥근 돔 없음).
+
+### 2. 전용 무기 · 「서약의 강철검」(`oath_steel_sword`, 40번째 · 교체 불가 · 4단계 자체 연마)
+- **교체 불가**: `swapWeapon` 가드(슬롯 1 고정 · 도굴꾼의 등짐을 들어도 무기 교체 불가) · `openWeaponModal`은 무명의 노기사 전용 **「무기 분해 · 연마 흡수」** 모달(`data-testid="oathAbsorb"`, SWAP 버튼 없음) · 상호작용 힌트 `[무기] 분해 → 연마 흡수` · 드롭 풀 `DROP_WEAPON_POOL`에서 제외(다른 직업·상자·바닥에 안 나옴).
+- **분해 연마 XP + 코인**(`oathDismantleWeapon`): 일반(r0) **+25XP/+4코인** · 고급(r1) **+40/+7** · 희귀(r2) **+60/+11** · 심연(r3) **+85/+16**. 적 처치로도 연마 XP(일반 +6 · 엘리트/중간보스 +25 · 보스 +60).
+- **4단계 자체 연마**(`run.swordTier` 1~4 · `run.swordXp` · `OATH_SWORD_CFG.xpNeed [0,100,260,480]`) — `wStats`에서 티어 배율 적용:
+
+| 단계 | 이름 | 필요 XP | 피해 | 공속 | 치명 | 사거리 |
+|---|---|---|---|---|---|---|
+| 1 | 낡은 철검 | 0 | 27 | cd 0.44 | — | 122 (arc 1.45 · kb 95) |
+| 2 | 잘 닦인 강철검 | 100 | ×1.25 (33.8) | cd 0.44 | — | 132 (+10) |
+| 3 | 다마스커스 명검 | 260 | ×1.55 (41.9) | +12% (cd 0.393) | +10% | 140 (+18) |
+| 4 | 백은 극한의 명검 | 480 | ×1.90 (51.3) | +20% (cd 0.367) | +20% | 148 (+26) |
+
+- **4단계 평타 탄 상쇄** (`PARRY_CFG.oath4 = { max: 999, power: 99 }` · `parryProfile`에서 제외하고 `doAttack`이 `oathT4`로 직접 판정): 평타 궤적 안의 적 투사체를 `parryable:false` 포함 전부 베어 떨어뜨림.
+- **시각 구분**: `oathTierImg(key, img, tier)` — 2단계 은빛 광택 · 3단계 다마스커스 물결 · 4단계 백은 명검 톤(스프라이트 픽셀 변화). HUD 슬롯 `.slotName`「서약의 강철검 N단계 · XP x/need」· `.slotRar`「강철검 N단계 · 이름」· 칩 `chipOathSword` · 내 빌드 `buildOathSword` · 승급 토스트.
+
+### 3. 아트 파이프라인 (`tools/gen_v262_art.py` → `gen_atk12_v262.py` → 실측 → `apply_v262_meta.py`)
+- 생성 8장(`images` / `images --edit`, 약 2분): hero `art_src/nameless_knight.webp`(315×560) · w `art_src/v231/w_oath_steel_sword.webp`(320×102) · hw `art_src/v232/hw_oath_steel_sword.webp`(320×109) · `art_src/v24/sheet24_nameless_knight.webp`(6×4, 768×616) · 변형 `atk12_nameless_knight_{thrust,gun,cast}.webp`(6×2).
+- 실측 메타(`src/data.js`): `WEAPON_SPRITE.oath_steel_sword = { w:320, h:102, grip:[44,41], len:91 }` · `HAND_WEAPON_SPRITE = { w:320, h:109, grip:[45,42], s:0.998, len:91, off:[1,1] }` · `HAND_ANCHOR.nameless_knight`(idle [21,29] · w/a 12프레임, 8프레임 수동 보정 `tools/anchors_sel_v262.json`) · `HAND_ANCHOR_FAM.nameless_knight`(thrust/gun/cast 12프레임) · `WEAPON_FAMILY/CLASS_FAMILY = heavy` · `WEAPON_POSE.oath_steel_sword = { pose:'heavy', tilt:-2.22, px:8, py:-44 }`. len 40종 모두 상이(91).
+
+### 4. 버전 · QA · 배포
+- `GAME.ver = '2.6.2'` · `sw.js` CACHE `no-return-v2.6.2` · `manifest.json` description "40직업 … 욕망의 화신 상향 … 무명의 노기사·서약의 강철검(4단계 연마)" · `shell.html` "40 CLASSES" · 게임 가이드 **⑱ v2.6.2 카드** 추가(총 19장).
+- **전 40직업 Q 시전 설명 `toast(...)` 제거**: `src/game.js`의 Q 헬퍼·`useSkill` 안 스킬 시전 토스트 32개 호출 삭제(머리 위 `addText` 플로팅 유지, 유물·GEM·축복 등 시스템 토스트 유지) → QA `AP7c`로 40/40 미노출 확인.
+- `qa.py` **AP 섹션(v2.6.2, 10체크)** + `tools/qa_split.py` `pap` 파트: AP1 버전·카탈로그·CFG · AP2 아트 에셋·실측 메타 · AP3 로비·가이드⑱(19장) · AP4 인게임 시작(HP 190 · 27/0.44/122 · 쿨 9.6 · 슬롯/칩) · AP5 패시브(50%·파티원 220px·×0.90 별도 곱연산·치명 +15%·HUD/빌드) · AP6 교체 불가·분해 보상·4단계 승급 수치·처치 XP·4단계 톤 · AP7 Q(150px 전탄 상쇄·62px 대시·2연참/3연속+출혈·경직·호위 -35%/-25%·4단계 평타 탄 상쇄) · AP7b 파티 동기화 · AP7c 전 40직업 토스트 미노출 · AP9 에러 0.
+- 기존 QA 갱신: 39→40 카운트 전반(melee 19/12/9 · 참격 스타일 19종·17분리 · 131 atk12 시트 · 280조합 · len/anchors 40 · 로비 40타일 10줄 4×10 마지막 무명의 노기사 · 가이드 19장 · AM1 nAtk 131 · AE2 131 · Z/S/W/Y/AC/AF/AG/AH/AJ/AK 40 등) · A3 잠금 39 · A7c/M2 10pt 예외 · M5 nameless_knight 시그니처.
+- **전 24파트 1,409체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)**: p1 380 · p2 338 · p3 44 · pv 71 · pw 9 · px 58 · py 29 · pz 23 · paa 14 · pab 47 · pac 57 · pad 53 · pae 12 · paf 56 · pag 59 · pah 38 · pai 22 · paj 26 · pak 14 · pal 10 · pam 18 · pan 12 · pao 9 · pap 10.
+- 검수 이미지: `shots/_qa_v262_nameless_lobby.png` · `_qa_v262_nameless_Q.png`(적탄 상쇄 검선 호 + 호위 태세 칩) · `_qa_v262_nameless_tier4.png`(4단계 백은 명검) · `shots/_v262_anchor/`(손 좌표 오버레이 8장).
 
 ## v2.6.1 욕망의 화신 상향 · 생명(VIT) 상향
 

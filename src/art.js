@@ -353,10 +353,36 @@ function _weaponSpriteFx(ctx, sp, rarity, t, opt) {
   }
   ctx.restore();
 }
+/* v2.6.2 서약의 강철검 4단계 연마 시각 구분 — 스프라이트 톤 보정(2: 은빛 광택 / 3: 다마스커스 물결 / 4: 백은 극한의 명검) */
+const _oathTierCache = {};
+function oathTierImg(key, img, tier) {
+  if (!img || !tier || tier <= 1) return img;
+  const ck = key + '@t' + tier;
+  if (_oathTierCache[ck]) return _oathTierCache[ck];
+  try {
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+    const c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+    c.globalCompositeOperation = 'source-atop';
+    if (tier === 2) { c.fillStyle = 'rgba(190,212,232,0.15)'; c.fillRect(0, 0, cv.width, cv.height); }
+    else if (tier === 3) {
+      c.fillStyle = 'rgba(150,184,216,0.26)'; c.fillRect(0, 0, cv.width, cv.height);
+      c.globalAlpha = 0.38; c.strokeStyle = '#dbe9f6'; c.lineWidth = 1.4;
+      for (let y = 8; y < cv.height; y += 9) { c.beginPath(); for (let x = 0; x <= cv.width; x += 8) { const yy = y + Math.sin(x * 0.16 + y * 0.7) * 2.2; if (x === 0) c.moveTo(x, yy); else c.lineTo(x, yy); } c.stroke(); }
+      c.globalAlpha = 1;
+    } else if (tier >= 4) {
+      c.fillStyle = 'rgba(232,244,255,0.38)'; c.fillRect(0, 0, cv.width, cv.height);
+      c.globalAlpha = 0.5; c.strokeStyle = '#ffffff'; c.lineWidth = 1.5;
+      for (let y = 10; y < cv.height; y += 11) { c.beginPath(); for (let x = 0; x <= cv.width; x += 8) { const yy = y + Math.sin(x * 0.18 + y * 0.7) * 2.4; if (x === 0) c.moveTo(x, yy); else c.lineTo(x, yy); } c.stroke(); }
+      c.globalAlpha = 1;
+    }
+    c.globalCompositeOperation = 'source-over';
+    return (_oathTierCache[ck] = cv);
+  } catch (e) { return img; }
+}
 function drawWeaponSprite(ctx, type, rarity, t, opt) {
   const info = weaponSpriteInfo(type);
   if (!info) return false;
-  const sp = info.sp, img = info.img, k = info.k;
+  const sp = info.sp, img = ((type === 'oath_steel_sword' && opt && opt.tier >= 2) ? oathTierImg(sp.key, info.img, opt.tier) : info.img), k = info.k;
   opt = opt || {};
   t = t || 0;
   ctx.save();
@@ -386,7 +412,7 @@ function drawWeaponSprite(ctx, type, rarity, t, opt) {
 function drawHandWeaponSprite(ctx, type, rarity, t, opt) {
   const info = handWeaponSpriteInfo(type);
   if (!info) return false;
-  const sp = info.sp, img = info.img, k = info.k;
+  const sp = info.sp, img = ((type === 'oath_steel_sword' && opt && opt.tier >= 2) ? oathTierImg(sp.key, info.img, opt.tier) : info.img), k = info.k;
   opt = opt || {};
   t = t || 0;
   ctx.save();
@@ -2270,7 +2296,8 @@ function paintWeaponIcon(cv, weapon) {
     const ca = Math.abs(Math.cos(Math.PI / 4.4)), sa = Math.abs(Math.sin(Math.PI / 4.4));
     const rw = sp.w * ca + sp.h * sa, rh = sp.w * sa + sp.h * ca;
     const fit = Math.min(W * 0.86 / rw, H * 0.78 / rh);
-    drawWeaponShape(c, weapon.type, weapon.rarity, 0.6, { icon: true, scale: fit });
+    const _tier = (weapon.type === 'oath_steel_sword' && typeof player !== 'undefined' && player && player.cls === 'nameless_knight' && typeof oathSwordTier === 'function') ? oathSwordTier() : 0;
+    drawWeaponShape(c, weapon.type, weapon.rarity, 0.6, { icon: true, scale: fit, tier: _tier });
     c.restore();
     // 등급별 각인 — 차가운 금속 광(1) · 핏빛 잔불(2) · 심연 파편(3)
     if (weapon.rarity === 1) {
@@ -2479,6 +2506,8 @@ function paintSkillIcon(cv, cls) {
     case 'immortal_avatar': _poly(c, [-11, -13, 11, -13, 13, 2, 0, 15, -13, 2], '#c2282f', 2.6); _poly(c, [0, -11, 3, -5, 0, 1, -3, -5], '#ff6a6a', 1.8); c.beginPath(); c.arc(0, -4, 15, -2.2, -0.9); c.stroke(); break;
     case 'desire_avatar': c.beginPath(); c.roundRect(-13, -10, 26, 23, 3); c.stroke(); for (let i = -1; i <= 1; i++) { _circ(c, i * 8, 0, 4.2, i === 1 ? '#ffe08a' : i === 0 ? '#ff6a6a' : '#c9a45c', 1.8); } _poly(c, [-6, -16, -2, -21, 0, -17, 2, -21, 6, -16], '#ffd76b', 1.8); break;
     case 'mind_avatar': c.beginPath(); c.arc(0, 0, 11, 0, 6.28); c.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; c.beginPath(); c.moveTo(Math.cos(a) * 13, Math.sin(a) * 13); c.lineTo(Math.cos(a) * 18, Math.sin(a) * 18); c.stroke(); } c.beginPath(); c.moveTo(0, -8); c.lineTo(0, 16); c.stroke(); break;
+    /* v2.6.2 무명의 노기사 스킬 아이콘 — 교차하는 백철 검선 호 + 한 자루 강철검(마법·오라 없음) */
+    case 'nameless_knight': c.save(); c.strokeStyle = '#eef5ff'; c.lineWidth = 2.4; c.beginPath(); c.arc(2, 2, 15, Math.PI * 0.95, Math.PI * 1.88); c.stroke(); c.beginPath(); c.arc(0, 0, 11, Math.PI * 0.08, Math.PI * 0.95); c.stroke(); c.restore(); c.beginPath(); c.moveTo(-12, 12); c.lineTo(12, -12); c.stroke(); c.beginPath(); c.moveTo(-13, 6); c.lineTo(-6, 13); c.stroke(); break;
   }
   c.restore();
 }

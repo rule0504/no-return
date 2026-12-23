@@ -230,10 +230,23 @@ function unlockClass(clsId) {
 
 /* ---------------- Weapons ---------------- */
 function mkWeapon(type, rarity, curse) { return { type, rarity: rarity || 0, curse: curse || null, uid: ++uid }; }
+/* v2.6.2 서약의 강철검(oath_steel_sword) 4단계 자체 연마 — run.swordTier 1~4 */
+function oathSwordTier() { return (typeof run !== 'undefined' && run && run.swordTier) ? clamp(run.swordTier | 0, 1, 4) : 1; }
+function oathNextXpNeed() { const C = OATH_SWORD_CFG, t = oathSwordTier(); return t >= 4 ? null : C.xpNeed[t]; }
+function oathTierName(t) { const C = OATH_SWORD_CFG; return C.tierNames[clamp((t || oathSwordTier()) - 1, 0, 3)]; }
 function wStats(w) {
   const d = WTYPES[w.type], R = RARITY[w.rarity], cs = w.curse ? CURSES[w.curse] : null;
   const mag = d.mag ? Math.max(1, d.mag - (cs && cs.magSub ? cs.magSub : 0)) : null;
-  return Object.assign({}, d, { type: w.type, dmg: Math.round(d.dmg * R.dmg * (cs ? cs.dmgMul : 1) * 10) / 10, cd: +(d.cd * R.cd * (cs && cs.cdMul ? cs.cdMul : 1)).toFixed(3), mag, reload: d.reload || 0 });
+  const out = Object.assign({}, d, { type: w.type, dmg: Math.round(d.dmg * R.dmg * (cs ? cs.dmgMul : 1) * 10) / 10, cd: +(d.cd * R.cd * (cs && cs.cdMul ? cs.cdMul : 1)).toFixed(3), mag, reload: d.reload || 0 });
+  if (w.type === 'oath_steel_sword' && typeof OATH_SWORD_CFG !== 'undefined' && typeof run !== 'undefined' && run && run.swordTier) {
+    const C = OATH_SWORD_CFG, ti = clamp(run.swordTier | 0, 1, 4) - 1;
+    out.dmg = Math.round(d.dmg * R.dmg * (cs ? cs.dmgMul : 1) * C.dmgMul[ti] * 10) / 10;
+    out.cd = +(d.cd * R.cd * (cs && cs.cdMul ? cs.cdMul : 1) / (1 + C.spdAdd[ti])).toFixed(3);
+    out.range = d.range + C.rangeAdd[ti];
+    out.critBonus = (d.critBonus || 0) + C.critAdd[ti];
+    out.tier = ti + 1; out.tierName = C.tierNames[ti];
+  }
+  return out;
 }
 function wName(w) { return WTYPES[w.type].ko; }
 function wFullName(w) { return `${RARITY[w.rarity].ko} ${WTYPES[w.type].ko}`; }
@@ -243,7 +256,8 @@ function rollWeapon(bonus) {
   let r = Math.random() + (bonus ? 0.16 : 0) + (f - 1) * 0.04;
   let rarity = r < 0.48 ? 0 : r < 0.8 ? 1 : r < 0.95 ? 2 : 3;
   if (bonus) rarity = Math.max(rarity, Math.random() < 0.35 ? 1 : 0);
-  const type = pick(WT_IDS);
+  /* v2.6.2 서약의 강철검(전용 무기)은 드롭 풀에서 제외 — 다른 직업·일반 상자에 나오지 않는다 */
+  const type = pick(DROP_WEAPON_POOL);
   const curse = (Math.random() < (rarity >= 1 ? CURSE_CHANCE.rare : CURSE_CHANCE.common)) ? pick(CURSE_IDS) : null;
   return mkWeapon(type, rarity, curse);
 }
@@ -446,7 +460,9 @@ function startRun(partyOpts) {
     abyssChosen: null, synergyMax: 0, clearedCause: null,
     /* v2.2 — 보스의 축복 · 기묘 이벤트 · 중간보스 · 노히트/속전 보너스 */
     blessings: [], blessStacks: {}, rerolls: { blessingFloor: -1, eventFloor: -1 }, doorCount: 3,
-    eventMods: { dmg: 0 }, eventsDone: 0, mbKills: 0, bonusGems: 0, noHitWins: 0, speedWins: 0, fight: null, mbType: null
+    eventMods: { dmg: 0 }, eventsDone: 0, mbKills: 0, bonusGems: 0, noHitWins: 0, speedWins: 0, fight: null, mbType: null,
+    /* v2.6.2 무명의 노기사 — 전용 무기 서약의 강철검 4단계 자체 연마 (run.swordTier 1~4 · run.swordXp) */
+    swordTier: clsId === 'nameless_knight' ? 1 : 0, swordXp: 0
   };
   save.runs++; persist();
   const startW = mkWeapon(cls.weapon, 0, null);
@@ -455,7 +471,7 @@ function startRun(partyOpts) {
     aim: -Math.PI / 2, fear: 0, madness: 0, torch: 100, slot: 0,
     weapons: [startW, null, null], relics: [], atkCd: 0, skillCd: 0, rollCd: 0, rollT: 0, rollDir: { x: 0, y: -1 },
     invuln: 0, swingT: 0, swingDur: 0.16, swingAim: 0, swingArc: 0, swingDir: -1, swingCol: '#fff', hitFlash: 0, moving: false, rune: null,
-    buffs: { panic: 0, overcome: 0, frenzy: 0, collapse: 0, dr: 0, dmgUp: 0, dmgUpMul: 1, lightT: 0, veil: 0, gearBoost: 0, overclock: 0, carnivalT: 0, carnivalCrit: 0, carnivalSpd: 0, gatlingSpin: 0 },
+    buffs: { panic: 0, overcome: 0, frenzy: 0, collapse: 0, dr: 0, dmgUp: 0, dmgUpMul: 1, lightT: 0, veil: 0, gearBoost: 0, overclock: 0, carnivalT: 0, carnivalCrit: 0, carnivalSpd: 0, gatlingSpin: 0, oathGuard: 0, oathWard: 0 },
     leechSkillLeft: 0, leechWinT: 0, leechWinHeal: 0, mirrorWall: null, coagCd: 0, synBloodPressureApplied: false, bloodCrusadeKills: 0, mothFlameCd: 0,
     killStreak: 0, killStreakT: 0, killsSinceHeal: 0, slotState: [{ ammo: wMag(startW), reloadT: 0, reloadMax: 0 }, { ammo: 0, reloadT: 0, reloadMax: 0 }, { ammo: 0, reloadT: 0, reloadMax: 0 }], shroudUsed: false,
     attackCount: 0, fearLock: false, madLock: false, madGrace: 0, synKills: 0, synShroudFloor: 0, houndCd: 0, hitsTaken: 0, noHitT: 0, skillUses: 0, swaps: 0,
@@ -1046,6 +1062,8 @@ const SLASH_STYLE = {
   moonhalberd:{ pal: 'steel',   crescent: 1, sheen: 1, drops: 4 },
   /* v2.5.9 탐욕의 황금 대저울 전용 검기 — 황금 초승달 호 + 금화 방울 */
   scales:     { pal: 'gold',    crescent: 1, sheen: 1, drops: 4 },
+  /* v2.6.2 서약의 강철검 — 마법·오라 없는 순수 백철/은빛 강철 검선 */
+  oath:       { pal: 'steel',   crescent: 1, sheen: 1, drops: 2 },
   /* v2.5.9 흑요석 파쇄 망치 전용 내려찍기 — 핏빛 균열 충격파 */
   maul:       { pal: 'blood',   passes: 1, rIn: 0.07, slam: 1, cracks: 1 },
   blunt:      { pal: 'blunt',   passes: 1, rIn: 0.07, slam: 1, cracks: 1 }
@@ -1302,7 +1320,64 @@ function critChance() {
   let c = 0.05 + player.stats.GREED * 0.03 + run.upg.GREED * 0.015 + (player.cls === 'fortune' ? 0.08 : 0) + ((hasRelic('bloodmoon') && player.madness >= 60) ? 0.12 : 0) + (hasBlessing('gold_grace') ? 0.06 * blessLv('gold_grace') : 0);
   /* v2.4.0 광대의 대낫 원무 — 적중 수만큼 3초간 치명타 보너스 */
   if (player.buffs && player.buffs.carnivalT > 0) c += (player.buffs.carnivalCrit || 0);
-  return Math.min(0.65, c);
+  /* v2.6.2 무명의 노기사 고유 패시브 「이뤄지지 못한 기사도」 — 발동 중 치명타 확률 +15% */
+  if (player.cls === 'nameless_knight' && oathPassiveActive()) c += OATH_PASSIVE_CFG.critAdd;
+  return Math.min(player.cls === 'nameless_knight' && oathPassiveActive() ? 0.65 + OATH_PASSIVE_CFG.critAdd : 0.65, c);
+}
+/* v2.6.2 무명의 노기사 고유 패시브 「이뤄지지 못한 기사도」 —
+   체력 50% 이하이거나 반경 220px 이내에 생존한 파티원이 있으면 발동 (받는 피해 -10% · 치명타 +15%) */
+function oathPartyNear() {
+  if (!player || typeof OATH_PASSIVE_CFG === 'undefined') return false;
+  if (!(typeof isPartyRun === 'function' && isPartyRun() && typeof Party !== 'undefined' && Party.members)) return false;
+  const C = OATH_PASSIVE_CFG;
+  for (const m of Party.members) {
+    if (!m || m.isMe) continue;
+    if (m.connected === false || m.down || (m.hp || 0) <= 0) continue;
+    const mx = (m.rx != null ? m.rx : m.x), my = (m.ry != null ? m.ry : m.y);
+    if (Math.hypot(mx - player.x, my - player.y) <= C.partyR) return true;
+  }
+  return false;
+}
+function oathPassiveActive() {
+  if (!player || player.cls !== 'nameless_knight') return false;
+  const C = (typeof OATH_PASSIVE_CFG !== 'undefined') ? OATH_PASSIVE_CFG : { hpFrac: 0.50, partyR: 220, dmgCut: 0.10, critAdd: 0.15 };
+  if (player.maxHp > 0 && player.hp / player.maxHp <= C.hpFrac) return true;
+  return oathPartyNear();
+}
+/* v2.6.2 서약의 강철검 연마 XP — 처치·분해로 누적, 임계값 [0,100,260,480] 에서 1~4단계 승급 */
+function oathKnightAddXp(amount) {
+  if (!run || !player || player.cls !== 'nameless_knight' || !(amount > 0)) return false;
+  const C = OATH_SWORD_CFG;
+  run.swordXp = (run.swordXp || 0) + amount;
+  let tier = clamp(run.swordTier || 1, 1, 4), leveled = false;
+  while (tier < 4 && run.swordXp >= C.xpNeed[tier]) { tier++; leveled = true; }
+  if (run.swordTier !== tier) run.swordTier = tier;
+  if (leveled) {
+    addText(player.x, player.y - 106, `연마 승급 — ${tier}단계 ${C.tierNames[tier - 1]}!`, '#e6eef5', true);
+    fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.6, r0: 14, r1: 112, col: '#dfe9f2' });
+    sparks(player.x, player.y - 30, 14, '#eef5ff', null, 1.6, 1.2);
+    sfx('relic');
+    toast(`서약의 강철검 ${tier}단계 승급 — ${C.tierNames[tier - 1]}`, 'gold');
+    if (typeof updateSlotIcons === 'function') updateSlotIcons(true);
+  }
+  if (typeof updateHud === 'function') updateHud();
+  return leveled;
+}
+/* v2.6.2 무명의 노기사 — 바닥/상자 무기 분해(연마 흡수): 무기 등급별 연마 XP + 소량 코인. 무기 교체 불가 */
+function oathDismantleWeapon(p) {
+  if (!p || !p.weapon || !player || player.cls !== 'nameless_knight') return false;
+  const C = OATH_SWORD_CFG, r = clamp(p.weapon.rarity | 0, 0, 3);
+  const xp = C.dismantleXp[r], coin = C.dismantleCoin[r];
+  run.coins += coin;
+  removePickup(p);
+  addText(player.x, player.y - 92, `연마 흡수 +${xp} XP · +${coin} 코인`, '#dfe9f2', true);
+  fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.4, r0: 10, r1: 74, col: '#dfe9f2' });
+  sparks(player.x, player.y - 30, 8, '#eef5ff', null, 1.2, 1.0);
+  sfx('relic');
+  oathKnightAddXp(xp);
+  if (typeof updateSlotIcons === 'function') updateSlotIcons(true);
+  updateHud();
+  return true;
 }
 function moveSpeed() {
   let s = 205 * (1 + player.stats.SPD * 0.02 + run.upg.SPD * 0.01);
@@ -1435,7 +1510,7 @@ function doAttack() {
   const col = fxDef.col || R.col;
   const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd',
     'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd',
-    'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales'].indexOf(w.type) >= 0;
+    'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales', 'oath_steel_sword'].indexOf(w.type) >= 0;
   /* v2.4.0 권갑 — 3타째 강한 넉백 강타 */
   const smash = (w.type === 'gauntlet' && W.smashEvery && (player.attackCount % W.smashEvery === 0));
   const hOpt = (a, extra) => Object.assign({ crit, kb: W.kb, kbA: a, col, wfx: fxDef, wtype: w.type }, extra || {});
@@ -1549,14 +1624,16 @@ function doAttack() {
     }
     /* v2.1 A안 — 근접 스윙이 적 원거리 투사체를 베어낸다.
        스윙 판정 섹터 안의 상쇄 가능 탄을 가까운 순으로 최대 pp.max 발까지: 무거운 무기 3발·내구도 2씩, 중거리 2발, 빠른 무기 1발.
-       보스 탄막·광선(beam)·보스 거대 탄은 parryable=false 라 상쇄되지 않는다 (구르기 회피 필수). */
-    const pp = (typeof parryProfile === 'function') ? parryProfile(w.type) : null;
+       보스 탄막·광선(beam)·보스 거대 탄은 parryable=false 라 상쇄되지 않는다 (구르기 회피 필수).
+       v2.6.2 서약의 강철검 4단계 — 평타 휘두를 때 궤적 안 적 투사체를 전부 베어 떨어뜨린다(개수 제한 없음). */
+    const oathT4 = (w.type === 'oath_steel_sword' && player.cls === 'nameless_knight' && oathSwordTier() >= 4);
+    const pp = oathT4 ? { kind: 'oath4', max: PARRY_CFG.oath4.max, power: PARRY_CFG.oath4.power } : ((typeof parryProfile === 'function') ? parryProfile(w.type) : null);
     if (pp && pp.max > 0) {
       const cands = [];
       for (const pj of projectiles) {
         if (pj.team !== 'e') continue;
-        /* v2.4.0 패링 카타나 — 보스 탄막(parryable:false)까지 발도참 호 안의 적 탄을 개수 제한 없이 전부 썰어낸다 */
-        if (pj.parryable === false && w.type !== 'parry_katana') continue;
+        /* v2.4.0 패링 카타나 — 보스 탄막(parryable:false)까지 발도참 호 안의 적 탄을 개수 제한 없이 전부 썰어낸다 / v2.6.2 서약의 강철검 4단계도 궤적 안 탄 전부 상쇄 */
+        if (pj.parryable === false && w.type !== 'parry_katana' && !oathT4) continue;
         if (sectorHitsCircle(pc.x, pc.y, aim, W.range, W.arc, pj.x, pj.y, pj.r || 9)) cands.push(pj);
       }
       cands.sort((a, b) => Math.hypot(a.x - pc.x, a.y - pc.y) - Math.hypot(b.x - pc.x, b.y - pc.y));
@@ -1932,7 +2009,7 @@ function iaidoSheath() {
     parries++;
   }
   if (hits || parries) { App.shake = Math.max(App.shake, nP ? 9 : 6); App.hitstop = Math.max(App.hitstop, nP ? 0.05 : 0.03); }
-  toast('심안 발도 · 납도 — ' + (hits ? hits + '명 참격 폭발' : '납도') + (nP ? ' · 패링 ' + nP + '발 피해 ' + pmul.toFixed(1) + '×' : ''), 'red');
+
   if (typeof updateHud === 'function') updateHud();
 }
 /* ④ 괴물 도축자 — 광란의 도축 난도질: 전방 8연속 초고속 교차 난도질(0.06초 간격) + 광역 출혈 + 처치 시 HP 회복 */
@@ -2055,7 +2132,7 @@ function pyroQCast(aim, dmgV) {
   }
   zones.push({ x: pcx, y: pcy + 12, r: C.zoneR, t: 0, dur: C.zoneDur, dmg: calcDamage(dmgV * C.zoneMul + C.zoneAdd), tick: 0, iv: C.zoneTick, type: 'sulfurfire', col: '#ff9a2e', burn: C.zoneBurn, slow: C.slow });
   addText(player.x, player.y - 100, '유황 용광로 폭발!' + (hits ? ' · ' + hits + '명' : ''), '#ffb43a', true);
-  toast('유황 용광로 폭발 — 360° 유황 화염 고리 폭발 + 3초간 유황 불장판(화상·둔화)', 'gold');
+
   App.shake = Math.max(App.shake, 11); App.hitstop = Math.max(App.hitstop, 0.05);
 }
 /* ⑧ 금서 서기관 — 금서 해방 · 심연 촉수: 거대 금서 환영 + 여러 갈래 심연 촉수 강타·출혈·1.8초 속박 */
@@ -2083,7 +2160,7 @@ function scribeQCast(aim, dmgV) {
     }
   }
   addText(player.x, player.y - 100, '금서 해방 · 심연 촉수!' + (hits ? ' · ' + hits + '명' : ''), '#ff6a8a', true);
-  toast('금서 해방 · 심연 촉수 — 거대 금서 환영과 심연 촉수가 범위 강타·출혈·1.8초 속박', 'violet');
+
   App.shake = Math.max(App.shake, 9); App.hitstop = Math.max(App.hitstop, 0.045);
 }
 /* ⑨ 성채 석궁병 — 공성 철창포: 거대 공성 철창 직선 관통·강넉백 + 벽/사거리 끝 착탄 시 충격파 파편 광역 폭발 */
@@ -2113,7 +2190,7 @@ function arbalistQCast(aim, dmgV) {
   fx.push({ type: 'rune', x: ex, y: ey, r: C.r * 0.8, t: -C.fly, dur: C.fly + 0.4, col: '#9a6bff' });
   player.arbalistQ = { t: C.fly, ex: ex, ey: ey, aim: aim, dmgV: dmgV, wall: hitWall };
   addText(player.x, player.y - 98, '공성 철창포!' + (hits ? ' · ' + hits + '명 관통' : ''), '#c59bff', true);
-  toast('공성 철창포 — 거대 철창이 경로 상 적을 모조리 관통·강넉백, 벽/사거리 끝 착탄 시 충격파 파편 광역 폭발', 'violet');
+
   App.shake = Math.max(App.shake, 8); App.hitstop = Math.max(App.hitstop, 0.035);
 }
 function arbalistQImpact(q) {
@@ -2156,12 +2233,12 @@ function freischutzQCast(aim, dmgV) {
     const tx = clamp(bx + Math.cos(aim) * 300, ROOM.F.x1 + 20, ROOM.F.x2 - 20), ty = clamp(by + Math.sin(aim) * 300, ROOM.F.y1 + 20, ROOM.F.y2 - 20);
     fx.push({ type: 'q_chain', x1: bx, y1: by, x2: tx, y2: ty, t: 0, dur: 0.26, colA: '#66c8ff', colB: '#ff3a4a', idx: 0 });
     addText(player.x, player.y - 98, '일곱 번째 마탄', '#66c8ff', true);
-    toast('일곱 번째 마탄 — 방 안에 적이 없어 허공으로 발사', 'violet');
+
     return;
   }
   player.freischutzQ = { left: C.hits, idx: 0, t: 0.02, px: bx, py: by, dmgV: dmgV, last: null, aim0: aim };
   addText(player.x, player.y - 98, '일곱 번째 마탄!', '#66c8ff', true);
-  toast('일곱 번째 마탄 — 방 안의 적 사이를 최대 7번 자동 도탄 연쇄 추적, 7번째 타격은 악마 불꽃 광역 폭발', 'violet');
+
   App.shake = Math.max(App.shake, 7); App.hitstop = Math.max(App.hitstop, 0.03);
 }
 function freischutzQHit() {
@@ -2207,7 +2284,7 @@ function heavyGunnerStart(aim, dmgV) {
   player.buffs.gunnerGuard = C.dur;
   fx.push({ type: 'ring', x: player.x, y: player.y - 28, t: 0, dur: 0.34, r0: 10, r1: 78, col: '#ffd76b', flat: 1 });
   addText(player.x, player.y - 98, '과열 탄막 폭풍! (3초)', '#ffd76b', true);
-  toast('과열 탄막 폭풍 — 3초간 전방 부채꼴 초고속 황동 탄환·붉은 예광탄 난사(넉백·화상), 시전 중 받는 피해 35% 감소', 'gold');
+
   App.shake = Math.max(App.shake, 5); App.hitstop = Math.max(App.hitstop, 0.025);
 }
 function heavyGunnerTick(q, dt) {
@@ -2258,7 +2335,7 @@ function ruinAvatarQCast(aim, dmgV) {
     }
   }
   addText(player.x, player.y - 100, '대지 붕괴 · 단죄의 일격!' + (hits ? ' · ' + hits + '명' : ''), '#ffb14a', true);
-  toast('대지 붕괴 · 단죄의 일격 — 전방 지면 내려찍기로 거대 용암 균열·바위 파편 광역 강타(중심부 +15% · 강한 넉백 · 출혈)', 'gold');
+
   App.shake = Math.max(App.shake, 13); App.hitstop = Math.max(App.hitstop, 0.055);
 }
 /* ⑬ 질풍의 화신(gale_avatar) — 무한 잔영 난무: 5방향 청록 잔영을 남기며 초고속 왕복 횡단, 범위 내 적 5단 베기 + 출혈 */
@@ -2292,7 +2369,7 @@ function galeAvatarQCast(aim, dmgV) {
   player.galeQ = { left: C.hits - 1, t: C.interval, idx: 1, aim: aim, dmgV: dmgV, R: R };
   galeQHit(0);
   addText(player.x, player.y - 98, '무한 잔영 난무!', '#7ff0e6', true);
-  toast('무한 잔영 난무 — 5방향 청록 잔영을 남기며 초고속 왕복 횡단, 범위 내 적 5단 베기 + 출혈', 'violet');
+
   App.shake = Math.max(App.shake, 7); App.hitstop = Math.max(App.hitstop, 0.03);
 }
 /* ⑭ 불멸의 화신(immortal_avatar) — 피의 요새 · 불멸의 포효: 최대 HP 비례 보호막 + 주변 적 강넉백 + 잃은 HP 비례 피의 가시 충격파 폭발 */
@@ -2319,7 +2396,7 @@ function immortalAvatarQCast(aim, dmgV) {
     }
   }
   addText(player.x, player.y - 100, '피의 요새 · 불멸의 포효! 보호막 +' + (after - before), '#ff6a6a', true);
-  toast('피의 요새 · 불멸의 포효 — 최대 HP 30% 보호막 · 주변 적 강넉백 · 잃은 HP 비례 피의 가시 충격파(' + Math.round(lost) + 'HP 손실 반영)', 'red');
+
   App.shake = Math.max(App.shake, 11); App.hitstop = Math.max(App.hitstop, 0.045);
 }
 /* ⑮ 욕망의 화신(desire_avatar) — 욕망의 태엽 슬롯: 1타(즉시) 제단 강림 낙하 충격파 + 2타(0.5초 회전 후) 3릴 멈춤 판정 후속 폭발 */
@@ -2367,7 +2444,7 @@ function desireSlotResolve(q) {
   if (res.mad) addMadness(res.mad);
   addText(tx, ty - 84, res.label + ' ×' + res.mul + (res.crit ? ' · 확정 치명!' : ''), col, true);
   addText(player.x, player.y - 100, '욕망의 태엽 슬롯 · ' + res.label, col, true);
-  toast('욕망의 태엽 슬롯 — ' + res.label + ' 피해 ×' + res.mul + (res.crit ? ' · 100% 치명 · 금화 ' + res.coins + '개' : '') + (res.heal ? ' · HP 회복 · 공포 -' + res.fearCut : '') + (res.bleed ? ' · 강출혈' : '') + (res.mad ? ' · 광기 +' + res.mad : ''), 'gold');
+
   App.shake = Math.max(App.shake, res.crit ? 14 : 9); App.hitstop = Math.max(App.hitstop, res.crit ? 0.06 : 0.03);
 }
 function desireAvatarQCast(aim, dmgV) {
@@ -2394,7 +2471,7 @@ function desireAvatarQCast(aim, dmgV) {
   }
   player.slotQ = { t: C.spin, tx: tx, ty: ty, dmgV: dmgV, reels: reels, R: C.R2 };
   addText(player.x, player.y - 100, '욕망의 태엽 슬롯!' + (hits ? ' · ' + hits + '명' : ''), '#ffd76b', true);
-  toast('욕망의 태엽 슬롯 — 고딕 흑철 태엽 슬롯 제단 강림! 0.5초 뒤 3릴 정지 폭발', 'gold');
+
   App.shake = Math.max(App.shake, 10); App.hitstop = Math.max(App.hitstop, 0.04);
 }
 /* ⑯ 깨달음의 화신(mind_avatar) — 정화의 천벌: 하늘에서 순백·황금빛 정화 빛기둥·마법진 강림 → 광역 피해·1.5초 기절 + 공포·광기 -15% + 횃불 +35% 회복 */
@@ -2425,10 +2502,85 @@ function mindAvatarQCast(aim, dmgV) {
   player.torch = Math.min(100, player.torch + C.torchGain); player.buffs.lightT = Math.max(player.buffs.lightT || 0, 4);
   for (const e of enemies) if (!e.dead && isInDark(e)) e.revealed = 4;
   addText(player.x, player.y - 100, '정화의 천벌!' + (hits ? ' · ' + hits + '명' + (stuns ? ' · 기절 ' + stuns : '') : ''), '#ffe9a0', true);
-  toast('정화의 천벌 — 광역 피해·1.5초 기절 · 공포 -' + Math.round(cutF) + '% · 광기 -' + Math.round(cutM) + '% · 횃불 +' + Math.round(player.torch - beforeTorch) + '% 회복', 'gold');
+
   App.shake = Math.max(App.shake, 10); App.hitstop = Math.max(App.hitstop, 0.04);
 }
 
+/* ============================================================
+   v2.6.2 무명의 노기사(nameless_knight) Q 「백전노장의 검무 · 호위 일섬」 — 순수 강철 검술(마법·오라·둥근 돔 금지)
+   ① 시전 즉시 반경 150px 적 투사체를 전부 베어 떨어뜨림(상쇄) — 다수의 백철/은빛 검선 호 + 스파크
+   ② 조준 방향 짧은 파고들기 + 고속 정밀 연참 (1~2단계 2연참 / 3~4단계 3연속 난무 + 출혈·경직)
+   ③ 4초간 호위 태세 — 본인 받는 피해 -35% · 반경 220px 파티원 받는 피해 -25% (파티 동기화는 party.js)
+   ============================================================ */
+function oathKnightQHit(idx) {
+  const q = player && player.oathQ; if (!q) return;
+  const C = (typeof OATH_Q_CFG !== 'undefined') ? OATH_Q_CFG : { range: 132, arc: 1.25, mul: 0.62, add: 5, bleed: [3.2, 2.6], stagger: 0.30, kb: 70 };
+  const aim = q.aim, pc = { x: player.x + Math.cos(aim) * 4, y: player.y - 28 + Math.sin(aim) * 4 };
+  const R = q.R, ARC = q.ARC, dir = idx % 2 ? -1 : 1, last = idx >= q.total - 1;
+  const col = idx % 2 ? '#c9d6e2' : '#f4f9ff', col2 = idx % 2 ? '#6f7c88' : '#8a97a4';
+  const off = idx % 2 ? 0.14 : -0.14;
+  fx.push({ type: 'slash', style: 'oath', x: pc.x, y: pc.y, aim: aim + off, range: R, arc: ARC, t: 0, dur: last ? 0.22 : 0.16, col: col, col2: col2, r: 2, wtype: 'oath_steel_sword', heavy: true, dir: dir, swingDur: last ? 0.10 : 0.07 });
+  fx.push({ type: 'slash', style: 'oath', x: pc.x, y: pc.y, aim: aim - off, range: +(R * 0.9).toFixed(1), arc: +(ARC * 0.72).toFixed(3), t: -0.02, dur: last ? 0.20 : 0.14, col: '#ffffff', col2: col2, r: 2, wtype: 'oath_steel_sword', heavy: false, dir: -dir, swingDur: 0.06 });
+  const base = calcDamage(q.dmgV * C.mul + C.add);
+  const cm = hasBlessing('cursed_dice') ? (1.8 + 0.45 * blessLv('cursed_dice')) : 1.8;
+  const critExtra = (hasRelic('claw') ? 1.45 : 1) * (activeCurse() === 'cruel' ? 1.3 : 1);
+  const heavyHit = q.tier >= 3, bleed = heavyHit;
+  let hits = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    if (!sectorHitsCircle(pc.x, pc.y, aim, R, ARC, hp.x, hp.y, hp.r)) continue;
+    if (bleed) applyBleed(e, C.bleed[0], C.bleed[1]);
+    const crit = Math.random() < critChance();
+    let d = base * (crit ? cm * critExtra : 1);
+    if (heavyHit && last) d *= 1.25;   // 3~4단계 마지막 난무 일격 강화 + 경직
+    damageEnemy(e, d, { crit: crit, kb: C.kb, kbA: aim, col: col, hit: 'slash', wtype: 'oath_steel_sword' });
+    if (!e.dead && heavyHit && last && !e.boss) { e.stun = Math.max(e.stun || 0, C.stagger * (e.elite ? 0.5 : 1)); addText(e.x + rand(-6, 6), e.y - e.r - 36, '경직!', '#eef5ff', false); }
+    hits++;
+  }
+  if (hits) { App.shake = Math.max(App.shake, last ? 6 : 2.4); if (last) App.hitstop = Math.max(App.hitstop, 0.03); }
+  if (last) addText(player.x, player.y - 104, '호위 일섬!' + (hits ? ' · ' + hits + '명' : ''), '#eef5ff', true);
+}
+function oathKnightQCast(aim, dmgV) {
+  const C = (typeof OATH_Q_CFG !== 'undefined') ? OATH_Q_CFG : { deflectR: 150, dash: 62, range: 132, arc: 1.25, hits12: 2, hits34: 3, interval: 0.09, mul: 0.62, add: 5, bleed: [3.2, 2.6], stagger: 0.30, kb: 70, guardDur: 4.0, selfDr: 0.35, wardR: 220, partyDr: 0.25 };
+  const pcx = player.x, pcy = player.y - 28, R = C.deflectR;
+  /* ① 반경 150px 적 투사체를 전부 베어 떨어뜨린다 — 순수 강철 검선 호(작은 호 여러 개) + 스파크, 둥근 마법 돔 없음 */
+  let cut = 0;
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const pj = projectiles[i];
+    if (pj.team !== 'e') continue;
+    const dd = Math.hypot(pj.x - pcx, pj.y - pcy);
+    if (dd > R + (pj.r || 8)) continue;
+    const a = Math.atan2(pj.y - pcy, pj.x - pcx);
+    sparks(pj.x, pj.y, 8, '#eef5ff', a, 1.3, 1.2);
+    sparks(pj.x, pj.y, 4, '#ffd76b', null, 0, 0.9);
+    fx.push({ type: 'hit', x: pj.x, y: pj.y, t: 0, dur: 0.2, col: '#dfe9f2', s: 0.95, k: 'slash' });
+    fx.push({ type: 'slash', style: 'oath', x: pcx, y: pcy, aim: a, range: clamp(dd + 20, 46, R), arc: 0.5, t: 0, dur: 0.18, col: (cut % 2 ? '#c9d6e2' : '#f4f9ff'), col2: '#6f7c88', r: 2, wtype: 'oath_steel_sword', heavy: false, dir: (cut % 2 ? -1 : 1), swingDur: 0.07 });
+    projectiles.splice(i, 1); cut++;
+  }
+  /* 백철/은빛 검선 궤적 여러 가닥 — 사방으로 빠르게 스치는 직선 호 (원형 돔 아님) */
+  for (let k = 0; k < 4; k++) {
+    const a = aim + (k - 1.5) * 0.62 + (k % 2 ? 0.18 : -0.12);
+    fx.push({ type: 'slash', style: 'oath', x: pcx, y: pcy, aim: a, range: R * (0.72 + 0.07 * k), arc: 0.62, t: -k * 0.018, dur: 0.2, col: (k % 2 ? '#c9d6e2' : '#f4f9ff'), col2: '#6f7c88', r: 2, wtype: 'oath_steel_sword', heavy: false, dir: (k % 2 ? -1 : 1), swingDur: 0.09 });
+  }
+  sparks(pcx, pcy, cut ? 16 : 7, '#eef5ff', aim, 1.6, 1.25);
+  if (cut) { addText(player.x, player.y - 118, '검무 — 적 탄 ' + cut + '발 상쇄!', '#eef5ff', true); App.hitstop = Math.max(App.hitstop, 0.02); }
+  /* ② 조준 방향으로 짧게 파고들며 고속 정밀 강철 연참 */
+  const tier = oathSwordTier(), dx = Math.cos(aim), dy = Math.sin(aim);
+  const ox = player.x, oy = player.y;
+  player.x = clamp(player.x + dx * C.dash, ROOM.F.x1 + 16, ROOM.F.x2 - 16);
+  player.y = clamp(player.y + dy * C.dash, ROOM.F.y1 + 16, ROOM.F.y2 - 16);
+  player.invuln = Math.max(player.invuln || 0, 0.22);
+  for (let i = 0; i < 3; i++) smokePuff(lerp(ox, player.x, i / 3), lerp(oy, player.y, i / 3) - 10, 1, '#3a3832', 12);
+  const hits = tier >= 3 ? C.hits34 : C.hits12;
+  player.oathQ = { left: hits - 1, t: C.interval, idx: 1, total: hits, aim: aim, dmgV: dmgV, R: C.range, ARC: C.arc, tier: tier };
+  oathKnightQHit(0);
+  /* ③ 4초간 호위 태세 — 본인 받는 피해 -35% (파티원 -25% 는 party.js 'skl' 수신 시 반경 220px 적용) */
+  player.buffs.oathGuard = C.guardDur;
+  addText(player.x, player.y - 104, '호위 태세 4초 — 받는 피해 -35%', '#eef5ff', true);
+  App.shake = Math.max(App.shake, 7); App.hitstop = Math.max(App.hitstop, 0.035);
+  if (typeof updateHud === 'function') updateHud();
+}
 function isInDark(e) {
   const d = Math.hypot(e.x - player.x, e.y - player.y);
   return d > lightRadius();
@@ -2554,6 +2706,10 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true;
   run.kills++; save.kills++;
+  /* v2.6.2 무명의 노기사 — 적 처치로도 서약의 강철검 연마 XP (일반 +6 · 엘리트/중간보스 +25 · 보스 +60) */
+  if (player && player.cls === 'nameless_knight' && typeof OATH_SWORD_CFG !== 'undefined') {
+    const kx = OATH_SWORD_CFG.killXp; oathKnightAddXp(e.boss ? kx.boss : ((e.elite || e.miniboss) ? kx.elite : kx.normal));
+  }
   /* v2.5.0 파티 호스트 — 몹 처치를 게스트에 알려 각자 보상·연출 처리 */
   if (typeof partyOnEnemyKilled === 'function') partyOnEnemyKilled(e);
   const def = e.def;
@@ -2655,6 +2811,15 @@ function hurtPlayer(amount, source) {
   if (activeCurse() === 'brittle') dmg *= 1.15;    // v2.2 유리 심장 저주 — 받는 피해 +15%
   /* v2.6.1 생명(VIT) 상향 — VIT 1당 받는 피해 -2% · 인런 생명 연마(upg.VIT) 1당 -1%, 합산 감쇄율 최대 35% */
   dmg *= 1 - vitDamageCut();
+  /* v2.6.2 무명의 노기사 — 호위 태세(본인 -35% · 주변 파티원 -25%) + 고유 패시브 「이뤄지지 못한 기사도」(-10%, VIT 감쇄와 별도 곱연산) */
+  {
+    const _Q = (typeof OATH_Q_CFG !== 'undefined') ? OATH_Q_CFG : { selfDr: 0.35, partyDr: 0.25 };
+    /* 호위 태세: 시전자 본인 -35%(nameless_knight) · 반경 220px 파티원(다른 직업 포함) -25% */
+    if (player.cls === 'nameless_knight' && player.buffs.oathGuard > 0) dmg *= 1 - _Q.selfDr;
+    else if (player.buffs.oathWard > 0) dmg *= 1 - _Q.partyDr;
+    /* 고유 패시브 「이뤄지지 못한 기사도」 — VIT 감쇄·호위 태세와 별도 곱연산 -10% */
+    if (player.cls === 'nameless_knight' && oathPassiveActive()) dmg *= 1 - OATH_PASSIVE_CFG.dmgCut;
+  }
   // 강철의 수의 (plate + shroud): 층당 1회 피격 피해 50% 감쇠
   if (hasSynergy('steel_shroud') && player.synShroudFloor !== run.floor) {
     player.synShroudFloor = run.floor; dmg *= 0.5;
@@ -2783,7 +2948,7 @@ function useSkill() {
         fx.push({ type: 'ring', x: mx, y: my, t: 0, dur: 0.4, r0: 6, r1: 26, col: '#ffb14a' });
         smokePuff(mx, my - 4, 2, '#5a4a3a', 8);
       }
-      player.buffs.lightT = 3; toast('유황 지뢰 3개 설치', 'gold');
+player.buffs.lightT = 3;
     },
     flag() {
       const R = 135, self = Math.round(player.maxHp * 0.05);
@@ -2879,7 +3044,7 @@ function useSkill() {
         bloodBurst(hx, hy - 12, 7, -Math.PI / 2, '#c2282f', 0.9);
       }
       smokePuff(player.x, player.y, 5, '#4a1a1e', 18);
-      toast('핏빛 사냥개 2마리 소환', 'red');
+
     },
     bank() {
       const spend = Math.min(run.coins, 25);
@@ -2918,7 +3083,7 @@ function useSkill() {
       }
       player.buffs.overclock = 5;
       addText(player.x, player.y - 98, '과열 태엽! 공속 +35% (5초)', '#ffd76b', true);
-      toast('과열 태엽 폭발 — 주변 적 밀쳐내기·2.5초 둔화 · 5초간 공속 +35%', 'gold');
+
       App.shake = 10; App.hitstop = Math.max(App.hitstop, 0.04);
     },
     violinist() {
@@ -2941,7 +3106,7 @@ function useSkill() {
       const cut = Math.min(before, 12);
       if (hiFear) player.fear = Math.max(0, player.fear - cut); else player.madness = Math.max(0, player.madness - cut);
       addText(player.x, player.y - 98, cut > 0 ? `${hiFear ? '공포' : '광기'} -${Math.round(cut)}% 진정` : '광기의 진혼곡', '#ffd0e6', true);
-      toast('광기의 진혼곡 — 범위 내 적 2초간 혼란·둔화'+(cut > 0 ? ` · ${hiFear ? '공포' : '광기'} ${Math.round(cut)}% 진정` : ''), 'violet');
+
       App.shake = 7; App.hitstop = Math.max(App.hitstop, 0.03);
     },
     mirror_witch() {
@@ -2950,7 +3115,7 @@ function useSkill() {
       fx.push({ type: 'ring', x: pc.x, y: pc.y, t: 0, dur: 0.55, r0: 14, r1: 100, col: '#9fd6e8' });
       sparks(player.x, player.y - 28, 16, '#bfeaff', null, 1.6, 1.15);
       addText(player.x, player.y - 98, '거울 프리즘 방벽 (3.5초)', '#bfeaff', true);
-      toast('거울 프리즘 방벽 — 3.5초간 적 탄막을 반사하고 스친 적을 베어낸다', 'violet');
+
       player.buffs.lightT = Math.max(player.buffs.lightT || 0, 3.5);
       App.shake = 4;
     },
@@ -2964,7 +3129,7 @@ function useSkill() {
       bloodBurst(player.x, player.y - 30, 16, null, '#c2282f', 1.15);
       smokePuff(player.x, player.y, 7, '#4a1a1e', 20);
       addText(player.x, player.y - 98, `피거머리 대발생 · 회복 상한 ${cap}HP`, '#ff8a8a', true);
-      toast(`피거머리 대발생 — 4초 지속 출혈 (회복 틱당 ${L.skillTickHeal} · 1회 최대 ${cap}HP)`, 'red');
+
       App.shake = 5;
     },
     jester() {
@@ -2992,7 +3157,7 @@ function useSkill() {
         addText(player.x, player.y - 100, `적중 ${hits} — 3초간 치명 +${Math.round(player.buffs.carnivalCrit * 100)}% · 공속 +${Math.round(player.buffs.carnivalSpd * 100)}%`, '#ffd0a0', true);
       }
       addMadness(4);
-      toast('광기의 대낫 원무 — 전방 240° 핏빛 초승달 베기' + (hits > 0 ? ` · 적중 ${hits}` : '') + ' · 광기 +4', 'red');
+
       App.shake = 9; App.hitstop = Math.max(App.hitstop, 0.045);
     },
     /* ===== v2.5.3 신규 5직업 고유 스킬(Q) ===== */
@@ -3010,7 +3175,7 @@ function useSkill() {
       fx.push({ type: 'slash', style: 'greatsword', x: pc.x, y: pc.y, aim, range: 76, arc: 1.1, t: 0, dur: 0.22, col: '#ff2a3a', col2: '#5a0a14', r: 3, wtype: 'chakram', heavy: true, dir: 1, swingDur: 0.14 });
       sparks(bx, by, 8, '#ff6a6a', aim, 1.0, 1.1);
       addText(player.x, player.y - 98, '혈월 분열 난무!', '#ff5a5a', true);
-      toast('혈월 분열 난무 — 5갈래 혈월 차크람이 던전 벽에서 최대 2회 바운스 후 일괄 회수되며 경로의 적을 관통·출혈', 'red');
+
       App.shake = 7; App.hitstop = Math.max(App.hitstop, 0.03);
     },
     ash_keeper() {
@@ -3034,7 +3199,7 @@ function useSkill() {
         }
       }
       addText(player.x, player.y - 98, '횃불 +20% · 공포 -12% · 시야 확장', '#ffd76b', true);
-      toast('꺼지지 않는 업화 — 등불이 어둠을 밝히고 횃불 +20% · 공포 -12% 회복, 불꽃 고리로 주변 적 화상', 'gold');
+
       App.shake = 6; App.hitstop = Math.max(App.hitstop, 0.03);
     },
     chain_warden() {
@@ -3062,7 +3227,7 @@ function useSkill() {
         }
       }
       addText(player.x, player.y - 98, '사슬 지옥 회오리' + (pulled ? ' · ' + pulled + '명 끌어당김' : ''), '#ffd0a0', true);
-      toast('사슬 지옥 회오리 — 주변 적을 중앙으로 끌어당겨(보스 제외) 강타·기절', 'gold');
+
       App.shake = 11; App.hitstop = Math.max(App.hitstop, 0.05);
     },
     bone_collector() {
@@ -3079,7 +3244,7 @@ function useSkill() {
         fx.push({ type: 'ring', x: sx, y: sy - 14, t: 0, dur: 0.4, r0: 6, r1: 30, col: '#9be27a' });
       }
       addText(player.x, player.y - 98, '해골 뼈무덤 · 영혼불 해골 3', '#9be27a', true);
-      toast('해골 뼈무덤 — 뼈가시 덫(지속 피해·둔화) + 영혼불 자폭 해골 3마리', 'violet');
+
       App.shake = 5;
     },
     thorn_chainer() {
@@ -3104,7 +3269,7 @@ function useSkill() {
         }
       }
       addText(player.x, player.y - 100, '혈사슬 오망진' + (hits ? ' · ' + hits + '명 절단' : ''), '#ff6a6a', true);
-      toast('혈사슬 오망진 — 핏빛 사슬 오망성 결계가 범위 내 모든 적을 X자로 교차 절단·강한 출혈', 'red');
+
       App.shake = 9; App.hitstop = Math.max(App.hitstop, 0.04);
     },
     /* ===== v2.5.4 신규 23번째 직업 고유 스킬(Q) ===== */
@@ -3115,7 +3280,7 @@ function useSkill() {
       player.shearsQ = { left: C.qHits - 1, t: C.qInterval, idx: 1, aim: aim, dmgV: dmgV, R: C.qRange, ARC: C.qArc };
       shearsQHit(0);
       addText(player.x, player.y - 98, '싹둑 난도질!', '#ff8a92', true);
-      toast('싹둑 난도질 — 전방 4연속 가위질 · 붉은 실 꿰매 둔화(2.5초) · 중앙선 적중 시 피해 +35%·치명타 데미지 +50%', 'red');
+
       App.shake = Math.max(App.shake, 6); App.hitstop = Math.max(App.hitstop, 0.03);
     },
     /* ===== v2.5.6 신규 6직업 고유 스킬(Q) ===== */
@@ -3128,7 +3293,7 @@ function useSkill() {
       fx.push({ type: 'rune', x: tx, y: ty, r: C.r * 0.9, t: -C.fly, dur: C.fly + 0.5, col: '#ff3a4a' });
       fx.push({ type: 'ring', x: tx, y: ty, t: -C.fly, dur: C.fly, r0: C.r, r1: C.r * 0.2, col: '#ff3a4a', flat: 1 });
       addText(player.x, player.y - 98, '피의 성창 투창!', '#ff6a6a', true);
-      toast('피의 성창 투창 — 착탄 지점에 핏빛 충격파·창가시 폭발, 범위 내 적 3초간 붉은 사슬 속박(이동 정지) + 출혈', 'red');
+
       App.shake = Math.max(App.shake, 5); App.hitstop = Math.max(App.hitstop, 0.02);
     },
     horn_halberdier() {
@@ -3157,7 +3322,7 @@ function useSkill() {
       fx.push({ type: 'explosion', x: ex, y: ey, t: -C.delay, dur: 0.4, r: C.R * 0.82, col: '#ff7a3a' });
       fx.push({ type: 'crack', x: ex, y: ey, r: Math.round(C.R * 0.9), t: -C.delay, dur: 0.85, col: '#ffb14a', seed: (uid * 41) % 1000 });
       addText(player.x, player.y - 98, '쌍월 파천참!', '#ffb14a', true);
-      toast('쌍월 파천참 — 360° 쌍월 회전 베기 후 전방 지면 거대 초승달 파쇄 폭발(광역 넉백 + 강출혈)', 'red');
+
       App.shake = Math.max(App.shake, 8); App.hitstop = Math.max(App.hitstop, 0.04);
     },
     blind_iaido() {
@@ -3169,7 +3334,7 @@ function useSkill() {
       fx.push({ type: 'slash', style: 'katana', x: pc.x, y: pc.y, aim: aim, range: 64, arc: 2.4, t: 0, dur: 0.26, col: '#ffd6c2', col2: '#7a1018', r: 3, wtype: 'parry_katana', heavy: false, dir: 1, swingDur: 0.14 });
       sparks(player.x, player.y - 30, 10, '#fff2c4', null, 1.2, 1.0);
       addText(player.x, player.y - 100, '심안 발도 · 발도 태세 (1.5초)', '#ffe6a8', true);
-      toast('심안 발도 · 발도 태세 — 1.5초간 이동·평타·패링 가능, 벤 적에게 발도 표식. Q 재입력 또는 1.5초 만료 시 찰칵 납도 후 참격 일제 폭발(쿨은 납도 후 시작)', 'gold');
+
       App.shake = Math.max(App.shake, 3);
     },
     monster_butcher() {
@@ -3178,7 +3343,7 @@ function useSkill() {
       player.butcherQ = { left: C.hits - 1, t: C.interval, idx: 1, aim: aim, dmgV: dmgV };
       butcherQHit(0);
       addText(player.x, player.y - 98, '광란의 도축 난도질!', '#ff5a5a', true);
-      toast('광란의 도축 난도질 — 전방 8연속 초고속 교차 난도질 · 광역 출혈 · 처치 시 HP +' + (C.heal || 4), 'red');
+
       App.shake = Math.max(App.shake, 5); App.hitstop = Math.max(App.hitstop, 0.025);
     },
     blood_brawler() {
@@ -3187,7 +3352,7 @@ function useSkill() {
       player.brawlerQ = { left: C.hits - 1, t: C.interval, idx: 1, aim: aim, dmgV: dmgV };
       brawlerQHit(0);
       addText(player.x, player.y - 98, '철혈 연타!', '#ff8a5a', true);
-      toast('철혈 연타 · 파쇄권 — 6연속 주먹 잔상 러시 후 정권 충격파 폭발(강한 넉백 + 1.2초 기절)', 'red');
+
       App.shake = Math.max(App.shake, 5); App.hitstop = Math.max(App.hitstop, 0.025);
     },
     mask_duelist() {
@@ -3212,7 +3377,7 @@ function useSkill() {
         }
       }
       addText(player.x, player.y - 98, '심홍 결투 인장' + (marks ? ' · ' + marks + '명 각인' : ''), '#ff6a8a', true);
-      toast('심홍 결투 인장 — 0.4초 뒤 각인된 모든 적의 심장에 관통 폭발 + 강출혈', 'red');
+
       App.shake = Math.max(App.shake, 6); App.hitstop = Math.max(App.hitstop, 0.03);
     },
     /* ===== v2.5.7 2차 신규 5직업 고유 스킬(Q) ===== */
@@ -3256,6 +3421,11 @@ function useSkill() {
     mind_avatar() {
       /* 정화의 천벌 — 하늘에서 순백·황금빛 정화 빛기둥·마법진 강림 → 광역 피해·1.5초 기절 + 공포·광기 -15% + 횃불 +35% 회복 */
       mindAvatarQCast(aim, dmgV);
+    },
+    /* ===== v2.6.2 40번째 신입 직업 고유 스킬(Q) ===== */
+    nameless_knight() {
+      /* 백전노장의 검무 · 호위 일섬 — 반경 150px 적 투사체 전부 상쇄 → 짧은 파고들기 + 정밀 연참(2~3연속) → 4초간 호위 태세 */
+      oathKnightQCast(aim, dmgV);
     }
   };
   if (C[player.cls]) C[player.cls]();
@@ -3291,6 +3461,8 @@ function tryRoll() {
 function slotCount() { return hasRelic('pack') ? 3 : 2; }
 function swapWeapon(idx) {
   if (App.mode !== 'run' || App.modal || !player) return;
+  /* v2.6.2 무명의 노기사 — 전용 무기 고정(교체 불가 · 슬롯 1 고정, 도굴꾼의 등짐을 들어도 교체 불가) */
+  if (player.cls === 'nameless_knight') { addText(player.x, player.y - 84, '서약의 강철검 — 교체 불가', '#dfe9f2', false); return; }
   const sc = slotCount();
   if (idx == null) idx = (player.slot + 1) % sc;
   if (idx >= sc) { toast('🎒 도굴꾼의 등짐이 있어야 3번 슬롯을 쓸 수 있다', 'red'); return; }
@@ -3936,6 +4108,14 @@ function updateRun(dt) {
     else { player.x = lerp(gd.x1, gd.x0, u); player.y = lerp(gd.y1, gd.y0, u); if (gd.t <= 0) player.galeDash = null; }
   }
   if (player.slotQ) { const q = player.slotQ; q.t -= dt; if (q.t <= 0) { player.slotQ = null; desireSlotResolve(q); } }
+  /* v2.6.2 무명의 노기사 Q — 정밀 연참 지연 큐 + 호위 태세/호위 경감 타이머 */
+  if (player.oathQ) {
+    const q = player.oathQ; q.t -= dt; const iv = (typeof OATH_Q_CFG !== 'undefined') ? OATH_Q_CFG.interval : 0.09;
+    while (q.t <= 0 && q.left > 0) { const idx = q.idx; q.idx++; q.left--; q.t += iv; oathKnightQHit(idx); }
+    if (q.left <= 0) player.oathQ = null;
+  }
+  if (player.buffs.oathGuard > 0) player.buffs.oathGuard = Math.max(0, player.buffs.oathGuard - dt);
+  if (player.buffs.oathWard > 0) player.buffs.oathWard = Math.max(0, player.buffs.oathWard - dt);
   /* v2.5.7 2차 신규 5직업 Q 타이머/큐 — 성채 철창 착탄 · 마탄 연쇄 도탄 · 중갑 탄막 폭풍 + 시전 중 피해 감소 */
   if (player.arbalistQ) { const q = player.arbalistQ; q.t -= dt; if (q.t <= 0) { player.arbalistQ = null; arbalistQImpact(q); } }
   if (player.freischutzQ) {
@@ -6694,11 +6874,12 @@ function drawPlayerWeapon(c, p, dir) {
   }
   // ---- 공격 중 무기 잔상 제거 (v2.1.1: 궤적 잔상이 무기 완전체를 1~2겹 더 그려 '무기가 여러 개 겹쳐 보이던' 문제 수정)
   // 휘두름은 팔·손 관절 회전 + 몸통 런지 + 검기 호(fx slash) 만으로 표현하고, 들고 있는 무기는 항상 한 자루만 그린다.
+  const _oathTier = (w.type === 'oath_steel_sword' && typeof oathSwordTier === 'function' && p.cls === 'nameless_knight') ? oathSwordTier() : 0;
   const drawHeld = (x, y, a, scMul, solo) => {
     c.save(); c.translate(x, y); c.rotate(a); if (Math.cos(a) < 0) c.scale(1, -1);
     const sc = WP.sc * (0.86 + w.rarity * 0.04) * (scMul || 1);
     c.scale(sc, sc);
-    const opt = HW ? { hw: true, solo: !!solo } : (solo ? { solo: true } : undefined);
+    const opt = HW ? { hw: true, solo: !!solo, tier: _oathTier } : (solo ? { solo: true, tier: _oathTier } : { tier: _oathTier });
     if (w.rarity >= 2 && p.atkAnim) { c.save(); _glow(c, R.glow, w.rarity === 3 ? 18 : 12); drawWeaponShape(c, w.type, w.rarity, App.time, opt); c.restore(); }
     else drawWeaponShape(c, w.type, w.rarity, App.time, opt);
     c.restore();

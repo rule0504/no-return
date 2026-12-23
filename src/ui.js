@@ -537,7 +537,8 @@ function openBuildModal() {
     : `<p class="bdEmpty">아직 가진 유물이 없다. 상자·유물 제단·중간보스를 노려라.</p>`;
   const mods = (run && run.eventMods && run.eventMods.dmg) ? `<div class="bdMods">기묘 이벤트 보정 — 피해 +${Math.round(run.eventMods.dmg * 100)}%</div>` : '';
   /* v2.6.1 욕망의 화신 고유 패시브 「탐욕의 저울」 — 내 빌드 창에도 현재 코인 스택 반영 */
-  const clsPassive = (player.cls === 'desire_avatar' && typeof desireGreedStacks === 'function') ? `<div class="bdMods" data-testid="buildPassive">⚖️ 탐욕의 저울 — 보유 코인 ${run.coins} · 피해 +${Math.round(desireGreedStacks() * 6)}% (${desireGreedStacks()}/8스택 · 코인 50개당 +6%, 최대 +48%)</div>` : '';
+  const clsPassive = (player.cls === 'desire_avatar' && typeof desireGreedStacks === 'function') ? `<div class="bdMods" data-testid="buildPassive">⚖️ 탐욕의 저울 — 보유 코인 ${run.coins} · 피해 +${Math.round(desireGreedStacks() * 6)}% (${desireGreedStacks()}/8스택 · 코인 50개당 +6%, 최대 +48%)</div>` : ''
+    + (player.cls === 'nameless_knight' && typeof oathPassiveActive === 'function' ? `<div class="bdMods" data-testid="buildPassive">🛡️ 이뤄지지 못한 기사도 — ${oathPassiveActive() ? '발동 중' : '대기'} (체력 ${Math.round(player.hp / player.maxHp * 100)}% · 반경 220px 파티원 ${oathPartyNear() ? '있음' : '없음'}) · 받는 피해 -10% · 치명타 확률 +15%</div><div class="bdMods" data-testid="buildOathSword">⚔ 서약의 강철검 ${typeof oathSwordTier === 'function' ? oathSwordTier() : 1}단계 · ${typeof oathTierName === 'function' ? oathTierName() : ''} — 연마 XP ${run.swordXp || 0}/${typeof oathNextXpNeed === 'function' && oathNextXpNeed() != null ? oathNextXpNeed() : 'MAX'} · 교체 불가(분해 시 연마 흡수)</div>` : '');
   const m = openModal(`
     <h3>📜 내 빌드</h3><div class="mSub">MY BUILD · 축복 ${bless.length}/${maxB} · 유물 ${owned.length}/${RELICS.length} · 시너지 ${syns.length}/${SYNERGIES.length}</div>
     ${clsPassive}${mods}${blessHtml}
@@ -673,6 +674,25 @@ function weaponCardHtml(w, label, found) {
 }
 function openWeaponModal(p) {
   const fw = p.weapon;
+  /* v2.6.2 무명의 노기사 — 전용 검 고정(교체 불가): 발견한 무기는 분해해 연마 XP + 코인으로 흡수 */
+  if (player && player.cls === 'nameless_knight' && typeof OATH_SWORD_CFG !== 'undefined') {
+    const r = clamp(fw.rarity | 0, 0, 3), xp = OATH_SWORD_CFG.dismantleXp[r], coin = OATH_SWORD_CFG.dismantleCoin[r];
+    const ot = oathSwordTier(), need = oathNextXpNeed();
+    const m = openModal(`
+      <h3>무기 분해 · 연마 흡수</h3><div class="mSub">OATH STEEL SWORD · 교체 불가 — 연마 XP로 환원</div>
+      <p style="text-align:center;font-size:13px;color:#dfe9f2">무명의 노기사는 <b>서약의 강철검</b> 한 자루만 쓴다. 주운 무기는 베어 부숴 <b>연마 XP +${xp} · 코인 +${coin}</b>로 흡수한다.</p>
+      <div class="wcmp">${weaponCardHtml(fw, 'FOUND · 발견', true)}${weaponCardHtml(player.weapons[0], 'MY OATH · 내 검', false)}</div>
+      <div class="bdMods" data-testid="oathAbsorbInfo">현재 ${ot}단계 · ${oathTierName(ot)} — 연마 XP ${run.swordXp || 0}${need == null ? ' (MAX)' : ' / ' + need} → 분해 흡수 후 XP ${(run.swordXp || 0) + xp}</div>
+      <div class="mBtns"><button class="ironBtn purple" data-testid="oathAbsorb"><span class="btnMain">연마 흡수 (분해)</span><span class="btnSub">+${xp} 연마 XP · +${coin} 코인</span></button>
+      <button class="ironBtn" data-testid="leaveWeapon"><span class="btnMain">LEAVE</span><span class="btnSub">두고 간다</span></button></div>`, 'weapon');
+    const cvs = m.querySelectorAll('.wcard canvas');
+    if (cvs[0]) paintWeaponIcon(cvs[0], fw);
+    if (cvs[1] && player.weapons[0]) paintWeaponIcon(cvs[1], player.weapons[0]);
+    m.querySelector('[data-testid="oathAbsorb"]').addEventListener('click', () => { const ok = oathDismantleWeapon(p); if (!ok) { closeModals(); return; } closeModals(); updateHud(); });
+    m.querySelector('[data-testid="leaveWeapon"]').addEventListener('click', () => { closeModals(); });
+    modalOpen('weapon');
+    return;
+  }
   const sc = (typeof slotCount === 'function') ? slotCount() : 2;
   let cards = '';
   for (let i = 0; i < sc; i++) cards += weaponCardHtml(player.weapons[i], 'SLOT ' + (i + 1), false);
@@ -1079,6 +1099,7 @@ function openGameGuideModal() {
       <section class="guideCard wide"><h4>⑮ v2.5.9 5대 극단 화신(총 39직업) · 신규 무기 5종(총 39종) · 정신(SANITY) Q 스킬 특화</h4><p><b>5대 극단 화신</b> — 스탯 하나만 10(MAX), 나머지 0. <b>파괴의 화신</b>(STR 10 · 흑요석 파쇄 망치 · Q 「대지 붕괴 · 단죄의 일격」) · <b>질풍의 화신</b>(SPD 10 · 질풍의 3지 클로 · Q 「무한 잔영 난무」) · <b>불멸의 화신</b>(VIT 10 · 피의 성채 대방패 · Q 「피의 요새 · 불멸의 포효」) · <b>욕망의 화신</b>(GREED 10 · 탐욕의 황금 대저울 · Q 「욕망의 태엽 슬롯」) · <b>깨달음의 화신</b>(SANITY 10 · 성흔의 만다라 광륜 · Q 「정화의 천벌」). <b>정신(SANITY) 상향</b>: 포인트당 <b>Q 스킬 피해 +4% · Q 쿨타임 -2%</b> 추가 (인런 <b>정신 집중</b>은 절반 효율로 회당 Q 피해 +2% · Q 쿨타임 -1%).</p></section>
       <section class="guideCard wide"><h4>⑯ v2.6.0 전 층 몹·중간보스·보스 8프레임 모션 · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정</h4><p><b>8프레임 모션</b> — 전 층 일반 몹 26 · 중간보스 16 · 보스 8 = 50종 모두 <b>걷기 8프레임 루프</b> + <b>공격 8프레임</b>(선딜 0~4 → 타격 5 → 회수 6·7, 공격 뒤 묵직한 회수 홀드) 재생. 체급이 무거울수록 느리고 위압적(일반 5.5~7.5fps · 중간보스 4.1~4.8 · 보스 2.4~3.2). 파티 원격 몹도 같은 모션. <b>욕망의 화신 Q</b> — 제단 낙하 거리 132 · 제단 r 82 · 2타 반경 180 · 1타 넉백 완화(50). <b>폰 UI</b> — 축복·무기 비교 모달 세로 잘림 0(3슬롯 4열) · 모달 중 터치 버튼 숨김 · 닫힌 직후 0.25초 관통 입력 무시.</p></section>
       <section class="guideCard wide"><h4>⑰ v2.6.1 욕망의 화신 상향 · 생명(VIT) 상향 — 탐욕의 황금 대저울 · 욕망의 태엽 슬롯 · 고유 패시브 「탐욕의 저울」</h4><p><b>전용 무기 「탐욕의 황금 대저울」</b> — 피해 <b>23→29</b> · 공격 주기 <b>0.56→0.48초</b> (초당 DPS 41.1→60.4, 치명타 35% · 근접 평균 대비 충분한 손맛). 특성 그대로: 치명타 적중 시 추가 코인 드롭. <b>Q 「욕망의 태엽 슬롯」</b> — 1타 <b>×1.55 (+14)</b> (이전 ×1.25 +10) · 2타 3릴 배율: 트리플 왕관 <b>×2.6</b>(확정 치명 · 금화 14) · 트리플 성배 <b>×1.85</b>(HP 회복 · 공포 -10) · 해골 2일치 <b>×1.85</b> · 트리플 해골 <b>×1.65</b>(강출혈) · 불일치 <b>×1.35</b>(광기 +3). 제단 낙하 거리 132 · 반경 180 · 1타 넉백 50 은 v2.6.0 그대로. <b>고유 패시브 「탐욕의 저울」</b> — <b>보유 코인 50개당 피해 +6%</b> (최대 8스택 = <b>+48%</b> · 곱연산 · HUD에 현재 스택 칩 표시). <b>생명(VIT) 상향</b> — 로비 <b>VIT 1당 최대 HP +20</b>(기존 +10) · <b>받는 피해 -2%</b> / 칸 (합산 최대 35% 감쇄) · 인런 <b>생명 연마(upg.VIT)</b>는 절반 효율로 <b>최대 HP +10 · 받는 피해 -1%</b>/칸.</p></section>
+      <section class="guideCard wide"><h4>⑱ v2.6.2 40번째 신규 직업 「무명의 노기사」 · 40번째 전용 무기 「서약의 강철검」 (4단계 자체 연마)</h4><p><b>무명의 노기사</b> — 기사가 될 재능도 작위도 얻지 못한 채 늙었지만 평생 갈고닦은 칼 실력과 기사도만은 놓지 않은 백발 안대의 종자(스탯 <b>2·2·2·2·2 = 10pt</b>, 200 GEM 해금). <b>고유 패시브 「이뤄지지 못한 기사도」</b> — 체력 <b>50% 이하</b>이거나 주변 <b>220px 이내 생존 파티원</b>이 있으면 <b>받는 피해 -10%</b>(VIT 감쇄와 별도 곱연산) · <b>치명타 확률 +15%</b> (HUD·내 빌드에 상태 표시). <b>전용 무기 「서약의 강철검」</b> — 교체 불가(슬롯 1 고정 · 도굴꾼의 등짐도 무기 교체 불가), 바닥·상자의 다른 무기는 <b>분해해 연마 XP + 코인으로 흡수</b>(일반 +25 · 희귀 +40 · 영웅 +60 · 심연 +85). 적 처치로도 연마 XP(일반 +6 · 엘리트/중간보스 +25 · 보스 +60) → <b>1단계 낡은 철검</b>(27·0.44·122) → <b>2단계 잘 닦인 강철검</b>(XP 100 · 피해 +25% · 사거리 132) → <b>3단계 다마스커스 명검</b>(XP 260 · 피해 +55% · 공속 +12% · 치명 +10% · 사거리 140) → <b>4단계 백은 극한의 명검</b>(XP 480 · 피해 +90% · 공속 +20% · 치명 +20% · 사거리 148 · <b>평타 궤적의 적 투사체 상쇄</b>). <b>Q 「백전노장의 검무 · 호위 일섬」</b>(쿨 10초, 마법·오라 없는 순수 강철 검술) — 시전 즉시 반경 <b>150px 적 투사체 전부 상쇄</b> → 조준 방향으로 짧게 파고들며 정밀 연참(1~2단계 2연참 / 3~4단계 3연속 난무 + 출혈·경직) → <b>4초간 호위 태세</b>(본인 받는 피해 <b>-35%</b>, 반경 220px 파티원 <b>-25%</b>).</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
@@ -1121,7 +1142,11 @@ function updateSlotIcons(rerender) {
     if (w) {
       el.classList.add(RARITY[w.rarity].tag);
       paintWeaponIcon(el.querySelector('canvas'), w);
-      el.querySelector('.slotRar').textContent = RARITY[w.rarity].ko + (w.curse ? ' · ' + CURSES[w.curse].ko.slice(0, 2) : '');
+      if (w.type === 'oath_steel_sword' && player.cls === 'nameless_knight') {
+        /* v2.6.2 서약의 강철검 — HUD 슬롯에 현재 연마 단계 배지 */
+        const ot = oathSwordTier();
+        el.querySelector('.slotRar').textContent = `강철검 ${ot}단계 · ${oathTierName(ot)}`;
+      } else el.querySelector('.slotRar').textContent = RARITY[w.rarity].ko + (w.curse ? ' · ' + CURSES[w.curse].ko.slice(0, 2) : '');
     } else {
       paintWeaponIcon(el.querySelector('canvas'), null);
       el.querySelector('.slotRar').textContent = '—';
@@ -1138,6 +1163,13 @@ function updateSlotText() {
     const nm = el.querySelector('.slotName');
     const rl = el.querySelector('.slotReload'), rlb = rl ? rl.querySelector('b') : null;
     if (!w) { nm.textContent = '빈 슬롯'; if (rl) rl.classList.remove('on'); return; }
+    /* v2.6.2 서약의 강철검 — 슬롯에 연마 단계 + XP 게이지 표시 */
+    if (w.type === 'oath_steel_sword' && player.cls === 'nameless_knight' && typeof OATH_SWORD_CFG !== 'undefined') {
+      const ot = oathSwordTier(), need = oathNextXpNeed();
+      nm.textContent = need == null ? `서약의 강철검 4단계 · XP MAX` : `서약의 강철검 ${ot}단계 · XP ${run.swordXp || 0}/${need}`;
+      if (rl) rl.classList.remove('on');
+      return;
+    }
     const mag = wMag(w);
     if (mag > 0) {
       // v2.1 슬롯별 독립 탄창·장전 — 비활성 슬롯도 남은 장전 시간과 진행 바가 보인다
@@ -1190,6 +1222,18 @@ function updateHud() {
   if (p.cls === 'desire_avatar' && typeof desireGreedStacks === 'function') {
     const gs = desireGreedStacks();
     chips.push(`<span class="buffChip buff" data-testid="chipAvariceDesire" title="보유 코인 50개당 피해 +6% (최대 8스택 = +48%) — 현재 ${gs}스택 · 보유 코인 ${run.coins}">탐욕의 저울 +${Math.round(gs * 6)}% (${gs}/8)</span>`);
+  }
+  /* v2.6.2 호위 태세 파티원 경감 칩 — 무명의 노기사 Q 반경 220px 안의 다른 직업 파티원에게도 표시 */
+  if (p.buffs.oathWard > 0) chips.push(`<span class="buffChip rune" data-testid="chipOathWard">호위 경감 받는 피해 -25% ${Math.ceil(p.buffs.oathWard)}s</span>`);
+  /* v2.6.2 무명의 노기사 — 고유 패시브 「이뤄지지 못한 기사도」 상태 칩 · 호위 태세 버프 칩 · 연마 단계 */
+  if (p.cls === 'nameless_knight' && typeof oathPassiveActive === 'function') {
+    const pa = oathPassiveActive();
+    chips.push(`<span class="buffChip ${pa ? 'buff' : 'rune'}" data-testid="chipOathPassive" title="체력 50% 이하이거나 반경 220px 이내 생존 파티원이 있으면 받는 피해 -10% · 치명타 확률 +15%">${pa ? '🛡 이뤄지지 못한 기사도 발동' : '이뤄지지 못한 기사도 대기'} · 받는 피해 -10% · 치명 +15%</span>`);
+    if (p.buffs.oathGuard > 0) chips.push(`<span class="buffChip buff" data-testid="chipOathGuard">호위 태세 받는 피해 -35% ${Math.ceil(p.buffs.oathGuard)}s</span>`);
+    if (typeof oathSwordTier === 'function') {
+      const ot = oathSwordTier(), need = oathNextXpNeed();
+      chips.push(`<span class="buffChip buff" data-testid="chipOathSword">서약의 강철검 ${ot}단계 · ${oathTierName(ot)}${need == null ? ' (MAX)' : ` · XP ${run.swordXp || 0}/${need}`}</span>`);
+    }
   }
   if (typeof hasRelic === 'function') document.body.classList.toggle('hasPack', !!hasRelic('pack'));
   EL.buffRow.innerHTML = chips.join('');
@@ -1247,7 +1291,7 @@ function updateHud() {
     const it = (typeof nearestInteractTarget === 'function') ? nearestInteractTarget() : null;
     if (it) {
       hint = it.kind === 'revive' ? ((it.ref && it.ref.name) || '파티원') + ' 부활시키기 (가까이서 누르기)'
-        : it.kind === 'chest' ? '상자 열기' : it.kind === 'weapon' ? `[${wFullName(it.ref.weapon)}] 비교하기` : it.kind === 'relic' ? '정체불명의 유물 확인' : it.kind === 'remains' ? '유해 회수'
+        : it.kind === 'chest' ? '상자 열기' : it.kind === 'weapon' ? (player.cls === 'nameless_knight' ? `[${wFullName(it.ref.weapon)}] 분해 → 연마 흡수` : `[${wFullName(it.ref.weapon)}] 비교하기`) : it.kind === 'relic' ? '정체불명의 유물 확인' : it.kind === 'remains' ? '유해 회수'
         : it.kind === 'campfire' ? '캠프 모닥불 — 코인 강화' : it.kind === 'confession' ? '피의 고해소 — 광기를 다룬다' : it.kind === 'altar' ? '젬 추출 제단 — 300 코인 → 10 GEM'
         : it.kind === 'event' ? `기묘한 이벤트 — ${(EVENT_MAP[it.ref.evId] || {}).ko || '?'}`
         : it.kind === 'door' ? `${ROOMS[it.ref.type].ko} 문으로 진입`

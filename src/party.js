@@ -750,10 +750,10 @@ function partyRemoteAttackFx(m, w, aim, dir, crit) {
   const R = (typeof RARITY !== 'undefined' && RARITY[w.rarity]) || { col: '#d9c2ff', col2: '#5a3a8a' };
   const col = fxDef.col || R.col, W = wStats(w);
   const pc = { x: m.rx + Math.cos(aim) * 4, y: m.ry - 28 + Math.sin(aim) * 4 };
-  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd', 'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales'].indexOf(wt) >= 0;
+  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd', 'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales', 'oath_steel_sword'].indexOf(wt) >= 0;
   if (isArc) {
     const style = fxDef.style || 'greatsword';
-    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : (wt === 'giant_shears' || wt === 'double_halberd' ? 0.28 : (wt === 'spiral_lance' ? 0.22 : 0.25)))))));
+    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : (wt === 'giant_shears' || wt === 'double_halberd' ? 0.28 : (wt === 'spiral_lance' ? 0.22 : (wt === 'oath_steel_sword' ? 0.22 : 0.25))))))));
     fx.push({ type: 'slash', style: style, x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: col, col2: R.col2, r: w.rarity, wtype: wt, heavy: W.dmg >= 20, crit: !!crit, dir: dir || 1, swingDur: 0.16, remote: true });
     /* v2.5.3 철제 유성추 사슬 궤적 · 눈알 룬 사슬낫 2단 사슬 연장 궤적 */
     if (wt === 'meteor_hammer') fx.push({ type: 'ring', x: pc.x + Math.cos(aim) * W.range * 0.72, y: pc.y + Math.sin(aim) * W.range * 0.72, t: 0.04, dur: 0.26, r0: 8, r1: 44, col: '#d9a45c', flat: 1, remote: true });
@@ -1136,6 +1136,31 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
       push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.52, r0: 18, r1: R, col: '#ffe08a', flat: 1 });
       push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.46, r0: 14, r1: R, col: '#fff4c8', flat: 1 });
       embers(tx, ty, 16, '#ffe9a0', R * 0.55); sparks(tx, ty, 12, '#fff8e0', null, 1.6, 1.2);
+      break;
+    }
+    /* ===== v2.6.2 무명의 노기사 Q 시각 이펙트 — 순수 강철 검선 호 + 스파크 (원형 돔 없음) + 반경 220px 파티원 호위 경감 ===== */
+    case 'nameless_knight': {
+      const C = (typeof OATH_Q_CFG !== 'undefined') ? OATH_Q_CFG : { deflectR: 150, dash: 62, range: 132, arc: 1.25, interval: 0.09, guardDur: 4.0, wardR: 220, partyDr: 0.25 };
+      const R = C.deflectR;
+      for (let k = 0; k < 5; k++) {
+        const a = aim + (k - 2) * 0.56 + (k % 2 ? 0.16 : -0.12);
+        push({ type: 'slash', style: 'oath', x: pc.x, y: pc.y, aim: a, range: R * (0.7 + 0.06 * k), arc: 0.62, t: -k * 0.02, dur: 0.2, col: (k % 2 ? '#c9d6e2' : '#f4f9ff'), col2: '#6f7c88', r: 2, wtype: 'oath_steel_sword', heavy: false, dir: (k % 2 ? -1 : 1), swingDur: 0.09 });
+      }
+      const dx = cs * C.dash, dy = sn * C.dash;
+      for (let k = 0; k < 3; k++) {
+        push({ type: 'slash', style: 'oath', x: pc.x + dx + Math.cos(aim + Math.PI) * 4, y: pc.y + dy + Math.sin(aim + Math.PI) * 4, aim: aim + (k - 1) * 0.14, range: C.range, arc: C.arc, t: -0.06 - k * C.interval, dur: 0.2, col: (k % 2 ? '#c9d6e2' : '#f4f9ff'), col2: '#6f7c88', r: 2, wtype: 'oath_steel_sword', heavy: true, dir: (k % 2 ? -1 : 1), swingDur: 0.09 });
+      }
+      sparks(pc.x, pc.y, 12, '#eef5ff', aim, 1.5, 1.2);
+      /* 호위 태세 — 반경 220px 안의 파티원에게 받는 피해 -25% 4초 (원격 이펙트 수신 시 로컬 플레이어가 대상) */
+      if (typeof player !== 'undefined' && player && !player.down) {
+        const dSelf = Math.hypot(player.x - mx, player.y - my);
+        const selfEcho = (player.cls === 'nameless_knight' && dSelf < 2);
+        if (!selfEcho && dSelf <= C.wardR) {
+          player.buffs.oathWard = Math.max(player.buffs.oathWard || 0, C.guardDur);
+          addText(player.x, player.y - 104, '호위 태세 — 받는 피해 -25% (4초)', '#eef5ff', true);
+          push({ type: 'slash', style: 'oath', x: player.x, y: player.y - 28, aim: aim + Math.PI, range: 66, arc: 1.5, t: 0, dur: 0.26, col: '#dfe9f2', col2: '#6f7c88', r: 2, wtype: 'oath_steel_sword', heavy: false, dir: 1, swingDur: 0.12 });
+        }
+      }
       break;
     }
     default: break;
