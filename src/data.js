@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.6.0' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.6.1' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -24,7 +24,7 @@ const ST_KO = { STR: '근력', SPD: '공속', VIT: '생명', GREED: '탐욕', SA
 const ST_DESC = {
   STR: '피해 +6%',
   SPD: '공격속도 +5% · 이동 +2%',
-  VIT: '최대 HP +10',
+  VIT: '최대 HP +20 · 받는 피해 -2%',
   GREED: '치명 +3% · 코인 +6%',
   SANITY: '공포·광기 저항 +6% · 극복 +2% · Q 스킬 피해 +4% · Q 쿨타임 -2%'
 };
@@ -39,7 +39,7 @@ const UPG_COST = [30, 55, 90, 140, 200, 280, 380, 500, 650, 830];
 const UPG_MAX = 10;
 /* v2.1 인런 코인 강화 효율 1/3 → 1/2 (로비 스탯의 절반) */
 const UPG_DESC = {
-  STR: '피해 +3%', SPD: '공격속도 +2.5% · 이동 +1%', VIT: '최대 HP +5',
+  STR: '피해 +3%', SPD: '공격속도 +2.5% · 이동 +1%', VIT: '최대 HP +10 · 받는 피해 -1%',
   GREED: '치명 +1.5% · 코인 +3%', SANITY: '공포·광기 저항 +3% · Q 스킬 피해 +2% · Q 쿨타임 -1%'
 };
 /* v2.1 레벨업 고유 스킬(Q) 성장 — 레벨당 피해 계수 +7% · 쿨타임 -3.5% (최소 60%) */
@@ -50,7 +50,9 @@ const SANITY_Q_CFG = { dmgPer: 0.04, cdPer: 0.02, upgDmgPer: 0.02, upgCdPer: 0.0
 /* v2.1 보호막(실드) — 최대치 90, 성물(소모품) 1개당 충전량 10 */
 const SHIELD_MAX = 90;
 const SHIELD_CHARGE = 10;
-/* v2.1.2: 플레이어 기본 체력 150 (최대 HP = 150 + VIT×10) — 기존 100에서 상향 */
+/* v2.6.1 생명(VIT) 상향 — 로비 VIT 1당 받는 피해 -2% · 인런 생명 연마(upg.VIT) 1당 -1%, 합산 감쇄율 상한 35% */
+const VIT_DMG_CUT = { perLob: 0.02, perUpg: 0.01, cap: 0.35 };
+/* v2.1.2: 플레이어 기본 체력 150 (v2.6.1 최대 HP = 150 + VIT×20 — 기존 VIT×10에서 상향) */
 const PLAYER_BASE_HP = 150;
 const UPG_KO = { STR: '근력 단련', SPD: '속도 수련', VIT: '생명 연마', GREED: '탐욕 각성', SANITY: '정신 집중' };
 
@@ -174,7 +176,8 @@ const CLASSES = [
     skill: { name: '피의 요새 · 불멸의 포효', short: '피의요새', desc: '최대 HP 비례 보호막을 얻으며 포효해 주변 적을 강하게 밀쳐내고, 잃은 HP에 비례하는 피의 가시 충격파를 폭발시킨다.', cd: 11 },
     pal: { cloak: '#4a4038', cloak2: '#201a16', hood: '#5a5248', trim: '#c2282f', glow: '#ff4a3a', eye: '#ff5a4a' }, head: 'mask' },
   { id: 'desire_avatar', ko: '욕망의 화신', en: 'AVATAR OF DESIRE', base: { STR: 0, SPD: 0, VIT: 0, GREED: 10, SANITY: 0 }, weapon: 'avarice_scales',
-    skill: { name: '욕망의 태엽 슬롯', short: '태엽슬롯', desc: '고딕 흑철 태엽 슬롯 제단을 내려찍어 광역 충격파를 일으킨다. 0.5초 뒤 3릴이 멈추며 룬 조합(왕관·성배·해골)에 따라 후속 폭발이 터진다 — 트리플 왕관 2.2배·100% 치명·금화 대량, 트리플 성배 1.5배·HP 회복·공포 -10%, 해골 2일치 1.6배·트리플 1.3배·강출혈, 불일치 1.0배·광기 +3.', cd: 11 },
+    skill: { name: '욕망의 태엽 슬롯', short: '태엽슬롯', desc: '고딕 흑철 태엽 슬롯 제단을 내려찍어 광역 충격파를 일으킨다. 0.5초 뒤 3릴이 멈추며 룬 조합(왕관·성배·해골)에 따라 후속 폭발이 터진다 — 트리플 왕관 2.6배·100% 치명·금화 대량, 트리플 성배 1.85배·HP 회복·공포 -10%, 해골 2일치 1.85배·트리플 1.65배·강출혈, 불일치 1.35배·광기 +3.', cd: 11 },
+    passive: { name: '탐욕의 저울', desc: '보유 코인 50개당 피해 +6% (최대 8스택 = +48%)' },
     pal: { cloak: '#5a1c22', cloak2: '#240c10', hood: '#6a2428', trim: '#e0b44a', glow: '#ffd76b', eye: '#ffe08a' }, head: 'hood' },
   { id: 'mind_avatar', ko: '깨달음의 화신', en: 'AVATAR OF ENLIGHTENMENT', base: { STR: 0, SPD: 0, VIT: 0, GREED: 0, SANITY: 10 }, weapon: 'halo_wheel',
     skill: { name: '정화의 천벌', short: '정화천벌', desc: '하늘에서 순백·황금빛 정화 빛기둥과 마법진이 강림해 광역 피해를 입히고 1.5초 기절시킨다. 공포·광기 -15%, 횃불 +35% 회복.', cd: 11 },
@@ -263,7 +266,7 @@ const WTYPES = {
   ruin_maul: { ko: '흑요석 파쇄 망치', en: 'OBSIDIAN RUIN MAUL', cat: 'melee', dmg: 32, cd: 0.78, range: 132, arc: 1.45, kb: 260, desc: '느리지만 초고딜 파쇄 강타 · 강한 넉백' },
   wind_claws: { ko: '질풍의 3지 클로', en: 'GALE TRIPLE CLAWS', cat: 'melee', dmg: 14, cd: 0.22, range: 86, arc: 1.25, kb: 26, desc: '초고속 3줄기 청록 발톱 연타' },
   blood_tower_shield: { ko: '피의 성채 대방패', en: 'BLOOD TOWER SHIELD', cat: 'melee', dmg: 22, cd: 0.60, range: 118, arc: 1.65, kb: 300, desc: '거대 가시 대방패 밀치기 · 강한 넉백' },
-  avarice_scales: { ko: '탐욕의 황금 대저울', en: 'GOLDEN SCALES OF AVARICE', cat: 'melee', dmg: 23, cd: 0.56, range: 135, arc: 1.45, kb: 110, critCoin: 3, desc: '탐욕의 황금 대저울 휘두르기 · 치명타 적중 시 추가 코인 드롭 보너스' },
+  avarice_scales: { ko: '탐욕의 황금 대저울', en: 'GOLDEN SCALES OF AVARICE', cat: 'melee', dmg: 29, cd: 0.48, range: 135, arc: 1.45, kb: 110, critCoin: 3, desc: '탐욕의 황금 대저울 휘두르기 · 치명타 적중 시 추가 코인 드롭 보너스' },
   halo_wheel: { ko: '성흔의 만다라 광륜', en: 'HALO WHEEL OF THE MANDALA', cat: 'long', dmg: 20, cd: 0.48, range: 340, pspd: 760, life: 0.62, kb: 30, pierce: 2, proj: true, desc: '회전 황금 성흔 고리 원거리 투사체 · 2체 관통' }
 };
 const WT_IDS = Object.keys(WTYPES);
@@ -1101,7 +1104,9 @@ const GUNNER_CFG = { dur: 3.0, iv: 0.055, R: 420, spd: 960, arc: 0.66, mul: 0.20
 const RUIN_Q_CFG = { dist: 96, R: 150, mul: 2.0, add: 16, kb: 320, bleed: [3.5, 2.8], riftR: 124 };
 const GALE_Q_CFG = { R: 138, dirs: 5, hits: 5, interval: 0.055, mul: 0.46, add: 3, bleed: [3.2, 2.6], dash: 54, dashT: 0.10, backT: 0.16 };
 const IMMORTAL_Q_CFG = { R: 142, shieldPct: 0.30, mul: 1.15, add: 8, lostMul: 1.25, kb: 340, bleed: [3.5, 2.8] };
-const DESIRE_Q_CFG = { dist: 132, R1: 132, mul1: 1.25, add1: 10, kb1: 50, spin: 0.5, R2: 180, mul2: 1.0, add2: 10, kb2: 150, crownMul: 2.2, chaliceMul: 1.5, skull3Mul: 1.3, skull2Mul: 1.6, mismatchMul: 1.0, coins: 14, fearCut: 10, madAdd: 3, bleed: [5.0, 3.6], healPct: 0.08 };
+const DESIRE_Q_CFG = { dist: 132, R1: 132, mul1: 1.55, add1: 14, kb1: 50, spin: 0.5, R2: 180, mul2: 1.0, add2: 10, kb2: 150, crownMul: 2.6, chaliceMul: 1.85, skull3Mul: 1.65, skull2Mul: 1.85, mismatchMul: 1.35, coins: 14, fearCut: 10, madAdd: 3, bleed: [5.0, 3.6], healPct: 0.08 };
+/* v2.6.1 욕망의 화신(desire_avatar) 고유 패시브 「탐욕의 저울」 — 보유 코인(run.coins) 50개당 피해 +6% (최대 8스택 = +48%) */
+const DESIRE_PASSIVE_CFG = { coinStep: 50, pct: 0.06, maxStacks: 8 };
 const MIND_Q_CFG = { dist: 70, R: 140, mul: 1.65, add: 14, stun: 1.5, purity: 15, torchGain: 35 };
 
 /* v2.6.0 몹·중간보스·보스 모션 시트 메타 (tools/pack_mob_v260.py 생성)

@@ -435,7 +435,7 @@ function minibossDepth() { return Math.max(2, Math.floor(((run && run.roomsPerFl
 function startRun(partyOpts) {
   const clsId = App.curClass, cls = CLASS_MAP[clsId], cs = save.classes[clsId];
   const stats = classStats(clsId);
-  const maxHp = PLAYER_BASE_HP + stats.VIT * 10;   // v2.1.2 기본 체력 150 + 생명(VIT)×10
+  const maxHp = PLAYER_BASE_HP + stats.VIT * 20;   // v2.6.1 기본 체력 150 + 생명(VIT)×20 (기존 ×10에서 상향)
   const nRooms = randRoomsForFloor(1);
   const psize = (partyOpts && partyOpts.partySize) ? clamp(partyOpts.partySize | 0, 1, PARTY_MAX) : 1;
   run = {
@@ -1287,7 +1287,14 @@ function calcDamage(base) {
   /* v2.4.0 시너지 — 피의 대성전 피해 +20% · 죽음의 수집가(3슬롯 가득) 보유 코인 100당 +4% */
   if (hasSynergy('blood_crusade')) m *= 1.20;
   if (hasSynergy('grim_collector')) m *= 1 + 0.04 * Math.floor((run.coins || 0) / 100);
+  /* v2.6.1 욕망의 화신 고유 패시브 「탐욕의 저울」 — 보유 코인 50개당 피해 +6% (최대 8스택 = +48%, 곱연산) */
+  if (player.cls === 'desire_avatar') m *= 1 + desireGreedStacks() * 0.06;
   return base * m;
+}
+/* v2.6.1 탐욕의 저울 스택 — run.coins 50개당 1스택 (최대 8스택) */
+function desireGreedStacks() {
+  const cfg = (typeof DESIRE_PASSIVE_CFG !== 'undefined') ? DESIRE_PASSIVE_CFG : { coinStep: 50, pct: 0.06, maxStacks: 8 };
+  return Math.min(cfg.maxStacks, Math.floor(((run && run.coins) || 0) / cfg.coinStep));
 }
 function critChance() {
   /* v2.4.0 핏빛 광기의 연회 — 광기 50% 이상이면 치명타 확률 100% */
@@ -2322,11 +2329,11 @@ function desireSlotResult(reels) {
   const h3 = reels[0] === 'chalice' && reels[1] === 'chalice' && reels[2] === 'chalice';
   const s3 = reels[0] === 'skull' && reels[1] === 'skull' && reels[2] === 'skull';
   const s2 = reels.filter(x => x === 'skull').length === 2 && !s3;
-  if (c3) return { kind: 'crown3', mul: C.crownMul != null ? C.crownMul : 2.2, crit: true, coins: C.coins != null ? C.coins : 14, label: '트리플 왕관 잭팟!', col: '#ffe08a', bleed: null, heal: 0, fearCut: 0, mad: 0 };
-  if (h3) return { kind: 'chalice3', mul: C.chaliceMul != null ? C.chaliceMul : 1.5, crit: false, coins: 0, label: '트리플 성배!', col: '#ff6a6a', bleed: null, heal: 1, fearCut: C.fearCut != null ? C.fearCut : 10, mad: 0 };
-  if (s3) return { kind: 'skull3', mul: C.skull3Mul != null ? C.skull3Mul : 1.3, crit: false, coins: 0, label: '트리플 해골!', col: '#e6dcc2', bleed: C.bleed || [5.0, 3.6], heal: 0, fearCut: 0, mad: 0 };
-  if (s2) return { kind: 'skull2', mul: C.skull2Mul != null ? C.skull2Mul : 1.6, crit: false, coins: 0, label: '해골 2일치!', col: '#e6dcc2', bleed: C.bleed || [5.0, 3.6], heal: 0, fearCut: 0, mad: 0 };
-  return { kind: 'mismatch', mul: C.mismatchMul != null ? C.mismatchMul : 1.0, crit: false, coins: 0, label: '릴 불일치…', col: '#c9a45c', bleed: null, heal: 0, fearCut: 0, mad: C.madAdd != null ? C.madAdd : 3 };
+  if (c3) return { kind: 'crown3', mul: C.crownMul != null ? C.crownMul : 2.6, crit: true, coins: C.coins != null ? C.coins : 14, label: '트리플 왕관 잭팟!', col: '#ffe08a', bleed: null, heal: 0, fearCut: 0, mad: 0 };
+  if (h3) return { kind: 'chalice3', mul: C.chaliceMul != null ? C.chaliceMul : 1.85, crit: false, coins: 0, label: '트리플 성배!', col: '#ff6a6a', bleed: null, heal: 1, fearCut: C.fearCut != null ? C.fearCut : 10, mad: 0 };
+  if (s3) return { kind: 'skull3', mul: C.skull3Mul != null ? C.skull3Mul : 1.65, crit: false, coins: 0, label: '트리플 해골!', col: '#e6dcc2', bleed: C.bleed || [5.0, 3.6], heal: 0, fearCut: 0, mad: 0 };
+  if (s2) return { kind: 'skull2', mul: C.skull2Mul != null ? C.skull2Mul : 1.85, crit: false, coins: 0, label: '해골 2일치!', col: '#e6dcc2', bleed: C.bleed || [5.0, 3.6], heal: 0, fearCut: 0, mad: 0 };
+  return { kind: 'mismatch', mul: C.mismatchMul != null ? C.mismatchMul : 1.35, crit: false, coins: 0, label: '릴 불일치…', col: '#c9a45c', bleed: null, heal: 0, fearCut: 0, mad: C.madAdd != null ? C.madAdd : 3 };
 }
 function desireSlotResolve(q) {
   const C = (typeof DESIRE_Q_CFG !== 'undefined') ? DESIRE_Q_CFG : { R2: 150, add2: 10, kb2: 150, healPct: 0.08 };
@@ -2364,7 +2371,7 @@ function desireSlotResolve(q) {
   App.shake = Math.max(App.shake, res.crit ? 14 : 9); App.hitstop = Math.max(App.hitstop, res.crit ? 0.06 : 0.03);
 }
 function desireAvatarQCast(aim, dmgV) {
-  const C = (typeof DESIRE_Q_CFG !== 'undefined') ? DESIRE_Q_CFG : { dist: 132, R1: 132, mul1: 1.25, add1: 10, kb1: 50, spin: 0.5, R2: 180, mul2: 1.0, add2: 10, kb2: 150 };
+  const C = (typeof DESIRE_Q_CFG !== 'undefined') ? DESIRE_Q_CFG : { dist: 132, R1: 132, mul1: 1.55, add1: 14, kb1: 50, spin: 0.5, R2: 180, mul2: 1.0, add2: 10, kb2: 150 };
   const pcx = player.x, pcy = player.y - 28;
   const tx = clamp(pcx + Math.cos(aim) * C.dist, ROOM.F.x1 + 70, ROOM.F.x2 - 70), ty = clamp(pcy + Math.sin(aim) * C.dist + 10, ROOM.F.y1 + 90, ROOM.F.y2 - 44);
   const syms = ['crown', 'chalice', 'skull'];
@@ -2616,6 +2623,12 @@ function dropCoins(x, y, total) {
 }
 
 /* ---------------- Player damage ---------------- */
+/* v2.6.1 생명(VIT) 받는 피해 감쇄율 — 로비 VIT 1당 -2% · 인런 생명 연마(upg.VIT) 1당 -1% (최대 35%) */
+function vitDamageCut() {
+  if (!player || !player.stats) return 0;
+  const c = (typeof VIT_DMG_CUT !== 'undefined') ? VIT_DMG_CUT : { perLob: 0.02, perUpg: 0.01, cap: 0.35 };
+  return Math.min(c.cap, (player.stats.VIT || 0) * c.perLob + ((run && run.upg) ? (run.upg.VIT || 0) : 0) * c.perUpg);
+}
 function hurtPlayer(amount, source) {
   if (App.mode !== 'run' || !player) return;
   if (player.god) return;
@@ -2640,6 +2653,8 @@ function hurtPlayer(amount, source) {
   if (activeCurse() === 'greed') dmg *= 1.15;
   if (hasBlessing('chain_bulwark')) dmg *= Math.max(0.3, 1 - 0.10 * blessLv('chain_bulwark'));   // 사슬 철벽 — 중첩 배율(-10%×Lv)
   if (activeCurse() === 'brittle') dmg *= 1.15;    // v2.2 유리 심장 저주 — 받는 피해 +15%
+  /* v2.6.1 생명(VIT) 상향 — VIT 1당 받는 피해 -2% · 인런 생명 연마(upg.VIT) 1당 -1%, 합산 감쇄율 최대 35% */
+  dmg *= 1 - vitDamageCut();
   // 강철의 수의 (plate + shroud): 층당 1회 피격 피해 50% 감쇠
   if (hasSynergy('steel_shroud') && player.synShroudFloor !== run.floor) {
     player.synShroudFloor = run.floor; dmg *= 0.5;
@@ -3490,11 +3505,11 @@ function buyUpgrade(key) {
   const cost = upgCost(lv);
   if (run.coins < cost) { toast('코인이 부족하다', 'red'); return false; }
   run.coins -= cost; run.upg[key]++;
-  if (key === 'VIT') { player.maxHp += 5; player.hp += 5; }
+  if (key === 'VIT') { player.maxHp += 10; player.hp += 10; }
   /* v2.4.0 시너지 혈액 할인 — 15% 확률로 무료 1회 추가 상승 */
   if (hasSynergy('blood_discount') && run.upg[key] < UPG_MAX && Math.random() < 0.15) {
     run.upg[key]++;
-    if (key === 'VIT') { player.maxHp += 5; player.hp += 5; }
+    if (key === 'VIT') { player.maxHp += 10; player.hp += 10; }
     toast(`🪙 피의 할인 — ${UPG_KO[key]} 무료 1회 추가 상승! (Lv.${run.upg[key]}/${UPG_MAX})`, 'gold');
     addText(player.x, player.y - 96, '피의 할인 +1', '#ff8a8a', true);
   }

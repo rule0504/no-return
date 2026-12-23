@@ -1,4 +1,4 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.0 전 층 몹·중간보스·보스 8프레임 모션(걷기 8 + 공격 8) · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정 (39직업 · 39무기)
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.1 욕망의 화신 상향(탐욕의 황금 대저울 · 태엽 슬롯 · 고유 패시브 「탐욕의 저울」) · 생명(VIT) 상향(최대 HP +20 · 받는 피해 감소) (39직업 · 39무기)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
 > **39직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **39종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 39종 도감 · 오프라인 PWA
@@ -6,6 +6,30 @@
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.6.1 욕망의 화신 상향 · 생명(VIT) 상향
+
+> 배포 범위: **GitHub `rule0504/no-return` `main` → GitHub Pages(<https://rule0504.github.io/no-return/>) 웹앱 전용**. 사용자 지시(`#25309`)에 따라 **픽클 미니앱(`mini-app` · `work/no-return-mini/index.html`)은 갱신하지 않는다.**
+
+### 1. 욕망의 화신(`desire_avatar`) 상향 (`src/data.js` · `src/game.js` · `src/ui.js`)
+- **전용 무기 `avarice_scales`(탐욕의 황금 대저울)**: `dmg 23→29` · `cd 0.56→0.48` → 초당 DPS **41.1→60.4** (치명타 35% · 근접 평균 대비 충분한 손맛). 치명타 추가 코인 드롭 등 기존 특성 유지.
+- **Q 「욕망의 태엽 슬롯」 `DESIRE_Q_CFG` 배율**: `mul1 1.25→1.55` · `add1 10→14` · `mismatchMul 1.0→1.35` · `skull3Mul 1.3→1.65` · `skull2Mul 1.6→1.85` · `chaliceMul 1.5→1.85` · `crownMul 2.2→2.6`. (`dist 132` · `kb1 50` · `R2 180` · `q_slot r 82` 등 v2.6.0 값 유지. `desireSlotResult`/`desireAvatarQCast` 폴백 상수도 동일하게 갱신.)
+- **고유 패시브 「탐욕의 저울」** (`DESIRE_PASSIVE_CFG = { coinStep: 50, pct: 0.06, maxStacks: 8 }`): `calcDamage`에서 `player.cls === 'desire_avatar'`일 때 `m *= 1 + Math.min(8, Math.floor((run.coins || 0) / 50)) * 0.06` 곱연산 — **보유 코인 50개당 피해 +6% (최대 8스택 = +48%)**. `desireGreedStacks()` 헬퍼.
+- **UI 반영**: 로비 직업 설명(`CLASS_MAP.desire_avatar.passive` + `skill.desc` 새 배율), HUD 버프 줄에 현재 스택 칩 `탐욕의 저울 +18% (3/8)` (`data-testid="chipAvariceDesire"`), [내 빌드] 창 패시브 줄(`data-testid="buildPassive"`), 게임 가이드 **⑰ v2.6.1 카드**.
+- 실측(코인 0 → 400): 평타 29 → 43 · Q 1타 59 → 87 · 왕관×3 2타 154 → 228 · `calcDamage(100)` 100→148(8스택 캡) · 다른 직업 무영향.
+
+### 2. 생명(VIT) 상향 (`src/data.js` · `src/game.js` · `src/ui.js`)
+- **최대 HP**: `startRun` `maxHp = PLAYER_BASE_HP(150) + stats.VIT * 20` (기존 `* 10`). 인런 코인 강화 `upg.VIT`는 1/2 효율로 **최대 HP +10**/칸 (기존 +5, `buyUpgrade`의 본 강화·피의 할인 추가 상승 모두 +10).
+- **받는 피해 감소** (`VIT_DMG_CUT = { perLob: 0.02, perUpg: 0.01, cap: 0.35 }` · `vitDamageCut()`): `hurtPlayer`에서 `dmg *= 1 - Math.min(0.35, player.stats.VIT * 0.02 + run.upg.VIT * 0.01)` — VIT 1당 **-2%**, `upg.VIT` 1당 **-1%**, 합산 최대 **35%** 캡. 다른 피해 배율(plate · 사슬 철벽 · 유리 심장 등)과 곱연산.
+- **UI 문구**: `ST_DESC.VIT` "최대 HP +20 · 받는 피해 -2%" · `UPG_DESC.VIT` "최대 HP +10 · 받는 피해 -1%" · 로비 스탯 힌트 · 코인 강화 모달(UPG_DESC 자동) · 가이드 ⑰.
+- 실측: 불멸의 화신 VIT 10 → 최대 HP 350 · 피해 100→80 / +upg 10 → 70 / VIT 20(40%)은 35% 캡 → 65 / 철가면 VIT 3 → 94 / 욕망의 화신 VIT 0 → 100.
+
+### 3. 버전 · QA · 배포
+- `GAME.ver = '2.6.1'` · `sw.js` CACHE `no-return-v2.6.1` · `manifest.json` description "…욕망의 화신 상향…". `python3 build.py` → `index.html` 36,416,226 chars(약 36.4MB).
+- `qa.py` **AO 섹션(v2.6.1, 9체크)** + `tools/qa_split.py` `pao` 파트: AO1 버전·수치(sw·manifest·무기 29/0.48·DESIRE_Q_CFG 전수·DESIRE_PASSIVE_CFG·VIT_DMG_CUT·ST_DESC/UPG_DESC) · AO2 로비 설명·스탯 힌트·가이드 ⑰ · AO3 패시브 calcDamage 스택/캡/곱연산/타 직업 무영향 · AO4 HUD 스택 칩·내 빌드 · AO5 대저울 평타·공속 실측 · AO6 태엽 슬롯 1타·2타 실데미지 · AO7 VIT 최대 HP 39직업 전수·배분·upg +10 · AO8 VIT 받는 피해 감소 실측·35% 캡·plate 곱연산 · AO9 콘솔/페이지 에러 0.
+- 기존 QA 갱신: 버전 고정값 2.6.1 · AM1 `crownMul` 2.6 · AM4d/AM4e 욕망 Q 새 배율 · AM5a 대저울 29/0.48 · AM4c 불멸의 화신 VIT 10 최대 HP 350→보호막 상한 90 · S1c/S1d/S14 VIT +20/+10 · VIT 피해 감소 반영 피격 수치(Q7c·Q7d · V2g · V2k · V7b · V7q · AK2f).
+- **전 23파트 1,399체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)**: p1 380 · p2 338 · p3 44 · pv 71 · pw 9 · px 58 · py 29 · pz 23 · paa 14 · pab 47 · pac 57 · pad 53 · pae 12 · paf 56 · pag 59 · pah 38 · pai 22 · paj 26 · pak 14 · pal 10 · pam 18 · pan 12 · pao 9.
+- 검수 이미지: `shots/_qa_v261_desire_hud.png`(욕망의 화신 HUD 「탐욕의 저울 +18% (3/8)」 칩 · HP 150/150 · 코인 150).
 
 ## v2.6.0 전 층 몹·중간보스·보스 8프레임 모션 · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정
 
@@ -805,13 +829,13 @@ python3 tools/probe_v233.py shots/_v233_probe exec:greatsword exec:flamer:no:0.5
 # v2.3.4 한 손 파지 통일 — 양손 11종 hw_<type>.webp 에서 두 번째 손 제거·w_ 자루 복원 (v2.3.3 원본은 art_src/v232/v233_bak/ 백업)
 python3 tools/clean_hw_v234.py                  # 보조 손 rect 안 손 픽셀 제거 → 정렬 w_ 로 자루·총열 복원 → WebP(pack_assets 필수)
 python3 tools/pack_assets.py && python3 build.py
-# QA 분할 실행: ./run_qa.sh tools/qa_split.py p1 (A~N) · p2 (O~R) · p3r (R+S) · pv (v2.2 V) · pw (W) · px (X) · py (v2.3.0 Y) · pz (v2.3.2 Z) · paa (v2.3.3 AA) · pab (v2.3.4 AB)
+# QA 분할 실행: ./run_qa.sh tools/qa_split.py p1 (A~N) · p2 (O~R) · p3r (R+S) · pv (v2.2 V) · pw (W) · px (X) · py (v2.3.0 Y) · pz (v2.3.2 Z) · paa (v2.3.3 AA) · pab (v2.3.4 AB) · … · pam (AM) · pan (AN) · pao (v2.6.1 AO)
 
 # 아트 재생성 (선택) — v5 보스·이펙트
 python3 tools/gen_v5.py <name...>     # images CLI + PIL 크로마키 → art_src/v5/*.webp
 python3 tools/pack_assets.py          # art_src/**/*.webp → src/assets.js (data URI)
 ```
 
-- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **1148 체크 PASS · 콘솔/페이지 에러 0** (v2.3.4 AB 섹션 47체크 + v2.3.3 AA 섹션 14체크 + v2.3.2 Z 섹션 23체크 + v2.3.0 Y 섹션 29체크 + v2.2 V 섹션 71체크 + v2.2.1 W 섹션 9체크 + v2.2.2 X 섹션 58체크 포함; `./run_qa.sh tools/qa_split.py p1` · `p2` · `p3r` · `pv` · `pw` · `px` · `py` · `pz` · `paa` · `pab` 분할 실행) — 로비·스탯·레벨업·해금 / 출정·전투·무기·유물·룬·심장 / 방 클리어·3갈래 문·문 앞 패널·경고·캠프·제단·보물·균열·고해소 / **보스 4종(1~4층)과 3층 눈알 거수의 눈알 탄막·암흑 장막·레이저 빔, 4층 공허왕의 코인 탄막·코인 흡수·황금 가시 충격파, 최종 승리 모달** / 공포·광기 분기·사망 정산·유해 / **12직업 전수 스탯 5pt·고유 무기·고유 Q 스킬 차별화** / **유물 31종 도감·신규 유물 효과 수치** / 모바일 844×390·세로 90도 회전 / UI 프레임·모달 닫기·상호작용 버튼·쿨타임 / **모션 톤다운·구버전 이펙트 제거·먹선 스프라이트 단일화·어둠 픽셀 휘도·바닥 그레이딩·HUD 혈흔/가시 CSS** / **PWA manifest·sw.js·서비스 워커 등록** / **v1.2: 모바일 가로·세로 90도 회전 터치/휠 스크롤 실측 이동량, 근접 8종·화염방사기·투사체 15종·Q 스킬 12종 이펙트↔판정 1:1 픽셀·경계 검증, 18종 무기 이펙트 시그니처 중복 0, 다크 무기 픽셀 휘도/핏자국 비율, 몹·보스 스탯·패턴 밀도, 스탯/스킬 계수·보스 단발 7% 상한, beforeinstallprompt 설치 버튼·안내 모달·fullscreen 버튼** / **v1.3: 광기·공포 임계 즉시 0% 초기화·지속 중 축적 차단·안정 유예·상승량 하향, 스윙 검기 초승달 호 방향 스윕(±dir)·교대 스윙·둔기 충격파 유지, 물약 15%·캠프 12% 등 회복 하향, Web Audio 효과음 20종 호출·AudioContext resume·🔊/🔇 음소거 토글·localStorage, 저주받은 엘리트 확률·스탯·오라·표식·특수 패턴(돌진·5갈래 탄막)·보상, 시너지 10종 발동·효과 수치·시너지 도감 영구 기록·클라우드 synergies 합집합·인런 유물 확인 모달/호버 패널/도감 효과 표시** / **v2.1(S): 잠긴 캐릭터 미리보기·[200 GEM 해금], 8pt 기본 스탯·MAX 10칸·Lv.10·자유 2pt·레벨업 비용 완화, 인런 1/2 효율 실측, 레벨업 스킬 성장(쿨 9→6.17s·피해 ×1.63), 18종 무기 DPS 균형표·화염방사기/레이피어/쌍단검 너프·공속 하한 0.16s, 슬롯별 독립 탄창·뒤에서 이어 장전(스왑 캔슬 불가), 근접 투사체 상쇄 A안(무게별 3/2/1발 상한·내구도 1~3·엘리트 금 감·보스탄 불가), 투척 도끼 등급·저주 오라 외형, 12직업 HUD Q 스킬 아이콘·이름, 스왑 슬롯 확대, 랭킹 유저당 1건(로컬 정리·서버 중복 dedupe·최고 행 PATCH), 공포 자동 발동·광기 50:50, 보호막 90/+10, 걷기 톤다운·횃불 빛 안정화 픽셀 실측, 보스 방 벽 등불 소등→점화·룬 나선형 돌계단 스프라이트(계단 상호작용 수동 하강·[나중에] 잔류·4층 안전 귀환 출구/심연 계단 2객체)** / **v2.1.1(S13): 보스 4종 넉백 면역·작살창 보스 끌기 0·일반 몹 대조군, 18종×4등급 공격 모션 5구간 무기 1자루(쌍단검 손마다 1자루)·반투명 잔상 0·검기 호 1개·연속 공격 겹침 0** / **v2.1.2(S14): 기본 체력 150(12직업 150+VIT×10)·로비 VIT 배분 +10·인런 생명 강화 +5** / **v2.1.3(S15): 캠프 방 진입 즉시 자동 휴식(공포 0·횃불 100·HP 12%·문 자동 오픈·1회 한정) · 모닥불 코인 강화 모달 · 피의 고해소 1번 HP 8% 회복(양초/성소 보정)·2번 HP 10% 희생+공포 +10%+코인+12초 피해 +15%·최소 1 HP·공포 100% 임계 자동 발동 · 가이드 ⑥** / localStorage 지속성.
+- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **1,399 체크 PASS (23파트) · 콘솔/페이지 에러 0** — v2.6.1 AO 9 · v2.6.0 AN 12 · AM 18 · AL 10 · AK 14 · AJ 22 · AI 26 · AH 38 · AG 59 · AF 56 · AE 12 · AD 53 · AC 57 · AB 47 · AA 14 · Z 23 · Y 29 · X 58 · W 9 · V 71 · S(p3) 44 · p1(A~N) 380 · p2(O~R) 338. 분할 실행: `./run_qa.sh tools/qa_split.py p1 p2 p3 pv pw px py pz paa pab pac pad pae paf pag pah pai paj pak pal pam pan pao`.
 - 실행: `./run_qa.sh qa.py` (이 워크스페이스의 로컬 Chromium 라이브러리 경로를 잡아 주는 래퍼), 로그 `qa_last.log`.
 - GitHub Pages: `rule0504/no-return` `main` 브랜치 루트(`/`)에서 배포.

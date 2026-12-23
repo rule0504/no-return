@@ -97,7 +97,7 @@ function renderLobby() {
   const locked = !cs.unlocked;
   EL.heroKo.textContent = cur.ko; EL.heroEn.textContent = cur.en;
   EL.heroSkillName.textContent = `Q · ${cur.skill.name}`;
-  EL.heroSkillDesc.textContent = cur.skill.desc;
+  EL.heroSkillDesc.textContent = cur.skill.desc + (cur.passive ? ` 【패시브 · ${cur.passive.name}】 ${cur.passive.desc}` : '');
   paintSkillIcon($('heroSkillCv'), cur);
   EL.heroLvNum.textContent = cs.level;
   paintClassSprite(EL.heroCv, cur, 'hero');
@@ -135,7 +135,7 @@ function renderLobby() {
   });
   EL.statHint.textContent = locked
     ? `🔒 잠긴 생존자 미리보기 — ${CLASS_COST} GEM을 내고 해금하면 스탯을 배분할 수 있다.`
-    : `근력 피해 +6% · 공속 +5%/+2% · 생명 HP +10 · 탐욕 치명 +3%·코인 +6% · 정신 저항 +6%·Q 피해 +4%·Q 쿨 -2%`;
+    : `근력 피해 +6% · 공속 +5%/+2% · 생명 HP +20·받는 피해 -2% · 탐욕 치명 +3%·코인 +6% · 정신 저항 +6%·Q 피해 +4%·Q 쿨 -2%`;
   EL.lobbyGems.textContent = save.gems;
   EL.bestRec.textContent = save.bestFloor ? `${save.bestFloor}층` : '—';
   EL.codexCount.textContent = `${save.codex.length}/${RELICS.length}`;
@@ -536,9 +536,11 @@ function openBuildModal() {
     ? `<div id="relicQuickGrid">${owned.map(id => { const r = RELIC_MAP[id]; return `<div class="rqItem" data-relic="${id}" data-testid="rq-${id}"><canvas width="64" height="64"></canvas><div class="rqTxt"><b>${r.ko}</b><span>${r.desc}</span></div></div>`; }).join('')}</div>`
     : `<p class="bdEmpty">아직 가진 유물이 없다. 상자·유물 제단·중간보스를 노려라.</p>`;
   const mods = (run && run.eventMods && run.eventMods.dmg) ? `<div class="bdMods">기묘 이벤트 보정 — 피해 +${Math.round(run.eventMods.dmg * 100)}%</div>` : '';
+  /* v2.6.1 욕망의 화신 고유 패시브 「탐욕의 저울」 — 내 빌드 창에도 현재 코인 스택 반영 */
+  const clsPassive = (player.cls === 'desire_avatar' && typeof desireGreedStacks === 'function') ? `<div class="bdMods" data-testid="buildPassive">⚖️ 탐욕의 저울 — 보유 코인 ${run.coins} · 피해 +${Math.round(desireGreedStacks() * 6)}% (${desireGreedStacks()}/8스택 · 코인 50개당 +6%, 최대 +48%)</div>` : '';
   const m = openModal(`
     <h3>📜 내 빌드</h3><div class="mSub">MY BUILD · 축복 ${bless.length}/${maxB} · 유물 ${owned.length}/${RELICS.length} · 시너지 ${syns.length}/${SYNERGIES.length}</div>
-    ${mods}${blessHtml}
+    ${clsPassive}${mods}${blessHtml}
     <div class="bdSec"><div class="bdHead">🕯️ 유물 ${owned.length}종 · 활성 시너지 ${syns.length}종</div>${synHtml}${body}</div>
     <div class="mBtns"><button class="ironBtn small" data-testid="buildClose"><span>닫기</span></button></div>`, 'relics build');
   m.querySelectorAll('.bdBlessItem canvas').forEach(cv => paintBlessIcon(cv, cv.parentElement.dataset.bless));
@@ -1076,6 +1078,7 @@ function openGameGuideModal() {
       <section class="guideCard wide"><h4>⑭ v2.5.7 2차 신규 5직업(총 34직업) · 34무기 1:1 고유 주인 완성</h4><p><b>신규 직업</b>: 유황 방화광(유황 화염방사기) · 금서 서기관(피의 마도서) · 성채 석궁병(심연 석궁) · 마탄의 사수(장총 머스켓) · 중갑 탄약수(태엽 개틀링 기관총). <b>Q 스킬</b>: 유황 용광로 폭발(360° 유황 화염 고리 폭발 + 3초 유황 불장판 — 0.4초마다 지속 피해·화상·둔화) · 금서 해방·심연 촉수(거대 금서 환영 + 심연 촉수 여러 갈래 강타·출혈·1.8초 속박) · 공성 철창포(거대 공성 철창 직선 관통·강넉백, 벽/사거리 끝 착탄 시 충격파 파편 광역 폭발) · 일곱 번째 마탄(방 안 적들 사이 최대 7번 자동 도탄 연쇄 추적 관통 — 7번째 타격은 푸른·진홍 악마 불꽃 광역 폭발) · 과열 탄막 폭풍(3초간 전방 부채꼴 황동 탄환·붉은 예광탄 난사 — 탄피·넉백·화상, 시전 중 피해 35% 감소).</p></section>
       <section class="guideCard wide"><h4>⑮ v2.5.9 5대 극단 화신(총 39직업) · 신규 무기 5종(총 39종) · 정신(SANITY) Q 스킬 특화</h4><p><b>5대 극단 화신</b> — 스탯 하나만 10(MAX), 나머지 0. <b>파괴의 화신</b>(STR 10 · 흑요석 파쇄 망치 · Q 「대지 붕괴 · 단죄의 일격」) · <b>질풍의 화신</b>(SPD 10 · 질풍의 3지 클로 · Q 「무한 잔영 난무」) · <b>불멸의 화신</b>(VIT 10 · 피의 성채 대방패 · Q 「피의 요새 · 불멸의 포효」) · <b>욕망의 화신</b>(GREED 10 · 탐욕의 황금 대저울 · Q 「욕망의 태엽 슬롯」) · <b>깨달음의 화신</b>(SANITY 10 · 성흔의 만다라 광륜 · Q 「정화의 천벌」). <b>정신(SANITY) 상향</b>: 포인트당 <b>Q 스킬 피해 +4% · Q 쿨타임 -2%</b> 추가 (인런 <b>정신 집중</b>은 절반 효율로 회당 Q 피해 +2% · Q 쿨타임 -1%).</p></section>
       <section class="guideCard wide"><h4>⑯ v2.6.0 전 층 몹·중간보스·보스 8프레임 모션 · 욕망의 화신 Q 재조정 · 폰 모달/3슬롯 UI 수정</h4><p><b>8프레임 모션</b> — 전 층 일반 몹 26 · 중간보스 16 · 보스 8 = 50종 모두 <b>걷기 8프레임 루프</b> + <b>공격 8프레임</b>(선딜 0~4 → 타격 5 → 회수 6·7, 공격 뒤 묵직한 회수 홀드) 재생. 체급이 무거울수록 느리고 위압적(일반 5.5~7.5fps · 중간보스 4.1~4.8 · 보스 2.4~3.2). 파티 원격 몹도 같은 모션. <b>욕망의 화신 Q</b> — 제단 낙하 거리 132 · 제단 r 82 · 2타 반경 180 · 1타 넉백 완화(50). <b>폰 UI</b> — 축복·무기 비교 모달 세로 잘림 0(3슬롯 4열) · 모달 중 터치 버튼 숨김 · 닫힌 직후 0.25초 관통 입력 무시.</p></section>
+      <section class="guideCard wide"><h4>⑰ v2.6.1 욕망의 화신 상향 · 생명(VIT) 상향 — 탐욕의 황금 대저울 · 욕망의 태엽 슬롯 · 고유 패시브 「탐욕의 저울」</h4><p><b>전용 무기 「탐욕의 황금 대저울」</b> — 피해 <b>23→29</b> · 공격 주기 <b>0.56→0.48초</b> (초당 DPS 41.1→60.4, 치명타 35% · 근접 평균 대비 충분한 손맛). 특성 그대로: 치명타 적중 시 추가 코인 드롭. <b>Q 「욕망의 태엽 슬롯」</b> — 1타 <b>×1.55 (+14)</b> (이전 ×1.25 +10) · 2타 3릴 배율: 트리플 왕관 <b>×2.6</b>(확정 치명 · 금화 14) · 트리플 성배 <b>×1.85</b>(HP 회복 · 공포 -10) · 해골 2일치 <b>×1.85</b> · 트리플 해골 <b>×1.65</b>(강출혈) · 불일치 <b>×1.35</b>(광기 +3). 제단 낙하 거리 132 · 반경 180 · 1타 넉백 50 은 v2.6.0 그대로. <b>고유 패시브 「탐욕의 저울」</b> — <b>보유 코인 50개당 피해 +6%</b> (최대 8스택 = <b>+48%</b> · 곱연산 · HUD에 현재 스택 칩 표시). <b>생명(VIT) 상향</b> — 로비 <b>VIT 1당 최대 HP +20</b>(기존 +10) · <b>받는 피해 -2%</b> / 칸 (합산 최대 35% 감쇄) · 인런 <b>생명 연마(upg.VIT)</b>는 절반 효율로 <b>최대 HP +10 · 받는 피해 -1%</b>/칸.</p></section>
       <section class="guideCard wide"><h4>조작</h4><p><b>WASD/방향키</b> 이동 · <b>마우스 조준 + 좌클릭</b> 공격 · <b>Space</b> 구르기(무적) · <b>Q</b> 고유 스킬 · <b>E</b> 상호작용 · <b>1/2/3/Tab</b> 무기 교체(도굴꾼의 등짐 획득 시 3슬롯). 무기 슬롯은 <b>탄창과 장전이 각자 독립</b>되어, 스왑해도 장전은 뒤에서 계속 이어진다. 모바일은 좌하단 조이스틱과 우하단 버튼.</p></section>
     </div>
     <div class="mBtns"><button class="ironBtn blood" data-testid="guideOk"><span class="btnMain">알겠다</span><span class="btnSub">던전으로</span></button></div>`, 'guide rules');
@@ -1183,6 +1186,11 @@ function updateHud() {
   if (p.buffs.overclock > 0) chips.push(`<span class="buffChip buff" data-testid="chipOverclock">과열 태엽 공속 +35% ${Math.ceil(p.buffs.overclock)}s</span>`);
   if (p.buffs.carnivalT > 0) chips.push(`<span class="buffChip frenzy" data-testid="chipCarnival">광대의 원무 치명 +${Math.round((p.buffs.carnivalCrit || 0) * 100)}% · 공속 +${Math.round((p.buffs.carnivalSpd || 0) * 100)}% ${Math.ceil(p.buffs.carnivalT)}s</span>`);
   if (p.mirrorWall && p.mirrorWall.t > 0) chips.push(`<span class="buffChip rune" data-testid="chipMirrorWall">프리즘 방벽 ${Math.ceil(p.mirrorWall.t)}s</span>`);
+  /* v2.6.1 욕망의 화신 고유 패시브 「탐욕의 저울」 — 보유 코인 50개당 피해 +6% (최대 8스택 = +48%) 현재 스택 칩 */
+  if (p.cls === 'desire_avatar' && typeof desireGreedStacks === 'function') {
+    const gs = desireGreedStacks();
+    chips.push(`<span class="buffChip buff" data-testid="chipAvariceDesire" title="보유 코인 50개당 피해 +6% (최대 8스택 = +48%) — 현재 ${gs}스택 · 보유 코인 ${run.coins}">탐욕의 저울 +${Math.round(gs * 6)}% (${gs}/8)</span>`);
+  }
   if (typeof hasRelic === 'function') document.body.classList.toggle('hasPack', !!hasRelic('pack'));
   EL.buffRow.innerHTML = chips.join('');
   // v1.3 활성 시너지 인장 배지 — v2.5.5 1줄 압축 배지(0개 비움 · 1~2개 칩 1줄 · 3개↑ [✦ 시너지 N] 단일 배지)
