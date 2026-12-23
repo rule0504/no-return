@@ -750,11 +750,14 @@ function partyRemoteAttackFx(m, w, aim, dir, crit) {
   const R = (typeof RARITY !== 'undefined' && RARITY[w.rarity]) || { col: '#d9c2ff', col2: '#5a3a8a' };
   const col = fxDef.col || R.col, W = wStats(w);
   const pc = { x: m.rx + Math.cos(aim) * 4, y: m.ry - 28 + Math.sin(aim) * 4 };
-  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd', 'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales', 'oath_steel_sword'].indexOf(wt) >= 0;
+  const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd', 'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales', 'oath_steel_sword', 'cross_peen_hammer', 'cathedral_clock_hand'].indexOf(wt) >= 0;
   if (isArc) {
     const style = fxDef.style || 'greatsword';
-    const slashDur = (wt === 'twin_daggers' || wt === 'rapier') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : (wt === 'giant_shears' || wt === 'double_halberd' ? 0.28 : (wt === 'spiral_lance' ? 0.22 : (wt === 'oath_steel_sword' ? 0.22 : 0.25))))))));
+    const slashDur = (wt === 'twin_daggers' || wt === 'rapier' || wt === 'cathedral_clock_hand') ? 0.17 : (wt === 'chainsaw' ? 0.11 : (wt === 'gauntlet' ? 0.13 : (wt === 'jester_scythe' || wt === 'parry_katana' || wt === 'brazier_flail' ? 0.30 : (wt === 'meteor_hammer' ? 0.28 : (wt === 'kusarigama' ? 0.20 : (wt === 'giant_shears' || wt === 'double_halberd' ? 0.28 : (wt === 'spiral_lance' ? 0.22 : (wt === 'oath_steel_sword' ? 0.22 : 0.25))))))));
     fx.push({ type: 'slash', style: style, x: pc.x, y: pc.y, aim: aim, range: W.range, arc: W.arc, t: 0, dur: slashDur, col: col, col2: R.col2, r: w.rarity, wtype: wt, heavy: W.dmg >= 20, crit: !!crit, dir: dir || 1, swingDur: 0.16, remote: true });
+    /* v2.6.4 신규 무기 원격 시각 동기화 — 달궈진 쐐기 망치 붉은 불티·쇳가루 비산 · 성당 대분침 황동 스파크 */
+    if (wt === 'cross_peen_hammer') { const ex = pc.x + Math.cos(aim) * W.range * 0.72, ey = pc.y + Math.sin(aim) * W.range * 0.72; embers(ex, ey, 5, '#ff8a2e', 22); sparks(ex, ey, 4, '#ffcf6e', aim, 1.0, 1.0); }
+    if (wt === 'cathedral_clock_hand') { const ex = pc.x + Math.cos(aim) * W.range * 0.84, ey = pc.y + Math.sin(aim) * W.range * 0.84; sparks(ex, ey, 3, '#f0d68a', aim, 0.7, 0.8); }
     /* v2.5.3 철제 유성추 사슬 궤적 · 눈알 룬 사슬낫 2단 사슬 연장 궤적 */
     if (wt === 'meteor_hammer') fx.push({ type: 'ring', x: pc.x + Math.cos(aim) * W.range * 0.72, y: pc.y + Math.sin(aim) * W.range * 0.72, t: 0.04, dur: 0.26, r0: 8, r1: 44, col: '#d9a45c', flat: 1, remote: true });
     if (wt === 'kusarigama' && W.chainStage) fx.push({ type: 'slash', style: 'whip', x: pc.x, y: pc.y, aim: aim, range: W.range * 1.28, arc: 0.55, t: -0.10, dur: 0.22, col: '#ff5a5a', col2: '#7a1018', r: 2, wtype: 'kusarigama', dir: -(dir || 1), swingDur: 0.12, remote: true });
@@ -1160,6 +1163,31 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
           addText(player.x, player.y - 104, '호위 태세 — 받는 피해 -25% (4초)', '#eef5ff', true);
           push({ type: 'slash', style: 'oath', x: player.x, y: player.y - 28, aim: aim + Math.PI, range: 66, arc: 1.5, t: 0, dur: 0.26, col: '#dfe9f2', col2: '#6f7c88', r: 2, wtype: 'oath_steel_sword', heavy: false, dir: 1, swingDur: 0.12 });
         }
+      }
+      break;
+    }
+    /* ===== v2.6.4 41번째 불탄 대장간 견습공 Q 시각 이펙트 — 80px 도약 후 반경 140px 붉은 쇳가루 불티 충격파 (마법 오라 없음) ===== */
+    case 'burnt_blacksmith': {
+      const C = (typeof BLACKSMITH_Q_CFG !== 'undefined') ? BLACKSMITH_Q_CFG : { dash: 80, R: 140 };
+      const R = C.R, tx = pc.x, ty = pc.y + 2;
+      push({ type: 'crack', x: tx, y: ty, r: Math.round(R * 0.82), t: 0, dur: 0.9, col: '#ff5a2a', seed: (uid * 37) % 1000 });
+      push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.42, r0: 18, r1: R, col: '#ff7a3a', flat: 1 });
+      push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.34, r0: 14, r1: R, col: '#ffb14a', flat: 1 });
+      push({ type: 'slash', style: 'forge', x: tx, y: ty - 6, aim: aim, range: R * 0.9, arc: 1.9, t: 0, dur: 0.34, col: '#ff8a3a', col2: '#5a1a0c', r: 3, wtype: 'cross_peen_hammer', heavy: true, dir: 1, swingDur: 0.16 });
+      embers(tx, ty, 30, '#ff8a2e', R * 0.72); embers(tx, ty, 14, '#ffd76b', R * 0.45);
+      sparks(tx, ty, 20, '#ffcf6e', null, 1.9, 1.4); sparks(tx, ty, 10, '#ff6a2a', aim, 1.4, 1.1);
+      dustPuff(tx, ty + 10, 12, { power: 1.5, size: 14 }); smokePuff(tx, ty, 8, '#3a2420', 24);
+      break;
+    }
+    /* ===== v2.6.4 42번째 성당 시계탑 시계지기 Q 시각 이펙트 — 반경 155px 12틱 시계방향 초고속 물리 연타 (칼끝 긁힘 선 12가닥 + 황동·강철 스파크) ===== */
+    case 'clock_keeper': {
+      const C = (typeof CLOCK_Q_CFG !== 'undefined') ? CLOCK_Q_CFG : { R: 155, hits: 12, interval: 0.05, arc: 0.62 };
+      for (let i = 0; i < C.hits; i++) {
+        const a = aim - Math.PI * 0.75 + i * (TAU / C.hits);
+        const col = i % 2 ? '#e6edf5' : '#f0d68a', col2 = i % 2 ? '#6f7c88' : '#5a4a22';
+        push({ type: 'slash', style: 'clock', x: pc.x, y: pc.y, aim: a, range: C.R, arc: C.arc, t: -i * C.interval, dur: 0.15, col: col, col2: col2, r: 2, wtype: 'cathedral_clock_hand', heavy: false, dir: 1, swingDur: 0.05 });
+        push({ type: 'scratch', x: pc.x, y: pc.y, aim: a, r0: 58, r1: C.R - 5, t: -i * C.interval, dur: 0.62, col: col, w: 2.4 });
+        sparks(pc.x + Math.cos(a) * C.R * 0.82, pc.y + Math.sin(a) * C.R * 0.82, 4, col, a, 0.9, 1.0);
       }
       break;
     }

@@ -1039,7 +1039,11 @@ const SLASH_PALS = {
   /* v2.5.4 저주 재단사 Q — 청빙 초승달 궤적 */
   frost:   [[8, 12, 18], [22, 66, 100], [72, 158, 212], [190, 240, 255]],
   /* v2.5.9 탐욕의 황금 대저울 — 탐욕 황금 초승달 궤적 */
-  gold:    [[20, 13, 5], [92, 62, 12], [196, 148, 34], [255, 232, 150]]
+  gold:    [[20, 13, 5], [92, 62, 12], [196, 148, 34], [255, 232, 150]],
+  /* v2.6.4 달궈진 쐐기 망치 — 붉게 달궈진 쇳가루·불티 내려찍기 팔레트 */
+  ember:   [[16, 6, 4], [86, 20, 8], [196, 66, 18], [255, 206, 96]],
+  /* v2.6.4 성당 대분침 — 황동 시계바늘 초승달 궤적 */
+  brass:   [[12, 10, 4], [60, 48, 16], [150, 118, 42], [246, 222, 130]]
 };
 const SLASH_STYLE = {
   greatsword: { pal: 'blood',   crescent: 1 },
@@ -1064,6 +1068,9 @@ const SLASH_STYLE = {
   scales:     { pal: 'gold',    crescent: 1, sheen: 1, drops: 4 },
   /* v2.6.2 서약의 강철검 — 마법·오라 없는 순수 백철/은빛 강철 검선 */
   oath:       { pal: 'steel',   crescent: 1, sheen: 1, drops: 2 },
+  /* v2.6.4 달궈진 쐐기 망치 — 붉은 쇳가루 불티 충격파(둔기 내려찍기·균열) · 성당 대분침 — 황동 시계바늘 초승달 찌르기 선 */
+  forge:      { pal: 'ember',   passes: 1, rIn: 0.07, slam: 1, cracks: 1 },
+  clock:      { pal: 'brass',   crescent: 1, needle: 1, sheen: 1 },
   /* v2.5.9 흑요석 파쇄 망치 전용 내려찍기 — 핏빛 균열 충격파 */
   maul:       { pal: 'blood',   passes: 1, rIn: 0.07, slam: 1, cracks: 1 },
   blunt:      { pal: 'blunt',   passes: 1, rIn: 0.07, slam: 1, cracks: 1 }
@@ -1510,7 +1517,7 @@ function doAttack() {
   const col = fxDef.col || R.col;
   const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd',
     'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd',
-    'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales', 'oath_steel_sword'].indexOf(w.type) >= 0;
+    'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales', 'oath_steel_sword', 'cross_peen_hammer', 'cathedral_clock_hand'].indexOf(w.type) >= 0;
   /* v2.4.0 권갑 — 3타째 강한 넉백 강타 */
   const smash = (w.type === 'gauntlet' && W.smashEvery && (player.attackCount % W.smashEvery === 0));
   const hOpt = (a, extra) => Object.assign({ crit, kb: W.kb, kbA: a, col, wfx: fxDef, wtype: w.type }, extra || {});
@@ -1524,7 +1531,7 @@ function doAttack() {
     if (heavy && Math.random() < 0.5) dustPuff(player.x - Math.cos(aim) * 10, player.y - 1, 1, { ang: aim + Math.PI, power: 0.55, size: 5 });
     const style = fxDef.style || 'greatsword';
     sfx((style === 'blunt' || style === 'maul') ? 'slam' : 'swing');
-    const slashDur = (w.type === 'twin_daggers' || w.type === 'rapier') ? 0.17 : (w.type === 'wind_claws' ? 0.14 : (w.type === 'chainsaw' ? 0.11 : (w.type === 'gauntlet' ? 0.13 : (w.type === 'jester_scythe' || w.type === 'parry_katana' || w.type === 'brazier_flail' ? 0.30 : (w.type === 'meteor_hammer' || w.type === 'ruin_maul' ? 0.28 : (w.type === 'kusarigama' ? 0.20 : (w.type === 'giant_shears' || w.type === 'double_halberd' ? 0.28 : (w.type === 'spiral_lance' ? 0.22 : 0.25))))))));
+    const slashDur = (w.type === 'twin_daggers' || w.type === 'rapier' || w.type === 'cathedral_clock_hand') ? 0.17 : (w.type === 'wind_claws' ? 0.14 : (w.type === 'chainsaw' ? 0.11 : (w.type === 'gauntlet' ? 0.13 : (w.type === 'jester_scythe' || w.type === 'parry_katana' || w.type === 'brazier_flail' ? 0.30 : (w.type === 'meteor_hammer' || w.type === 'ruin_maul' ? 0.28 : (w.type === 'kusarigama' ? 0.20 : (w.type === 'giant_shears' || w.type === 'double_halberd' ? 0.28 : (w.type === 'spiral_lance' ? 0.22 : 0.25))))))));
     /* v2.5.6 쌍월 방천화극(comboStep: 3) — 1타 횡베기 → 2타 역베기 → 3타 장거리 직선 관통 찌르기(range 165 · arc 0.45 · 피해 1.35배) */
     let atkRange = W.range, atkArc = W.arc, atkMul = 1, thrustStep = false;
     if (w.type === 'double_halberd' && W.comboStep) {
@@ -1589,7 +1596,7 @@ function doAttack() {
         }
         if (w.type === 'parry_katana') applyBleed(e, W.bleed ? W.bleed[0] : 4, W.bleed ? W.bleed[1] : 2.6);
         if (hasSynergy('blood_crusade') && WTYPES[w.type].cat === 'melee') applyBleed(e, 3, 2.4);
-        if (W.burn) applyBurn(e, 4, 2.6);
+        if (W.burn) { if (Array.isArray(W.burn)) applyBurn(e, W.burn[0], W.burn[1]); else applyBurn(e, 4, 2.6); }
         let d = dmgBase * atkMul * (smash ? (W.smashMul || 2.4) : 1);
         if (w.curse === 'torch' && isInDark(e)) d *= 2;
         const ka = Math.atan2(hp.y - pc.y, hp.x - pc.x);
@@ -1616,6 +1623,8 @@ function doAttack() {
       App.hitstop = Math.max(App.hitstop, crit ? 0.06 : (smash ? 0.05 : (heavy ? 0.038 : 0.02)));
       App.shake = Math.max(App.shake, crit ? 4.0 : (smash ? 6.0 : (heavy ? 2.8 : 1.5)));
       if (w.type === 'mace') { const tg0 = hitList[0]; if (tg0) { sparks(tg0.x, tg0.y - tg0.r * .6, 6, '#ffe6a8', aim, 1.2, 1.0); dustPuff(tg0.x, tg0.y - 6, 2, { ang: aim, power: 0.6, size: 7 }); } }
+      /* v2.6.4 달궈진 쐐기 망치 — 평타 적중 시 붉은 불티·쇳가루 소폭 비산 (화상 불씨 틱은 위 applyBurn) */
+      if (w.type === 'cross_peen_hammer') { const tg0 = hitList[0]; if (tg0) { embers(tg0.x, tg0.y - tg0.r * 0.55, 6, '#ff8a2e', 22); sparks(tg0.x, tg0.y - tg0.r * 0.55, 4, '#ffcf6e', aim, 1.0, 1.0); } }
       if (smash) {
         fx.push({ type: 'shockwave', x: pc.x + Math.cos(aim) * 34, y: pc.y + Math.sin(aim) * 34, r0: 12, r1: 86, t: 0, dur: 0.34, col: '#ffd76b', flat: 1 });
         const tg1 = hitList[0]; if (tg1) { sparks(tg1.x, tg1.y - tg1.r * 0.5, 12, '#ffe6a8', aim, 1.4, 1.3); addText(tg1.x, tg1.y - tg1.r - 30, '강타!', '#ffd76b', true); }
@@ -2581,6 +2590,86 @@ function oathKnightQCast(aim, dmgV) {
   App.shake = Math.max(App.shake, 7); App.hitstop = Math.max(App.hitstop, 0.035);
   if (typeof updateHud === 'function') updateHud();
 }
+
+/* ============================================================
+   v2.6.4 41번째 직업 불탄 대장간 견습공(burnt_blacksmith) Q 「화덕 불티 강타」 — 마법 오라 없는 순수 붉은 쇳가루 불꽃·불티 충격파
+   조준 방향으로 80px 짧게 도약해 바닥을 강하게 내리찍어 반경 140px 광역 피해 + 화상 + 1.4초 기절 + 강한 넉백
+   ============================================================ */
+function blacksmithQCast(aim, dmgV) {
+  const C = (typeof BLACKSMITH_Q_CFG !== 'undefined') ? BLACKSMITH_Q_CFG : { dash: 80, R: 140, mul: 1.55, add: 12, burn: [4.5, 3.0], stun: 1.4, kb: 320 };
+  const dx = Math.cos(aim), dy = Math.sin(aim);
+  const ox = player.x, oy = player.y;
+  player.x = clamp(player.x + dx * C.dash, ROOM.F.x1 + 16, ROOM.F.x2 - 16);
+  player.y = clamp(player.y + dy * C.dash, ROOM.F.y1 + 16, ROOM.F.y2 - 16);
+  player.invuln = Math.max(player.invuln || 0, 0.20);
+  for (let i = 0; i < 3; i++) smokePuff(lerp(ox, player.x, i / 3), lerp(oy, player.y, i / 3) - 10, 1, '#3a2a22', 12);
+  const tx = player.x, ty = player.y - 26, R = C.R;
+  /* 순수 불티·쇳가루 충격파 — 마법진·룬·오라 없음: 붉은 균열 + 불티 파문 + 쐐기형 내려찍기 궤적 */
+  fx.push({ type: 'crack', x: tx, y: ty, r: Math.round(R * 0.82), t: 0, dur: 0.9, col: '#ff5a2a', seed: (uid * 37) % 1000 });
+  fx.push({ type: 'shockwave', x: tx, y: ty, t: 0, dur: 0.42, r0: 18, r1: R, col: '#ff7a3a', flat: 1 });
+  fx.push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.34, r0: 14, r1: R, col: '#ffb14a', flat: 1 });
+  fx.push({ type: 'slash', style: 'forge', x: tx, y: ty - 6, aim: aim, range: R * 0.9, arc: 1.9, t: 0, dur: 0.34, col: '#ff8a3a', col2: '#5a1a0c', r: 3, wtype: 'cross_peen_hammer', heavy: true, dir: 1, swingDur: 0.16 });
+  embers(tx, ty, 30, '#ff8a2e', R * 0.72);
+  embers(tx, ty, 14, '#ffd76b', R * 0.45);
+  sparks(tx, ty, 20, '#ffcf6e', null, 1.9, 1.4);
+  sparks(tx, ty, 10, '#ff6a2a', aim, 1.4, 1.1);
+  dustPuff(tx, ty + 10, 12, { power: 1.5, size: 14 }); smokePuff(tx, ty, 8, '#3a2420', 24);
+  let hits = 0, stuns = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    const d = Math.hypot(hp.x - tx, hp.y - ty);
+    if (d < R + hp.r) {
+      applyBurn(e, C.burn[0], C.burn[1]);
+      if (!e.boss) { e.stun = Math.max(e.stun || 0, C.stun * (e.elite ? 0.5 : 1)); stuns++; addText(e.x, e.y - e.r - 34, '기절!', '#ffd76b', false); }
+      damageEnemy(e, calcDamage(dmgV * C.mul + C.add), { crit: Math.random() < critChance(), kb: C.kb, kbA: Math.atan2(hp.y - ty, hp.x - tx), col: '#ff8a3a', hit: 'blunt', wtype: 'cross_peen_hammer' });
+      hits++;
+    }
+  }
+  addText(player.x, player.y - 100, '화덕 불티 강타!' + (hits ? ' · ' + hits + '명' + (stuns ? ' · 기절 ' + stuns : '') : ''), '#ffb14a', true);
+  App.shake = Math.max(App.shake, 13); App.hitstop = Math.max(App.hitstop, 0.05);
+}
+
+/* ============================================================
+   v2.6.4 42번째 직업 성당 시계탑 시계지기(clock_keeper) Q 「자정의 12연타」 — 순수 물리 12연속 시계방향 초고속 찌르기·베기 난타
+   반경 155px 내 적들을 12틱에 걸쳐 고속 연타(±30° 간격 시계방향 12방향) + 출혈
+   마법 원반·룬 없음: 바닥에 칼끝이 긁힌 선 12가닥과 황동·강철 스파크만 남긴다
+   ============================================================ */
+function clockQHit(idx) {
+  const q = player && player.clockQ; if (!q) return;
+  const C = (typeof CLOCK_Q_CFG !== 'undefined') ? CLOCK_Q_CFG : { R: 155, hits: 12, mul: 0.32, add: 2, bleed: [3.2, 2.6], kb: 36, arc: 0.62 };
+  const a = q.a0 + idx * (TAU / C.hits);
+  const R = q.R, pcx = player.x, pcy = player.y - 28;
+  const col = idx % 2 ? '#e6edf5' : '#f0d68a', col2 = idx % 2 ? '#6f7c88' : '#5a4a22';
+  fx.push({ type: 'slash', style: 'clock', x: pcx, y: pcy, aim: a, range: R, arc: C.arc, t: 0, dur: 0.15, col: col, col2: col2, r: 2, wtype: 'cathedral_clock_hand', heavy: false, dir: 1, swingDur: 0.05 });
+  fx.push({ type: 'scratch', x: pcx, y: pcy, aim: a, r0: 58, r1: R - 5, t: 0, dur: 0.62, col: col, w: 2.4 });
+  sparks(pcx + Math.cos(a) * R * 0.82, pcy + Math.sin(a) * R * 0.82, 4, col, a, 0.9, 1.0);
+  sparks(pcx + Math.cos(a) * R * 0.6, pcy + Math.sin(a) * R * 0.6, 2, '#bfe0ff', a + 0.4, 0.6, 0.8);
+  const base = calcDamage(q.dmgV * C.mul + C.add);
+  const cm = hasBlessing('cursed_dice') ? (1.8 + 0.45 * blessLv('cursed_dice')) : 1.8;
+  const critExtra = (hasRelic('claw') ? 1.45 : 1) * (activeCurse() === 'cruel' ? 1.3 : 1);
+  let hits = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    if (Math.hypot(hp.x - pcx, hp.y - pcy) > R + hp.r) continue;
+    applyBleed(e, C.bleed[0], C.bleed[1]);
+    const crit = Math.random() < critChance();
+    damageEnemy(e, base * (crit ? cm * critExtra : 1), { crit: crit, kb: C.kb, kbA: a, col: col, hit: 'slash', wtype: 'cathedral_clock_hand' });
+    hits++;
+  }
+  const last = idx >= C.hits - 1;
+  if (hits) { App.shake = Math.max(App.shake, last ? 5 : 1.6); if (last) App.hitstop = Math.max(App.hitstop, 0.025); }
+  if (last) addText(player.x, player.y - 104, '자정의 12연타!' + (hits ? ' · 적중' : ''), '#f0d68a', true);
+}
+function clockKeeperQCast(aim, dmgV) {
+  const C = (typeof CLOCK_Q_CFG !== 'undefined') ? CLOCK_Q_CFG : { R: 155, hits: 12, interval: 0.05, mul: 0.32, add: 2, bleed: [3.2, 2.6], kb: 36, arc: 0.62 };
+  /* 12방향 = 조준 뒤쪽(~-135°)에서 시작해 시계방향(+, 화면 기준)으로 30°씩 회전 */
+  player.clockQ = { left: C.hits - 1, t: C.interval, idx: 1, total: C.hits, a0: aim - Math.PI * 0.75, dmgV: dmgV, R: C.R };
+  clockQHit(0);
+  addText(player.x, player.y - 104, '자정의 12연타!', '#f0d68a', true);
+  App.shake = Math.max(App.shake, 5); App.hitstop = Math.max(App.hitstop, 0.025);
+}
 function isInDark(e) {
   const d = Math.hypot(e.x - player.x, e.y - player.y);
   return d > lightRadius();
@@ -3426,6 +3515,15 @@ player.buffs.lightT = 3;
     nameless_knight() {
       /* 백전노장의 검무 · 호위 일섬 — 반경 150px 적 투사체 전부 상쇄 → 짧은 파고들기 + 정밀 연참(2~3연속) → 4초간 호위 태세 */
       oathKnightQCast(aim, dmgV);
+    },
+    /* ===== v2.6.4 41·42번째 신입 직업 고유 스킬(Q) ===== */
+    burnt_blacksmith() {
+      /* 화덕 불티 강타 — 80px 도약 후 바닥 강타: 반경 140px 붉은 쇳가루 불티 충격파 + 화상 + 1.4초 기절 + 강한 넉백 */
+      blacksmithQCast(aim, dmgV);
+    },
+    clock_keeper() {
+      /* 자정의 12연타 — 반경 155px 12틱 시계방향 초고속 물리 연타 + 출혈 (마법 원반·룬 없음) */
+      clockKeeperQCast(aim, dmgV);
     }
   };
   if (C[player.cls]) C[player.cls]();
@@ -4113,6 +4211,12 @@ function updateRun(dt) {
     const q = player.oathQ; q.t -= dt; const iv = (typeof OATH_Q_CFG !== 'undefined') ? OATH_Q_CFG.interval : 0.09;
     while (q.t <= 0 && q.left > 0) { const idx = q.idx; q.idx++; q.left--; q.t += iv; oathKnightQHit(idx); }
     if (q.left <= 0) player.oathQ = null;
+  }
+  /* v2.6.4 성당 시계탑 시계지기 Q — 12틱 시계방향 초고속 연타 지연 큐 */
+  if (player.clockQ) {
+    const q = player.clockQ; q.t -= dt; const iv = (typeof CLOCK_Q_CFG !== 'undefined') ? CLOCK_Q_CFG.interval : 0.05;
+    while (q.t <= 0 && q.left > 0) { const idx = q.idx; q.idx++; q.left--; q.t += iv; clockQHit(idx); }
+    if (q.left <= 0) player.clockQ = null;
   }
   if (player.buffs.oathGuard > 0) player.buffs.oathGuard = Math.max(0, player.buffs.oathGuard - dt);
   if (player.buffs.oathWard > 0) player.buffs.oathWard = Math.max(0, player.buffs.oathWard - dt);
@@ -5427,7 +5531,7 @@ function render() {
   // ---- telegraphs ----
   for (const tg of telegraphs) drawTelegraph(c, tg, false);
   // ---- ground fx (cracks / rune circles / shockwaves) ----
-  for (const f of fx) if (f.type === 'crack' || f.type === 'rune' || f.type === 'shockwave' || f.type === 'footprint') drawFx(c, f);
+  for (const f of fx) if (f.type === 'crack' || f.type === 'rune' || f.type === 'shockwave' || f.type === 'footprint' || f.type === 'scratch') drawFx(c, f);
   for (const r of bossRings) drawBossRing(c, r);
   // v2.0 층별 환경 함정 (바닥 가시·독웅덩이·룬·균열·철창·진자 도끼·톱니·소용돌이)
   for (const tr of traps) drawTrap(c, tr, App.time);
@@ -5484,7 +5588,7 @@ function render() {
   for (const z of zones) if (z.type === 'tentacle') drawTentacles(c, z, App.time);
 
   // ---- fx ----
-  for (const f of fx) { if (f.type === 'crack' || f.type === 'rune' || f.type === 'shockwave' || f.type === 'footprint') continue; drawFx(c, f); }
+  for (const f of fx) { if (f.type === 'crack' || f.type === 'rune' || f.type === 'shockwave' || f.type === 'footprint' || f.type === 'scratch') continue; drawFx(c, f); }
   for (const pt of parts) drawParticle(c, pt);
   c.restore();
 
@@ -6028,6 +6132,18 @@ function waveKeyFor(col) {
   if (s === '#d6dae0' || s === '#bfe0ff' || s === '#c9c9c9' || s === '#9fd6e8' || s === '#5ad1e8' || s === '#bdf2ff' || s === '#e0ceff') return 'fx_wave_steel';
   return 'fx_wave_red';
 }
+/* v2.6.4 자정의 12연타 — 바닥 칼끝 긁힘 선 스프라이트(먹선 + 황동/강철 선 + 흰 심) 1회 생성 캐시 */
+const _scratchCache = {};
+function _makeScratchImg(col) {
+  const cv = document.createElement('canvas'); cv.width = 144; cv.height = 18;
+  const c = cv.getContext('2d');
+  const poly = (pts, fill) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = fill; c.fill(); };
+  poly([[0, 9], [8, 3.5], [132, 5.6], [144, 9], [130, 12.4], [8, 14.5]], 'rgba(12,10,8,0.9)');
+  poly([[2, 9], [9, 5.6], [130, 7], [138, 9], [128, 11], [9, 12.4]], col);
+  poly([[6, 9], [12, 7.6], [126, 8.2], [134, 9], [124, 9.6], [12, 10.2]], 'rgba(255,248,224,0.92)');
+  return cv;
+}
+function scratchSprite(col) { const k = col || '#f0d68a'; return _scratchCache[k] || (_scratchCache[k] = _makeScratchImg(k)); }
 function drawFx(c, f) {
   const k = clamp(f.t / f.dur, 0, 1);
   c.save();
@@ -6122,6 +6238,17 @@ function drawFx(c, f) {
   } else if (f.type === 'crack') {
     const D = 2 * f.r / 1.112, alpha = k < 0.55 ? 1 : (1 - k) / 0.45;
     fxSprite(c, 'fx_crack', f.x, f.y, D, D * 420 / 484, ((f.seed || 0) % 100) * 0.063, alpha * 0.96);
+  } else if (f.type === 'scratch') {
+    /* v2.6.4 자정의 12연타 — 바닥에 칼끝이 긁힌 선 12가닥 (시계방향 · 황동/강철 번갈아) · 스프라이트 drawImage 전용(단일 화풍) */
+    const img = (typeof scratchSprite === 'function') ? scratchSprite(f.col) : null;
+    if (img) {
+      const alpha = k < 0.5 ? 1 : (1 - k) / 0.5;
+      const r0 = f.r0 || 58, r1 = f.r1 || 150, len = Math.max(10, r1 - r0), w = (f.w || 2.4) * 2.4;
+      c.save(); c.translate(f.x, f.y); c.rotate(f.aim || 0);
+      c.globalAlpha *= alpha * 0.95;
+      c.drawImage(img, r0, -w * 0.5, len, w);
+      c.restore();
+    }
   } else if (f.type === 'rune') {
     const fade = k < 0.78 ? 1 : (1 - k) / 0.22;
     const img = f.holy ? (GFX.fx_rune_gold || GFX.fx_rune_blood)

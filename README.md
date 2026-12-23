@@ -1,11 +1,42 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.3 모바일(컴팩트) 좌상단 상태창 컴팩트 축소 · 긴 버프 칩 문구 압축
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.4 41번째 「불탄 대장간 견습공」 · 42번째 「성당 시계탑 시계지기」 + 전용 무기 2종
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
-> **40직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **39종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 39종 도감 · 오프라인 PWA
+> **42직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **42종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 42종 도감 · 오프라인 PWA
 
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.6.4 41번째 「불탄 대장간 견습공」 · 42번째 「성당 시계탑 시계지기」 + 전용/시작 무기 2종
+
+> 배포 범위: **GitHub `rule0504/no-return` `main` → GitHub Pages(<https://rule0504.github.io/no-return/>) 웹앱 전용**. **픽클 미니앱(`mini-app` · `work/no-return-mini/index.html`)은 수정·배포하지 않는다.**
+
+### 1. 41번째 직업 · 「불탄 대장간 견습공」 (`burnt_blacksmith`, 200 GEM)
+- **스탯**: `STR 5 · SPD 0 · VIT 5 · GREED 0 · SANITY 0` (총합 10pt · 최대 HP 250)
+- **서사**: *"전쟁과 불길에 스승의 대장간을 잃고 홀로 살아남아, 시뻘건 쇠망치로 괴물의 뼈를 두드리는 그을린 견습공"*
+- **전용/시작 무기 · 「달궈진 쐐기 망치」 (`cross_peen_hammer`, 41번째 · 공용 드롭 포함)** — 한쪽은 평평하고 반대쪽은 뾰족한 쐐기형(크로스핀) 대장간 망치.
+  - `cat: 'melee', dmg: 31, cd: 0.58, range: 124, arc: 1.48, kb: 220, burn: [3.5, 2.0]` · 평타 적중 시 짧은 화상(불씨) 틱 부여 · `WEAPON_FX.style 'forge'` → `SLASH_STYLE.ember`(slam·cracks) · `heavy` 계열.
+- **Q 스킬 · 「화덕 불티 강타」 (`cd: 10s`)** — 조준 방향으로 80px 짧게 도약해 바닥을 강하게 내리찍어, 마법 오라 없이 순수 **붉은 쇳가루 불꽃·불티 충격파**(반경 140px)를 터뜨린다. 광역 피해 + **화상(4.5×3.0초)** + **1.4초 기절**(보스 면제·엘리트 50%) + **강한 넉백(320)**. 이펙트: `crack`·`shockwave`·`ring`·`forge` 참격 + ember/spark/dust/smoke(룬·오라 0).
+- **CFG**: `BLACKSMITH_Q_CFG = { dash: 80, R: 140, mul: 1.55, add: 12, burn: [4.5, 3.0], stun: 1.4, kb: 320 }`
+
+### 2. 42번째 직업 · 「성당 시계탑 시계지기」 (`clock_keeper`, 200 GEM)
+- **스탯**: `STR 0 · SPD 6 · VIT 0 · GREED 0 · SANITY 4` (총합 10pt · 최대 HP 150 · Q 쿨 9.5×0.92=8.74s)
+- **서사**: *"무너진 대성당 시계탑에서 떼어 온 거대한 분침을 쥔 채, 초침처럼 끊김 없는 쾌속 연격으로 어둠을 베는 시계지기"*
+- **전용/시작 무기 · 「성당 대분침」 (`cathedral_clock_hand`, 42번째 · 공용 드롭 포함)** — 한쪽 면은 일자로 뻗고 반대쪽 끝에만 화살촉 미늘이 달린 비대칭 반화살촉 황동·흑철 시계바늘(투각 문양 + 원형 축 구멍).
+  - `cat: 'melee', dmg: 24, cd: 0.34, range: 126, arc: 1.35, kb: 55` · 고속 찌르기/베기 `thrust` 계열 · `WEAPON_FX.style 'clock'` → `SLASH_STYLE.brass`(crescent·needle·sheen).
+- **Q 스킬 · 「자정의 12연타」 (`cd: 9.5s`)** — 마법 원반·룬 없이 **순수 물리 12연속 시계방향 초고속 찌르기·베기 난타**. 반경 155px 내 적들을 0.05초 간격 12틱(12방향 30° 등간격 시계방향 `slash(clock)`)에 걸쳐 고속 연타, 바닥에 칼끝이 긁힌 선 12가닥(`scratch` 스프라이트 · 먹선+황동/강철 교대+흰 심)과 황동·강철 스파크만 남긴다. 적중 시 **출혈(3.2×2.6초)** · 틱당 ×0.32(+2) → 단일 대상 총 피해 ≈ 무기 기본 피해의 6배 이하(완만).
+- **CFG**: `CLOCK_Q_CFG = { R: 155, hits: 12, interval: 0.05, mul: 0.32, add: 2, bleed: [3.2, 2.6], kb: 36, arc: 0.62, spiral: 0.24, scratch: 12 }`
+
+### 3. 아트 · 파티 동기화 · 버전 · QA
+- **아트**(`tools/gen_v264_art.py` → `images` 생성 · `pack_assets.py` 536 에셋): 로비 초상화 `burnt_blacksmith.webp`(277×560) · `clock_keeper.webp`(236×560), `sheet24_burnt_blacksmith`(672×616) · `sheet24_clock_keeper`(1008×616) — 걷기 12 + 공격 12(24프레임, 6×4), 변형 공격 시트 `atk12_burnt_blacksmith_{thrust,gun,cast}` · `atk12_clock_keeper_{heavy,gun,cast}` 6장, 무기 `w_cross_peen_hammer`(320×157) · `w_cathedral_clock_hand`(320×50), 일체형 파츠 `hw_cross_peen_hammer`(320×186) · `hw_cathedral_clock_hand`(320×99).
+- **실측 메타**(`tools/measure_hw_v264.py` · `tools/measure_hand_anchor_v264.py` · `tools/apply_v264_meta.py`): `WEAPON_SPRITE` cross_peen_hammer `grip [116,76] len 97` · cathedral_clock_hand `grip [76,25] len 93`(len 42종 모두 상이) · `HAND_WEAPON_SPRITE` s 0.9928/0.9940 · `HAND_ANCHOR` 12+12프레임 × 2직업 · `HAND_ANCHOR_FAM` burnt_blacksmith `{thrust,gun,cast}` · clock_keeper `{heavy,gun,cast}` 12프레임씩 · `WEAPON_POSE`(heavy tilt -2.28 · thrust tilt -0.10) · `CLASS_FAMILY`·`WEAPON_FAMILY` heavy/thrust.
+- **파티 동기화**(`src/party.js`): 원격 평타 `partyRemoteAttackFx` — `cross_peen_hammer`(forge 참격·불티·스파크) · `cathedral_clock_hand`(clock 참격·황동 스파크) isArc/slashDur 포함. 원격 Q `partyRemoteSkillFx` — `case 'burnt_blacksmith'`(crack·shockwave·ring(flat)·forge 참격·ember/spark/dust/smoke) · `case 'clock_keeper'`(12방향 시계방향 clock 참격 12 + scratch 12 + 황동/강철 스파크, t 0~-0.55 지연) 전부 `remote:true` 시각 전용.
+- **로비/가이드**: 42직업 타일(마지막 42번째 `clock_keeper`, `42 CLASSES` 배지) · `fitClassTileNames` compact 절대배치에서 scaleX 시 중앙 정렬 보정(11자 「성당 시계탑 시계지기」 한 줄 수납) · 게임 가이드 **⑳ v2.6.4 카드** 추가(총 21장).
+- **버전**: `GAME.ver = '2.6.4'` · `sw.js` CACHE `no-return-v2.6.4` · `manifest.json` description 「42직업 … 욕망의 화신 상향 … 무명의 노기사 … 41번째 불탄 대장간 견습공·달궈진 쐐기 망치 · 42번째 성당 시계탑 시계지기·성당 대분침 …」 · `shell.html` 「42 CLASSES」.
+- **`qa.py` AR 섹션(v2.6.4, 9체크)** + `tools/qa_split.py` `par` 파트: AR1 버전·카탈로그(42직업/42무기·두 직업 스탯·무기 수치·CFG·SLASH_STYLE·드롭 풀 41종) · AR2 아트 에셋·실측 메타 · AR3 로비·가이드 ⑳(21장) · AR4 인게임 시작(HP 250/150·무기 수치·Q 쿨 10/8.74) · AR5 평타(forge 화상 틱·clock 고속) · AR6 「화덕 불티 강타」(80px 도약·반경 140·화상·1.4초 기절·넉백 320·보스 기절 면제·룬 0) · AR7 「자정의 12연타」(12틱 시계방향·scratch 12·출혈·총 피해 완만) · AR8 파티 동기화 · AR9 스크린샷·콘솔 에러 0.
+- 기존 QA 갱신: 40→42 / 2.6.3→2.6.4 전반 · 개수 의존 체크(타일·무기·도감·시트·atk12 137장·294조합·가이드 21장) · `A7c`/`M2` 스탯 예외 2직업 추가 · `Q3a` 참격 스타일 19종(초승달 20·slam 5) · `M5`/`P6h` 신규 2직업 시그니처.
+- **전 26파트 1,427체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)**: p1 380 · p2 338 · p3 44 · pv 71 · pw 9 · px 58 · py 29 · pz 23 · paa 14 · pab 47 · pac 57 · pad 53 · pae 12 · paf 56 · pag 59 · pah 38 · pai 22 · paj 26 · pak 14 · pal 10 · pam 18 · pan 12 · pao 9 · pap 10 · paq 9 · par 9.
+- 검수 이미지: `shots/_qa_v264_lobby_blacksmith.png` · `shots/_qa_v264_lobby_clock_keeper.png` · `shots/_qa_v264_blacksmith_Q.png` · `shots/_qa_v264_clock_keeper_Q.png` · `shots/_v264_probe/sheet.png`(인게임 대기·공격 4컷).
 
 ## v2.6.3 모바일(컴팩트) 좌상단 상태창 컴팩트 축소 · 긴 버프 칩 문구 압축
 
@@ -897,13 +928,13 @@ python3 tools/probe_v233.py shots/_v233_probe exec:greatsword exec:flamer:no:0.5
 # v2.3.4 한 손 파지 통일 — 양손 11종 hw_<type>.webp 에서 두 번째 손 제거·w_ 자루 복원 (v2.3.3 원본은 art_src/v232/v233_bak/ 백업)
 python3 tools/clean_hw_v234.py                  # 보조 손 rect 안 손 픽셀 제거 → 정렬 w_ 로 자루·총열 복원 → WebP(pack_assets 필수)
 python3 tools/pack_assets.py && python3 build.py
-# QA 분할 실행: ./run_qa.sh tools/qa_split.py p1 (A~N) · p2 (O~R) · p3r (R+S) · pv (v2.2 V) · pw (W) · px (X) · py (v2.3.0 Y) · pz (v2.3.2 Z) · paa (v2.3.3 AA) · pab (v2.3.4 AB) · … · pam (AM) · pan (AN) · pao (v2.6.1 AO)
+# QA 분할 실행: ./run_qa.sh tools/qa_split.py p1 (A~N) · p2 (O~R) · p3r (R+S) · pv (v2.2 V) · pw (W) · px (X) · py (v2.3.0 Y) · pz (v2.3.2 Z) · paa (v2.3.3 AA) · pab (v2.3.4 AB) · … · pam (AM) · pan (AN) · pao (v2.6.1 AO) · pap (v2.6.2 AP) · paq (v2.6.3 AQ) · par (v2.6.4 AR)
 
 # 아트 재생성 (선택) — v5 보스·이펙트
 python3 tools/gen_v5.py <name...>     # images CLI + PIL 크로마키 → art_src/v5/*.webp
 python3 tools/pack_assets.py          # art_src/**/*.webp → src/assets.js (data URI)
 ```
 
-- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **1,399 체크 PASS (23파트) · 콘솔/페이지 에러 0** — v2.6.1 AO 9 · v2.6.0 AN 12 · AM 18 · AL 10 · AK 14 · AJ 22 · AI 26 · AH 38 · AG 59 · AF 56 · AE 12 · AD 53 · AC 57 · AB 47 · AA 14 · Z 23 · Y 29 · X 58 · W 9 · V 71 · S(p3) 44 · p1(A~N) 380 · p2(O~R) 338. 분할 실행: `./run_qa.sh tools/qa_split.py p1 p2 p3 pv pw px py pz paa pab pac pad pae paf pag pah pai paj pak pal pam pan pao`.
+- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **1,427 체크 PASS (26파트) · 콘솔/페이지 에러 0** — v2.6.4 AR 9 · v2.6.3 AQ 9 · v2.6.2 AP 10 · v2.6.1 AO 9 · v2.6.0 AN 12 · AM 18 · AL 10 · AK 14 · AJ 26 · AI 22 · AH 38 · AG 59 · AF 56 · AE 12 · AD 53 · AC 57 · AB 47 · AA 14 · Z 23 · Y 29 · X 58 · W 9 · V 71 · S(p3) 44 · p1(A~N) 380 · p2(O~R) 338. 분할 실행: `./run_qa.sh tools/qa_split.py p1 p2 p3 pv pw px py pz paa pab pac pad pae paf pag pah pai paj pak pal pam pan pao pap paq par`.
 - 실행: `./run_qa.sh qa.py` (이 워크스페이스의 로컬 Chromium 라이브러리 경로를 잡아 주는 래퍼), 로그 `qa_last.log`.
 - GitHub Pages: `rule0504/no-return` `main` 브랜치 루트(`/`)에서 배포.

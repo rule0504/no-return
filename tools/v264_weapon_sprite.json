@@ -1,0 +1,4 @@
+{
+ "cross_peen_hammer": {"w": 320, "h": 157, "grip": [116, 76], "len": 97},
+ "cathedral_clock_hand": {"w": 320, "h": 50, "grip": [76, 25], "len": 93}
+}

@@ -2508,6 +2508,10 @@ function paintSkillIcon(cv, cls) {
     case 'mind_avatar': c.beginPath(); c.arc(0, 0, 11, 0, 6.28); c.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; c.beginPath(); c.moveTo(Math.cos(a) * 13, Math.sin(a) * 13); c.lineTo(Math.cos(a) * 18, Math.sin(a) * 18); c.stroke(); } c.beginPath(); c.moveTo(0, -8); c.lineTo(0, 16); c.stroke(); break;
     /* v2.6.2 무명의 노기사 스킬 아이콘 — 교차하는 백철 검선 호 + 한 자루 강철검(마법·오라 없음) */
     case 'nameless_knight': c.save(); c.strokeStyle = '#eef5ff'; c.lineWidth = 2.4; c.beginPath(); c.arc(2, 2, 15, Math.PI * 0.95, Math.PI * 1.88); c.stroke(); c.beginPath(); c.arc(0, 0, 11, Math.PI * 0.08, Math.PI * 0.95); c.stroke(); c.restore(); c.beginPath(); c.moveTo(-12, 12); c.lineTo(12, -12); c.stroke(); c.beginPath(); c.moveTo(-13, 6); c.lineTo(-6, 13); c.stroke(); break;
+    /* v2.6.4 불탄 대장간 견습공 스킬 아이콘 — 달궈진 쐐기 망치 + 붉은 쇳가루 불티 파문 (마법 오라 없음) */
+    case 'burnt_blacksmith': c.save(); c.strokeStyle = '#ffb14a'; c.lineWidth = 2.6; c.beginPath(); c.arc(0, 3, 15, Math.PI * 0.08, Math.PI * 0.92); c.stroke(); c.restore(); c.beginPath(); c.moveTo(-13, 14); c.lineTo(7, -6); c.stroke(); _poly(c, [2, -14, 14, -8, 10, 1, -2, -5], '#ff7a3a', 2.2); _poly(c, [14, -8, 20, -11, 14, -4], '#ffd76b', 1.6); for (const p of [[-11, -7], [7, 11], [-5, 15]]) _circ(c, p[0], p[1], 1.8, '#ffd76b', 0); break;
+    /* v2.6.4 성당 시계탑 시계지기 스킬 아이콘 — 12눈금 시계판 + 황동 시계바늘 12방향 자국 */
+    case 'clock_keeper': c.beginPath(); c.arc(0, 0, 13, 0, 6.28); c.stroke(); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; c.beginPath(); c.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); c.lineTo(Math.cos(a) * 19, Math.sin(a) * 19); c.stroke(); } c.beginPath(); c.moveTo(0, 0); c.lineTo(8, -8); c.stroke(); _poly(c, [8, -8, 16, -16, 5, -13], '#f0d68a', 2); _circ(c, 0, 0, 2.4, '#f0d68a', 0); break;
   }
   c.restore();
 }
