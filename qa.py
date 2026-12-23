@@ -1419,7 +1419,7 @@ def main():
         pwa_f = pgq.evaluate("""() => Promise.all(['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/icon-512.png', 'index.html'].map(u => fetch(u).then(r => ({ u, s: r.status }))))""")
         ok(all(x['s'] == 200 for x in pwa_f), 'N14 PWA 자산 HTTP 200 (manifest·sw·아이콘·index.html)', pwa_f)
         swtxt = pgq.evaluate("fetch('sw.js').then(r => r.text())")
-        ok('no-return-v2.6.2' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.6 캐시 갱신)', '')
+        ok('no-return-v2.6.3' in swtxt and 'caches.open' in swtxt and 'fetch' in swtxt, 'N15 sw.js 오프라인 캐시 서비스 워커 준비 (v2.5.6 캐시 갱신)', '')
         ok(pgq.evaluate("!!document.querySelector('link[rel=\"manifest\"]')") and pgq.evaluate("getComputedStyle(document.querySelector('.hudPlate')).backgroundImage.includes('data:image')"), 'N16 index.html 단일 파일에 manifest 링크·내장 에셋 유지', '')
         swreg = pgq.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => ({active: !!r.active, scope: r.scope})), new Promise(res => setTimeout(() => res({active: false}), 3500))])")
         ok(swreg and swreg.get('active'), 'N17 서비스 워커 등록·활성화 (오프라인 캐시)', swreg)
@@ -3328,7 +3328,7 @@ def main():
         # ---- S15. v2.1.3 캠프 방 진입 즉시 자동 휴식 · 피의 고해소 밸런스 ----
         print('-- S15. v2.1.3 캠프 자동 휴식 · 피의 고해소 밸런스')
         ver13 = pgs.evaluate("({ver: GAME.ver, heal: __NR.HEAL_CFG, roomCamp: ROOMS.camp.desc, roomConf: ROOMS.confession.desc})")
-        ok(ver13['ver'] == '2.6.2' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
+        ok(ver13['ver'] == '2.6.3' and abs(ver13['heal']['confessionPurifyPct'] - 0.08) < 1e-9 and abs(ver13['heal']['confessionBloodHpPct'] - 0.10) < 1e-9 and ver13['heal']['confessionBloodFear'] == 10 and 'confessionCandlePct' not in ver13['heal'], 'S15a v2.2.1 버전·HEAL_CFG — 고해소 정화 8% · 치환 대가 HP 10% · 공포 +10%', ver13['heal'])
         ok('진입 즉시' in ver13['roomCamp'] and '12%' in ver13['roomCamp'] and 'HP 8%' in ver13['roomConf'] and 'HP 10%' in ver13['roomConf'] and '공포 +10%' in ver13['roomConf'], 'S15b 방 설명 갱신 — 캠프 진입 즉시 자동 휴식 · 고해소 1번 HP 8% 회복 / 2번 대가 HP 10%·공포 +10%', (ver13['roomCamp'], ver13['roomConf']))
         pgs.evaluate("()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); }")
         pgs.wait_for_timeout(150)
@@ -3481,7 +3481,7 @@ def main():
                      ('사슬 철벽', '피격 시 1회성 무적 방막(쿨 18초) · 받는 피해 -10%'), ('꺼지지 않는 등불', '횃불 소모 속도 -35% · 어둠 속 피해 +15%'), ('쌍둥이 모래시계', 'Q 고유 스킬 쿨타임 -18% · 재장전 속도 +20%'),
                      ('가시 면류관', '피격 시 주변 적에게 가시 피해(18) 반사 · 광기 10%마다 피해 +4%'), ('저주받은 주사위', '치명타 피해 배율 1.8× → 2.25× (단, 최대 HP -10%)'), ('심연의 건틀릿', '보스·엘리트 대상 피해 +18% · 투사체 관통 +1')]
         exp_bless[6] = ('사슬 철벽', '피격 시 1회성 무적 방어막(쿨 18초) · 받는 피해 -10%')
-        ok(vdata['ver'] == '2.6.2', 'V1a GAME.ver 2.6.2', vdata['ver'])
+        ok(vdata['ver'] == '2.6.3', 'V1a GAME.ver 2.6.3', vdata['ver'])
         ok(len(vdata['bless']) == 12 and all(b['ko'] == e[0] and b['eff'] == e[1] and b['hasSprite'] for b, e in zip(vdata['bless'], exp_bless)), 'V1b 보스의 축복 12종 — 이름·정확한 효과 수치·아이콘 스프라이트 내장', [b['ko'] for b in vdata['bless']])
         exp_mb = [['철처녀 관지기', '뼈종 네크로맨서'], ['역병 종기 거수', '하수구 쥐 키메라'], ['피의 제단 대광신자', '가죽 벗겨진 삼두견'], ['황금 가시 집행자', '저주받은 금고 가고일'],
                   ['심해 닻 잠수부', '익사한 크라켄 간수'], ['뼈 거미 직공', '진홍 거머리 여왕'], ['철톱 고문관', '타오르는 화로 골렘'], ['공허 균열 집행자', '심연의 눈 전령']]
@@ -3856,9 +3856,9 @@ def main():
         # ---- X1. 버전·캐시 ----
         x1ctx, px1, errx1 = new_page(browser)
         px1.wait_for_timeout(400)
-        ok(px1.evaluate("GAME.ver") == '2.6.2', 'X1a GAME.ver 2.6.2', px1.evaluate("GAME.ver"))
+        ok(px1.evaluate("GAME.ver") == '2.6.3', 'X1a GAME.ver 2.6.3', px1.evaluate("GAME.ver"))
         swx = open(os.path.join(BASE, 'sw.js'), encoding='utf-8').read()
-        ok("no-return-v2.6.2" in swx, 'X1b sw.js 캐시 no-return-v2.6.2', '')
+        ok("no-return-v2.6.3" in swx, 'X1b sw.js 캐시 no-return-v2.6.3', '')
         # ---- X2. PC(1280×720) 축복 3택 — 마우스로 2번 카드 선택 · 모달 최상단 z-index ----
         px1.evaluate("""()=>{ const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='exec'; startRun(); showHud(); closeModals(); player.god=true; enemies.splice(0); objects.length=0; T.clearTraps(); }""")
         px1.wait_for_timeout(180)
@@ -4066,7 +4066,7 @@ def main():
           for(const f of ['twin','thrust','gun','cast']){ const s=GFX['atk12_exec_'+f]; out.famSheets[f]= s? [s.naturalWidth,s.naturalHeight] : null; out.famAnchors[f]= (typeof HAND_ANCHOR_FAM!=='undefined' && HAND_ANCHOR_FAM.exec && HAND_ANCHOR_FAM.exec[f])? HAND_ANCHOR_FAM.exec[f].length : 0; }
           return out;
         }""")
-        ok(y1['ver'] == '2.6.2', 'Y1a GAME.ver 2.6.2', y1['ver'])
+        ok(y1['ver'] == '2.6.3', 'Y1a GAME.ver 2.6.3', y1['ver'])
         ok(len(y1['sheets']) == 40 and all(v and v[1] >= 600 and v[0] >= 600 and v[0] % 6 == 0 and v[1] % 4 == 0 for v in y1['sheets'].values()), 'Y1b 40직업 24프레임 시트 sheet24_<cls> 로드 — 6×4(걷기 2줄 + 공격 2줄), 셀 높이 150+', y1['sheets'])
         ok(len(y1['famSheets']) == 4 and all(v and v[1] >= 250 and v[0] % 6 == 0 and v[1] % 2 == 0 for v in y1['famSheets'].values()), 'Y1c 집행관 무기 계열 변형 공격 시트 atk12_exec_{twin,thrust,gun,cast} 로드 (6×2)', y1['famSheets'])
         ok(all(v and v[1] >= 550 for v in y1['hero'].values()), 'Y1d 로비 hero 40직업 원본 유지 (대기 idle 은 hero 그대로)', '')
@@ -4301,7 +4301,7 @@ def main():
           out.hwCount=Object.keys(GFX).filter(k=>k.indexOf('hw_')===0).length;
           return out;
         }""")
-        ok(z1['ver'] == '2.6.2' and z1['count'] == 40, 'Z1a GAME.ver 2.6.2 · 무기 40종', (z1['ver'], z1['count']))
+        ok(z1['ver'] == '2.6.3' and z1['count'] == 40, 'Z1a GAME.ver 2.6.3 · 무기 40종', (z1['ver'], z1['count']))
         ok(len(z1['sprites']) == 40 and all(v and max(v) == 320 and min(v) >= 45 and (v[0] == 320 or v[1] == 320) for v in z1['sprites'].values()), 'Z1b 40종 고퀄 무기 스프라이트 GFX[w_<type>] 로드 — 긴 변 320px WebP (순수 무기 유지)', {k: v for k, v in z1['sprites'].items() if not (v and max(v) == 320)})
         ok(all(z1['opaque'].get(t, 0) > 2500 for t in z1['sprites']), 'Z1c 40종 스프라이트 모두 실제 비투명 픽셀 보유(먹선·셀음영 본체)', {k: v for k, v in z1['opaque'].items() if v <= 2500})
         zmeta = z1['meta']
@@ -4610,7 +4610,7 @@ def main():
           return out;
         }""")
         ai = a1['items']
-        ok(a1['ver'] == '2.6.2' and len(ai) == 40 and all((v['extra'] if t != 'gauntlet' else v['extraAll']) >= 180 for t, v in ai.items()),
+        ok(a1['ver'] == '2.6.3' and len(ai) == 40 and all((v['extra'] if t != 'gauntlet' else v['extraAll']) >= 180 for t, v in ai.items()),
            'AA1a v2.4.0 40종 일체형 파츠 — 손목 정리·두 번째 손 제거 후에도 주 손 등·손가락·손목 장갑 픽셀 180px+(피벗 반경 48px) 유지(주 손 잘림 없음 · 양손 11종은 한 손 분량만 · 권갑은 권갑 자체가 주먹이라 소매 커프스 픽셀로 검증)', {t: v for t, v in ai.items() if (v['extra'] if t != 'gauntlet' else v['extraAll']) < 180})
         ok(all(v['belowMax'] <= 50 for v in ai.values()),
            'AA1b 아래팔·커프스 잘림 — 40종 모두 주 손 픽셀(피벗 반경 48px)이 주 손 피벗(grip) 아래로 50px(320 스프라이트 기준) 이상 길게 삐져나오지 않는다(허공에 붕 뜬 잘린 팔뚝 0 · v2.5.1 신규 9종 중 긴 소매 커프스 2종 다듬음)', {t: (v['belowMax'], v['extra']) for t, v in ai.items() if v['belowMax'] > 50})
@@ -4794,7 +4794,7 @@ def main():
           return out;
         }""")
         abi = ab1['items']; ab_before = ab1.get('before') or {}
-        ok(ab1['ver'] == '2.6.2' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
+        ok(ab1['ver'] == '2.6.3' and len(abi) == 11 and all(v['mainNear'] >= 250 for v in abi.values()),
            'AB1a v2.3.4 양손 11종 일체형 파츠 — 두 번째 손 제거 후에도 주 손(grip 반경 42px) 픽셀 250px+ 유지(주 손 잘림 없음)', {t:v['mainNear'] for t,v in abi.items() if v['mainNear']<250})
         ok(all(v['outHint'] <= 40 for v in abi.values()),
            'AB1b v2.3.4 양손 11종 — 두 번째 손이 있던 자리(반경 32px)에 순수 무기 실루엣 밖으로 튀어나온 손 픽셀 ≤40px (허공에 뜬 두 번째 손 완전 제거 · 제거 전 원본은 수백 px)', {t:v['outHint'] for t,v in abi.items() if v['outHint']>40})
@@ -6720,7 +6720,7 @@ def main():
           return out;
         }""")
         agc = ag1['cls']; agw = ag1['wt']; agn = ag1['counts']
-        ok(ag1['ver'] == '2.6.2' and ag1['nCls'] == 40 and ag1['nW'] == 40, 'AG1a v2.5.4 카탈로그 — GAME.ver 2.6.2 · 40직업 · 40무기', (ag1['ver'], ag1['nCls'], ag1['nW']))
+        ok(ag1['ver'] == '2.6.3' and ag1['nCls'] == 40 and ag1['nW'] == 40, 'AG1a v2.5.4 카탈로그 — GAME.ver 2.6.3 · 40직업 · 40무기', (ag1['ver'], ag1['nCls'], ag1['nW']))
         ok(all(agc[c]['ok'] and agc[c]['ko'] and agc[c]['en'] and agc[c]['base'] == 8 and agc[c]['cd'] > 0 and agc[c]['iconInk'] > 80 for c in agc) and
            [agc[c]['weapon'] for c in ['bloodmoon', 'ash_keeper', 'chain_warden', 'bone_collector', 'thorn_chainer']] == ['chakram', 'brazier_flail', 'meteor_hammer', 'bone_boomerang', 'kusarigama'] and
            [agc[c]['skill'] for c in ['bloodmoon', 'ash_keeper', 'chain_warden', 'bone_collector', 'thorn_chainer']] == ['혈월 분열 난무', '꺼지지 않는 업화', '사슬 지옥 회오리', '해골 뼈무덤', '혈사슬 오망진'] and
@@ -7151,8 +7151,8 @@ def main():
           try { __NR.openCodex(); document.querySelector('[data-testid="codexTabWeapon"]').click(); const cell=[...document.querySelectorAll('#weaponCodex .wpnCell')].find(x=>x.dataset.weapon==='giant_shears'); out.codex={cells:document.querySelectorAll('#weaponCodex .wpnCell').length, cell:!!cell, name:cell?cell.querySelector('.cxName').textContent:'', info:''}; if (cell) { cell.click(); out.codex.info=(document.querySelector('#weaponInfo')||{}).textContent||''; } __NR.closeModals(); } catch(e) { out.codex={err:String(e)}; }
           return out; }""")
         acl = ah1['cls']; aw = ah1['wt']; am = ah1['meta']
-        ok(ah1['ver'] == '2.6.2' and ah1['nCls'] == 40 and ah1['nW'] == 40 and am['clsf'] == 40 and am['anchors'] == 40 and am['famAnch'] == 40 and am['pose'] == 40 and am['hw'] == 40 and am['uniqueStart'] == 40,
-           'AH1a v2.5.6 카탈로그 — GAME.ver 2.6.2 · 40직업 · 40무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 40직업 · WEAPON_POSE/HAND_WEAPON_SPRITE 40무기 · 40직업 시작 무기 전수 고유', am)
+        ok(ah1['ver'] == '2.6.3' and ah1['nCls'] == 40 and ah1['nW'] == 40 and am['clsf'] == 40 and am['anchors'] == 40 and am['famAnch'] == 40 and am['pose'] == 40 and am['hw'] == 40 and am['uniqueStart'] == 40,
+           'AH1a v2.5.6 카탈로그 — GAME.ver 2.6.3 · 40직업 · 40무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 40직업 · WEAPON_POSE/HAND_WEAPON_SPRITE 40무기 · 40직업 시작 무기 전수 고유', am)
         ok(acl.get('ko') == '저주 재단사' and acl.get('en') == 'CURSED TAILOR' and acl.get('weapon') == 'giant_shears' and acl.get('skill') == '싹둑 난도질' and acl.get('cd') == 11 and acl.get('sum') == 8 and acl.get('fam') == 'heavy' and
            acl.get('hero') and acl['hero'][1] >= 550 and acl.get('sheet') and acl['sheet'][0] >= 600 and acl['sheet'][1] >= 600 and acl['sheet'][0] % 6 == 0 and acl['sheet'][1] % 4 == 0 and
            all(acl['atk'].get(f) and acl['atk'][f][0] >= 500 and acl['atk'][f][1] >= 250 and acl['atk'][f][0] % 6 == 0 and acl['atk'][f][1] % 2 == 0 for f in ['thrust','gun','cast']) and
@@ -7403,11 +7403,11 @@ def main():
         AI_8NAMES = ['피의 성배 의식', '피의 대성전', '광인의 서약', '핏빛 광기의 연회', '강철의 수의', '저주 반사경', '태엽 방패 돌격', '시한부 광속']
         AI_ALLWEAPONS = [['kaleidoscope', 'greed'], ['flamer'], ['jester_scythe']]
 
-        # ---- AI1. 버전·구조 — GAME.ver 2.6.2 · sw.js no-return-v2.6.2 · 시너지 21종 · #synRow 규칙 ----
+        # ---- AI1. 버전·구조 — GAME.ver 2.6.3 · sw.js no-return-v2.6.3 · 시너지 21종 · #synRow 규칙 ----
         ai_ver = aip.evaluate("({ver:GAME.ver, syn:SYNERGIES.length, sw:fetch('sw.js').then(r=>r.text())})")
         swtxt_ai = aip.evaluate("fetch('sw.js').then(r=>r.text())")
-        ok(ai_ver['ver'] == '2.6.2' and ai_ver['syn'] == 21 and 'no-return-v2.6.2' in swtxt_ai and 'no-return-v2.5.4' not in swtxt_ai,
-           'AI1a v2.5.7 버전 — GAME.ver 2.6.2 · 시너지 21종 · sw.js 캐시 no-return-v2.6.2', {'ver': ai_ver['ver'], 'syn': ai_ver['syn']})
+        ok(ai_ver['ver'] == '2.6.3' and ai_ver['syn'] == 21 and 'no-return-v2.6.3' in swtxt_ai and 'no-return-v2.5.4' not in swtxt_ai,
+           'AI1a v2.5.7 버전 — GAME.ver 2.6.3 · 시너지 21종 · sw.js 캐시 no-return-v2.6.3', {'ver': ai_ver['ver'], 'syn': ai_ver['syn']})
         aip.evaluate(AI_SET_JS, [[], None]); aip.wait_for_timeout(150)
         ai0 = aip.evaluate(AI_SNAP_JS)
         aip.evaluate(AI_SET_JS, [AI_2RELICS, None]); aip.wait_for_timeout(150)
@@ -7562,8 +7562,8 @@ def main():
             v = a1c.get(k) or {}
             if not (v.get('ko')==ko and v.get('weapon')==wp and v.get('fam')==fam and v.get('wfam')==fam and v.get('skill')==sk and v.get('cd')==cd and v.get('sum')==8 and v.get('hero') and v['hero'][1]>=550 and v.get('sheet') and v['sheet'][0]%6==0 and v['sheet'][1]%4==0 and v.get('anchor') and v['anchor'][1]==12 and v['anchor'][2]==12 and v.get('ink',0)>120):
                 badc.append(k)
-        ok(aj1['ver']=='2.6.2' and aj1['nCls']==40 and aj1['nW']==40 and a1m['clsf']==40 and a1m['anchors']==40 and a1m['pose']==40 and a1m['hw']==40 and a1m['uniqueStart']==40 and a1m['lenUniq']==40 and a1m['styles'] and a1m['cfgs'],
-           'AJ1a v2.5.6 카탈로그 — GAME.ver 2.6.2 · 40직업 · 40무기 · CLASS_FAMILY/HAND_ANCHOR 39 · WEAPON_POSE/HAND_WEAPON_SPRITE 39 · 시작 무기 40종 고유 · len 40종 고유 · 신규 검기 스타일(lance·moonhalberd) · 6스킬 CFG', a1m)
+        ok(aj1['ver']=='2.6.3' and aj1['nCls']==40 and aj1['nW']==40 and a1m['clsf']==40 and a1m['anchors']==40 and a1m['pose']==40 and a1m['hw']==40 and a1m['uniqueStart']==40 and a1m['lenUniq']==40 and a1m['styles'] and a1m['cfgs'],
+           'AJ1a v2.5.6 카탈로그 — GAME.ver 2.6.3 · 40직업 · 40무기 · CLASS_FAMILY/HAND_ANCHOR 39 · WEAPON_POSE/HAND_WEAPON_SPRITE 39 · 시작 무기 40종 고유 · len 40종 고유 · 신규 검기 스타일(lance·moonhalberd) · 6스킬 CFG', a1m)
         ok(len(badc)==0 and len({a1c[k]['hash'] for k in exp_cls})==6,
            'AJ1b 신규 6직업 메타 — 이름·시작 무기·계열(CLASS_FAMILY=WEAPON_FAMILY)·Q 이름/쿨(11/11/10/10/10/11)·스탯 합 8 · hero(≥550px) · sheet24(6×4) · HAND_ANCHOR 12+12 · 전용 스킬 아이콘 6종 서로 다른 픽셀', {k: a1c.get(k) for k in badc})
         ok(a1w['spiral_lance']['ko']=='나선 랜스' and a1w['spiral_lance']['cat']=='melee' and a1w['spiral_lance']['dmg']==24 and a1w['spiral_lance']['cd']==0.62 and a1w['spiral_lance']['range']==165 and a1w['spiral_lance']['arc']==0.42 and a1w['spiral_lance']['fam']=='thrust' and a1w['spiral_lance']['style']=='lance' and a1w['spiral_lance']['pose']=='thrust' and a1w['spiral_lance']['sonic'] and a1w['spiral_lance']['shieldBreak'] and a1w['spiral_lance']['parry']=='mid' and a1w['spiral_lance']['w'] and a1w['spiral_lance']['hw'] and a1w['spiral_lance']['len']==a1w['spiral_lance']['hlen'],
@@ -7765,8 +7765,8 @@ def main():
             v = a1c.get(k) or {}
             if not (v.get('ko') == ko and v.get('weapon') == wp and v.get('fam') == fam and v.get('wfam') == fam and v.get('skill') == sk and v.get('cd') == cd and v.get('sum') == 8 and v.get('hero') and v['hero'][1] >= 550 and v.get('sheet') and v['sheet'][0] % 6 == 0 and v['sheet'][1] % 4 == 0 and v.get('anchor') and v['anchor'][1] == 12 and v['anchor'][2] == 12 and v.get('ink', 0) > 120):
                 badc.append(k)
-        ok(ak1['ver'] == '2.6.2' and ak1['nCls'] == 40 and ak1['nW'] == 40 and a1m['clsf'] == 40 and a1m['anchors'] == 40 and a1m['famAnch'] == 40 and a1m['uniqueStart'] == 40 and a1m['wtCount'] == 40 and a1m['cfgs'],
-           'AK1a v2.5.7 카탈로그 — GAME.ver 2.6.2 · 40직업 · 40무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 39 · 40직업 시작 무기 40종 전수 고유(1:1) · 5스킬 CFG', a1m)
+        ok(ak1['ver'] == '2.6.3' and ak1['nCls'] == 40 and ak1['nW'] == 40 and a1m['clsf'] == 40 and a1m['anchors'] == 40 and a1m['famAnch'] == 40 and a1m['uniqueStart'] == 40 and a1m['wtCount'] == 40 and a1m['cfgs'],
+           'AK1a v2.5.7 카탈로그 — GAME.ver 2.6.3 · 40직업 · 40무기 · CLASS_FAMILY/HAND_ANCHOR/HAND_ANCHOR_FAM 39 · 40직업 시작 무기 40종 전수 고유(1:1) · 5스킬 CFG', a1m)
         ok(len(badc) == 0 and len({a1c[k]['hash'] for k in exp_cls}) == 5,
            'AK1b 신규 5직업 메타 — 이름·시작 무기·계열(CLASS_FAMILY=WEAPON_FAMILY)·Q 이름/쿨(11/11/10/11/12)·스탯 합 8 · hero(≥550px) · sheet24(6×4) · HAND_ANCHOR 12+12 · 전용 스킬 아이콘 5종 서로 다른 픽셀', {k: a1c.get(k) for k in badc})
         ok(ak1.get('guide') is True, 'AK1c 게임 가이드 ⑭ 카드 — v2.5.7 2차 신규 5직업(총 34직업)·34무기 1:1 완성 안내', ak1.get('guide'))
@@ -7902,11 +7902,11 @@ def main():
         s_ = {k: v for k, v in al1['src'].items()}
         s_['srcstrip'] = _strip(al1['src']['tent']); s_['tent'] = _strip(s_['tent'])
         for _k in ('cluster', 'qTome', 'qTent', 'qVoid', 'rune'): s_[_k] = _strip(s_[_k])
-        ok(al1['ver'] == '2.6.2' and 'no-return-v2.6.2' in al_sw and 'no-return-v2.5.7' not in al_sw
+        ok(al1['ver'] == '2.6.3' and 'no-return-v2.6.3' in al_sw and 'no-return-v2.5.7' not in al_sw
            and all(akk.get(k) and akk[k]['webp'] and akk[k]['w'] >= 440 and akk[k]['h'] >= 440 for k in ['fx_void_rune','fx_void_tentacles','fx_grimoire_tome','fx_crimson_rune','fx_crimson_tentacles'])
            and akk['fx_void_tentacles']['w'] >= 780 and akk['fx_grimoire_tome']['w'] >= 860,
-           'AL1 v2.6.0 버전·고퀄 스프라이트 5종 내장 — GAME.ver 2.6.2 · sw.js no-return-v2.6.2 · fx_void_rune · fx_void_tentacles(795×640) · fx_grimoire_tome(882×560) · fx_crimson_rune · fx_crimson_tentacles (WebP data URI · GFX 로드)',
-           {'ver': al1['ver'], 'keys': akk, 'sw': 'no-return-v2.6.2' in al_sw})
+           'AL1 v2.6.0 버전·고퀄 스프라이트 5종 내장 — GAME.ver 2.6.3 · sw.js no-return-v2.6.3 · fx_void_rune · fx_void_tentacles(795×640) · fx_grimoire_tome(882×560) · fx_crimson_rune · fx_crimson_tentacles (WebP data URI · GFX 로드)',
+           {'ver': al1['ver'], 'keys': akk, 'sw': 'no-return-v2.6.3' in al_sw})
 
         # ---- AL2. N3 구 도형 금지 — 촉수·금서 렌더가 코드 곡선/원형 도형이 아니라 스프라이트 drawImage 전용인지 ----
         ok('drawTentacleCluster' in s_['tent'] and 'drawImage' in s_['cluster'] and 'fx_void_tentacles' in s_['cluster'] and 'fx_crimson_tentacles' in s_['cluster']
@@ -8019,9 +8019,9 @@ def main():
         am_wok = all(am1['w'][t]['w'] and max(am1['w'][t]['w']) == 320 and min(am1['w'][t]['w']) >= 45 and am1['w'][t]['hw'] and max(am1['w'][t]['hw']) == 320 and min(am1['w'][t]['hw']) >= 75 for t in am_w5)
         am_fxok = all(am1['fx'][k] and am1['fx'][k]['webp'] and am1['fx'][k]['h'] >= 200 for k in ['fx_slot_altar', 'fx_slot_crown', 'fx_slot_chalice', 'fx_slot_skull']) and am1['fx']['fx_slot_altar']['h'] >= 500
         am_cok = am1['nCls'] == 40 and am1['nW'] == 40 and am1['uniqStart'] == 40 and all(am1['counts'][k] == 40 for k in ('clsf', 'anchor', 'famAnch', 'pose', 'hw', 'ws', 'lens'))
-        ok(am1['ver'] == '2.6.2' and 'no-return-v2.6.2' in am_sw and 'no-return-v2.5.8' not in am_sw and '40직업' in (am_man.get('description') or '') and am_cok and am1['cfgs'] and am1['cfgVals'] == {'ruinR': 150, 'galeHits': 5, 'immShield': 0.3, 'crownMul': 2.6, 'mindStun': 1.5, 'sanDmg': 0.04, 'sanCd': 0.02, 'sanMin': 0.45}
+        ok(am1['ver'] == '2.6.3' and 'no-return-v2.6.3' in am_sw and 'no-return-v2.5.8' not in am_sw and '40직업' in (am_man.get('description') or '') and am_cok and am1['cfgs'] and am1['cfgVals'] == {'ruinR': 150, 'galeHits': 5, 'immShield': 0.3, 'crownMul': 2.6, 'mindStun': 1.5, 'sanDmg': 0.04, 'sanCd': 0.02, 'sanMin': 0.45}
            and am_hok and am_wok and am_fxok and am1['nAtk'] == 131 and am1['atk']['gale_avatar'] == ['cast', 'gun', 'heavy', 'thrust'] and am1['atk']['ruin_avatar'] == ['cast', 'gun', 'thrust'],
-           'AM1 v2.6.0 버전·카탈로그 — GAME.ver 2.6.2 · sw no-return-v2.6.2 · manifest 40직업 · 40직업/40무기 · CLASS_FAMILY·HAND_ANCHOR·HAND_ANCHOR_FAM·WEAPON_POSE·HAND_WEAPON_SPRITE·WEAPON_SPRITE 39 · len 40종 상이 · 40직업 시작 무기 40종 고유 · hero 5(≥550) · sheet24 5(6×4 ≥600) · w_/hw_ 5(320) · fx_slot 4종(제단 ≥500) · atk12_ 128장',
+           'AM1 v2.6.0 버전·카탈로그 — GAME.ver 2.6.3 · sw no-return-v2.6.3 · manifest 40직업 · 40직업/40무기 · CLASS_FAMILY·HAND_ANCHOR·HAND_ANCHOR_FAM·WEAPON_POSE·HAND_WEAPON_SPRITE·WEAPON_SPRITE 39 · len 40종 상이 · 40직업 시작 무기 40종 고유 · hero 5(≥550) · sheet24 5(6×4 ≥600) · w_/hw_ 5(320) · fx_slot 4종(제단 ≥500) · atk12_ 128장',
            {'ver': am1['ver'], 'nCls': am1['nCls'], 'nW': am1['nW'], 'counts': am1['counts'], 'nAtk': am1['nAtk'], 'heroes': am1['heroes'], 'w': am1['w'], 'fx': am1['fx'], 'atk': am1['atk']})
 
         # ---- AM2. 5대 극단 화신 정의 — 단일 스탯 10 · 시작 무기 5종 · Q 이름/쿨 · 아이콘 · 가이드 ⑮ · SANITY 설명 ----
@@ -8235,10 +8235,10 @@ def main():
           return out; }""")
         an_sw = anp.evaluate("fetch('sw.js').then(r=>r.text())")
         an_man = anp.evaluate("fetch('manifest.json').then(r=>r.json())")
-        ok(an1['ver'] == '2.6.2' and 'no-return-v2.6.2' in an_sw and 'no-return-v2.5.9' not in an_sw and '8프레임 모션' in (an_man.get('description') or '') and '40직업' in (an_man.get('description') or '')
+        ok(an1['ver'] == '2.6.3' and 'no-return-v2.6.3' in an_sw and 'no-return-v2.5.9' not in an_sw and '8프레임 모션' in (an_man.get('description') or '') and '40직업' in (an_man.get('description') or '')
            and an1['mm'] == 50 and an1['nWalk'] == 50 and an1['nAtk'] == 50 and an1['nTypes'] == 50 and not an1['missing'] and not an1['notMotion']
            and all(an1['bosses'].values()) and len(an1['mbs']) == 16 and all(an1['mbs'].values()) and len(an1['pools']) == 16 and all(an1['pools'].values()) and len(an1['elites']) == 8 and all(an1['elites'].values()) and all(an1['special'].values()),
-           'AN1 v2.6.0 버전·카탈로그 — GAME.ver 2.6.2 · sw no-return-v2.6.2 · manifest 8프레임 모션 · ENEMIES 50종 전 키 MOB_MOTION·walk8/atk8 매핑(누락 0) · 보스 8 · 중간보스 16 · 층별 몹 16 · 엘리트 8 · 추적자·흑마술사 등 특수 · walk8_ 50장·atk8_ 50장',
+           'AN1 v2.6.0 버전·카탈로그 — GAME.ver 2.6.3 · sw no-return-v2.6.3 · manifest 8프레임 모션 · ENEMIES 50종 전 키 MOB_MOTION·walk8/atk8 매핑(누락 0) · 보스 8 · 중간보스 16 · 층별 몹 16 · 엘리트 8 · 추적자·흑마술사 등 특수 · walk8_ 50장·atk8_ 50장',
            {'ver': an1['ver'], 'mm': an1['mm'], 'nWalk': an1['nWalk'], 'nAtk': an1['nAtk'], 'missing': an1['missing'], 'notMotion': an1['notMotion']})
 
         an_guide = anp.evaluate("()=>{ try { openGameGuideModal(); const g=[...document.querySelectorAll('.guideCard')].some(x=>x.textContent.includes('v2.6.0') && x.textContent.includes('8프레임 모션') && x.textContent.includes('욕망의 화신')); const n=document.querySelectorAll('.guideCard').length; closeModals(); return {g:g, n:n}; } catch(e) { return {g:false, n:0, err:String(e)}; } }")
@@ -8584,7 +8584,7 @@ def main():
         aop.on('console', lambda m: err_ao.append('console::' + m.text) if m.type == 'error' else None); aop.on('pageerror', lambda e: err_ao.append('pageerror::' + str(e)))
         aop.goto(URL); aop.wait_for_timeout(1500)
 
-        # ---- AO1. 버전·수치 — GAME.ver 2.6.2 · sw no-return-v2.6.2 · 탐욕의 황금 대저울 29/0.48 · DESIRE_Q_CFG · DESIRE_PASSIVE_CFG · VIT_DMG_CUT · 스탯 설명 ----
+        # ---- AO1. 버전·수치 — GAME.ver 2.6.3 · sw no-return-v2.6.3 · 탐욕의 황금 대저울 29/0.48 · DESIRE_Q_CFG · DESIRE_PASSIVE_CFG · VIT_DMG_CUT · 스탯 설명 ----
         ao1 = aop.evaluate(r"""()=>{
           const W=WTYPES.avarice_scales, C=Object.assign({}, DESIRE_Q_CFG), P=Object.assign({}, DESIRE_PASSIVE_CFG), VC=Object.assign({}, VIT_DMG_CUT);
           const c=CLASS_MAP.desire_avatar;
@@ -8596,13 +8596,13 @@ def main():
         ao_sw = aop.evaluate("fetch('sw.js').then(r=>r.text())")
         ao_man = aop.evaluate("fetch('manifest.json').then(r=>r.json())")
         ao_cfg_exp = {'dist': 132, 'R1': 132, 'mul1': 1.55, 'add1': 14, 'kb1': 50, 'spin': 0.5, 'R2': 180, 'mul2': 1.0, 'add2': 10, 'kb2': 150, 'crownMul': 2.6, 'chaliceMul': 1.85, 'skull3Mul': 1.65, 'skull2Mul': 1.85, 'mismatchMul': 1.35, 'coins': 14, 'fearCut': 10, 'madAdd': 3, 'bleed': [5.0, 3.6], 'healPct': 0.08}
-        ok(ao1['ver'] == '2.6.2' and 'no-return-v2.6.2' in ao_sw and 'no-return-v2.6.0' not in ao_sw and '욕망의 화신 상향' in (ao_man.get('description') or '') and '8프레임 모션' in (ao_man.get('description') or '') and '40직업' in (ao_man.get('description') or '')
+        ok(ao1['ver'] == '2.6.3' and 'no-return-v2.6.3' in ao_sw and 'no-return-v2.6.0' not in ao_sw and '욕망의 화신 상향' in (ao_man.get('description') or '') and '8프레임 모션' in (ao_man.get('description') or '') and '40직업' in (ao_man.get('description') or '')
            and ao1['W'] == {'dmg': 29, 'cd': 0.48, 'range': 135, 'arc': 1.45, 'kb': 110, 'critCoin': 3, 'cat': 'melee'} and ao1['dps'] == 60.4 and ao1['oldDps'] == 41.1
            and ao1['C'] == ao_cfg_exp and ao1['P'] == {'coinStep': 50, 'pct': 0.06, 'maxStacks': 8} and ao1['VC'] == {'perLob': 0.02, 'perUpg': 0.01, 'cap': 0.35}
            and ao1['passive'] and ao1['passive']['name'] == '탐욕의 저울' and '50개당 피해 +6%' in ao1['passive']['desc'] and '+48%' in ao1['passive']['desc']
            and '2.6배' in ao1['desc'] and '1.85배' in ao1['desc'] and '1.65배' in ao1['desc'] and '1.35배' in ao1['desc']
            and ao1['st']['VIT'] == '최대 HP +20 · 받는 피해 -2%' and ao1['st']['upgVIT'] == '최대 HP +10 · 받는 피해 -1%',
-           'AO1 v2.6.1 버전·수치 — GAME.ver 2.6.2 · sw no-return-v2.6.2 · manifest 욕망의 화신 상향 · 탐욕의 황금 대저울 29·0.48·135·1.45·kb110 (DPS 41.1→60.4) · DESIRE_Q_CFG(mul1 1.55·add1 14·crown 2.6·chalice 1.85·skull3 1.65·skull2 1.85·mismatch 1.35, dist 132·kb1 50·R2 180 유지) · DESIRE_PASSIVE_CFG(50·6%·8스택) · VIT_DMG_CUT(2%/1%/35%) · ST_DESC/UPG_DESC VIT 문구',
+           'AO1 v2.6.1 버전·수치 — GAME.ver 2.6.3 · sw no-return-v2.6.3 · manifest 욕망의 화신 상향 · 탐욕의 황금 대저울 29·0.48·135·1.45·kb110 (DPS 41.1→60.4) · DESIRE_Q_CFG(mul1 1.55·add1 14·crown 2.6·chalice 1.85·skull3 1.65·skull2 1.85·mismatch 1.35, dist 132·kb1 50·R2 180 유지) · DESIRE_PASSIVE_CFG(50·6%·8스택) · VIT_DMG_CUT(2%/1%/35%) · ST_DESC/UPG_DESC VIT 문구',
            {'ver': ao1['ver'], 'W': ao1['W'], 'C': ao1['C'], 'P': ao1['P'], 'VC': ao1['VC'], 'st': ao1['st'], 'dps': ao1['dps'], 'critDps': ao1['critDps']})
 
         # ---- AO2. 로비 직업 설명 · 스탯 힌트 · 게임 가이드 ⑰ v2.6.1 ----
@@ -8619,8 +8619,8 @@ def main():
         ao2_g = ao2['g17']
         ok('패시브 · 탐욕의 저울' in ao2['dd'] and '보유 코인 50개당 피해 +6%' in ao2['dd'] and '최대 8스택' in ao2['dd'] and '+48%' in ao2['dd'] and '2.6배' in ao2['dd'] and '1.85배' in ao2['dd'] and '1.65배' in ao2['dd'] and '1.35배' in ao2['dd']
            and '탐욕의 저울' not in ao2['ed'] and 'HP +20' in ao2['hint'] and '받는 피해 -2%' in ao2['hint']
-           and ao2['n'] == 19 and ao2['g16'] and all(s in ao2_g for s in ['v2.6.1', '탐욕의 저울', '23→29', '0.56→0.48', '×1.55', '×2.6', '×1.85', '×1.65', '×1.35', '50개당 피해 +6%', '+48%', '최대 HP +20', '받는 피해 -2%', '최대 HP +10', '받는 피해 -1%']),
-           'AO2 로비·가이드 — 욕망의 화신 직업 설명에 새 Q 배율(2.6/1.85/1.65/1.35배)과 패시브 「탐욕의 저울」(보유 코인 50개당 피해 +6% · 최대 8스택 +48%) 표시 · 다른 직업 설명엔 미표시 · 스탯 힌트 「생명 HP +20·받는 피해 -2%」 · 게임 가이드 18장(⑯ v2.6.0 유지 + ⑰ v2.6.1 욕망의 화신·생명 상향 신규)',
+           and ao2['n'] == 20 and ao2['g16'] and all(s in ao2_g for s in ['v2.6.1', '탐욕의 저울', '23→29', '0.56→0.48', '×1.55', '×2.6', '×1.85', '×1.65', '×1.35', '50개당 피해 +6%', '+48%', '최대 HP +20', '받는 피해 -2%', '최대 HP +10', '받는 피해 -1%']),
+           'AO2 로비·가이드 — 욕망의 화신 직업 설명에 새 Q 배율(2.6/1.85/1.65/1.35배)과 패시브 「탐욕의 저울」(보유 코인 50개당 피해 +6% · 최대 8스택 +48%) 표시 · 다른 직업 설명엔 미표시 · 스탯 힌트 「생명 HP +20·받는 피해 -2%」 · 게임 가이드 20장(⑯ v2.6.0 유지 + ⑰ v2.6.1 욕망의 화신·생명 상향 + ⑲ v2.6.3 상태창 컴팩트)',
            {'dd': ao2['dd'], 'hint': ao2['hint'], 'n': ao2['n'], 'g16': ao2['g16'], 'g17len': len(ao2_g)})
 
         # ---- AO3. 고유 패시브 「탐욕의 저울」 calcDamage 곱연산 실측 — 코인 50개당 +6% · 최대 8스택 +48% · 다른 직업 무영향 ----
@@ -8737,7 +8737,7 @@ def main():
         apg.on('pageerror', lambda e: err_ap.append('pageerror::' + str(e)))
         apg.goto(URL); apg.wait_for_timeout(1500)
 
-        # ---- AP1. 버전·카탈로그 — GAME.ver 2.6.2 · sw no-return-v2.6.2 · manifest 40직업 · 40번째 직업 nameless_knight(2/2/2/2/2 · 10pt) · 40번째 무기 oath_steel_sword · CFG ----
+        # ---- AP1. 버전·카탈로그 — GAME.ver 2.6.3 · sw no-return-v2.6.3 · manifest 40직업 · 40번째 직업 nameless_knight(2/2/2/2/2 · 10pt) · 40번째 무기 oath_steel_sword · CFG ----
         ap1 = apg.evaluate(r"""()=>{
           const c = CLASS_MAP.nameless_knight || null, w = WTYPES.oath_steel_sword || null, fxDef = WEAPON_FX.oath_steel_sword || null;
           const sst = fxDef ? (__NR.geom.SLASH_STYLE[fxDef.style] || null) : null;
@@ -8760,7 +8760,7 @@ def main():
         ap_sw = apg.evaluate("fetch('sw.js').then(r=>r.text())")
         ap_man = apg.evaluate("fetch('manifest.json').then(r=>r.json())")
         ap_cfgS = ap1['cfgs']['S'] or {}; ap_cfgP = ap1['cfgs']['P'] or {}; ap_cfgQ = ap1['cfgs']['Q'] or {}
-        ok(ap1['ver'] == '2.6.2' and 'no-return-v2.6.2' in ap_sw and 'no-return-v2.6.1' not in ap_sw and '40직업' in (ap_man.get('description') or '') and '무명의 노기사' in (ap_man.get('description') or '')
+        ok(ap1['ver'] == '2.6.3' and 'no-return-v2.6.3' in ap_sw and 'no-return-v2.6.2' not in ap_sw and '40직업' in (ap_man.get('description') or '') and '무명의 노기사' in (ap_man.get('description') or '')
            and ap1['nCls'] == 40 and ap1['nW'] == 40 and ap1['idx'] == 39 and ap1['widx'] == 39 and ap1['classCost'] == 200 and ap1['badge'].strip() == '40 CLASSES'
            and ap1['cls'] and ap1['cls']['ko'] == '무명의 노기사' and ap1['cls']['en'] == 'NAMELESS KNIGHT' and ap1['cls']['weapon'] == 'oath_steel_sword'
            and ap1['cls']['base'] == {'STR': 2, 'SPD': 2, 'VIT': 2, 'GREED': 2, 'SANITY': 2}
@@ -8778,7 +8778,7 @@ def main():
            and ap_cfgQ == {'deflectR': 150, 'dash': 62, 'range': 132, 'arc': 1.25, 'hits12': 2, 'hits34': 3, 'interval': 0.09, 'mul': 0.62, 'add': 5, 'bleed': [3.2, 2.6], 'stagger': 0.3, 'kb': 70, 'guardDur': 4.0, 'selfDr': 0.35, 'wardR': 220, 'partyDr': 0.25}
            and ap1['parry4'] == {'max': 999, 'power': 99, 'types': ['oath_steel_sword']}
            and ap1['poolLen'] == 39 and not ap1['poolHas'] and not ap1['dropHas'],
-           'AP1 v2.6.2 버전·카탈로그 — GAME.ver 2.6.2 · sw no-return-v2.6.2 · manifest 40직업·무명의 노기사 · 40번째 직업 무명의 노기사(2·2·2·2·2 10pt · 200 GEM · 전용 oath_steel_sword · Q 백전노장의 검무 · 호위 일섬 10s · 패시브 이뤄지지 못한 기사도) · 40번째 무기 서약의 강철검(melee 27/0.44/122/1.45/kb95) · WEAPON_FX.style oath→SLASH_STYLE.oath(steel·crescent·sheen) · WEAPON_FAMILY·CLASS_FAMILY heavy · OATH_PASSIVE/ SWORD/ Q CFG · PARRY_CFG.oath4 · 드롭 풀 39종(oath 제외)',
+           'AP1 v2.6.2 버전·카탈로그 — GAME.ver 2.6.3 · sw no-return-v2.6.3 · manifest 40직업·무명의 노기사 · 40번째 직업 무명의 노기사(2·2·2·2·2 10pt · 200 GEM · 전용 oath_steel_sword · Q 백전노장의 검무 · 호위 일섬 10s · 패시브 이뤄지지 못한 기사도) · 40번째 무기 서약의 강철검(melee 27/0.44/122/1.45/kb95) · WEAPON_FX.style oath→SLASH_STYLE.oath(steel·crescent·sheen) · WEAPON_FAMILY·CLASS_FAMILY heavy · OATH_PASSIVE/ SWORD/ Q CFG · PARRY_CFG.oath4 · 드롭 풀 39종(oath 제외)',
            {'ver':  ap1['ver'], 'nCls':  ap1['nCls'], 'nW':  ap1['nW'], 'idx':  ap1['idx'], 'widx':  ap1['widx'], 'cls':  ap1['cls'], 'w':  ap1['w'], 'fx':  ap1['fx'], 'style':  ap1['style'], 'fam':  ap1['fam'], 'pose':  ap1['pose'], 'cfgs':  ap1['cfgs'], 'parry4':  ap1['parry4'], 'poolLen':  ap1['poolLen'], 'cats':  ap1['cats'], 'badge':  ap1['badge']})
 
         # ---- AP2. 아트 에셋 · 실측 메타 — hero · sheet24(walk12+atk12, 6×4) · 변형 atk12 3종 · w_/hw_ 320px · HAND_ANCHOR · HAND_ANCHOR_FAM · WEAPON_SPRITE/HAND_WEAPON_SPRITE ----
@@ -8803,7 +8803,7 @@ def main():
            'AP2 v2.6.2 아트 에셋·실측 메타 — hero nameless_knight.webp·sheet24(walk12+atk12 6×4)·변형 atk12 thrust/gun/cast 3종·w_oath_steel_sword/hw_oath_steel_sword 320px · HAND_ANCHOR idle+w/a 12프레임 · HAND_ANCHOR_FAM 3계열 12프레임 · WEAPON_SPRITE(320×102·grip[44,41]·len 91) · HAND_WEAPON_SPRITE(320×109·grip[45,42]·s 0.998·len 91) · len 40종 모두 상이',
            ap2)
 
-        # ---- AP3. 로비 — 무명의 노기사 히어로 패널(서사·Q·패시브 표시) · 200 GEM 잠금 가격 · 게임 가이드 ⑱ v2.6.2 카드(총 19장) ----
+        # ---- AP3. 로비 — 무명의 노기사 히어로 패널(서사·Q·패시브 표시) · 200 GEM 잠금 가격 · 게임 가이드 ⑱ v2.6.2 카드 + ⑲ v2.6.3 상태창 컴팩트 카드(총 20장) ----
         ap3 = apg.evaluate(r"""()=>{
           const T=__NR.test, out={};
           T.clearSave(); T.unlockAll(); App.curClass='nameless_knight'; renderLobby();
@@ -8826,9 +8826,9 @@ def main():
         ok(ap3['ko'] == '무명의 노기사' and ap3['en'] == 'NAMELESS KNIGHT' and '백전노장의 검무 · 호위 일섬' in ap3['sn'] and ap3['ico'] > 50
            and '패시브 · 이뤄지지 못한 기사도' in ap3['dd'] and '받는 피해 -10%' in ap3['dd'] and '치명타 확률 +15%' in ap3['dd'] and '호위 태세' in ap3['dd'] and '-35%' in ap3['dd'] and '-25%' in ap3['dd']
            and ap3['tile'] and ap3['tile']['name'] == '무명의 노기사' and ap3['nTiles'] == 40
-           and ap3['nCards'] == 19 and ap3['g18'] and all(s in ap3g for s in ['v2.6.2', '무명의 노기사', '서약의 강철검', '이뤄지지 못한 기사도', '백전노장의 검무', '호위 태세', '백은 극한의 명검', '다마스커스 명검', '4단계', '150px', '220px', '-35%', '-25%', '-10%', '+15%', '상쇄', '교체 불가', '연마'])
+           and ap3['nCards'] == 20 and ap3['g18'] and all(s in ap3g for s in ['v2.6.2', '무명의 노기사', '서약의 강철검', '이뤄지지 못한 기사도', '백전노장의 검무', '호위 태세', '백은 극한의 명검', '다마스커스 명검', '4단계', '150px', '220px', '-35%', '-25%', '-10%', '+15%', '상쇄', '교체 불가', '연마'])
            and ap3['lockedVis'] and '200' in ap3['lprice'] and '200 GEM' in ap3['unlockBtn'] and '이뤄지지 못한 기사도' not in ap3['ed'],
-           'AP3 로비·가이드 — 무명의 노기사 히어로 패널(NAMELESS KNIGHT · Q 백전노장의 검무 · 호위 일섬 · 패시브 이뤄지지 못한 기사도 -10%/+15% 표시 · Q 아이콘 렌더) · 타일 40장 중 무명의 노기사 선택 · 해금 전 🔒 미리보기 + 200 GEM 잠금 가격/해금 버튼 · 게임 가이드 ⑱ v2.6.2 카드(총 19장)',
+           'AP3 로비·가이드 — 무명의 노기사 히어로 패널(NAMELESS KNIGHT · Q 백전노장의 검무 · 호위 일섬 · 패시브 이뤄지지 못한 기사도 -10%/+15% 표시 · Q 아이콘 렌더) · 타일 40장 중 무명의 노기사 선택 · 해금 전 🔒 미리보기 + 200 GEM 잠금 가격/해금 버튼 · 게임 가이드 ⑱ v2.6.2 카드 + ⑲ v2.6.3 상태창 컴팩트 카드(총 20장)',
            {'ko': ap3['ko'], 'sn': ap3['sn'], 'ico': ap3['ico'], 'tile': ap3['tile'], 'nCards': ap3['nCards'], 'g18': ap3['g18'], 'lockedVis': ap3['lockedVis'], 'lprice': ap3['lprice'], 'unlockBtn': ap3['unlockBtn'], 'dd': ap3['dd'][-160:]})
         apg.wait_for_timeout(300)
 
@@ -8839,7 +8839,7 @@ def main():
           return {cls:player.cls, maxHp:player.maxHp, hp:player.hp, stats:player.stats, weapon:player.weapons[0].type, rarity:player.weapons[0].rarity, tier:run.swordTier, xp:run.swordXp,
             ws:{dmg:ws.dmg, cd:ws.cd, range:ws.range, arc:ws.arc, kb:ws.kb, tier:ws.tier, name:ws.tierName},
             cd:skillCdMax('nameless_knight', 1), slot1:document.querySelector('#slot1 .slotName').textContent, rar1:document.querySelector('#slot1 .slotRar').textContent,
-            chipP:(document.querySelector('[data-testid="chipOathPassive"]')||{}).textContent||'', chipS:(document.querySelector('[data-testid="chipOathSword"]')||{}).textContent||'',
+            chipP:(document.querySelector('[data-testid="chipOathPassive"]')||{}).textContent||'', chipS:(document.querySelector('[data-testid="chipOathSword"]')||{}).textContent||'', chipPTitle:(document.querySelector('[data-testid="chipOathPassive"]')||{}).title||'', chipSTitle:(document.querySelector('[data-testid="chipOathSword"]')||{}).title||'',
             skillLbl:(document.getElementById('skillLbl')||{}).textContent||'', slot2Hidden:document.getElementById('slot2').classList.contains('hidden')};
         }""")
         ok(ap4['cls'] == 'nameless_knight' and ap4['stats'] == {'STR': 2, 'SPD': 2, 'VIT': 2, 'GREED': 2, 'SANITY': 2} and ap4['maxHp'] == 190 and ap4['hp'] == 190
@@ -8847,8 +8847,8 @@ def main():
            and ap4['ws'] == {'dmg': 27, 'cd': 0.44, 'range': 122, 'arc': 1.45, 'kb': 95, 'tier': 1, 'name': '낡은 철검'}
            and abs(ap4['cd'] - 9.6) < 0.011
            and ap4['slot1'] == '서약의 강철검 1단계 · XP 0/100' and ('강철검 1단계' in ap4['rar1'] and '낡은 철검' in ap4['rar1'])
-           and '대기' in ap4['chipP'] and '받는 피해 -10%' in ap4['chipP'] and '치명 +15%' in ap4['chipP']
-           and '서약의 강철검 1단계 · 낡은 철검' in ap4['chipS'] and ap4['skillLbl'] == '호위일섬',
+           and ap4['chipP'] == '기사도 대기' and ap4['chipPTitle'] and '받는 피해 -10%' in ap4['chipPTitle'] and '치명타 확률 +15%' in ap4['chipPTitle']
+           and ap4['chipS'] == '서약검 1단계 · 0/100' and '낡은 철검' in ap4['chipSTitle'] and ap4['skillLbl'] == '호위일섬',
            'AP4 인게임 시작 — 무명의 노기사 2·2·2·2·2 · 최대 HP 190(VIT 2) · 전용 검 1단계 낡은 철검(27·0.44·122·1.45·kb95) · run.swordTier 1·swordXp 0 · Q 쿨 9.6s(SANITY 2 -4%) · 슬롯 「서약의 강철검 1단계 · XP 0/100」 + 단계 배지 · HUD 패시브 칩(대기) + 검 단계 칩 · 2번 슬롯 숨김',
            ap4)
 
@@ -8858,7 +8858,9 @@ def main():
           T.clearSave(); T.unlockAll(); App.curClass='nameless_knight'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; run.room.type='battle'; run.doors=null; enemies.splice(0);
           const hurt=(amt, hpv)=>{ player.invuln=0; player.rollT=0; player.hp = (hpv==null ? player.maxHp : hpv); const g=player.god; player.god=false; const b=player.hp; hurtPlayer(amt,'시험'); player.god=g; return +(b-player.hp).toFixed(2); };
           out.vitCut=+vitDamageCut().toFixed(4);
-          out.full={active:oathPassiveActive(), crit:+critChance().toFixed(4), d:hurt(100)};
+          player.hp=player.maxHp; updateHud();
+          const fullChip=(document.querySelector('[data-testid="chipOathPassive"]')||{}).textContent||'';
+          out.full={active:oathPassiveActive(), crit:+critChance().toFixed(4), d:hurt(100), chip:fullChip};
           player.hp=Math.floor(player.maxHp*0.5); updateHud();
           out.low={active:oathPassiveActive(), crit:+critChance().toFixed(4), d:hurt(100, Math.floor(player.maxHp*0.5)), chip:(document.querySelector('[data-testid="chipOathPassive"]')||{}).textContent||''};
           player.hp=Math.ceil(player.maxHp*0.5)+2; out.justAbove=oathPassiveActive();
@@ -8878,7 +8880,7 @@ def main():
           return out; }""")
         ok(ap5['vitCut'] == 0.04 and ap5['full']['active'] is False and ap5['low']['active'] is True and ap5['justAbove'] is False and ap5['capSrc']
            and ap5['full']['d'] == 96 and abs(ap5['low']['d'] - 86.4) <= 0.6 and abs(ap5['low']['crit'] - ap5['full']['crit'] - 0.15) < 1e-6
-           and '발동' in ap5['low']['chip'] and '이뤄지지 못한 기사도' in ap5['low']['chip']
+           and ap5['low']['chip'] == '기사도 발동 · 감쇄10% 치명+15%' and ap5['full']['chip'] == '기사도 대기'
            and '이뤄지지 못한 기사도' in ap5['bp'] and '발동 중' in ap5['bp'] and '받는 피해 -10%' in ap5['bp'] and '치명타 확률 +15%' in ap5['bp'] and '서약의 강철검 1단계' in ap5['bs'] and '교체 불가' in ap5['bs']
            and ap5['near'] is True and ap5['far'] is False and ap5['down'] is False and ap5['disc'] is False and ap5['withParty'] is True and ap5['solo'] is False
            and abs(ap5['critParty'] - ap5['full']['crit'] - 0.15) < 1e-6 and '발동' in ap5['chipParty'],
@@ -8929,12 +8931,12 @@ def main():
            and ap6['modal'] == 'weapon' and ap6['hasAbsorb'] and not ap6['hasSwap'] and '1단계' in ap6['info'] and '연마 XP 0 / 100' in ap6['info'] and '분해 흡수 후 XP 40' in ap6['info']
            and ap6['afterR1'] == {'xp': 40, 'coins': 7, 'modal': None, 'pickupsLeft': 0, 'w0': 'oath_steel_sword', 'slot': 0}
            and ap6['rewards'] == [[0, 25, 4], [2, 60, 11], [3, 85, 16]]
-           and ap6['t1'] == {'tier': 1, 'xp': 0, 'dmg': 27, 'cd': 0.44, 'range': 122, 'crit': 0, 'name': '낡은 철검', 'slot': '서약의 강철검 1단계 · XP 0/100', 'rar': '강철검 1단계 · 낡은 철검', 'chip': '서약의 강철검 1단계 · 낡은 철검 · XP 0/100'}
+           and ap6['t1'] == {'tier': 1, 'xp': 0, 'dmg': 27, 'cd': 0.44, 'range': 122, 'crit': 0, 'name': '낡은 철검', 'slot': '서약의 강철검 1단계 · XP 0/100', 'rar': '강철검 1단계 · 낡은 철검', 'chip': '서약검 1단계 · 0/100'}
            and ap6['t1b'] == {'xp': 99, 'tier': 1}
-           and ap6['t2']['tier'] == 2 and ap6['t2']['dmg'] == 33.8 and ap6['t2']['cd'] == 0.44 and ap6['t2']['range'] == 132 and ap6['t2']['crit'] == 0 and ap6['t2']['name'] == '잘 닦인 강철검' and ap6['t2']['slot'] == '서약의 강철검 2단계 · XP 100/260'
-           and ap6['t3']['tier'] == 3 and ap6['t3']['dmg'] == 41.9 and ap6['t3']['cd'] == 0.393 and ap6['t3']['range'] == 140 and ap6['t3']['crit'] == 0.1 and ap6['t3']['name'] == '다마스커스 명검'
+           and ap6['t2']['tier'] == 2 and ap6['t2']['dmg'] == 33.8 and ap6['t2']['cd'] == 0.44 and ap6['t2']['range'] == 132 and ap6['t2']['crit'] == 0 and ap6['t2']['name'] == '잘 닦인 강철검' and ap6['t2']['slot'] == '서약의 강철검 2단계 · XP 100/260' and ap6['t2']['chip'] == '서약검 2단계 · 100/260'
+           and ap6['t3']['tier'] == 3 and ap6['t3']['dmg'] == 41.9 and ap6['t3']['cd'] == 0.393 and ap6['t3']['range'] == 140 and ap6['t3']['crit'] == 0.1 and ap6['t3']['name'] == '다마스커스 명검' and ap6['t3']['chip'] == '서약검 3단계 · 260/480'
            and ap6['t4']['tier'] == 4 and ap6['t4']['dmg'] == 51.3 and ap6['t4']['cd'] == 0.367 and ap6['t4']['range'] == 148 and ap6['t4']['crit'] == 0.2 and ap6['t4']['name'] == '백은 극한의 명검' and ap6['t4']['slot'] == '서약의 강철검 4단계 · XP MAX'
-           and '4단계 · 백은 극한의 명검' in ap6['t4']['chip'] and '강철검 4단계' in ap6['t4']['rar']
+           and ap6['t4']['chip'] == '서약검 4단계 · 극한' and '강철검 4단계' in ap6['t4']['rar']
            and ap6['e4boss'] and ap6['kx'] == [6, 25, 25, 60]
            and ap6.get('tierVis') and ap6['tierVis']['t2New'] and ap6['tierVis']['t4New'] and ap6['tierVis']['differs'] and ap6['tierVis']['d2'] > 100 and ap6['tierVis']['d4'] > 100,
            'AP6 무기 교체 불가·분해 연마·4단계 승급 — rollWeapon 300회 oath 0(드롭 풀 제외) · swapWeapon(1) 무시(슬롯 0 고정) · 힌트 「분해 → 연마 흡수」 · 전용 모달(SWAP 없음·연마 흡수 버튼) → r1 분해 +40XP·+7코인·픽업 제거 · 등급별 [r0 +25/+4, r2 +60/+11, r3 +85/+16] · 임계 100/260/480 → 2단계 33.8·132 / 3단계 41.9·0.393·140·치명+0.10 / 4단계 51.3·0.367·148·치명+0.20·XP MAX · 처치 XP 일반 6·엘리트 25·중간보스 25·보스 60 · 4단계 스프라이트 톤 변화(oathTierImg 픽셀 상이)',
@@ -9065,6 +9067,139 @@ def main():
 
         ok(len(err_ap) == 0, 'AP9 v2.6.2 무명의 노기사 전체 검증 콘솔/페이지 에러 0', err_ap[:6])
         apctx.close()
+
+        # ================= AQ. v2.6.3 모바일(컴팩트) 좌상단 상태창 #hudTL 컴팩트 축소 · 긴 버프 칩 문구 압축 · 칩 1줄 말줄임 =================
+        print('-- AQ. v2.6.3 모바일 상태창 컴팩트 축소 · 긴 칩 문구 압축')
+
+        AQ_HUD_JS = r"""()=>{
+          const R=(sel)=>{ const e=document.querySelector(sel); if(!e) return null; const r=e.getBoundingClientRect(); const cs=getComputedStyle(e); return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),r:+r.right.toFixed(1),b:+r.bottom.toFixed(1),disp:cs.display,vis:cs.visibility}; };
+          const CS=(sel,p)=>{ const e=document.querySelector(sel); return e ? getComputedStyle(e)[p] : null; };
+          const out={vw:innerWidth, vh:innerHeight, cls:document.body.className, compact:document.body.classList.contains('compact'), touch:document.body.classList.contains('touchMode'), ver:GAME.ver};
+          for (const s of ['#hudTL','.hudPlate','.vialWrap','.bar','.hpRow .bar','#hudCounts','#buffRow','#synRow','#hudTR','#miniWrap','#hudBR','#joy','#touchBtns','#tSkill','#tAttack','#tRoll','#tSwap','#btnCoinUp','#btnRelicQuick']) out[s]=R(s);
+          out.barH=parseFloat(CS('.torchRow .bar','height')); out.hpBarH=parseFloat(CS('.hpRow .bar','height')); out.plateBW=parseFloat(CS('.hudPlate','borderTopWidth'));
+          out.countFS=parseFloat(CS('.count','fontSize')); out.floorFS=parseFloat(CS('#hudFloor','fontSize')); out.synFS=parseFloat(CS('#synRow .synChip','fontSize')) || 0;
+          out.chips=[...document.querySelectorAll('#buffRow .buffChip')].map(c=>{ const r=c.getBoundingClientRect(); const s=getComputedStyle(c); return {id:c.dataset.testid||'', txt:c.textContent, title:c.title, x:+r.x.toFixed(1), y:+r.y.toFixed(1), w:+r.width.toFixed(1), h:+r.height.toFixed(1), r:+r.right.toFixed(1), fs:parseFloat(s.fontSize), ws:s.whiteSpace, ov:s.overflow, to:s.textOverflow, disp:s.display, sw:c.scrollWidth, cw:c.clientWidth}; });
+          const h=out['#hudTL']; out.area=+(h.w*h.h).toFixed(1);
+          out.hudIn = h.x>=-0.5 && h.y>=-0.5 && h.r<=out.vw+0.5 && h.b<=out.vh+0.5;
+          const O=(a,b)=> !!a&&!!b&&a.x<b.r-0.5&&b.x<a.r-0.5&&a.y<b.b-0.5&&b.y<a.b-0.5;
+          out.ov={ tl_tr:O(out['#hudTL'],out['#hudTR']), tl_joy:O(out['#hudTL'],out['#joy']), tl_tskill:O(out['#hudTL'],out['#tSkill']), tl_br:O(out['#hudTL'],out['#hudBR']), mini_br:O(out['#miniWrap'],out['#hudBR']), tr_br:O(out['#hudTR'],out['#hudBR']), br_tskill:O(out['#hudBR'],out['#tSkill']), joy_tskill:O(out['#joy'],out['#tSkill']) };
+          return out;
+        }"""
+
+        AQ_SETUP_JS = r"""(cls)=>{
+          const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass=cls; startRun(); showHud(); closeModals(); player.god=true;
+          run.room.cleared=true; run.room.type='battle'; run.doors=null; enemies.splice(0); fx.length=0; projectiles.length=0; pickups.length=0;
+          player.hp=Math.floor(player.maxHp*0.45);
+          player.buffs.oathGuard=4; player.buffs.oathWard=2; run.swordXp=24;
+          player.relics=['chalice','ring','mask','coin','seal','nail']; syncSynergies();
+          const bn=document.getElementById('banner'); if(bn){ bn.classList.remove('show'); bn.style.display='none'; }
+          const t=document.getElementById('toast'); if(t) t.innerHTML='';
+          updateHud(); App.paused=true; App.time=2; render();
+          return true;
+        }"""
+
+        # ---- AQ1. 버전 2.6.3 · sw 캐시 · manifest · 게임 가이드 ⑲ v2.6.3 카드(총 20장) ----
+        aq_ctx, aqp, err_aq = new_page(browser)
+        aqp.wait_for_timeout(900)
+        aq_ver = aqp.evaluate("GAME.ver")
+        aq_sw = aqp.evaluate("fetch('sw.js').then(r=>r.text())")
+        aq_man = json.load(open(os.path.join(BASE, 'manifest.json'), encoding='utf-8'))
+        aq_g = aqp.evaluate(r"""()=>{ try { openGameGuideModal(); const cards=[...document.querySelectorAll('.guideCard')]; const g19=cards.find(x=>x.textContent.includes('v2.6.3')); const out={n:cards.length, g19:!!g19, t:g19?g19.textContent:'', g18:cards.some(x=>x.textContent.includes('v2.6.2'))}; closeModals(); return out; } catch(e) { return {err:String(e), n:0, g19:false, t:'', g18:false}; } }""")
+        ok(aq_ver == '2.6.3' and 'no-return-v2.6.3' in aq_sw and 'no-return-v2.6.2' not in aq_sw
+           and '상태창 컴팩트 축소' in (aq_man.get('description') or '') and '40직업' in (aq_man.get('description') or '') and '무명의 노기사' in (aq_man.get('description') or '')
+           and aq_g.get('err') is None and aq_g['n'] == 20 and aq_g['g19'] and aq_g['g18']
+           and all(x in aq_g['t'] for x in ['v2.6.3', '상태창', '컴팩트', 'min(300px, 36vw)', '42px', '12px', '10px', '기사도 대기', '기사도 발동 · 감쇄10% 치명+15%', '서약검 1단계', '서약검 4단계 · 극한', '말줄임', '[내 빌드]']),
+           'AQ1 v2.6.3 버전·매니페스트·가이드 ⑲ — GAME.ver 2.6.3 · sw.js no-return-v2.6.3(이전 캐시 제거) · manifest 「모바일 상태창 컴팩트 축소」 · 게임 가이드 20장(⑱ v2.6.2 유지 + ⑲ v2.6.3 신규: 최대 폭 min(300px,36vw) · 42px · 12/10px · 칩 1줄 말줄임 · 기사도/서약검 짧은 문구 · [내 빌드]에 상세 유지)',
+           {'ver': aq_ver, 'sw24': 'no-return-v2.6.3' in aq_sw, 'sw23': 'no-return-v2.6.2' in aq_sw, 'man': aq_man.get('description', '')[-60:], 'n': aq_g.get('n'), 'g19': aq_g.get('g19'), 'g18': aq_g.get('g18')})
+
+        # ---- AQ2~AQ5. 844×390 컴팩트 — 좌상단 상태창만 축소(면적 35%↑↓) · 조이스틱/터치/미니맵/내 빌드 불변 · 칩 1줄 말줄임 ----
+        qctx, qp, qerr = new_page(browser, vp=(844, 390), mobile=True)
+        qp.wait_for_timeout(1000)
+        qp.click('#btnEnter'); qp.wait_for_timeout(800)
+        qp.evaluate(AQ_SETUP_JS, 'nameless_knight'); qp.wait_for_timeout(350)
+        q844 = qp.evaluate(AQ_HUD_JS)
+        shot(qp, '_qa_v263_hud_844x390.png')
+        BASE_844_AREA = 422.0 * 154.2   # v2.6.2 컴팩트 실측 65,072.4px² (같은 4칩+시너지 3 시나리오)
+        red844 = 100.0 * (1 - q844['area'] / BASE_844_AREA)
+        ok(q844['compact'] and q844['touch'] and q844['hudIn'] and q844['#hudTL']['w'] <= 300.5 and q844['#hudTL']['h'] <= 132.0 and red844 >= 35.0
+           and q844['#hudTL']['r'] <= 844 * 0.36 + 5.5 and abs(q844['.vialWrap']['w'] - 42) <= 0.6 and abs(q844['barH'] - 10) <= 0.5 and abs(q844['hpBarH'] - 12) <= 0.5
+           and q844['plateBW'] == 6 and q844['countFS'] <= 11.5 and q844['floorFS'] <= 8.0,
+           f'AQ2 844×390 컴팩트 #hudTL 축소 — v2.6.2 422×154.2(65,072px²) → {q844["#hudTL"]["w"]:.0f}×{q844["#hudTL"]["h"]:.1f}({q844["area"]:.0f}px²) = 면적 {red844:.1f}%↓(≥35%) · 최대 폭 min(300px,36vw) 준수 · 핏병 42px · 게이지 10px/HP 12px · 프레임 6px · 코인 {q844["countFS"]}px/층 {q844["floorFS"]}px · 화면 안',
+           {'hudTL': q844['#hudTL'], 'area': q844['area'], 'red': round(red844, 1), 'vial': q844['.vialWrap'], 'barH': q844['barH'], 'hpBarH': q844['hpBarH'], 'plateBW': q844['plateBW']})
+        unch_bad = [k for k, v in {'hudTR_w': abs(q844['#hudTR']['w'] - 128) <= 0.6, 'hudTR_h': abs(q844['#hudTR']['h'] - 90.6) <= 0.7, 'mini_w': abs(q844['#miniWrap']['w'] - 128) <= 0.6,
+                                   'hudBR_w': abs(q844['#hudBR']['w'] - 132) <= 0.6, 'hudBR_h': abs(q844['#hudBR']['h'] - 114) <= 0.6, 'joy_w': abs(q844['#joy']['w'] - 134) <= 0.6, 'joy_h': abs(q844['#joy']['h'] - 134) <= 0.6,
+                                   'touch_w': abs(q844['#touchBtns']['w'] - 176) <= 0.6, 'touch_h': abs(q844['#touchBtns']['h'] - 158) <= 0.6, 'tSkill': abs(q844['#tSkill']['w'] - 60) <= 0.6, 'tAttack': abs(q844['#tAttack']['w'] - 82) <= 0.6,
+                                   'tRoll': abs(q844['#tRoll']['w'] - 56) <= 0.6, 'tSwap': abs(q844['#tSwap']['w'] - 58) <= 0.6}.items() if not v]
+        ov_bad = [k for k, v in q844['ov'].items() if v]
+        ok(len(unch_bad) == 0 and len(ov_bad) == 0,
+           'AQ3 조이스틱·터치 버튼·미니맵·코인 강화/내 빌드 크기 v2.6.2 그대로(불변) · 상태창 축소 후에도 상호 겹침 0 — hudTR 128×90.6 · 미니맵 128×90.6 · hudBR 132×114 · 조이스틱 134×134 · touchBtns 176×158 · Q 60 · 공격 82 · 구르기 56 · 스왑 58',
+           {'unch_bad': unch_bad, 'ov_bad': ov_bad, 'tr': q844['#hudTR'], 'br': q844['#hudBR'], 'joy': q844['#joy'], 'tb': q844['#touchBtns']})
+        qchips = {c['id']: c for c in q844['chips']}
+        ok(len(q844['chips']) == 4 and qchips.get('chipOathPassive', {}).get('txt') == '기사도 발동 · 감쇄10% 치명+15%' and qchips.get('chipOathSword', {}).get('txt') == '서약검 1단계 · 24/100'
+           and qchips.get('chipOathGuard', {}).get('txt', '').startswith('호위 태세') and '-35%' in qchips.get('chipOathGuard', {}).get('txt', '')
+           and qchips.get('chipOathWard', {}).get('txt', '').startswith('호위 경감') and '-25%' in qchips.get('chipOathWard', {}).get('txt', '')
+           and all(c['ws'] == 'nowrap' and c['ov'] == 'hidden' and c['to'] == 'ellipsis' and c['h'] <= 13.2 and c['r'] <= q844['#hudTL']['r'] - 0.5 and c['x'] >= q844['#hudTL']['x'] - 0.5 for c in q844['chips'])
+           and qchips.get('chipOathPassive', {}).get('fs') == 7.5 and qchips.get('chipOathPassive', {}).get('disp') in ('inline-block', 'block')
+           and '받는 피해 -10%' in qchips.get('chipOathPassive', {}).get('title', '') and '치명타 확률 +15%' in qchips.get('chipOathPassive', {}).get('title', '')
+           and '낡은 철검' in qchips.get('chipOathSword', {}).get('title', '') and '24/100' in qchips.get('chipOathSword', {}).get('title', ''),
+           'AQ4 컴팩트 버프 칩 1줄 고정+말줄임+압축 문구 — 4칩 모두 nowrap/hidden/ellipsis 1줄(≤13.2px) HUD 안 · 「기사도 발동 · 감쇄10% 치명+15%」·「서약검 1단계 · 24/100」·「호위 태세」·「호위 경감」 · 7.5px · title 툴팁에 전체 설명(이뤄지지 못한 기사도·-10%·치명타 +15% / 서약의 강철검·낡은 철검·24/100) 유지',
+           {'n': len(q844['chips']), 'chips': [(c['id'], c['txt'], c['w'], c['h'], c['sw'], c['cw']) for c in q844['chips']]})
+        aq5 = qp.evaluate(r"""()=>{ const out={}; const ms=(c)=>{ const r=c.getBoundingClientRect(); const s=getComputedStyle(c); const h=document.getElementById('hudTL').getBoundingClientRect(); return {w:+r.width.toFixed(1), h:+r.height.toFixed(1), r:+r.right.toFixed(1), hudR:+h.right.toFixed(1), cw:c.clientWidth, sw:c.scrollWidth, ws:s.whiteSpace, ov:s.overflow, to:s.textOverflow}; };
+          player.buffs.carnivalT=5; player.buffs.carnivalCrit=0.2; player.buffs.carnivalSpd=0.15; updateHud();
+          const cc=document.querySelector('[data-testid="chipCarnival"]'); out.carnival = cc ? ms(cc) : null;
+          if (cc) { out.carnivalTxt = cc.textContent; cc.textContent = '아주 긴 버프 설명이 상태창 폭을 넘쳐도 한 줄로 잘려야 한다 '.repeat(3); out.long = ms(cc); }
+          updateHud();
+          const T=__NR.test; T.clearSave(); T.unlockAll(); App.curClass='desire_avatar'; startRun(); showHud(); closeModals(); player.god=true; run.room.cleared=true; run.room.type='battle'; run.doors=null; enemies.splice(0); run.coins=150; updateHud();
+          const dc=document.querySelector('[data-testid="chipAvariceDesire"]'); out.desire = dc ? Object.assign(ms(dc), {txt:dc.textContent}) : null;
+          return out; }""")
+        ok(aq5.get('carnival') and aq5['carnival']['h'] <= 13.2 and aq5['carnival']['r'] <= aq5['carnival']['hudR'] - 0.5 and aq5['carnival']['ws'] == 'nowrap'
+           and aq5.get('long') and aq5['long']['cw'] <= q844['#hudTL']['w'] - 10 and aq5['long']['sw'] > aq5['long']['cw'] + 1 and aq5['long']['h'] <= 13.2 and aq5['long']['ov'] == 'hidden' and aq5['long']['to'] == 'ellipsis'
+           and aq5.get('desire') and aq5['desire']['txt'] == '탐욕의 저울 +18% (3/8)' and aq5['desire']['h'] <= 13.2 and aq5['desire']['r'] <= aq5['desire']['hudR'] - 0.5,
+           'AQ5 긴 칩 말줄임 실측 — 광대의 원무 칩 1줄 수납 · 폭을 넘치는 긴 문구는 clientWidth≤HUD 내부 폭으로 잘리고 scrollWidth>clientWidth(… 말줄임) 1줄 높이 유지 · 욕망의 화신 「탐욕의 저울 +18% (3/8)」 칩은 기존 문구 그대로 1줄 수납(AO4 호환)',
+           aq5)
+
+        # ---- AQ6. 667×375 컴팩트 — 36vw(240px) 폭 제한 · 면적 35%↑↓ · 겹침 0 · 칩 1줄 ----
+        rctx, rp, rerr = new_page(browser, vp=(667, 375), mobile=True)
+        rp.wait_for_timeout(1000)
+        rp.click('#btnEnter'); rp.wait_for_timeout(800)
+        rp.evaluate(AQ_SETUP_JS, 'nameless_knight'); rp.wait_for_timeout(350)
+        q667 = rp.evaluate(AQ_HUD_JS)
+        shot(rp, '_qa_v263_hud_667x375.png')
+        BASE_667_AREA = 333.5 * 171.2   # v2.6.2 컴팩트 실측 57,095.2px²
+        red667 = 100.0 * (1 - q667['area'] / BASE_667_AREA)
+        ok(q667['compact'] and q667['hudIn'] and q667['#hudTL']['w'] <= 240.6 and q667['#hudTL']['h'] <= 146.0 and red667 >= 35.0
+           and all(not v for v in q667['ov'].values()) and q667['#hudTL']['r'] <= 667 * 0.36 + 5.5
+           and all(c['ws'] == 'nowrap' and c['ov'] == 'hidden' and c['h'] <= 13.2 and c['r'] <= q667['#hudTL']['r'] - 0.5 for c in q667['chips'])
+           and abs(q667['#hudTR']['w'] - 128) <= 0.6 and abs(q667['#joy']['w'] - 134) <= 0.6 and abs(q667['#touchBtns']['w'] - 176) <= 0.6,
+           f'AQ6 667×375 컴팩트 #hudTL — v2.6.2 333.5×171.2(57,095px²) → {q667["#hudTL"]["w"]:.1f}×{q667["#hudTL"]["h"]:.1f}({q667["area"]:.0f}px²) = 면적 {red667:.1f}%↓(≥35%) · 36vw 폭 제한 · 칩 4개 1줄 말줄임 · 미니맵/조이스틱/터치 버튼 불변 · 겹침 0',
+           {'hudTL': q667['#hudTL'], 'area': q667['area'], 'red': round(red667, 1), 'ov': q667['ov'], 'chips': [(c['txt'], c['w'], c['h']) for c in q667['chips']]})
+
+        # ---- AQ7. 데스크톱(1280×720) 상태창은 기존 비율 그대로 ----
+        aqp.click('#btnEnter'); aqp.wait_for_timeout(800)
+        aqp.evaluate(AQ_SETUP_JS, 'nameless_knight'); aqp.wait_for_timeout(300)
+        qd = aqp.evaluate(AQ_HUD_JS)
+        ok((not qd['compact']) and abs(qd['#hudTL']['w'] - 372) <= 0.6 and qd['#hudTL']['h'] >= 220 and abs(qd['.vialWrap']['w'] - 86) <= 0.6 and abs(qd['barH'] - 19) <= 0.5 and abs(qd['hpBarH'] - 23) <= 0.5 and qd['plateBW'] == 10
+           and len(qd['chips']) == 4 and all(c['fs'] == 10.5 and c['ws'] == 'normal' and c['ov'] == 'visible' for c in qd['chips']) and qd['countFS'] >= 18 and qd['floorFS'] >= 11.5,
+           'AQ7 데스크톱(1280×720) 상태창 기존 비율 유지 — 비컴팩트 · #hudTL 372px 폭 · 핏병 86px · 게이지 19px/HP 23px · 프레임 10px · 칩 10.5px 줄바꿈 허용(말줄임 없음) · 코인 18px/층 11.5px',
+           {'hudTL': qd['#hudTL'], 'vial': qd['.vialWrap'], 'barH': qd['barH'], 'hpBarH': qd['hpBarH'], 'plateBW': qd['plateBW'], 'chips': [(c['txt'], c['fs'], c['ws'], c['ov']) for c in qd['chips']]})
+
+        # ---- AQ8. 칩 문구 변형 — 대기/발동/1단계/4단계 극한 · 탐욕의 저울 그대로 ----
+        aq8 = aqp.evaluate(r"""()=>{ const T=__NR.test, out={};
+          T.clearSave(); T.unlockAll(); App.curClass='nameless_knight'; startRun(); showHud(); closeModals(); player.god=true;
+          const chip=()=> (document.querySelector('[data-testid="chipOathPassive"]')||{}).textContent||''; const sw=()=> (document.querySelector('[data-testid="chipOathSword"]')||{}).textContent||'';
+          updateHud(); out.idle=chip(); out.t1=sw();
+          player.hp=Math.floor(player.maxHp*0.5); updateHud(); out.active=chip();
+          player.hp=Math.floor(player.maxHp*0.5)+2; updateHud(); out.back=chip();
+          run.swordTier=4; run.swordXp=480; updateHud(); out.t4=sw(); out.t4title=(document.querySelector('[data-testid="chipOathSword"]')||{}).title||'';
+          return out; }""")
+        ok(aq8['idle'] == '기사도 대기' and aq8['t1'] == '서약검 1단계 · 0/100' and aq8['active'] == '기사도 발동 · 감쇄10% 치명+15%' and aq8['back'] == '기사도 대기'
+           and aq8['t4'] == '서약검 4단계 · 극한' and '백은 극한의 명검' in aq8['t4title'],
+           'AQ8 무명의 노기사 칩 문구 변형 — 대기 「기사도 대기」 / HP 50% 이하 발동 「기사도 발동 · 감쇄10% 치명+15%」 / 50%+2 다시 대기 · 검 1단계 「서약검 1단계 · 0/100」 → 4단계 MAX 「서약검 4단계 · 극한」(title에 백은 극한의 명검)',
+           aq8)
+
+        ok(len(err_aq) == 0 and len(qerr) == 0 and len(rerr) == 0, 'AQ9 v2.6.3 상태창 축소 검증 콘솔/페이지 에러 0', (err_aq[:3] + qerr[:3] + rerr[:3]))
+        qctx.close(); rctx.close(); aq_ctx.close()
+
 
         browser.close()
     srv.shutdown()

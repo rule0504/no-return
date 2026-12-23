@@ -1,4 +1,4 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.2 40번째 신규 직업 「무명의 노기사」 · 40번째 전용 무기 「서약의 강철검」(교체 불가 · 4단계 자체 연마)
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.3 모바일(컴팩트) 좌상단 상태창 컴팩트 축소 · 긴 버프 칩 문구 압축
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
 > **40직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **39종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 39종 도감 · 오프라인 PWA
@@ -6,6 +6,33 @@
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.6.3 모바일(컴팩트) 좌상단 상태창 컴팩트 축소 · 긴 버프 칩 문구 압축
+
+> 배포 범위: **GitHub `rule0504/no-return` `main` → GitHub Pages(<https://rule0504.github.io/no-return/>) 웹앱 전용**. 사용자 지시(`#26676` + `#26687` **"상태창만 줄여"**)에 따라 **픽클 미니앱(`mini-app` · `work/no-return-mini/index.html`)은 수정·배포하지 않는다.**
+
+### 1. 모바일(compact) 좌상단 상태창 `#hudTL`만 컴팩트 축소 (`src/ui.css`)
+- `body.compact #hudTL`: `max-width: 50%` → **`min(300px, 36vw)`** · `left:4px; top:3px`.
+- `body.compact .hudPlate`: 프레임 `7→6px` · 패딩 `2px 5px 2px 2px` · `gap:2px` · `.hudRow gap:1px`.
+- `body.compact .vialWrap`: **54→42px** (마진 -5/-3/-5/-4) · `.bars gap:1.5px`.
+- `body.compact .barRow`: `13px 1fr` gap 2 · `.barIco` 16→**13px** (svg 9.5px) · `.bar` 높이 12→**10px** (`min-width:56px` · border 2px) · `.hpRow .bar` 15→**12px**.
+- `body.compact .barTxt` 7.5→7px · `.barTag` 6→5.5px · `#hudCounts` gap 7→5 · `.count` 12.5→**11.5px** · `.icoCoin` 11px · `.icoGem` 8×10.5px · `#hudFloor` 8.5→8px.
+- 실측(동일 4칩+시너지 3 시나리오, `tools/measure_hud_v263.py`): **844×390 422×154.2(65,072px²) → 300×128.5(38,550px²) = 면적 -40.8%** · **667×375 333.5×171.2(57,095px²) → 240.1×142.3(34,166px²) = 면적 -40.2%** (폭 -29~28% · 높이 -17%).
+- **건드리지 않은 것**: 조이스틱 134×134 · 터치 버튼(`#touchBtns` 176×158 · Q 60 · 공격 82 · 구르기 56 · 스왑 58) · 우상단 미니맵(`#hudTR`/`#miniWrap` 128×90.6) · 코인 강화/내 빌드(`#hudBR` 132×114) · 데스크톱(!compact: `#hudTL` 372px · 핏병 86px · 게이지 19/23px · 프레임 10px · 칩 10.5px) — 전부 v2.6.2와 동일.
+
+### 2. 긴 버프 칩 문구 압축 (`src/ui.js`)
+- `chipOathPassive`(무명의 노기사): 대기 **`기사도 대기`** · 발동 **`기사도 발동 · 감쇄10% 치명+15%`** (기존 `'🛡 이뤄지지 못한 기사도 발동 · 받는 피해 -10% · 치명 +15%'`의 15~27자 → 5~20자). 전체 설명은 `title` 툴팁에 그대로.
+- `chipOathSword`: **`서약검 1단계 · 0/100`** (단계별 XP 그대로) · 4단계 MAX **`서약검 4단계 · 극한`**. `title` 에 단계 이름(낡은 철검·백은 극한의 명검 등)과 연마 XP, 상세 수치는 [내 빌드]와 무기 슬롯(`.slotName`/`.slotRar`)에 유지.
+- `chipAvariceDesire`(「탐욕의 저울 +18% (3/8)」) 등 다른 칩 문구는 그대로(AO4 호환).
+- **컴팩트 칩 1줄 말줄임** (`body.compact .buffChip`): `font-size:7.5px; line-height:1.3; padding:0 4px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:inline-block`. `#buffRow gap:2px` · `#synRow` gap 3px/margin 0 · `.synChip` 7.5px.
+- 게임 가이드 **⑲ v2.6.3 카드** 추가(총 20장).
+
+### 3. 버전 · QA · 배포
+- `GAME.ver = '2.6.3'` · `sw.js` CACHE `no-return-v2.6.3` · `manifest.json` description 에 「모바일 상태창 컴팩트 축소」 추가.
+- `qa.py` **AQ 섹션(v2.6.3, 9체크)** + `tools/qa_split.py` `paq` 파트: AQ1 버전·sw·manifest·가이드 ⑲(20장) · AQ2 844×390 `#hudTL` 면적 40.8%↓·최대 폭·핏병 42px·게이지 10/12px·프레임 6px · AQ3 조이스틱/터치/미니맵/hudBR 크기 불변 + 겹침 0 · AQ4 컴팩트 칩 4개 1줄 말줄임(nowrap/hidden/ellipsis)·압축 문구·7.5px·title 툴팁 · AQ5 긴 칩 말줄임 실측(넘치는 문구 scrollWidth>clientWidth · 광대의 원무 1줄 · 탐욕의 저울 칩 호환) · AQ6 667×375 면적 40.2%↓·36vw · AQ7 데스크톱 1280×720 기존 비율 유지 · AQ8 칩 문구 변형(대기/발동/1단계/4단계 극한) · AQ9 에러 0.
+- 기존 QA 갱신: 버전 고정값 `2.6.3` 전반 · `AP4`/`AP5`/`AP6` 새 칩 문구(`기사도 대기`, `기사도 발동 · 감쇄10% 치명+15%`, `서약검 N단계 · XP`/`서약검 4단계 · 극한`) + title 툴팁 확인 · `AO2`/`AP3` 가이드 카드 수 19→20.
+- **전 25파트 1,418체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)**: p1 380 · p2 338 · p3 44 · pv 71 · pw 9 · px 58 · py 29 · pz 23 · paa 14 · pab 47 · pac 57 · pad 53 · pae 12 · paf 56 · pag 59 · pah 38 · pai 22 · paj 26 · pak 14 · pal 10 · pam 18 · pan 12 · pao 9 · pap 10 · paq 9.
+- 검수 이미지: `shots/_qa_v263_hud_844x390.png` · `shots/_qa_v263_hud_667x375.png` (무명의 노기사 4칩 + 시너지 3 최대 폭 시나리오).
 
 ## v2.6.2 40번째 신규 직업 「무명의 노기사」 · 40번째 전용 무기 「서약의 강철검」(교체 불가 · 4단계 자체 연마)
 
