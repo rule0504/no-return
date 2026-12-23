@@ -76,6 +76,8 @@ const SFX = (() => {
     slam() { tone('sine', 125, 38, 0.26, 0.5); noise(0.2, 0.42, 240, 70, 0.8, 0, 'lowpass'); },
     gun() { noise(0.13, 0.5, 2400, 300, 0.7, 0, 'lowpass'); tone('sine', 150, 42, 0.18, 0.38); },
     crossbow() { tone('triangle', 520, 140, 0.11, 0.22); noise(0.06, 0.24, 2400, 900, 2); },
+    /* v2.6.5 성벽의 장궁 — 활시위 팽기 + 화살 이탈 */
+    bow() { tone('triangle', 470, 150, 0.09, 0.2); noise(0.07, 0.22, 1800, 700, 1.8); },
     flame() { noise(0.16, 0.24, 700, 320, 0.9); },
     cast() { tone('sine', 340, 620, 0.12, 0.12); tone('triangle', 510, 300, 0.14, 0.08, 0.02); },
     throw() { noise(0.1, 0.24, 900, 1600, 2.2); },
@@ -1451,6 +1453,7 @@ function muzzleFx(kind, x, y, ang, extra) {
   if (kind === 'tarot') return Object.assign(base, { dur: 0.13, col: '#ff8ac0' }, extra || {});
   if (kind === 'bone') return Object.assign(base, { dur: 0.16, col: '#b48bff' }, extra || {});
   if (kind === 'crossbow') return Object.assign(base, { dur: 0.1, col: '#c59bff', small: true }, extra || {});
+  if (kind === 'bow') return Object.assign(base, { dur: 0.12, col: '#e8c66a', small: true }, extra || {});
   /* v2.4.0 신규 무기 총구 이펙트 */
   if (kind === 'horn') return Object.assign(base, { dur: 0.22, col: '#ff3a5a', big: true }, extra || {});
   if (kind === 'kaleido') return Object.assign(base, { dur: 0.14, col: '#8fe8ff', small: true }, extra || {});
@@ -1515,6 +1518,8 @@ function doAttack() {
   if (w.curse === 'madness') { addMadness(MAD_CFG.curseAttack); }
   const dmgBase = calcDamage(W.dmg) * dmgMul;
   const col = fxDef.col || R.col;
+  /* v2.6.5 성벽의 장궁 — 단발 호출(doAttack)은 속사(k=0). 꾹 누르면 updateRun 의 차지 상태가 releaseBowCharge 로 쏜다 */
+  if (w.type === 'wall_longbow') { bowShot(aim, crit, 0, dmgBase, w, W, R, col); return; }
   const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd',
     'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd',
     'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales', 'oath_steel_sword', 'cross_peen_hammer', 'cathedral_clock_hand'].indexOf(w.type) >= 0;
@@ -2670,6 +2675,158 @@ function clockKeeperQCast(aim, dmgV) {
   addText(player.x, player.y - 104, '자정의 12연타!', '#f0d68a', true);
   App.shake = Math.max(App.shake, 5); App.hitstop = Math.max(App.hitstop, 0.025);
 }
+
+/* ============================================================
+   v2.6.5 43번째 직업 탈영한 성벽 궁수(longbow_archer) · 무기 성벽의 장궁(wall_longbow)
+   — 활(장궁) 차지 사격 시스템 —
+   짧은 탭/클릭(tapK 0.12초 미만)은 빠른 속사(k=0: 공 19 · 관통 없음).
+   꾹 누르면 시위가 당겨지며(차지 게이지) k(0..1) 만큼 피해 최대 2.1배(공 40 상당) · 속도 ×1.5 · 사거리 ×1.35,
+   풀차지(k>=0.92) 화살은 적 3체까지 일직선 관통(중간 차지 k>=0.5 는 2체).
+   ============================================================ */
+function bowChargeK(t) {
+  const C = (typeof WALL_LONGBOW_CFG !== 'undefined') ? WALL_LONGBOW_CFG : { maxT: 0.7, tapK: 0.12 };
+  return clamp((t - C.tapK) / Math.max(0.01, C.maxT - C.tapK), 0, 1);
+}
+function bowShot(aim, crit, k, dmgBase, w, W, R, col) {
+  const C = (typeof WALL_LONGBOW_CFG !== 'undefined') ? WALL_LONGBOW_CFG : { dmgMul: 2.1, spdMul: 1.5, rangeMul: 1.35, pierceMidK: 0.5, pierceFullK: 0.92, pierceMid: 2, pierceFull: 3 };
+  k = clamp(k || 0, 0, 1);
+  const dmgMul = 1 + (C.dmgMul - 1) * k;
+  const spd = (W.pspd || 1080) * (1 + (C.spdMul - 1) * k);
+  const range = (W.range || 470) * (1 + (C.rangeMul - 1) * k);
+  const pierce = k >= C.pierceFullK ? C.pierceFull : (k >= C.pierceMidK ? C.pierceMid : 1);
+  const pc = { x: player.x + Math.cos(aim) * 4, y: player.y - 28 + Math.sin(aim) * 4 };
+  const barrel = 18;
+  const bx = pc.x + Math.cos(aim) * barrel, by = pc.y + Math.sin(aim) * barrel;
+  shoot({ x: bx, y: by, ang: aim, spd: spd, dmg: dmgBase * dmgMul, type: 'wall_longbow', range: range, crit: crit, kb: W.kb || 36, col: col, rarity: w.rarity, pierce: pierce, chargeK: k });
+  player.swingArc = 0;
+  sfx('bow');
+  player.recoilT = player.recoilDur = 0.12;
+  fx.push(muzzleFx('bow', bx, by, aim, { chargeK: k }));
+  sparks(bx, by, 2 + Math.round(k * 4), k >= 0.5 ? '#ffd27a' : '#d6dae0', aim, 0.5 + k * 0.5, 0.9);
+  if (k >= C.pierceFullK) {
+    fx.push({ type: 'ring', x: bx, y: by, t: 0, dur: 0.26, r0: 8, r1: 46, col: '#ffd27a', flat: 0 });
+    App.shake = Math.max(App.shake, 2.6); App.hitstop = Math.max(App.hitstop, 0.012);
+    addText(player.x, player.y - 104, '풀차지 관통!', '#ffd27a', true);
+  } else if (k >= C.pierceMidK) { App.shake = Math.max(App.shake, 1.3); }
+  /* 파티 동기화 — 차지 정도 k 를 함께 전송 (원격 파티원 화면에 같은 화살·궤적 재생) */
+  if (typeof partyOnAttack === 'function') partyOnAttack(w, aim, { crit: crit, dir: 1, charge: k });
+}
+/* 시위를 놓는 순간 — 현재 차지 시간으로 k 를 계산해 발사하고 쿨타임을 건다 */
+function releaseBowCharge() {
+  const bc = player && player.bowCharge; player.bowCharge = null;
+  const w = player.weapons[player.slot]; if (!w || w.type !== 'wall_longbow') return;
+  const W = wStats(w), R = RARITY[w.rarity], fxDef = WEAPON_FX[w.type] || {};
+  const k = bowChargeK(bc ? bc.t : 0);
+  const crit = Math.random() < critChance() + (W.critBonus || 0);
+  const critMul = hasBlessing('cursed_dice') ? (1.8 + 0.45 * blessLv('cursed_dice')) : 1.8;
+  const dmgMul = crit ? critMul * (hasRelic('claw') ? 1.45 : 1) * (activeCurse() === 'cruel' ? 1.3 : 1) : 1;
+  const dmgBase = calcDamage(W.dmg) * dmgMul;
+  player.atkCd = atkInterval(W);
+  player.swingT = player.swingDur = clamp(W.cd * 0.6, 0.1, 0.2);
+  player.swingAim = player.aim; player.swingCol = R.col;
+  player.attackCount++;
+  {
+    const wp = (typeof WEAPON_POSE !== 'undefined' && WEAPON_POSE[w.type]) || { pose: 'gun', twoHand: false };
+    const _fam = (typeof weaponFamily === 'function') ? weaponFamily(w.type) : 'gun';
+    const _FM = (typeof familyMotion === 'function' && familyMotion(_fam)) || { durMul: 1, minDur: 0.3, maxDur: 0.4, impactK: 0.36, step: 'recoil' };
+    player.atkAnim = { t: 0, dur: clamp(W.cd * 0.95 * (_FM.durMul || 1), _FM.minDur || 0.3, _FM.maxDur || 0.42), wtype: w.type, fam: _fam, pose: wp.pose, twoHand: !!wp.twoHand, dir: 1, arc: 0, aim: player.aim, impactK: _FM.impactK || 0.36 };
+  }
+  if (w.curse === 'madness') { addMadness(MAD_CFG.curseAttack); }
+  bowShot(player.aim, crit, k, dmgBase, w, W, R, fxDef.col || R.col);
+}
+/* 활 차지 게이지 — 시위를 당기는 동안 캐릭터 몸통 둘레에 강철→금빛 원호 게이지(풀차지 시 번쩍임) */
+function drawBowCharge(c) {
+  if (!player || !player.bowCharge) return;
+  const w = player.weapons[player.slot]; if (!w || w.type !== 'wall_longbow') return;
+  const k = bowChargeK(player.bowCharge.t || 0);
+  if (k <= 0.001) return;
+  const C = (typeof WALL_LONGBOW_CFG !== 'undefined') ? WALL_LONGBOW_CFG : { pierceFullK: 0.92 };
+  const cx = player.x, cy = player.y - 34, full = k >= 0.999;
+  c.save();
+  c.lineCap = 'round';
+  /* 먹 테두리 트랙 */
+  c.strokeStyle = 'rgba(8,6,7,0.82)'; c.lineWidth = 6.6; c.beginPath(); c.arc(cx, cy, 30, 0, TAU); c.stroke();
+  c.strokeStyle = 'rgba(120,104,72,0.55)'; c.lineWidth = 2.2; c.beginPath(); c.arc(cx, cy, 30, 0, TAU); c.stroke();
+  /* 차지 게이지 호 — 강철(#d6dae0) → 놋쇠(#f0c25a) → 풀차지 금빛(#ffe07a) */
+  const col = full ? '#ffe07a' : (k >= C.pierceFullK ? '#ffd27a' : (k >= 0.5 ? '#f0c25a' : '#d6dae0'));
+  c.strokeStyle = col; c.lineWidth = 4.2;
+  if (full || k >= C.pierceFullK) { c.shadowColor = '#ffd27a'; c.shadowBlur = full ? 12 + Math.sin(App.time * 30) * 4 : 8; }
+  c.beginPath(); c.arc(cx, cy, 30, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke();
+  c.shadowBlur = 0;
+  /* 풀차지 알림 — 게이지 끝 화살촉 번쩍임 + 작은 '풀차지' 표식 */
+  if (full) {
+    const ga = App.time * 8.5, gx = cx + Math.cos(ga) * 30, gy = cy + Math.sin(ga) * 30;
+    _glow(c, '#ffe6a0', 12);
+    _poly(c, [gx, gy - 6, gx + 2.4, gy, gx, gy + 6, gx - 2.4, gy], '#fff2c4', 1.2);
+    _noGlow(c);
+  }
+  c.restore();
+}
+
+/* ============================================================
+   v2.6.5 43번째 직업 탈영한 성벽 궁수(longbow_archer) Q 「성벽의 화살비」
+   조준 방향 전방 190px 지점 반경 120px 구역에 붉은·강철 화살이 대량으로 수직 낙하 (8틱 다단히트 + 출혈·둔화).
+   마법 룬·오라 없음 — 순수 강철·붉은 화살과 먹선뿐.
+   ============================================================ */
+function arrowRainHit(idx) {
+  const q = player && player.arrowRain; if (!q) return;
+  const C = (typeof LONGBOW_Q_CFG !== 'undefined') ? LONGBOW_Q_CFG : { R: 120, ticks: 8, interval: 0.24, mul: 0.38, add: 4, bleed: [3.0, 2.4], slow: 1.5, kb: 16, arrows: 26, fallT: 0.24, stickT: 0.54 };
+  const R = q.R, tx = q.x, ty = q.y;
+  const base = calcDamage(q.dmgV * C.mul + C.add);
+  const cm = hasBlessing('cursed_dice') ? (1.8 + 0.45 * blessLv('cursed_dice')) : 1.8;
+  const critExtra = (hasRelic('claw') ? 1.45 : 1) * (activeCurse() === 'cruel' ? 1.3 : 1);
+  let hits = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const hp = enemyHit(e);
+    if (Math.hypot(hp.x - tx, hp.y - ty) > R + hp.r) continue;
+    applyBleed(e, C.bleed[0], C.bleed[1]);
+    if (!e.dead) e.slow = Math.max(e.slow || 0, C.slow);
+    const crit = Math.random() < critChance();
+    damageEnemy(e, base * (crit ? cm * critExtra : 1), { crit: crit, kb: C.kb, kbA: Math.atan2(hp.y - ty, hp.x - tx), col: '#d6dae0', hit: 'bolt', wtype: 'wall_longbow' });
+    hits++;
+  }
+  if (hits) { sparks(tx + rand(-R * 0.55, R * 0.55), ty + rand(-R * 0.45, R * 0.45), 4, '#d6dae0', Math.PI / 2, 0.8, 0.9); if (idx % 2 === 0) App.shake = Math.max(App.shake, 1.4); }
+  q.hitAny = q.hitAny || (hits > 0 ? 1 : 0);
+  const last = idx >= q.total - 1;
+  if (last) { addText(player.x, player.y - 104, '성벽의 화살비!' + (q.hitAny ? ' · 다단히트' : ''), '#ffd27a', true); App.hitstop = Math.max(App.hitstop, 0.02); }
+}
+function longbowQCast(aim, dmgV) {
+  const C = (typeof LONGBOW_Q_CFG !== 'undefined') ? LONGBOW_Q_CFG : { dist: 190, R: 120, ticks: 8, interval: 0.24, mul: 0.38, add: 4, bleed: [3.0, 2.4], slow: 1.5, kb: 16, arrows: 26, fallT: 0.24, stickT: 0.54 };
+  const pcx0 = player.x, pcy0 = player.y - 26;
+  let cx = pcx0 + Math.cos(aim) * C.dist, cy = pcy0 + Math.sin(aim) * C.dist;
+  /* 자동 조준 보정 — 조준선 앞쪽(±0.55rad)에 적이 있으면 그 적을 구역 중심으로 삼는다(모바일 터치 자동조준에서 특히 정확) */
+  const _tg = (typeof nearestEnemy === 'function') ? nearestEnemy(pcx0, pcy0, C.dist + C.R + 60) : null;
+  if (_tg) {
+    const _tx = _tg.x, _ty = _tg.y - _tg.r * 0.5, _ta = Math.atan2(_ty - pcy0, _tx - pcx0);
+    const _da = Math.abs(Math.atan2(Math.sin(_ta - aim), Math.cos(_ta - aim)));
+    if (_da <= 0.55) { cx = _tx; cy = _ty; }
+  }
+  cx = clamp(cx, ROOM.F.x1 + 70, ROOM.F.x2 - 70);
+  cy = clamp(cy, ROOM.F.y1 + 70, ROOM.F.y2 - 70);
+  /* 바닥 강철 표식 고리(수직 낙하 구역) — 마법 룬 아님: 납작한 강철·핏빛 파동 고리만 */
+  fx.push({ type: 'ring', x: cx, y: cy, t: 0, dur: 0.55, r0: 14, r1: C.R, col: '#d6dae0', flat: 1 });
+  fx.push({ type: 'ring', x: cx, y: cy, t: 0, dur: C.ticks * C.interval + 0.2, r0: C.R - 2, r1: C.R, col: '#c83a32', flat: 1 });
+  /* 수직 낙하 화살 32발(틱당 4발 · 0.06초 간격) — 붉은 화살 1/4 · 강철 화살 3/4, 구역 전체에 고르게 떨어져 바닥에 꽂힌다.
+     t 가 음수인 만큼 늦게 나타난다(지연 배치) — 8틱 지연 큐의 타격 타이밍과 맞물려 1.9초 내내 화살이 쏟아진다. */
+  {
+    const per = Math.max(1, Math.round(C.arrows / C.ticks));
+    for (let ti = 0; ti < C.ticks; ti++) for (let i = 0; i < per; i++) {
+      const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * C.R * 0.94;
+      const t0 = ti * C.interval + (i / per) * C.interval + rand(0, 0.02);
+      fx.push({ type: 'arrowFall', x: clamp(cx + Math.cos(a) * rr, ROOM.F.x1 + 12, ROOM.F.x2 - 12), y: clamp(cy + Math.sin(a) * rr * 0.82, ROOM.F.y1 + 12, ROOM.F.y2 - 12),
+        t: -t0, dur: C.fallT + C.stickT, fallT: C.fallT, col: (i + ti) % 4 === 0 ? '#c83a32' : '#d6dae0', seed: (uid * 17 + i * 7 + ti * 3) % 1000, len: 32 + rand(-3, 6) });
+    }
+  }
+  /* 활을 위로 치켜올려 쏟아붓는 소리·먼지 — 화살은 바로 위에서 수직으로 떨어진다 */
+  fx.push({ type: 'muzzle', kind: 'bow', x: cx, y: cy - 4, ang: Math.PI / 2, t: 0, dur: 0.14, col: '#e8c66a', small: true });
+  sparks(player.x + Math.cos(aim) * 14, player.y - 46, 6, '#d6dae0', -Math.PI / 2, 0.9, 1.0);
+  dustPuff(player.x, player.y - 2, 4, { power: 0.9, size: 8 });
+  player.arrowRain = { left: C.ticks - 1, t: C.interval, idx: 1, total: C.ticks, x: cx, y: cy, R: C.R, dmgV: dmgV, hitAny: 0 };
+  arrowRainHit(0);
+  addText(player.x, player.y - 104, '성벽의 화살비!', '#ffd27a', true);
+  App.shake = Math.max(App.shake, 4); App.hitstop = Math.max(App.hitstop, 0.02);
+}
 function isInDark(e) {
   const d = Math.hypot(e.x - player.x, e.y - player.y);
   return d > lightRadius();
@@ -2689,7 +2846,7 @@ function shoot(o) {
   const life = boom ? (outT * 2 + (o.spinBack || 0) + 0.6) : outT;
   const rr = sh ? (sh.k === 'circle' ? sh.r : (sh.fwd + sh.back) / 2) : (o.r || 7);
   projectiles.push({ uid: ++uid, x: o.x, y: o.y, ox: o.x, oy: o.y, vx: Math.cos(o.ang) * spd, vy: Math.sin(o.ang) * spd, ang: o.ang, r: rr, range: range, dmg: o.dmg, team: o.team || 'p', type: o.type || 'bolt', life: life, maxLife: life, pierce: (o.pierce || 1) + (((o.team || 'p') === 'p') ? blessLv('abyss_gauntlet') : 0), crit: !!o.crit, kb: o.kb || 0, kbA: o.ang, col: o.col || '#ffe0a0', homing: o.homing || 0, bounce: o.bounce || 0, pull: o.pull || 0, rarity: o.rarity || 0, curse: o.curse || null, spin: 0, hitIds: [], seed: rand(0, 9), cardEffect: o.cardEffect || null, grow: o.grow || 0, maxR: o.maxR || 0, leech: o.leech ? 1 : 0, chain: o.chain || 0,
-    boom: boom, boomPhase: boom ? 'out' : null, spinBack: o.spinBack || 0, curve: o.curve ? 1 : 0, curDir: o.curveDir || 1, trav: 0, rspd: spd * 1.12, aim0: o.ang, qMoon: 0, qChild: 0 });
+    boom: boom, boomPhase: boom ? 'out' : null, spinBack: o.spinBack || 0, curve: o.curve ? 1 : 0, curDir: o.curveDir || 1, trav: 0, rspd: spd * 1.12, aim0: o.ang, qMoon: 0, qChild: 0, chargeK: o.chargeK || 0 });
 }
 function shootEnemy(e, ang, spd, dmg, type, r) {
   const rr = r || 9;
@@ -3524,6 +3681,11 @@ player.buffs.lightT = 3;
     clock_keeper() {
       /* 자정의 12연타 — 반경 155px 12틱 시계방향 초고속 물리 연타 + 출혈 (마법 원반·룬 없음) */
       clockKeeperQCast(aim, dmgV);
+    },
+    /* ===== v2.6.5 43번째 신입 직업 고유 스킬(Q) ===== */
+    longbow_archer() {
+      /* 성벽의 화살비 — 전방 190px 반경 120px에 붉은·강철 화살 수직 낙하 8틱 다단히트 + 출혈·둔화 (마법 룬 0) */
+      longbowQCast(aim, dmgV);
     }
   };
   if (C[player.cls]) C[player.cls]();
@@ -3567,7 +3729,7 @@ function swapWeapon(idx) {
   if (!player.weapons[idx]) { toast('빈 슬롯이다', 'red'); return; }
   if (idx === player.slot) return;
   /* v2.1 스왑해도 원래 무기의 장전이 계속 진행된다 — player.ammo/reloadT 는 slotState[idx] 를 그대로 가리킨다 */
-  player.slot = idx; player.swaps++; player.atkCd = Math.max(player.atkCd, 0.12);
+  player.slot = idx; player.swaps++; player.atkCd = Math.max(player.atkCd, 0.12); player.bowCharge = null;   // v2.6.5 활 차지 중 무기 교체 시 해제
   player.swingT = 0;
   const w = player.weapons[idx];
   refreshHudWeapons(true); updateHud();
@@ -4218,6 +4380,12 @@ function updateRun(dt) {
     while (q.t <= 0 && q.left > 0) { const idx = q.idx; q.idx++; q.left--; q.t += iv; clockQHit(idx); }
     if (q.left <= 0) player.clockQ = null;
   }
+  /* v2.6.5 탈영한 성벽 궁수 Q — 성벽의 화살비 8틱 다단히트 큐 */
+  if (player.arrowRain) {
+    const q = player.arrowRain; q.t -= dt; const iv = (typeof LONGBOW_Q_CFG !== 'undefined') ? LONGBOW_Q_CFG.interval : 0.24;
+    while (q.t <= 0 && q.left > 0) { const idx = q.idx; q.idx++; q.left--; q.t += iv; arrowRainHit(idx); }
+    if (q.left <= 0) player.arrowRain = null;
+  }
   if (player.buffs.oathGuard > 0) player.buffs.oathGuard = Math.max(0, player.buffs.oathGuard - dt);
   if (player.buffs.oathWard > 0) player.buffs.oathWard = Math.max(0, player.buffs.oathWard - dt);
   /* v2.5.7 2차 신규 5직업 Q 타이머/큐 — 성채 철창 착탄 · 마탄 연쇄 도탄 · 중갑 탄막 폭풍 + 시전 중 피해 감소 */
@@ -4323,8 +4491,22 @@ function updateRun(dt) {
 
   // attack — 상호작용 대상 근처에서는 터치 공격 버튼이 [상호작용]으로 바뀌므로 자동 연사되지 않는다
   const nearInteractNow = (typeof nearestInteractTarget === 'function') ? !!nearestInteractTarget() : false;
-  if ((App.mouse.down || App.keys.KeyF || (App.touchFire && !nearInteractNow)) && !App.modal && !_down && player.atkCd <= 0 && player.reloadT <= 0) {
-    doAttack();
+  const _fireHeld = !!(App.mouse.down || App.keys.KeyF || (App.touchFire && !nearInteractNow));
+  const _cw0 = player.weapons ? player.weapons[player.slot] : null;
+  /* v2.6.5 성벽의 장궁 — 누르고 있으면 시위를 당겨 차지(최대 0.7초) · 떼는 순간 발사(차지한 만큼 강해짐).
+     짧은 탭은 releaseBowCharge 가 k=0 속사로 처리한다. */
+  if (_cw0 && _cw0.type === 'wall_longbow') {
+    if (!_fireHeld || App.modal || _down) {
+      if (player.bowCharge) releaseBowCharge();
+    } else if (!player.bowCharge) {
+      if (player.atkCd <= 0 && player.reloadT <= 0) player.bowCharge = { t: 0 };
+    } else {
+      const _mx = (typeof WALL_LONGBOW_CFG !== 'undefined') ? WALL_LONGBOW_CFG.maxT : 0.7;
+      player.bowCharge.t = Math.min(_mx, player.bowCharge.t + dt);
+    }
+  } else {
+    if (player.bowCharge) player.bowCharge = null;
+    if (_fireHeld && !App.modal && !_down && player.atkCd <= 0 && player.reloadT <= 0) doAttack();
   }
 
   // stalker spawn logic
@@ -5967,6 +6149,21 @@ function drawProjectile(c, p) {
       _rr(c, -18, -1.6, 22, 3.2, 1.5, '#fffbe8', 0);
       break;
     }
+    case 'wall_longbow': {
+      /* v2.6.5 성벽의 장궁 화살 — 긴 강철 촉 · 목간 자루 · 깃털. 차지할수록 커지고 풀차지엔 금빛 촉광 + 잔상 */
+      const F = sh.fwd, B = sh.back, HW = sh.hw;
+      const ck = p.chargeK || 0;
+      if (ck >= 0.5) { c.save(); c.globalAlpha = 0.32 + ck * 0.34; c.strokeStyle = ck >= 0.92 ? '#ffd27a' : '#cfd4da'; c.lineWidth = 1.8 + ck * 1.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(-F - 14 - ck * 34, 0); c.lineTo(-F + 6, 0); c.stroke(); c.restore(); }
+      c.save(); c.scale(1 + ck * 0.34, 1 + ck * 0.22);
+      _rr(c, -B + 2, -1.9, (F - 6) + (B - 2), 3.8, 1.6, '#6a4a2a', 2);
+      _poly(c, [F - 13, -4.8, F - 1.2, 0, F - 13, 4.8, F - 8.4, 0], '#dfe2e8', 2.1);
+      _poly(c, [-B + 1.6, -1.8, -B + 9.5, -HW + 0.6, -B + 11.5, -1.5], '#e2dcc8', 1.4);
+      _poly(c, [-B + 1.6, 1.8, -B + 9.5, HW - 0.6, -B + 11.5, 1.5], '#e2dcc8', 1.4);
+      _circ(c, -B + 13, 0, 1.6, '#c83a32', 0);
+      if (ck >= 0.5) { _glow(c, '#ffe6a0', 8 + ck * 8); _circ(c, F - 9, 0, 1.8 + ck * 1.6, ck >= 0.92 ? '#fff2c4' : '#ffe2a0', 0); _noGlow(c); }
+      c.restore();
+      break;
+    }
     case 'crossbow': {
       const F = sh.fwd, B = sh.back, HW = sh.hw;
       _poly(c, [-18, -2.6, 16, -3.4, F - 1.5, 0, 16, 3.4, -18, 2.6], '#7a6aa8', 3);
@@ -6144,6 +6341,28 @@ function _makeScratchImg(col) {
   return cv;
 }
 function scratchSprite(col) { const k = col || '#f0d68a'; return _scratchCache[k] || (_scratchCache[k] = _makeScratchImg(k)); }
+/* v2.6.5 성벽의 화살비 — 낙하 화살 스프라이트(먹선 + 셀음영 · 강철 화살촉 + 자루 + 깃털) 1회 생성 캐시. 색 = 깃털·실(붉은 #c83a32 / 강철 #d6dae0) */
+const _arrowFallCache = {};
+function _makeArrowFallImg(col) {
+  const cv = document.createElement('canvas'); cv.width = 24; cv.height = 112;
+  const c = cv.getContext('2d'); c.lineJoin = 'round'; c.lineCap = 'round';
+  /* 목간 자루 (먹 외곽 + 나무 하이라이트) */
+  _rr(c, 9.4, 18, 5.2, 82, 2.4, '#6a4a2a', 3);
+  c.fillStyle = 'rgba(232,216,180,0.30)'; c.fillRect(11.0, 22, 1.5, 70);
+  c.fillStyle = 'rgba(8,6,7,0.38)'; c.fillRect(13.2, 22, 1.2, 70);
+  /* 강철 화살촉 — 아래(+y)를 향한다 */
+  _poly(c, [3, 96, 12, 110, 21, 96, 12, 91.5], '#e9ecf0', 2.6);
+  c.fillStyle = 'rgba(10,8,7,0.36)'; c.beginPath(); c.moveTo(12, 94); c.lineTo(12, 108.5); c.lineTo(20.2, 96); c.closePath(); c.fill();
+  /* 깃털 두 장 — 화살 색 */
+  _poly(c, [9.4, 18, 1.6, 29, 2.6, 43, 9.4, 34], col, 2.2);
+  _poly(c, [14.6, 18, 22.4, 29, 21.4, 43, 14.6, 34], col, 2.2);
+  c.strokeStyle = 'rgba(10,8,7,0.5)'; c.lineWidth = 1.1;
+  c.beginPath(); c.moveTo(6.6, 22); c.lineTo(5.8, 38); c.moveTo(17.4, 22); c.lineTo(18.2, 38); c.stroke();
+  /* 붉은 실 매듭 */
+  _circ(c, 12, 87, 1.9, '#c83a32', 1.2);
+  return cv;
+}
+function arrowFallSprite(col) { const k = col || '#d6dae0'; return _arrowFallCache[k] || (_arrowFallCache[k] = _makeArrowFallImg(k)); }
 function drawFx(c, f) {
   const k = clamp(f.t / f.dur, 0, 1);
   c.save();
@@ -6248,6 +6467,28 @@ function drawFx(c, f) {
       c.globalAlpha *= alpha * 0.95;
       c.drawImage(img, r0, -w * 0.5, len, w);
       c.restore();
+    }
+  } else if (f.type === 'arrowFall') {
+    /* v2.6.5 성벽의 화살비 — 붉은/강철 화살 스프라이트(먹선+셀음영)가 수직으로 낙하해 바닥에 꽂힌다 */
+    const tt = f.t, ft = f.fallT || 0.24, col = f.col || '#d6dae0';
+    const img = (typeof arrowFallSprite === 'function') ? arrowFallSprite(col) : null;
+    if (img) {
+      const sc = (f.len || 34) / 92, w = img.width * sc, h = img.height * sc, tf = 110 / 112;
+      if (tt >= 0 && tt < ft) {
+        const kf = clamp(tt / ft, 0, 1), py = f.y - (1 - kf) * (1 - kf) * 190 - 4;
+        c.save();
+        /* 낙하 잔상 — 같은 화살 스프라이트를 위로 길게 늘여 옅게 그리고, 본 화살은 화살촉이 py 에 닿게 */
+        c.globalAlpha *= 0.22 + kf * 0.2; c.drawImage(img, f.x - w * 0.5, py - tf * h - h * 0.55 * (0.6 + kf), w, h * 1.5);
+        c.globalAlpha = Math.min(1, kf * 3.2); c.drawImage(img, f.x - w * 0.5, py - tf * h, w, h);
+        c.restore();
+      } else if (tt >= ft) {
+        const kl = clamp((tt - ft) / Math.max(0.01, f.dur - ft), 0, 1), al = kl < 0.55 ? 1 : (1 - kl) / 0.45;
+        const lean = (((f.seed || 0) % 7) - 3) * 0.06;
+        c.save(); c.translate(f.x, f.y); c.rotate(lean); c.globalAlpha *= al;
+        _ell(c, 0, 1.5, 6.4, 2.4, 'rgba(0,0,0,0.5)', 0);
+        c.drawImage(img, -w * 0.5, -tf * h + 4, w, h);
+        c.restore();
+      }
     }
   } else if (f.type === 'rune') {
     const fade = k < 0.78 ? 1 : (1 - k) / 0.22;
@@ -6889,6 +7130,7 @@ function drawPlayer(c) {
     // 걷기 다리·발 오버레이 (스프라이트 위) → 무기 쥔 장갑 손 → 무기
     if (!rolling) drawPlayerLegs(c, p, cls, dir, g);
     drawPlayerWeapon(c, p, dir);
+    if (typeof drawBowCharge === 'function') drawBowCharge(c);   // v2.6.5 활 차지 게이지
     return;
   }
   c.save();
@@ -6900,6 +7142,7 @@ function drawPlayer(c) {
   drawSurvivor(c, cls, { t: App.time, moving: p.moving, dir, seed: 1, scale: 1.12 });
   c.restore();
   drawPlayerWeapon(c, p, dir);
+  if (typeof drawBowCharge === 'function') drawBowCharge(c);   // v2.6.5 활 차지 게이지
 }
 
 function ctx_drawPlayerSprite(c, img, W, H, bob, flash) {

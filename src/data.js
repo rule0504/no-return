@@ -2,7 +2,7 @@
    돌이킬 수 없는 길 (NO RETURN) — data.js
    ============================================================ */
 'use strict';
-const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.6.4' };
+const GAME = { ko: '돌이킬 수 없는 길', en: 'NO RETURN', ver: '2.6.5' };
 
 /* ---------------- 8 floors (1~4층 리뉴얼 + 5~8층 [진·심연]) ---------------- */
 const FLOORS = {
@@ -194,7 +194,11 @@ const CLASSES = [
   /* v2.6.4 42번째 신규 직업 — 성당 시계탑 시계지기 (SPD 6 · SANITY 4 · 10pt, 200 GEM 해금) */
   { id: 'clock_keeper', ko: '성당 시계탑 시계지기', en: 'CATHEDRAL CLOCK KEEPER', base: { STR: 0, SPD: 6, VIT: 0, GREED: 0, SANITY: 4 }, weapon: 'cathedral_clock_hand',
     skill: { name: '자정의 12연타', short: '12연타', desc: '마법 원반·룬 없이 순수 물리적인 12연속 시계방향 초고속 찌르기·베기 난타를 퍼붓는다. 주변 반경 155px 내 적들을 12틱에 걸쳐 고속 연타하고 출혈을 입히며, 바닥에 칼끝이 긁힌 선 12가닥과 황동·강철 스파크만 남긴다.', cd: 9.5 },
-    pal: { cloak: '#2a2c32', cloak2: '#121318', hood: '#3a3d44', trim: '#d9b45a', glow: '#ffe08a', eye: '#bfe6ee' }, head: 'hood' }
+    pal: { cloak: '#2a2c32', cloak2: '#121318', hood: '#3a3d44', trim: '#d9b45a', glow: '#ffe08a', eye: '#bfe6ee' }, head: 'hood' },
+  /* v2.6.5 43번째 신규 직업 — 탈영한 성벽 궁수 (SPD 7 · VIT 3 · 10pt, 200 GEM 해금) */
+  { id: 'longbow_archer', ko: '탈영한 성벽 궁수', en: 'DESERTER WALL ARCHER', base: { STR: 0, SPD: 7, VIT: 3, GREED: 0, SANITY: 0 }, weapon: 'wall_longbow',
+    skill: { name: '성벽의 화살비', short: '화살비', desc: '조준 방향 전방 190px 지점 반경 120px에 붉은·강철 화살을 수직 낙하시킨다. 8틱 다단히트하며 출혈과 둔화를 입힌다. 마법 룬·오라 없이 순수 강철 화살과 먹선뿐.', cd: 10 },
+    pal: { cloak: '#4a4030', cloak2: '#1c1812', hood: '#5a4e38', trim: '#9a8248', glow: '#ffd27a', eye: '#e8d8a8' }, head: 'hood' }
 ];
 const CLASS_MAP = {};
 CLASSES.forEach(c => CLASS_MAP[c.id] = c);
@@ -286,7 +290,9 @@ const WTYPES = {
   /* v2.6.4 41번째 전용/시작 무기 — 달궈진 쐐기 망치 (공용 드롭 포함) */
   cross_peen_hammer: { ko: '달궈진 쐐기 망치', en: 'HEATED CROSS-PEEN HAMMER', cat: 'melee', dmg: 31, cd: 0.58, range: 124, arc: 1.48, kb: 220, burn: [3.5, 2.0], desc: '한쪽은 평평하고 반대쪽은 뾰족한 쐐기형(크로스핀) 대장간 망치 · 평타 적중 시 짧은 화상(불씨) 틱 · 강한 넉백' },
   /* v2.6.4 42번째 전용/시작 무기 — 성당 대분침 (공용 드롭 포함) */
-  cathedral_clock_hand: { ko: '성당 대분침', en: 'CATHEDRAL MINUTE HAND', cat: 'melee', dmg: 24, cd: 0.34, range: 126, arc: 1.35, kb: 55, desc: '비대칭 반화살촉 황동·흑철 시계바늘 — 초침처럼 끊김 없는 고속 찌르기·베기(thrust 계열)' }
+  cathedral_clock_hand: { ko: '성당 대분침', en: 'CATHEDRAL MINUTE HAND', cat: 'melee', dmg: 24, cd: 0.34, range: 126, arc: 1.35, kb: 55, desc: '비대칭 반화살촉 황동·흑철 시계바늘 — 초침처럼 끊김 없는 고속 찌르기·베기(thrust 계열)' },
+  /* v2.6.5 43번째 전용/시작 무기 — 성벽의 장궁 (활 차지 사격 · 공용 드롭 포함) */
+  wall_longbow: { ko: '성벽의 장궁', en: 'BATTLEMENT LONGBOW', cat: 'long', dmg: 19, cd: 0.38, range: 470, pspd: 1080, life: 0.55, pierce: 1, kb: 36, charge: true, desc: '짧게 탭/클릭=속사(공 19 · 0.38초 · 관통 없음) · 꾹 눌러 시위를 당겨(최대 0.7초 풀차지) 속도·사거리·피해 최대 2.1배(공 40 상당) · 풀차지 화살은 적 3체 일직선 관통' }
 };
 const WT_IDS = Object.keys(WTYPES);
 /* v2.6.2 전용 무기(oath_steel_sword)는 드롭 풀에서 제외 — 다른 직업·일반 상자·무기 모달에 나오지 않는다 */
@@ -632,7 +638,9 @@ const WEAPON_FX = {
   oath_steel_sword: { style: 'oath', hit: 'slash', col: '#dfe9f2' },
   /* v2.6.4 신규 무기 2종 — 달궈진 쐐기 망치(붉은 쇳가루 불티 내려찍기) · 성당 대분침(황동·흑철 시계바늘 찌르기) */
   cross_peen_hammer:    { style: 'forge', hit: 'blunt', col: '#ff8a3a' },
-  cathedral_clock_hand: { style: 'clock', hit: 'slash', col: '#f0d68a' }
+  cathedral_clock_hand: { style: 'clock', hit: 'slash', col: '#f0d68a' },
+  /* v2.6.5 성벽의 장궁 — 강철 화살촉(bolt) · 황갈 주목 활 시위 톤 */
+  wall_longbow:         { muzzle: 'bow', hit: 'bolt', col: '#e8c66a' }
 };
 
 /* ---------------- projectile hit shapes (1:1 — 그려지는 실루엣과 동일한 판정 도형) ---------------- */
@@ -658,6 +666,8 @@ const PROJ_SHAPE = {
   gatling:       { k: 'box', fwd: 14, back: 10, hw: 3.2 },
   /* v2.5.9 신규 투사체 — 성흔의 만다라 광륜(회전 황금 성흔 고리) */
   halo_wheel:    { k: 'circle', r: 16 },
+  /* v2.6.5 신규 투사체 — 성벽의 장궁 화살(긴 강철 촉 화살 · 차지 시 확대) */
+  wall_longbow:  { k: 'box', fwd: 28, back: 24, hw: 5.2 },
   /* enemy */
   ebolt:         { k: 'box', fwd: 11, back: 15, hw: 12.8 },
   chain:         { k: 'box', fwd: 14.2, back: 22.5, hw: 14 },
@@ -732,7 +742,9 @@ const WEAPON_POSE = {
   oath_steel_sword: { pose: 'heavy', twoHand: false, tilt: -2.22, px: 8,  py: -44, sc: 1.0,  lean: 0.02,  crouch: 0 },
   /* v2.6.4 신규 무기 2종 */
   cross_peen_hammer:    { pose: 'heavy',  twoHand: false, tilt: -2.28, px: 9,  py: -42, sc: 1.0,  lean: 0.02,  crouch: 0 },
-  cathedral_clock_hand: { pose: 'thrust', twoHand: false, tilt: -0.10, px: 12, py: -38, sc: 1.0,  lean: -0.02, crouch: 2 }
+  cathedral_clock_hand: { pose: 'thrust', twoHand: false, tilt: -0.10, px: 12, py: -38, sc: 1.0,  lean: -0.02, crouch: 2 },
+  /* v2.6.5 성벽의 장궁 — 활을 앞으로 수평으로 들어 조준(gun 계열 자세) */
+  wall_longbow:         { pose: 'gun',    twoHand: false, tilt: -0.02, px: 10, py: -39, sc: 1.0,  lean: 0.0,   crouch: 0 }
 };
 
 /* v2.3.1 고퀄 먹선·셀음영 무기 스프라이트 메타 (art_src/v231/w_<type>.webp, 긴 변 320px)
@@ -787,7 +799,9 @@ const WEAPON_SPRITE = {
   oath_steel_sword: { key: 'w_oath_steel_sword', w: 320, h: 102, grip: [44, 41], grip2: null, len: 91 },
   /* v2.6.4 실측 — w_ 스프라이트 실측 후 w/h/grip/len 확정 */
   cross_peen_hammer: { key: 'w_cross_peen_hammer', w: 320, h: 157, grip: [116, 76], grip2: null, len: 97 },
-  cathedral_clock_hand: { key: 'w_cathedral_clock_hand', w: 320, h: 50, grip: [76, 25], grip2: null, len: 93 }
+  cathedral_clock_hand: { key: 'w_cathedral_clock_hand', w: 320, h: 50, grip: [76, 25], grip2: null, len: 93 },
+  /* v2.6.5 실측 — w_ 스프라이트 실측 후 w/h/grip/len 확정 */
+  wall_longbow: { key: 'w_wall_longbow', w: 148, h: 320, grip: [83, 160], grip2: null, len: 40 }
 };
 
 /* v2.3.2 '손+무기' 일체형 파츠 메타 (art_src/v232/hw_<type>.webp, 긴 변 320px)
@@ -847,7 +861,9 @@ const HAND_WEAPON_SPRITE = {
   oath_steel_sword: { key: 'hw_oath_steel_sword', w: 320, h: 109, grip: [45, 42], s: 0.9980, len: 91, off: [1, 1] },
   /* v2.6.4 실측 — 파츠 실측 후 w/h/grip/s/off 확정 (긴 변 320px) */
   cross_peen_hammer: { key: 'hw_cross_peen_hammer', w: 320, h: 186, grip: [116, 76], s: 0.9928, len: 97, off: [1, 1] },
-  cathedral_clock_hand: { key: 'hw_cathedral_clock_hand', w: 320, h: 99, grip: [76, 26], s: 0.9940, len: 93, off: [1, 1] }
+  cathedral_clock_hand: { key: 'hw_cathedral_clock_hand', w: 320, h: 99, grip: [76, 26], s: 0.9940, len: 93, off: [1, 1] },
+  /* v2.6.5 실측 — 파츠 실측 후 w/h/grip/s/off 확정 (긴 변 320px) */
+  wall_longbow: { key: 'hw_wall_longbow', w: 84, h: 320, grip: [59, 160], s: 0.9928, len: 40, off: [30, 1] }
 };
 
 /* v2.3.0 무기 쥔 손 좌표 — H=96 렌더 기준 픽셀(몸통 중심 x 앞쪽+, 발바닥 기준 위쪽 y+).
@@ -926,7 +942,9 @@ const HAND_ANCHOR = {
   nameless_knight: { idle: [21, 29], w: [[24.2,34.1],[18.5,29.1],[18.5,30.9],[27.3,37.3],[21.7,34.7],[22.9,33.5],[15.0,29.0],[19.1,31.6],[22.9,34.1],[12.0,29.0],[15.0,28.0],[18.5,30.9]], a: [[19.8,30.9],[7.0,37.0],[24.8,38.5],[8.0,42.0],[30.5,48.0],[27.3,38.5],[28.0,30.0],[26.7,32.8],[18.0,35.0],[21.0,44.2],[19.8,42.9],[20.4,30.9]] },
   /* v2.6.4 불탄 대장간 견습공·성당 시계탑 시계지기 — 실측 HAND_ANCHOR */
   burnt_blacksmith: { idle: [21, 30], w: [[11.0,37.0],[13.5,27.8],[16.6,30.9],[22.9,36.6],[1.0,34.0],[21.7,35.4],[12.8,39.2],[17.9,32.2],[22.9,36.6],[1.0,36.0],[21.7,36.0],[21.0,36.0]], a: [[16.0,37.0],[5.0,33.0],[-9.0,66.0],[-10.0,70.0],[-8.0,73.0],[22.0,31.0],[15.0,27.0],[13.0,25.0],[-2.0,38.0],[18.0,45.0],[18.0,58.0],[20.0,43.0]] },
-  clock_keeper: { idle: [16, 32], w: [[12.0,32.0],[13.0,30.0],[15.3,34.1],[13.0,35.0],[18.5,36.0],[17.9,34.7],[12.0,30.0],[15.3,33.5],[14.0,27.0],[18.5,34.1],[12.2,33.5],[16.0,34.1]], a: [[17.0,51.0],[11.0,34.0],[30.0,50.0],[15.0,39.0],[25.0,51.0],[18.0,53.0],[19.0,42.0],[21.0,36.0],[19.0,32.0],[21.0,59.0],[14.0,36.0],[19.0,47.0]] }};
+  clock_keeper: { idle: [16, 32], w: [[12.0,32.0],[13.0,30.0],[15.3,34.1],[13.0,35.0],[18.5,36.0],[17.9,34.7],[12.0,30.0],[15.3,33.5],[14.0,27.0],[18.5,34.1],[12.2,33.5],[16.0,34.1]], a: [[17.0,51.0],[11.0,34.0],[30.0,50.0],[15.0,39.0],[25.0,51.0],[18.0,53.0],[19.0,42.0],[21.0,36.0],[19.0,32.0],[21.0,59.0],[14.0,36.0],[19.0,47.0]] },
+  /* v2.6.5 탈영한 성벽 궁수 — 실측 HAND_ANCHOR */
+  longbow_archer: { idle: [21, 30], w: [[12.8,48.6],[14.1,39.8],[16.0,34.1],[16.0,36.0],[10.7,27.2],[19.1,32.2],[13.5,30.9],[16.0,34.1],[17.2,35.4],[11.3,33.5],[12.0,37.9],[12.8,32.2]], a: [[17.2,34.1],[29.9,49.3],[30.5,60.0],[29.9,61.9],[29.9,62.5],[29.9,62.5],[28.0,46.1],[24.2,31.6],[22.3,32.8],[18.5,31.6],[17.9,34.1],[17.2,30.3]] }};
 /* v2.5.1 전 17직업 무기 계열 변형 공격 시트(atk12_<cls>_<fam>) 전용 손 좌표 12프레임 — HAND_ANCHOR_FAM[cls][fam]
    · fam ∈ {heavy, thrust, gun, cast} (자기 계열은 sheet24 공격 줄 사용 / twin→thrust · lash→heavy · throw→cast 매핑)
    · exec 의 twin/thrust/gun/cast 는 v2.3.0 실측값 그대로, 나머지 52시트는 tools/measure_hand_anchor_v251.py 실측+육안 보정 */
@@ -978,7 +996,9 @@ const HAND_ANCHOR_FAM = {
   nameless_knight: { thrust: [[25.5,45.5],[16.6,28.4],[28.6,49.9],[26.7,39.8],[31.1,43.6],[30.5,44.2],[29.9,44.8],[12.8,54.3],[18.5,50.5],[24.8,45.5],[22.9,45.5],[26.1,44.8]], gun: [[21.0,32.2],[20.4,60.0],[23.6,66.3],[20.4,60.0],[23.6,66.3],[19.8,60.0],[23.6,66.9],[20.4,60.0],[20.4,60.0],[22.9,69.5],[23.6,33.5],[21.0,32.8]], cast: [[19.8,30.9],[22.3,47.4],[18.5,44.8],[13.0,79.0],[25.5,40.4],[29.9,51.8],[29.9,51.8],[31.1,51.2],[29.9,49.3],[29.2,41.7],[25.5,46.1],[19.8,30.9]] },
   /* v2.6.4 불탄 대장간 견습공·성당 시계탑 시계지기 — 실측 HAND_ANCHOR_FAM */
   burnt_blacksmith: { thrust: [[16.6,30.9],[-5.0,40.0],[17.0,44.0],[38.1,54.3],[42.5,55.6],[36.8,55.6],[34.9,55.6],[8.0,54.0],[14.1,44.8],[21.7,34.7],[19.1,33.5],[16.6,32.8]], gun: [[17.9,32.2],[24.2,61.9],[22.3,70.1],[24.2,61.9],[22.3,67.6],[23.6,61.9],[22.3,69.5],[23.6,61.3],[23.6,61.3],[21.0,73.3],[21.0,32.8],[17.9,31.6]], cast: [[17.2,31.6],[22.3,49.9],[16.6,45.5],[-15.0,75.0],[21.0,45.5],[31.1,51.2],[31.1,54.9],[30.5,53.7],[29.9,54.9],[28.0,38.5],[17.2,46.1],[17.2,30.9]] },
-  clock_keeper: { heavy: [[15.3,34.7],[0.0,45.0],[15.0,65.0],[1.0,86.0],[-5.0,83.0],[18.5,21.5],[17.9,21.5],[16.6,21.5],[16.0,34.1],[20.4,39.8],[19.1,51.8],[15.3,34.1]], gun: [[15.3,34.7],[19.1,64.4],[22.3,65.7],[18.5,65.1],[22.9,65.7],[18.5,65.1],[22.9,65.7],[19.1,64.4],[17.9,64.4],[22.3,72.0],[19.8,37.9],[15.3,34.1]], cast: [[15.3,35.4],[18.5,51.8],[16.6,51.8],[-13.0,78.0],[20.4,51.8],[24.8,55.6],[27.3,55.6],[26.1,55.6],[30.5,55.6],[29.9,46.7],[16.0,51.8],[15.3,35.4]] }
+  clock_keeper: { heavy: [[15.3,34.7],[0.0,45.0],[15.0,65.0],[1.0,86.0],[-5.0,83.0],[18.5,21.5],[17.9,21.5],[16.6,21.5],[16.0,34.1],[20.4,39.8],[19.1,51.8],[15.3,34.1]], gun: [[15.3,34.7],[19.1,64.4],[22.3,65.7],[18.5,65.1],[22.9,65.7],[18.5,65.1],[22.9,65.7],[19.1,64.4],[17.9,64.4],[22.3,72.0],[19.8,37.9],[15.3,34.1]], cast: [[15.3,35.4],[18.5,51.8],[16.6,51.8],[-13.0,78.0],[20.4,51.8],[24.8,55.6],[27.3,55.6],[26.1,55.6],[30.5,55.6],[29.9,46.7],[16.0,51.8],[15.3,35.4]] },
+  /* v2.6.5 탈영한 성벽 궁수 — 실측 HAND_ANCHOR_FAM */
+  longbow_archer: { heavy: [[16.6,29.7],[14.7,39.8],[24.6,51.8],[10.0,86.0],[11.0,86.0],[17.9,20.8],[17.9,20.2],[22.9,17.1],[21.7,29.7],[22.3,39.2],[22.9,48.0],[16.0,33.5]], thrust: [[14.1,44.8],[14.7,32.2],[30.5,45.5],[31.8,48.0],[33.0,50.5],[32.4,52.4],[31.8,53.1],[11.6,50.5],[14.7,48.0],[21.0,35.4],[21.7,33.5],[16.6,30.3]], cast: [[17.2,33.5],[24.2,51.8],[19.8,51.8],[12.0,84.0],[22.3,44.8],[31.8,54.9],[31.1,54.3],[33.7,54.9],[30.5,52.4],[30.5,43.6],[17.9,48.0],[17.2,32.2]] }
 };
 
 /* ---------------- v2.3.0 무기 7계열(family) 공격 모션 차별화 ----------------
@@ -1005,7 +1025,9 @@ const WEAPON_FAMILY = {
   /* v2.6.2 전용 무기 1종 */
   oath_steel_sword: 'heavy',
   /* v2.6.4 신규 무기 2종 */
-  cross_peen_hammer: 'heavy', cathedral_clock_hand: 'thrust'
+  cross_peen_hammer: 'heavy', cathedral_clock_hand: 'thrust',
+  /* v2.6.5 신규 무기 1종 */
+  wall_longbow: 'gun'
 };
 const CLASS_FAMILY = { exec: 'heavy', powder: 'gun', flag: 'lash', plague: 'throw', abyss: 'cast', grave: 'twin', wraith: 'gun', inq: 'thrust', iron: 'heavy', fortune: 'cast', hound: 'thrust', bank: 'heavy',
   tormentor: 'gun', violinist: 'gun', mirror_witch: 'cast', leech_host: 'gun', jester: 'lash',
@@ -1015,7 +1037,8 @@ const CLASS_FAMILY = { exec: 'heavy', powder: 'gun', flag: 'lash', plague: 'thro
   sulfur_pyro: 'gun', forbidden_scribe: 'cast', citadel_arbalist: 'gun', freischutz: 'gun', heavy_gunner: 'gun',
   ruin_avatar: 'heavy', gale_avatar: 'twin', immortal_avatar: 'heavy', desire_avatar: 'heavy', mind_avatar: 'cast',
   nameless_knight: 'heavy',
-  burnt_blacksmith: 'heavy', clock_keeper: 'thrust' };
+  burnt_blacksmith: 'heavy', clock_keeper: 'thrust',
+  longbow_archer: 'gun' };
 function weaponFamily(wtype) { return (typeof WEAPON_FAMILY !== 'undefined' && WEAPON_FAMILY[wtype]) || 'heavy'; }
 
 /* v2.3.4 베테랑다운 묵직한 공격 타임라인 — fr[i] = i번 프레임이 시작되는 공격 진행률 k(0..1).
@@ -1206,6 +1229,18 @@ const BLACKSMITH_Q_CFG = { dash: 80, R: 140, mul: 1.55, add: 12, burn: [4.5, 3.0
    마법 원반·룬 없음: 바닥에 칼끝 긁힌 선 12가닥과 황동·강철 스파크만 남기는 순수 물리 연타.
    틱당 ×0.32 (+2) — 단일 대상 총 12틱 ≈ 무기 기본 피해의 6배 이하(완만한 계수) */
 const CLOCK_Q_CFG = { R: 155, hits: 12, interval: 0.05, mul: 0.32, add: 2, bleed: [3.2, 2.6], kb: 36, arc: 0.62, spiral: 0.24, scratch: 12 };
+
+/* ============================================================
+   v2.6.5 43번째 직업 탈영한 성벽 궁수(longbow_archer) · 무기 성벽의 장궁(wall_longbow) 설정
+   ============================================================ */
+/* 활 차지 사격 — 짧게 탭/클릭(tapK 0.12초 미만)은 속사(k=0: 공 19 · 관통 없음).
+   꾹 누르면 최대 maxT 0.7초까지 시위를 당겨 k(0..1) 만큼 피해(최대 2.1배=공 40 상당) · 속도(×1.5) · 사거리(×1.35) 상승.
+   k>=0.5 는 2체 관통(pierceMid), 풀차지(k>=0.92)는 적 3체 일직선 관통(pierceFull). */
+const WALL_LONGBOW_CFG = { maxT: 0.7, tapK: 0.12, dmgMul: 2.1, spdMul: 1.5, rangeMul: 1.35, pierceMidK: 0.5, pierceFullK: 0.92, pierceMid: 2, pierceFull: 3 };
+
+/* Q 「성벽의 화살비」 (쿨 10s) — 조준 방향 전방 dist 190px 지점 반경 R 120px 구역에 붉은·강철 화살이 수직 낙하.
+   8틱(0.24초 간격, 총 1.92초) 다단히트 + 출혈 3.0×2.4초 + 둔화 1.5초. 틱당 ×0.38 (+4) — 8틱 총합도 완만. 화살 32발(틱당 4발)이 1.9초 동안 쉬지 않고 수직 낙하. */
+const LONGBOW_Q_CFG = { dist: 190, R: 120, ticks: 8, interval: 0.24, mul: 0.38, add: 4, bleed: [3.0, 2.4], slow: 1.5, kb: 16, arrows: 32, fallT: 0.24, stickT: 0.54 };
 
 /* v2.6.0 몹·중간보스·보스 모션 시트 메타 (tools/pack_mob_v260.py 생성)
    ch = 셀 안 캐릭터 최대 높이(px) · wf = 걷기 8프레임 초당 프레임 · ah = 공격 후 회수 홀드(초) */

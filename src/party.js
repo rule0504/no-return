@@ -717,7 +717,9 @@ function partyWipe() {
 /* ---------------- v2.5.2 원격 공격 모션·검기·탄환 / Q 스킬 시각 이펙트 ---------------- */
 function partyOnAttack(w, aim, opts) {
   if (!isPartyRun() || Party.status !== 'run' || !w) return;
-  partySend('atk', [w.type, w.rarity | 0, w.curse || '', +(+aim).toFixed(2), (opts && opts.dir) || 1, (opts && opts.crit) ? 1 : 0]);
+  /* v2.6.5 — 성벽의 장궁 차지 정도(charge 0..1)를 7번째 원소로 함께 전송(다른 무기는 생략) */
+  const _ch = (opts && opts.charge) ? +(+opts.charge).toFixed(3) : 0;
+  partySend('atk', _ch > 0 ? [w.type, w.rarity | 0, w.curse || '', +(+aim).toFixed(2), (opts && opts.dir) || 1, (opts && opts.crit) ? 1 : 0, _ch] : [w.type, w.rarity | 0, w.curse || '', +(+aim).toFixed(2), (opts && opts.dir) || 1, (opts && opts.crit) ? 1 : 0]);
 }
 function partyOnSkill(cls, aim) {
   if (!isPartyRun() || Party.status !== 'run') return;
@@ -727,6 +729,7 @@ function partyOnSkill(cls, aim) {
 function partyRemoteAttack(m, d) {
   const wt = d[0], def = (typeof WTYPES !== 'undefined') ? WTYPES[wt] : null; if (!def) return;
   const rarity = d[1] | 0, curse = d[2] || null, aim = +d[3] || 0, dir = d[4] || 1, crit = !!d[5];
+  const chargeK = clamp(+d[6] || 0, 0, 1);   // v2.6.5 성벽의 장궁 차지 정도
   const w = mkWeapon(wt, rarity, curse), W = wStats(w);
   const fam = (typeof weaponFamily === 'function') ? weaponFamily(wt) : 'heavy';
   const FM = (typeof familyMotion === 'function' && familyMotion(fam)) || { durMul: 1, minDur: 0.34, maxDur: 0.48 };
@@ -734,7 +737,7 @@ function partyRemoteAttack(m, d) {
   /* v2.5.4 — 공격 이벤트에 실린 무기(type·등급·저주)로 원격 파티원 무기를 즉시 동기화(0.5초 주기 st 를 기다리지 않고 공격 순간 화면의 무기와 일치) */
   m.wt = wt; m.wr = rarity; m.wc = curse;
   m.atk = { t: 0, dur: clamp(W.cd * 0.95 * (FM.durMul || 1), FM.minDur || 0.34, FM.maxDur || 0.48), wtype: wt, fam: fam, dir: dir, arc: W.arc || 0 };
-  partyRemoteAttackFx(m, w, aim, dir, crit);
+  partyRemoteAttackFx(m, w, aim, dir, crit, chargeK);
   if (m.hp == null) m.hp = 0;
 }
 /* 시각 전용 투사체 — 이동·수명·벽 충돌만 처리하고 적중/피해 판정은 없다(noHit) */
@@ -745,11 +748,23 @@ function partyShootVis(ox, oy, ang, spd, type, range, w, col, extra) {
   const rr = sh ? (sh.k === 'circle' ? sh.r : (sh.fwd + sh.back) / 2) : 7;
   projectiles.push(Object.assign({ uid: ++uid, x: ox, y: oy, ox: ox, oy: oy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, ang: ang, r: rr, range: range, dmg: 0, team: 'p', type: type, life: life, maxLife: life, pierce: 1, crit: false, kb: 0, kbA: ang, col: col || '#ffe0a0', homing: 0, bounce: 0, pull: 0, rarity: w.rarity, curse: w.curse || null, spin: 0, hitIds: [], seed: rand(0, 9), cardEffect: null, grow: 0, maxR: 0, leech: 0, chain: 0, noHit: true, remote: true }, extra || {}));
 }
-function partyRemoteAttackFx(m, w, aim, dir, crit) {
+function partyRemoteAttackFx(m, w, aim, dir, crit, chargeK) {
   const wt = w.type, fxDef = (typeof WEAPON_FX !== 'undefined' && WEAPON_FX[wt]) || {};
   const R = (typeof RARITY !== 'undefined' && RARITY[w.rarity]) || { col: '#d9c2ff', col2: '#5a3a8a' };
   const col = fxDef.col || R.col, W = wStats(w);
   const pc = { x: m.rx + Math.cos(aim) * 4, y: m.ry - 28 + Math.sin(aim) * 4 };
+  /* v2.6.5 성벽의 장궁 원격 시각 동기화 — 차지 정도(chargeK)만큼 빨라지고 길어지는 강철 화살 + 풀차지 금빛 고리 */
+  if (wt === 'wall_longbow') {
+    const C = (typeof WALL_LONGBOW_CFG !== 'undefined') ? WALL_LONGBOW_CFG : { dmgMul: 2.1, spdMul: 1.5, rangeMul: 1.35, pierceFullK: 0.92 };
+    const ck = clamp(chargeK || 0, 0, 1);
+    const spd = (W.pspd || 1080) * (1 + (C.spdMul - 1) * ck), range = (W.range || 470) * (1 + (C.rangeMul - 1) * ck);
+    const bx = pc.x + Math.cos(aim) * 18, by = pc.y + Math.sin(aim) * 18;
+    partyShootVis(bx, by, aim, spd, 'wall_longbow', range, w, col, { chargeK: ck });
+    fx.push(muzzleFx('bow', bx, by, aim, { chargeK: ck, remote: true }));
+    sparks(bx, by, 2 + Math.round(ck * 4), ck >= 0.5 ? '#ffd27a' : '#d6dae0', aim, 0.5 + ck * 0.5, 0.9);
+    if (ck >= C.pierceFullK) fx.push({ type: 'ring', x: bx, y: by, t: 0, dur: 0.26, r0: 8, r1: 46, col: '#ffd27a', remote: true });
+    return;
+  }
   const isArc = ['greatsword', 'cleaver', 'twin_daggers', 'mace', 'axe', 'rapier', 'whip', 'halberd', 'chainsaw', 'gauntlet', 'jester_scythe', 'parry_katana', 'brazier_flail', 'meteor_hammer', 'kusarigama', 'giant_shears', 'spiral_lance', 'double_halberd', 'ruin_maul', 'wind_claws', 'blood_tower_shield', 'avarice_scales', 'oath_steel_sword', 'cross_peen_hammer', 'cathedral_clock_hand'].indexOf(wt) >= 0;
   if (isArc) {
     const style = fxDef.style || 'greatsword';
@@ -1189,6 +1204,26 @@ function partyRemoteSkillFx(cls, mx, my, aim) {
         push({ type: 'scratch', x: pc.x, y: pc.y, aim: a, r0: 58, r1: C.R - 5, t: -i * C.interval, dur: 0.62, col: col, w: 2.4 });
         sparks(pc.x + Math.cos(a) * C.R * 0.82, pc.y + Math.sin(a) * C.R * 0.82, 4, col, a, 0.9, 1.0);
       }
+      break;
+    }
+    /* ===== v2.6.5 43번째 탈영한 성벽 궁수 Q 시각 이펙트 — 전방 190px 반경 120px 구역에 붉은·강철 화살 수직 낙하 8틱 (마법 룬 0) ===== */
+    case 'longbow_archer': {
+      const C = (typeof LONGBOW_Q_CFG !== 'undefined') ? LONGBOW_Q_CFG : { dist: 190, R: 120, ticks: 8, interval: 0.24, arrows: 32, fallT: 0.24, stickT: 0.54 };
+      const R = C.R, tx = pc.x + cs * C.dist, ty = pc.y + sn * C.dist;
+      push({ type: 'ring', x: tx, y: ty, t: 0, dur: 0.55, r0: 14, r1: R, col: '#d6dae0', flat: 1 });
+      push({ type: 'ring', x: tx, y: ty, t: 0, dur: C.ticks * C.interval + 0.2, r0: R - 2, r1: R, col: '#c83a32', flat: 1 });
+      const per = Math.max(1, Math.round(C.arrows / C.ticks));
+      for (let ti = 0; ti < C.ticks; ti++) {
+        for (let i = 0; i < per; i++) {
+          const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * R * 0.94;
+          const t0 = ti * C.interval + (i / per) * C.interval + rand(0, 0.02);
+          /* t 음수 = 지연 배치(그만큼 늦게 낙하 시작) — 로컬 arrowFall 과 같은 규칙 */
+          push({ type: 'arrowFall', x: tx + Math.cos(a) * rr, y: ty + Math.sin(a) * rr * 0.82, t: -t0, dur: C.fallT + C.stickT, fallT: C.fallT,
+            col: (i + ti) % 4 === 0 ? '#c83a32' : '#d6dae0', seed: (uid * 17 + i * 7 + ti * 3) % 1000, len: 32 + rand(-3, 6) });
+        }
+      }
+      sparks(pc.x + cs * 14, pc.y - 18, 6, '#d6dae0', -Math.PI / 2, 0.9, 1.0);
+      dustPuff(mx, my - 2, 4, { power: 0.9, size: 8 });
       break;
     }
     default: break;

@@ -1,11 +1,42 @@
-# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.4 41번째 「불탄 대장간 견습공」 · 42번째 「성당 시계탑 시계지기」 + 전용 무기 2종
+# ⚔️ 돌이킬 수 없는 길 (NO RETURN) — v2.6.5 43번째 「탈영한 성벽 궁수」 + 43번째 무기 「성벽의 장궁」 (활 차지 사격 · Q 「성벽의 화살비」)
 
 > 굵은 먹선 + 검붉은 핏빛 브러시, **45도 탑다운(쿼터뷰) 다크 하드코어 액션 로그라이크**
-> **42직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **42종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 42종 도감 · 오프라인 PWA
+> **43직업**(걷기 12 + 공격 12 = **24프레임 멀티 프레임 모션**) · **전 층 몹 50종(일반 26 · 중간보스 16 · 보스 8) 걷기 8 + 공격 8 = 16프레임 모션** · 무기 **43종**(7계열 모션 차별화 · 한 손 일체형 파츠 · 시작 무기 1:1 고유 · 활 차지 사격) · 1~8층 던전(+[진·심연]) · 보스 8종 · **중간보스 16종** · 층별 몹 24종/엘리트 8종 · **보스의 축복 12종(최대 3슬롯 · 교체 불가 · Lv.3 중첩)** · **기묘 이벤트 6종** · **무기 저주 9종** · 유물 37종 · **유물 시너지 21종** · 무기 43종 도감 · 오프라인 PWA
 
 - **픽클 미니앱**: `pickle://mini-app?id=5d15d564-31d3-4135-8bcc-8e2a7d1a0a82` (source: `work/no-return-mini/index.html`, 빌드 결과의 바이트 동일 사본)
 - **GitHub Pages (PWA)**: <https://rule0504.github.io/no-return/> — `manifest.json`(fullscreen·landscape·`/no-return/` 스코프·32-bit RGBA 다크 아이콘) + `sw.js` 오프라인 캐시 포함, 로비 `📲 앱 설치`·`⛶ 전체화면` 버튼으로 홈 화면 설치형·주소창 없는 전체화면으로 바로 사용 가능. 미니앱은 기존처럼 단일 HTML(`index.html`)로 동작한다.
 - 단일 HTML5 Canvas 게임: [`index.html`](index.html) 하나만 있으면 동작 (외부 라이브러리·외부 폰트 0개 — 스프라이트·텍스처·이펙트가 `src/assets.js`에 WebP data URI로 내장).
+
+## v2.6.5 43번째 「탈영한 성벽 궁수」 + 43번째 무기 「성벽의 장궁」 (활 차지 사격 · Q 「성벽의 화살비」)
+
+> 배포 범위: **GitHub `rule0504/no-return` `main` → GitHub Pages(<https://rule0504.github.io/no-return/>) 웹앱 전용**. **픽클 미니앱(`mini-app` · `work/no-return-mini/index.html`)은 수정·배포하지 않는다.**
+
+### 1. 43번째 직업 · 「탈영한 성벽 궁수」 (`longbow_archer`, 200 GEM)
+- **스탯**: `STR 0 · SPD 7 · VIT 3 · GREED 0 · SANITY 0` (총합 10pt · 최대 HP 210 = 150 + VIT 3×20 · Q 쿨 10s)
+- **서사**: *"굶주린 성벽을 지키라는 미친 영주의 명령을 거부하고 장궁 하나만 메고 도망쳐 나온 탈영병"*
+- **분류**: `CLASS_FAMILY = 'gun'` (활은 gun 계열 조준 자세 · 시트는 자기 고유 `atk12_longbow_archer` = 활 당겨 쏘기 12프레임 + 변형 `heavy` · `thrust` · `cast`) · `WEAPON_POSE.wall_longbow = gun` · 스킬 아이콘 `paintSkillIcon` case `longbow_archer`(장궁 활대·시위 + 수직 낙하 화살 3발) · 가이드 ㉑ v2.6.5 카드(총 22장) · `43 CLASSES` 배지 · `fitClassTileNames` 그대로(「탈영한 성벽 궁수」 8자 한 줄 수납).
+
+### 2. 43번째 무기 · 「성벽의 장궁」 (`wall_longbow`, 공용 드롭 포함)
+- `cat: 'long' · dmg 19 · cd 0.38 · range 470 · pspd 1080 · life 0.55 · pierce 1 · kb 36 · charge: true` · `WEAPON_FX = { muzzle: 'bow', hit: 'bolt', col: '#e8c66a' }` · `PROJ_SHAPE = box(fwd 28 · back 24 · hw 5.2)` · 드롭 풀 42종(oath_steel_sword만 제외).
+- **활(장궁) 차지 사격 시스템 (`WALL_LONGBOW_CFG = { maxT: 0.7, tapK: 0.12, dmgMul: 2.1, spdMul: 1.5, rangeMul: 1.35, pierceMidK: 0.5, pierceFullK: 0.92, pierceMid: 2, pierceFull: 3 }`)**:
+  - **짧게 탭/클릭(홀드 < 0.12초, `doAttack()` 직접 호출 포함) = 속사(k=0)**: 공 19 · spd 1080 · range 470 · 관통 없음(1체) · SPD 7(+35%)로 공격 주기 0.281초.
+  - **꾹 누르기(시위 당기기)**: `updateRun` 이 `player.bowCharge.t` 를 0.7초까지 누적 → 떼는 순간 `releaseBowCharge()` 가 `k = clamp((t-0.12)/(0.7-0.12), 0, 1)` 로 발사. 피해 **최대 2.1배(공 40 상당)** · 속도 ×1.5(1620) · 사거리 ×1.35(634.5) · **k≥0.5 는 2체 관통 · 풀차지(k≥0.92)는 적 3체 일직선 관통**(풀차지 금빛 링 + 「풀차지 관통!」 + 화살촉 금빛 셋광 · 화살 크기 확대 · 속도만 빨라지는 게 아니라 사거리도 늘어난다).
+  - **차지 게이지**: `drawBowCharge` — 캐릭터 몸통 둘레 원호 게이지(강철 `#d6dae0` → 놋쇠 `#f0c25a` → 풀차지 금빛 `#ffe07a` + 게이지 끝 화살촉 번쩍임).
+  - **조작**: PC 마우스 좌클릭 홀드 / `F` 키 홀드, 모바일 터치 공격 버튼 홀드(`App.touchFire` — `ui.js` 에서 장궁일 때 pointerdown 즉시 발사를 건너뛰고 `updateRun` 차지에 맡김) 모두 동작 · 쿨다운 중엔 새 차지 시작 안 함 · 무기 교체(`swapWeapon`) 시 차지 해제 · `sfx('bow')` · `muzzleFx('bow')`.
+  - **화살 외형**: `drawProjectile case 'wall_longbow'` — 목간 자루 + 강철 화살촉 + 깃털(먹선+셀음영), 차지한 만큼 커지고 k≥0.5 는 뒤쪽 잔상 + 풀차지 금빛 촉광.
+
+### 3. Q 스킬 · 「성벽의 화살비」 (`LONGBOW_Q_CFG = { dist: 190, R: 120, ticks: 8, interval: 0.24, mul: 0.38, add: 4, bleed: [3.0, 2.4], slow: 1.5, kb: 16, arrows: 32, fallT: 0.24, stickT: 0.54 }`)
+- 쿨 **10초**. 조준 방향 전방 **190px** 지점 반경 **120px** 구역(앞쪽 ±0.55rad 안에 적이 있으면 그 적 중심으로 보정 — 모바일 자동조준 대응 · 벽 안쪽 클램프)에 붉은·강철 화살 **32발**이 **수직 낙하**(`arrowFall` fx — 스프라이트 drawImage 전용: 먹선 화살 스프라이트가 t 0~-1.87초 지연 배치로 떨어지고 바닥에 꽂혀 잠시 남는다).
+- **8틱**(0.24초 간격, 총 1.92초) 다단히트 — 틱당 ×0.38 (+4) → 8틱 총합도 기본 피해의 6.8배 이하(완만) · 적중 시마다 **출혈 3.0×2.4초** + **둔화 1.5초** · 넉백 16 · 마법 룬·오라 없음(강철·핏빛 ring + muzzle bow + 강철 스파크뿐) · 스킬 설명 토스트 없음(머리 위 「성벽의 화살비!」 플로팅만).
+
+### 4. 아트 · 파티 동기화 · 버전
+- **아트** (`tools/gen_v265_art.py` · `gen_atk12_v265.py` · `measure_hw_v265.py` · `measure_hand_anchor_v265.py` · `apply_v265_meta.py`): 시안 `work/murim-shots/no_return_longbow_archer_skill.png` / `no_return_longbow_q_compare.png`(좌측 화살비) 기반 — hero `longbow_archer.webp`(291×560) · `sheet24_longbow_archer`(6×4 768×616 · 걷기 12 + 활 당겨 쏘기 12) · 변형 `atk12_longbow_archer_{heavy,thrust,cast}`(6×2) · `w_wall_longbow`(148×320 — 세로로 길고 얇은 장궁을 투명 패딩해 `len 40` 으로 그려지는 높이 ≈100px · grip `[83,160]`) · `hw_wall_longbow`(84×320 · grip `[59,160]` · s 0.9928 · off `[30,1]`) · `HAND_ANCHOR.longbow_archer`(idle `[21,30]` + w/a 12프레임) · `HAND_ANCHOR_FAM.longbow_archer`(heavy/thrust/cast 12프레임) · len 43종 모두 상이 · `pack_assets.py` 543 에셋.
+- **파티 동기화 (`src/party.js`)**: `partyOnAttack` 이 7번째 원소로 차지 정도 `charge` 를 전송 → `partyRemoteAttack`/`partyRemoteAttackFx` 가 `chargeK` 로 속도·사거리·화살(noHit 시각 투사체)을 재생하고 풀차지면 금빛 링 + muzzle bow(전부 remote) · `partyRemoteSkillFx case 'longbow_archer'` 가 반경 120 링 2겹 + arrowFall 32발(지연 t 음수, 전부 remote:true · 룬 0).
+- **버전**: `GAME.ver = '2.6.5'` · `sw.js` CACHE `no-return-v2.6.5` · `manifest.json` description 「43직업 … 43번째 탈영한 성벽 궁수·성벽의 장궁(활 차지 사격)·성벽의 화살비 …」 · `shell.html` 「43 CLASSES」.
+- **`qa.py` AS 섹션(v2.6.5, 9체크)** + `tools/qa_split.py` `pas` 파트: AS1 버전·카탈로그(43직업/43무기·직업 스탯·무기 수치·CFG·드롭 풀 42종) · AS2 아트 에셋·실측 메타 · AS3 로비·가이드 ㉑(22장) · AS4 인게임 시작(HP 210·무기 수치·Q 쿨 10s) · AS5 평타 속사(탁 · k=0 · 관통 1 · 피해 19 · 0.281s · muzzle bow) · AS6 활 차지 사격(짧은 홀드 k=0 / 중간 0.46s k 0.586 관통 2 피해 31 / 풀차지 0.7s k 1 관통 3 spd 1620 range 635 피해 40 금빛 링 · 터치 홀드 · 교체 해제 · 쿨다운 중 차지 금지) · AS7 「성벽의 화살비」(전방 190 · 반경 120 · 8틱 24… 32발 · 출혈·둔화 · 적 중심 보정 · 방향 다르면 미적중 · 총 피해 완만 · 룬 0 · 토스트 0) · AS8 파티 동기화(chargeK 0.95 → spd 1593 range 626 금빛 링 / 원격 Q arrowFall 32 + ring 2 전부 remote) · AS9 스크린샷·콘솔 에러 0.
+- 기존 QA 갱신: 42→43 / 2.6.4→2.6.5 전반 · 개수 의존 체크(타일 43·잠금 42·무기 43·도감 43·시트 43·atk12 140장·301조합·draws 172·origin 86·가이드 22장·무기 분류 21/12/10·드롭 풀 42) · `A7c`/`M2` 스탯 예외 · `M5` 신규 시그니처(arrowFall+ring+pending) · `Y2c` CLASS_FAMILY `longbow_archer:'gun'` · `AR3` ⑳ 카드 문구 유지.
+- **전 27파트 1,436체크 100% PASS (FAIL 0 · 콘솔/페이지 에러 0)**: p1 380 · p2 338 · p3 44 · pv 71 · pw 9 · px 58 · py 29 · pz 23 · paa 14 · pab 47 · pac 57 · pad 53 · pae 12 · paf 56 · pag 59 · pah 38 · pai 22 · paj 26 · pak 14 · pal 10 · pam 18 · pan 12 · pao 9 · pap 10 · paq 9 · par 9 · pas 9.
+- 검수 이미지: `shots/_qa_v265_lobby_longbow_archer.png` · `shots/_qa_v265_longbow_Q.png` · `shots/_qa_v265_longbow_charge.png` · 라이브 `shots/_v265_live_lobby_longbow_archer.png` · `shots/_v265_live_longbow_Q.png` · `shots/_v265_live_longbow_charge.png`.
 
 ## v2.6.4 41번째 「불탄 대장간 견습공」 · 42번째 「성당 시계탑 시계지기」 + 전용/시작 무기 2종
 
@@ -928,13 +959,13 @@ python3 tools/probe_v233.py shots/_v233_probe exec:greatsword exec:flamer:no:0.5
 # v2.3.4 한 손 파지 통일 — 양손 11종 hw_<type>.webp 에서 두 번째 손 제거·w_ 자루 복원 (v2.3.3 원본은 art_src/v232/v233_bak/ 백업)
 python3 tools/clean_hw_v234.py                  # 보조 손 rect 안 손 픽셀 제거 → 정렬 w_ 로 자루·총열 복원 → WebP(pack_assets 필수)
 python3 tools/pack_assets.py && python3 build.py
-# QA 분할 실행: ./run_qa.sh tools/qa_split.py p1 (A~N) · p2 (O~R) · p3r (R+S) · pv (v2.2 V) · pw (W) · px (X) · py (v2.3.0 Y) · pz (v2.3.2 Z) · paa (v2.3.3 AA) · pab (v2.3.4 AB) · … · pam (AM) · pan (AN) · pao (v2.6.1 AO) · pap (v2.6.2 AP) · paq (v2.6.3 AQ) · par (v2.6.4 AR)
+# QA 분할 실행: ./run_qa.sh tools/qa_split.py p1 (A~N) · p2 (O~R) · p3r (R+S) · pv (v2.2 V) · pw (W) · px (X) · py (v2.3.0 Y) · pz (v2.3.2 Z) · paa (v2.3.3 AA) · pab (v2.3.4 AB) · … · pam (AM) · pan (AN) · pao (v2.6.1 AO) · pap (v2.6.2 AP) · paq (v2.6.3 AQ) · par (v2.6.4 AR) · pas (v2.6.5 AS)
 
 # 아트 재생성 (선택) — v5 보스·이펙트
 python3 tools/gen_v5.py <name...>     # images CLI + PIL 크로마키 → art_src/v5/*.webp
 python3 tools/pack_assets.py          # art_src/**/*.webp → src/assets.js (data URI)
 ```
 
-- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **1,427 체크 PASS (26파트) · 콘솔/페이지 에러 0** — v2.6.4 AR 9 · v2.6.3 AQ 9 · v2.6.2 AP 10 · v2.6.1 AO 9 · v2.6.0 AN 12 · AM 18 · AL 10 · AK 14 · AJ 26 · AI 22 · AH 38 · AG 59 · AF 56 · AE 12 · AD 53 · AC 57 · AB 47 · AA 14 · Z 23 · Y 29 · X 58 · W 9 · V 71 · S(p3) 44 · p1(A~N) 380 · p2(O~R) 338. 분할 실행: `./run_qa.sh tools/qa_split.py p1 p2 p3 pv pw px py pz paa pab pac pad pae paf pag pah pai paj pak pal pam pan pao pap paq par`.
+- `qa.py`: Playwright(헤드리스 Chromium) 자동 검증 **1,436 체크 PASS (27파트) · 콘솔/페이지 에러 0** — v2.6.5 AS 9 · v2.6.4 AR 9 · v2.6.3 AQ 9 · v2.6.2 AP 10 · v2.6.1 AO 9 · v2.6.0 AN 12 · AM 18 · AL 10 · AK 14 · AJ 26 · AI 22 · AH 38 · AG 59 · AF 56 · AE 12 · AD 53 · AC 57 · AB 47 · AA 14 · Z 23 · Y 29 · X 58 · W 9 · V 71 · S(p3) 44 · p1(A~N) 380 · p2(O~R) 338. 분할 실행: `./run_qa.sh tools/qa_split.py p1 p2 p3 pv pw px py pz paa pab pac pad pae paf pag pah pai paj pak pal pam pan pao pap paq par pas`.
 - 실행: `./run_qa.sh qa.py` (이 워크스페이스의 로컬 Chromium 라이브러리 경로를 잡아 주는 래퍼), 로그 `qa_last.log`.
 - GitHub Pages: `rule0504/no-return` `main` 브랜치 루트(`/`)에서 배포.

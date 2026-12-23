@@ -1,0 +1,5 @@
+{
+ "sheet24_longbow_archer_walk": [null, null, null, null, [10.7, 27.2], null, null, null, null, [11.3, 33.5], [12.0, 37.9], null],
+ "atk12_longbow_archer_heavy": [null, null, [24.6, 51.8], [10.0, 86.0], [11.0, 86.0], null, null, null, null, null, null, null],
+ "atk12_longbow_archer_cast": [null, null, null, [12.0, 84.0], null, null, null, null, null, null, null, null]
+}
